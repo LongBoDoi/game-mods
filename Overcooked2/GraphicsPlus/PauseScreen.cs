@@ -64,9 +64,7 @@ namespace GraphicsPlus
             click.onClick = new Button.ButtonClickedEvent();   // drop the copied "open Controls"
             click.onClick.AddListener(delegate { screen.Open(); });
             screen.Invoker = button;
-            var label = button.AddComponent<ButtonLabel>();
-            label.Text = button.GetComponentInChildren<T17Text>(true);
-            label.Retitle();
+            MenuRows.Label(button.GetComponentInChildren<T17Text>(true), delegate { return Lang.T("Graphics", "Đồ họa"); });
             Plugin.Log.LogInfo("Graphics Plus added to the pause menu.");
         }
 
@@ -78,22 +76,6 @@ namespace GraphicsPlus
                 if (found != null) return found;
             }
             return null;
-        }
-
-        /// <summary>The button's word, in the language in use.</summary>
-        private sealed class ButtonLabel : MonoBehaviour
-        {
-            internal T17Text Text;
-
-            internal void Retitle()
-            {
-                if (Text == null) return;
-                Text.m_bNeedsLocalization = false;
-                Text.m_LocalizationTag = "";
-                Text.SetNonLocalizedText(Lang.T("Graphics", "Đồ họa"));
-            }
-
-            private void OnEnable() { Retitle(); }
         }
     }
 
@@ -168,6 +150,7 @@ namespace GraphicsPlus
 
                 Transform headerBacker = copy.transform.Find("SettingsBody/HeaderBacker");
                 menu.header = headerBacker != null ? headerBacker.GetComponentInChildren<T17Text>(true) : null;
+                MenuRows.FitHeader(menu.header);
 
                 // The root menu keeps a stack of open screens for Back; join it like its own do.
                 MethodInfo onShow = AccessTools.Method(typeof(InGameRootMenu), "OnMenuShow");
@@ -210,7 +193,8 @@ namespace GraphicsPlus
                 if (header != null)
                 {
                     header.m_bNeedsLocalization = false;
-                    header.SetNonLocalizedText(Lang.T("Graphics Plus", "Graphics Plus"));
+                    header.m_LocalizationTag = "";
+                    header.SetNonLocalizedText(SettingsScreen.Title.ToUpperInvariant());
                 }
                 Link();
                 MenuRows.SyncAll();

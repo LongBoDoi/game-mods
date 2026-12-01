@@ -82,7 +82,7 @@ namespace GraphicsPlus
         private static List<MenuChoice> Build()
         {
             var rows = new List<MenuChoice>();
-            rows.Add(Toggle(Settings.Enabled, "Graphics Plus", "Graphics Plus"));
+            rows.Add(Toggle(Settings.Enabled, "Enabled", "Kích hoạt"));
             rows.Add(Number(Settings.RenderScale, "Render Scale", "Độ phân giải dựng",
                 new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f },
                 v => v == 1f ? Lang.T("Off", "Tắt") : v.ToString("0.##") + "x"));
@@ -162,25 +162,33 @@ namespace GraphicsPlus
 
         // ---- undo for the pause menu's Cancel ------------------------------------------------------
 
-        /// <summary>Every setting's value now, to put back with <see cref="Restore"/>.</summary>
+        /// <summary>Every setting's value now, and the Quality in force (last), to put back with
+        /// <see cref="Restore"/>.</summary>
         internal static object[] Snapshot()
         {
-            var values = new object[All.Count];
-            for (int i = 0; i < values.Length; i++) values[i] = All[i].Entry.BoxedValue;
+            var values = new object[All.Count + 1];
+            for (int i = 0; i < All.Count; i++) values[i] = All[i].Entry.BoxedValue;
+            values[All.Count] = Settings.Preset.Value;
             return values;
         }
 
         internal static bool Differs(object[] snapshot)
         {
-            for (int i = 0; i < snapshot.Length; i++)
+            for (int i = 0; i < All.Count; i++)
                 if (!Equals(All[i].Entry.BoxedValue, snapshot[i])) return true;
-            return false;
+            return !Equals(Settings.Preset.Value, snapshot[All.Count]);
         }
 
+        /// <summary>Puts the settings back as they were, Quality included: undoing a change by
+        /// hand undoes the switch to Custom it made.</summary>
         internal static void Restore(object[] snapshot)
         {
-            for (int i = 0; i < snapshot.Length; i++)
-                if (!Equals(All[i].Entry.BoxedValue, snapshot[i])) All[i].Entry.BoxedValue = snapshot[i];
+            Presets.Quietly(delegate
+            {
+                for (int i = 0; i < All.Count; i++)
+                    if (!Equals(All[i].Entry.BoxedValue, snapshot[i])) All[i].Entry.BoxedValue = snapshot[i];
+                Settings.Preset.Value = (QualityPreset)snapshot[All.Count];
+            });
             MenuRows.SyncAll();
         }
     }

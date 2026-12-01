@@ -920,7 +920,7 @@ function Invoke-Install($selected) {
         Write-Note '              Restart = same level, F7 = main menu from the results. Host only.'
     }
     if ($installedNames -contains 'GraphicsPlus') {
-        Write-Note 'GraphicsPlus : Settings > Game Settings > Graphics Plus, or Pause > Graphics in a level.'
+        Write-Note 'GraphicsPlus : Settings > Game Settings > Advanced Graphics, or Pause > Graphics in a level.'
         Write-Note '               Mod Updater leaves it alone; run this installer again to update it.'
     }
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {

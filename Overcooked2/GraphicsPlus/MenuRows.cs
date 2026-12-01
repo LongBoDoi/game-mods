@@ -124,6 +124,24 @@ namespace GraphicsPlus
             return row;
         }
 
+        /// <summary>Makes one of the game's own selector rows (in a menu still being set up) show
+        /// <paramref name="option"/> instead of its game option.</summary>
+        internal static void Take(Transform row, INameListOption option)
+        {
+            SelectorOption selector = null;
+            foreach (SelectorOption each in row.GetComponents<SelectorOption>())
+            {
+                OptionType.SetValue(each, NoGameOption);
+                OptionValue.SetValue(each, option);
+                if (LocalizeOption != null) LocalizeOption.SetValue(each, false);
+                if (selector == null) selector = each;
+            }
+            if (selector == null) throw new MissingMemberException("The " + row.name + " row has no SelectorOption");
+            var view = row.gameObject.AddComponent<RowView>();
+            view.Option = selector;
+            views.Add(view);
+        }
+
         /// <summary>Shows every row's current value (one setting may have changed another's, or
         /// the language changed).</summary>
         internal static void SyncAll()
@@ -138,6 +156,45 @@ namespace GraphicsPlus
                 }
                 catch (Exception) { }
             }
+        }
+
+        /// <summary>Gives <paramref name="text"/> (one of the game's texts, on a copied button or
+        /// header) our own words, kept in the language in use.</summary>
+        internal static void Label(T17Text text, Func<string> words)
+        {
+            if (text == null) return;
+            var label = text.gameObject.AddComponent<TextLabel>();
+            label.Text = text;
+            label.Words = words;
+            label.Retitle();
+        }
+
+        /// <summary>Lets a screen's header shrink to fit our longer title on one line, never
+        /// growing past the size the game gave it.</summary>
+        internal static void FitHeader(T17Text header)
+        {
+            if (header == null) return;
+            header.resizeTextMaxSize = header.fontSize;
+            header.resizeTextMinSize = Math.Max(1, header.fontSize / 3);
+            header.resizeTextForBestFit = true;
+            header.horizontalOverflow = HorizontalWrapMode.Wrap;
+            header.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        private sealed class TextLabel : MonoBehaviour
+        {
+            internal T17Text Text;
+            internal Func<string> Words;
+
+            internal void Retitle()
+            {
+                if (Text == null || Words == null) return;
+                Text.m_bNeedsLocalization = false;
+                Text.m_LocalizationTag = "";
+                Text.SetNonLocalizedText(Words());
+            }
+
+            private void OnEnable() { Retitle(); }
         }
 
         /// <summary>Keeps a row's title and value right whenever it appears.</summary>

@@ -29,6 +29,7 @@ namespace GraphicsPlus
     internal static class Settings
     {
         internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<QualityPreset> Preset;
 
         internal static ConfigEntry<float> RenderScale;
         internal static ConfigEntry<AntiAliasingMode> AntiAliasing;
@@ -96,6 +97,11 @@ namespace GraphicsPlus
                 "Graphics Plus on", "Bật Graphics Plus",
                 "Switches every improvement on or off at once, to compare with the game's own look.",
                 "Bật hoặc tắt mọi cải thiện cùng lúc, để so với hình gốc của game.");
+
+            Preset = Add(config, "General", "Quality", QualityPreset.FollowGame, null, order--,
+                "Quality", "Chất lượng",
+                "What sets the image, lighting and texture settings below. Game's Quality: a preset for each level of the game's own Quality option (Settings → Game Settings). Highest: the game's top level and the highest settings. Custom: they stay as you set them; changing any of them makes this Custom.",
+                "Cái quyết định các cài đặt hình ảnh, ánh sáng và kết cấu bên dưới. Theo Chất lượng của game: mỗi mức trong tùy chọn Chất lượng của game (Cài đặt → Game Settings) có một bộ cài đặt sẵn. Cao nhất: mức cao nhất của game và các cài đặt cao nhất. Tùy chỉnh: giữ nguyên như bạn chỉnh; đổi bất kỳ cài đặt nào trong số đó sẽ chuyển sang Tùy chỉnh.");
 
             RenderScale = Add(config, "Image", "RenderScale", 1.5f, new AcceptableValueRange<float>(1f, 3f), order--,
                 "Render scale (supersampling)", "Độ phân giải dựng (siêu lấy mẫu)",
@@ -249,6 +255,9 @@ namespace GraphicsPlus
                 case "X4": return "4x";
                 case "X8": return "8x";
                 case "X16": return "16x";
+                case "FollowGame": return Lang.T("Game's Quality", "Theo Chất lượng của game");
+                case "Highest": return Lang.T("Highest", "Cao nhất");
+                case "Custom": return Lang.T("Custom", "Tùy chỉnh");
                 default: return value.ToString();
             }
         }

@@ -57,10 +57,19 @@ namespace GraphicsPlus
             {
                 Log.LogError("Graphics Plus can't add its rows to the game's Settings: " + error);
             }
+            try
+            {
+                Presets.Init(Config);
+                Presets.Patch(harmony);
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus can't follow the game's Quality option: " + error);
+            }
             SceneManager.sceneLoaded += SceneLoaded;
             Running = true;
             Log.LogInfo("Đã tải Graphics Plus " + Version + ": "
-                + (Settings.Active ? "đang bật" : "đang tắt") + " (Cài đặt → Game Settings, và nút Đồ họa trong menu tạm dừng).");
+                + (Settings.Active ? "đang bật" : "đang tắt") + " (Cài đặt → Game Settings → Đồ họa nâng cao, và nút Đồ họa trong menu tạm dừng).");
         }
 
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
@@ -146,6 +155,7 @@ namespace GraphicsPlus
             {
                 foreach (CameraFx fx in CameraFx.All.ToArray())
                     if (fx != null) DestroyImmediate(fx);
+                Presets.Release();
                 ProfileFx.ReleaseAll();
                 QualityFx.ReleaseAll();
                 if (harmony != null) harmony.UnpatchSelf();
