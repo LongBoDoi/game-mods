@@ -7,7 +7,7 @@ using HarmonyLib;
 using UnityEngine;
 
 [assembly: System.Reflection.AssemblyVersion("5.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("5.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("5.0.1.0")]
 
 namespace ChefSkills
 {

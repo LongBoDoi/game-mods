@@ -226,7 +226,7 @@ function Step-ModVersion([string] $ModName, [version] $Current) {
         $enc = New-Object Text.UTF8Encoding($false)
         $text = [IO.File]::ReadAllText($path); $hit = $false
         $out = ($text -split "(?<=\n)" | ForEach-Object {
-            if ($_ -match 'AssemblyVersion|BepInPlugin\(|const string Version|<Version>') {
+            if ($_ -match 'Assembly(File)?Version|BepInPlugin\(|const string Version|<Version>') {
                 $r = $_ -replace "(?<![\d.])$([regex]::Escape($cur))(?=(\.0)?(?![\d.]))", $new
                 if ($r -ne $_) { $hit = $true }
                 $r
