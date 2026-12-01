@@ -81,7 +81,7 @@ $Targets = @(
         Blurb = 'online play over Steam''s relay network (everyone needs it); F9 shows ping'
         Id = 'com.manhl.overcooked2.relaynet'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'; AutoUpdate = $false
-        Blurb = 'sharper image, shadows, ambient occlusion; F10 settings (not auto-updated)'
+        Blurb = 'sharper image, shadows, AO; set in Settings and pause (not auto-updated)'
         Id = 'com.manhl.overcooked2.graphicsplus'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
@@ -919,7 +919,7 @@ function Invoke-Install($selected) {
         Write-Note '              Restart = same level, F7 = main menu from the results. Host only.'
     }
     if ($installedNames -contains 'GraphicsPlus') {
-        Write-Note 'GraphicsPlus : F10 = settings panel (also in MOD Settings), F11 = on/off to compare.'
+        Write-Note 'GraphicsPlus : Settings > Game Settings > Graphics Plus, or Pause > Graphics in a level.'
         Write-Note '               Mod Updater leaves it alone; run this installer again to update it.'
     }
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {

@@ -28,9 +28,13 @@ The game runs on Unity 2017.4 with its built-in forward renderer. Its files alre
 
 ## In game
 
-- **F10** opens the panel: every setting, with arrows to change it while the kitchen stays in view. It also shows the frame rate and the resolution the scene is drawn at. Point at a setting to see what it does. Use the mouse.
-- **F11** switches GraphicsPlus on and off, to compare with the game's own look.
+Everything is in the game's own menus, and works with a pad, keyboard or mouse like the rows around it:
+
+- **Settings → Game Settings** (main menu): a **Graphics Plus** row right after Quality. Press it, or press left/right on it, to show or hide its settings, which open indented underneath it. The first of them, **Graphics Plus On/Off**, switches the whole mod, to compare with the game's own look. Changes apply and are saved straight away; the screen's Cancel and Save only cover the game's own options.
+- **Pause menu inside a level**: a **Graphics** button above Quit opens a **Graphics Plus** screen with the same settings, so you can see the result in the kitchen as you change them. **Save** or Back (Esc / B) keeps the changes; **Cancel** puts back what they were when the screen opened.
 - The same settings are on its page in **MOD Settings**, if you have it.
+
+There are no keyboard shortcuts, and no frame rate counter; Steam's own (Settings → In Game → In-game FPS counter) works.
 
 All changes apply immediately. With GraphicsPlus off, every value goes back to what the game set.
 
@@ -46,6 +50,7 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 
 ## How it works
 
+- **Menus.** The rows are copies of the game's own Resolution row (a left/right selector), the way TiengViet adds its language row, so they look and navigate like the game's. The pause screen is a copy of the pause menu's Mode Settings screen, and its button a copy of the Controls button. The Resolution row comes with the main menu's asset bundle, and a copy made during a level loses its scripts, so the pause screen's rows are made while the main menu is loaded, kept for the whole session, lent to each level's pause menu, and taken back out just before a level is unloaded.
 - **Supersampling.** The simplest method, pointing the camera at a bigger texture, would shift the game's progress bars and icons, because they're placed by the camera's pixel size. Instead, a hidden copy of each 3D camera (same position, lens and post-processing profile, copied every frame) renders the scene into a texture *Render scale* times larger. The game's camera keeps its normal size, draws nothing itself, and shows that texture, halved in steps (each 2×2 block averaged) down to the screen size.
 - **Post-processing.** Every kitchen camera already has a Post Processing Stack profile set up by the level designers (FXAA, vignette, a colour look-up table). GraphicsPlus changes only the features whose setting differs from *Game*. It saves the profile's own values the first time and puts them back when you switch back. The game's ambient occlusion is Team17's version: it needs a small noise texture and a blur, which some kitchens' profiles don't have, so GraphicsPlus uses the game's own 4×4 noise (`Noise 1`) and a blur of 2.
 - **Quality settings.** The game sets shadows, anti-aliasing and the rest when you change Quality in Settings, and some levels change the shadow settings while they're loaded. GraphicsPlus checks each value every frame. When the game has changed one, it remembers the new value as the game's own and then applies its own setting again.
@@ -53,13 +58,11 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 
 ## Settings
 
-`BepInEx\config\com.manhl.overcooked2.graphicsplus.cfg`. Every setting can also be changed on the F10 panel and in MOD Settings.
+`BepInEx\config\com.manhl.overcooked2.graphicsplus.cfg`. Every setting can also be changed in the game's menus and in MOD Settings. In the menus a number steps through a short list of useful values; a value typed into the file that is not on the list shows as the nearest one.
 
 | Setting | Default | |
 |---|---|---|
-| `General.Enabled` | `true` | Master switch (F11) |
-| `General.PanelKey` | `F10` | Opens the panel |
-| `General.ToggleKey` | `F11` | Switches GraphicsPlus on and off |
+| `General.Enabled` | `true` | Master switch |
 | `Image.RenderScale` | `1.5` | 1–3; 1 = no supersampling |
 | `Image.AntiAliasing` | `Msaa4x` | `Game`, `Off`, `Fxaa`, `Msaa2x`, `Msaa4x`, `Msaa8x`, `Taa` |
 | `Lighting.Shadows` | `Soft` | `Game`, `Off`, `Hard`, `Soft` |
@@ -86,13 +89,13 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 
 On Windows, with the game's Quality setting at its lowest and then its highest:
 
-1. Main menu: the van looks sharper with GraphicsPlus on; F11 switches between the two looks; F10 opens the panel, and the arrows change settings immediately.
+1. Settings → Game Settings: the Graphics Plus row is after Quality; pressing it shows and hides the settings under it, and up/down skips them while they are hidden. Turning Graphics Plus off and on changes the van behind straight away.
 2. A kitchen: shadows under counters and palm trees; soft shading where counters meet the floor; order tickets, the timer and progress bars sit in the right place and are sharp.
-3. Set Render scale to 1, then 2: the panel's "scene drawn at" follows, and the HUD doesn't move.
+3. In a level, Pause → Graphics: change Render scale to 1, then 2; the HUD doesn't move. Cancel puts it back, Save and Back keep it, and the selection returns to the Graphics button. Do it again in the next level (the screen's rows are kept between levels).
 4. Try each anti-aliasing mode. With TAA, check for trails behind running chefs.
 5. Change Quality in the game's Settings while GraphicsPlus is on: its values come back within a frame. Switch GraphicsPlus off: the game's values for that Quality level return.
 6. Online with a friend who doesn't have it: nothing changes for them.
-7. Watch the frame rate on the panel in a busy kitchen.
+7. Watch the frame rate (Steam's FPS counter) in a busy kitchen.
 
 ## Build
 

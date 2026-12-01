@@ -3,6 +3,7 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -21,8 +22,9 @@ namespace GraphicsPlus
     /// - Shadows, texture filtering, detail distance and per-pixel lights (<see cref="QualityFx"/>).
     ///
     /// Purely local: nothing is sent online, and other players don't need it. Every setting is in
-    /// MOD Settings and on the F10 panel (<see cref="Panel"/>) and applies at once; F11 switches the
-    /// whole mod on and off to compare. Switched off, every value goes back to the game's.
+    /// the game's own menus: Settings → Game Settings (<see cref="SettingsScreen"/>) and a Graphics
+    /// screen in the pause menu inside a level (<see cref="PauseScreen"/>), and in MOD Settings.
+    /// Changes apply at once. Switched off, every value goes back to the game's.
     /// </summary>
     [BepInPlugin(Id, "Graphics Plus", Version)]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
@@ -35,39 +37,56 @@ namespace GraphicsPlus
         internal static ManualLogSource Log;
         internal static bool Running;
 
-        private Panel panel;
+        private Harmony harmony;
         private float nextCameraScan;
 
         private void Awake()
         {
             Log = Logger;
             Settings.Bind(Config);
-            panel = new Panel();
+            harmony = new Harmony(Id);
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(T17ScrollView), "SingleTimeInitialize"),
+                    prefix: new HarmonyMethod(typeof(SettingsScreen), "Prefix"));
+                foreach (string method in new[] { "LoadLevel", "LoadLevelAsync" })
+                    harmony.Patch(AccessTools.Method(typeof(AssetBundles.AssetBundleManager), method),
+                        prefix: new HarmonyMethod(typeof(Plugin), "BeforeLoadLevel"));
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus can't add its rows to the game's Settings: " + error);
+            }
             SceneManager.sceneLoaded += SceneLoaded;
             Running = true;
             Log.LogInfo("Đã tải Graphics Plus " + Version + ": "
-                + (Settings.Active ? "đang bật" : "đang tắt") + " (F10: bảng cài đặt, F11: bật/tắt).");
+                + (Settings.Active ? "đang bật" : "đang tắt") + " (Cài đặt → Game Settings, và nút Đồ họa trong menu tạm dừng).");
         }
 
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
             nextCameraScan = 0f;
             QualityFx.ForceLightScan();
+            try
+            {
+                MenuRows.EnsurePausePool();
+                if (scene.name == "InGameMenu") PauseScreen.Setup();
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus (menus): " + error);
+            }
         }
 
         private void Update()
         {
             try
             {
-                if (Settings.ToggleKey.Value.IsDown())
+                if (Settings.Rename())
                 {
-                    Settings.Enabled.Value = !Settings.Enabled.Value;
-                    panel.Flash(Settings.Active ? Lang.T("Graphics Plus on", "Graphics Plus: bật")
-                                                : Lang.T("Graphics Plus off (the game's own look)", "Graphics Plus: tắt (hình gốc của game)"));
+                    RefreshModSettings();
+                    MenuRows.SyncAll();
                 }
-                if (Settings.PanelKey.Value.IsDown()) panel.Toggle();
-                if (Settings.Rename()) RefreshModSettings();
-                panel.Tick();
             }
             catch (Exception error)
             {
@@ -93,6 +112,15 @@ namespace GraphicsPlus
             }
         }
 
+        /// <summary>Every scene change goes through here. A level replacing the current scenes
+        /// would destroy the pause menu's rows with them, so they are taken back out first.</summary>
+        private static void BeforeLoadLevel(bool isAdditive)
+        {
+            if (isAdditive) return;
+            try { MenuRows.Rescue(); }
+            catch (Exception error) { Log.LogError("Graphics Plus (level change): " + error); }
+        }
+
         /// <summary>MOD Settings (OC2ModSettings) copies the names when it builds its list; after a
         /// language change, ask it to build the list again. Reached by name, so it is optional.</summary>
         private static void RefreshModSettings()
@@ -110,11 +138,6 @@ namespace GraphicsPlus
             }
         }
 
-        private void OnGUI()
-        {
-            panel.Draw();
-        }
-
         private void OnDestroy()
         {
             Running = false;
@@ -125,7 +148,7 @@ namespace GraphicsPlus
                     if (fx != null) DestroyImmediate(fx);
                 ProfileFx.ReleaseAll();
                 QualityFx.ReleaseAll();
-                panel.Close();
+                if (harmony != null) harmony.UnpatchSelf();
             }
             catch (Exception error)
             {

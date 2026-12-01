@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using BepInEx;
 using BepInEx.Configuration;
-using UnityEngine;
 
 namespace GraphicsPlus
 {
@@ -31,8 +29,6 @@ namespace GraphicsPlus
     internal static class Settings
     {
         internal static ConfigEntry<bool> Enabled;
-        internal static ConfigEntry<KeyboardShortcut> PanelKey;
-        internal static ConfigEntry<KeyboardShortcut> ToggleKey;
 
         internal static ConfigEntry<float> RenderScale;
         internal static ConfigEntry<AntiAliasingMode> AntiAliasing;
@@ -59,14 +55,13 @@ namespace GraphicsPlus
         internal static ConfigEntry<float> Contrast;
         internal static ConfigEntry<float> Brightness;
 
-        /// <summary>Every entry in panel order, with the step its arrows move a number by.</summary>
+        /// <summary>Every entry, in the order the menus and MOD Settings list them.</summary>
         internal static readonly List<Row> Rows = new List<Row>();
 
         internal sealed class Row
         {
             internal ConfigEntryBase Entry;
             internal ConfigurationManagerAttributes Names;
-            internal float Step;
             internal string NameEn;
             internal string NameVi;
             internal string DescEn;
@@ -75,7 +70,7 @@ namespace GraphicsPlus
 
         private static string namedIn;
 
-        /// <summary>The mod is switched on (the master switch; F11 by default).</summary>
+        /// <summary>The mod is switched on (the master switch).</summary>
         internal static bool Active { get { return Enabled != null && Enabled.Value; } }
 
         /// <summary>MSAA samples the chosen anti-aliasing asks for (1 = none).</summary>
@@ -97,103 +92,95 @@ namespace GraphicsPlus
         {
             int order = 1000;
 
-            Enabled = Add(config, "General", "Enabled", true, null, 0f, order--,
+            Enabled = Add(config, "General", "Enabled", true, null, order--,
                 "Graphics Plus on", "Bật Graphics Plus",
-                "Switches every improvement on or off at once. F11 does the same in game, so you can compare.",
-                "Bật hoặc tắt mọi cải thiện cùng lúc. Trong game, F11 cũng làm vậy để bạn so sánh.");
-            PanelKey = Add(config, "General", "PanelKey", new KeyboardShortcut(KeyCode.F10), null, 0f, order--,
-                "Settings panel key", "Phím bảng cài đặt",
-                "Opens or closes the Graphics Plus panel, which changes these settings while you play and shows the frame rate.",
-                "Mở hoặc đóng bảng Graphics Plus: đổi các cài đặt này ngay khi đang chơi và xem số khung hình mỗi giây.");
-            ToggleKey = Add(config, "General", "ToggleKey", new KeyboardShortcut(KeyCode.F11), null, 0f, order--,
-                "On/off key", "Phím bật/tắt",
-                "Switches Graphics Plus on or off, to compare with the game's own look.",
-                "Bật hoặc tắt Graphics Plus để so với hình gốc của game.");
+                "Switches every improvement on or off at once, to compare with the game's own look.",
+                "Bật hoặc tắt mọi cải thiện cùng lúc, để so với hình gốc của game.");
 
-            RenderScale = Add(config, "Image", "RenderScale", 1.5f, new AcceptableValueRange<float>(1f, 3f), 0.25f, order--,
+            RenderScale = Add(config, "Image", "RenderScale", 1.5f, new AcceptableValueRange<float>(1f, 3f), order--,
                 "Render scale (supersampling)", "Độ phân giải dựng (siêu lấy mẫu)",
                 "Draws the kitchen at this many times your screen resolution, then shrinks it to fit. The biggest single improvement: edges and thin details stop shimmering. 1 = off, 2 = sharpest per cost (4x the pixels, so it needs the most graphics card). The menus and on-screen icons are not affected.",
                 "Vẽ nhà bếp ở độ phân giải gấp chừng này lần màn hình rồi thu nhỏ lại. Cải thiện lớn nhất: viền và chi tiết mảnh hết răng cưa, hết nhấp nháy. 1 = tắt, 2 = nét nhất so với chi phí (gấp 4 lần số điểm ảnh, nên tốn card đồ họa nhất). Menu và biểu tượng trên màn hình không bị ảnh hưởng.");
-            AntiAliasing = Add(config, "Image", "AntiAliasing", AntiAliasingMode.Msaa4x, null, 0f, order--,
+            AntiAliasing = Add(config, "Image", "AntiAliasing", AntiAliasingMode.Msaa4x, null, order--,
                 "Anti-aliasing", "Khử răng cưa",
                 "How edges are smoothed. MSAA: clean, sharp edges on every object (4x recommended). TAA: smooths everything including textures, slightly soft, can leave faint trails behind fast chefs. FXAA: cheap, slightly blurry; it is what the game uses (Game).",
                 "Cách làm mịn viền. MSAA: viền sạch, sắc trên mọi vật (nên dùng 4x). TAA: mịn cả bề mặt, hơi mềm, có thể để lại vệt mờ sau đầu bếp chạy nhanh. FXAA: nhẹ, hơi nhòe; game dùng loại này (Game).");
 
-            Shadows = Add(config, "Lighting", "Shadows", ShadowMode.Soft, null, 0f, order--,
+            Shadows = Add(config, "Lighting", "Shadows", ShadowMode.Soft, null, order--,
                 "Shadows", "Bóng đổ",
                 "Shadows cast by the kitchen's lights. Soft: smooth edges. Hard: crisp edges. Game: whatever the game's Quality setting gives (none on the lower ones).",
                 "Bóng do đèn trong bếp đổ ra. Mềm: viền mượt. Cứng: viền sắc. Game: theo cài đặt Chất lượng của game (các mức thấp không có bóng).");
-            ShadowResolution = Add(config, "Lighting", "ShadowResolution", ShadowRes.VeryHigh, null, 0f, order--,
+            ShadowResolution = Add(config, "Lighting", "ShadowResolution", ShadowRes.VeryHigh, null, order--,
                 "Shadow resolution", "Độ phân giải bóng",
                 "Sharpness of shadow edges. Ultra uses an 8192 shadow map for the sun or main light.",
                 "Độ nét của viền bóng. Siêu cao dùng bản đồ bóng 8192 cho mặt trời hoặc đèn chính.");
-            ShadowCascades = Add(config, "Lighting", "ShadowCascades", ShadowCascadeMode.Two, null, 0f, order--,
+            ShadowCascades = Add(config, "Lighting", "ShadowCascades", ShadowCascadeMode.Two, null, order--,
                 "Shadow cascades", "Số tầng bóng",
                 "Splits the sun's shadows into 2 or 4 bands by distance, so the ones near the camera are sharper.",
                 "Chia bóng của mặt trời thành 2 hoặc 4 tầng theo khoảng cách, để bóng gần máy quay nét hơn.");
-            ShadowDistance = Add(config, "Lighting", "ShadowDistance", 0f, new AcceptableValueRange<float>(0f, 150f), 5f, order--,
+            ShadowDistance = Add(config, "Lighting", "ShadowDistance", 0f, new AcceptableValueRange<float>(0f, 150f), order--,
                 "Shadow distance", "Khoảng cách bóng",
                 "How far from the camera shadows are drawn, in metres. 0 = what each level asks for. Raise it if shadows fade out at the far end of a kitchen; lower is sharper.",
                 "Bóng được vẽ xa máy quay tới đâu, tính bằng mét. 0 = theo từng màn. Tăng lên nếu bóng biến mất ở cuối bếp; càng thấp bóng càng nét.");
-            AmbientOcclusion = Add(config, "Lighting", "AmbientOcclusion", true, null, 0f, order--,
+            AmbientOcclusion = Add(config, "Lighting", "AmbientOcclusion", true, null, order--,
                 "Ambient occlusion", "Che khuất môi trường (AO)",
                 "Soft contact shadows in corners and under objects, so counters, pots and chefs look grounded instead of floating.",
                 "Bóng tiếp xúc mềm ở góc và dưới đồ vật, để quầy, nồi và đầu bếp trông đặt chắc trên sàn thay vì lơ lửng.");
-            AoIntensity = Add(config, "Lighting", "AOIntensity", 1.25f, new AcceptableValueRange<float>(0f, 3f), 0.05f, order--,
+            AoIntensity = Add(config, "Lighting", "AOIntensity", 1.25f, new AcceptableValueRange<float>(0f, 3f), order--,
                 "AO strength", "Độ đậm AO",
                 "How dark ambient occlusion gets.",
                 "AO tối đến mức nào.");
-            AoRadius = Add(config, "Lighting", "AORadius", 0.35f, new AcceptableValueRange<float>(0.1f, 1f), 0.05f, order--,
+            AoRadius = Add(config, "Lighting", "AORadius", 0.35f, new AcceptableValueRange<float>(0.1f, 1f), order--,
                 "AO spread", "Độ lan AO",
                 "The game's AO measures this on screen, not in metres. Lower spreads the shading wider and darker, but below about 0.25 it turns grainy; higher keeps it tight to corners.",
                 "AO của game đo giá trị này trên màn hình, không phải bằng mét. Thấp hơn thì bóng lan rộng và đậm hơn, nhưng dưới khoảng 0,25 sẽ bị lấm tấm; cao hơn thì bóng chỉ sát các góc.");
-            AoSamples = Add(config, "Lighting", "AOQuality", AoQuality.Medium, null, 0f, order--,
+            AoSamples = Add(config, "Lighting", "AOQuality", AoQuality.Medium, null, order--,
                 "AO quality", "Chất lượng AO",
                 "More samples: smoother ambient occlusion, more work for the graphics card.",
                 "Nhiều mẫu hơn: AO mịn hơn, card đồ họa làm việc nhiều hơn.");
-            PixelLights = Add(config, "Lighting", "PixelLights", 8, new AcceptableValueRange<int>(0, 16), 1f, order--,
+            PixelLights = Add(config, "Lighting", "PixelLights", 8, new AcceptableValueRange<int>(0, 16), order--,
                 "Per-pixel lights", "Số đèn từng điểm ảnh",
                 "How many lights can light each object properly (the rest are approximated). 0 = the game's Quality setting.",
                 "Bao nhiêu đèn được chiếu sáng đầy đủ lên mỗi vật (số còn lại được tính gần đúng). 0 = theo cài đặt Chất lượng của game.");
 
-            Anisotropic = Add(config, "Textures", "Anisotropic", AnisoMode.X16, null, 0f, order--,
+            Anisotropic = Add(config, "Textures", "Anisotropic", AnisoMode.X16, null, order--,
                 "Anisotropic filtering", "Lọc dị hướng",
                 "Keeps floors and counters seen at an angle sharp instead of blurry.",
                 "Giữ sàn và mặt quầy nhìn nghiêng được nét thay vì bị nhòe.");
-            LodBias = Add(config, "Textures", "LodBias", 2f, new AcceptableValueRange<float>(0f, 4f), 0.25f, order--,
+            LodBias = Add(config, "Textures", "LodBias", 2f, new AcceptableValueRange<float>(0f, 4f), order--,
                 "Detail distance (LOD bias)", "Khoảng cách chi tiết (LOD)",
                 "Higher keeps the detailed version of objects further away. 0 = the game's Quality setting.",
                 "Cao hơn thì đồ vật ở xa vẫn giữ bản chi tiết. 0 = theo cài đặt Chất lượng của game.");
-            FullResTextures = Add(config, "Textures", "FullResTextures", true, null, 0f, order--,
+            FullResTextures = Add(config, "Textures", "FullResTextures", true, null, order--,
                 "Full-resolution textures", "Kết cấu độ phân giải đầy đủ",
                 "Always loads textures at full size, whatever the game's Quality setting.",
                 "Luôn dùng kết cấu ở kích thước đầy đủ, bất kể cài đặt Chất lượng của game.");
 
-            Bloom = Add(config, "Effects", "Bloom", false, null, 0f, order--,
+            Bloom = Add(config, "Effects", "Bloom", false, null, order--,
                 "Bloom", "Hào quang (Bloom)",
                 "A soft glow around bright things: fire, lamps, white plates. A matter of taste: the game's colours are already bright, so a little goes a long way.",
                 "Ánh sáng tỏa mềm quanh vật sáng: lửa, đèn, đĩa trắng. Tùy sở thích: màu của game vốn đã sáng nên chỉ cần một chút.");
-            BloomIntensity = Add(config, "Effects", "BloomIntensity", 0.3f, new AcceptableValueRange<float>(0f, 3f), 0.1f, order--,
+            BloomIntensity = Add(config, "Effects", "BloomIntensity", 0.3f, new AcceptableValueRange<float>(0f, 3f), order--,
                 "Bloom strength", "Độ mạnh Bloom",
                 "How strong the glow is.",
                 "Ánh sáng tỏa mạnh đến đâu.");
-            BloomThreshold = Add(config, "Effects", "BloomThreshold", 0.95f, new AcceptableValueRange<float>(0f, 2f), 0.05f, order--,
+            BloomThreshold = Add(config, "Effects", "BloomThreshold", 0.95f, new AcceptableValueRange<float>(0f, 2f), order--,
                 "Bloom threshold", "Ngưỡng Bloom",
                 "How bright something must be to glow. Lower: more things glow.",
                 "Vật phải sáng đến mức nào mới tỏa sáng. Thấp hơn: nhiều thứ tỏa sáng hơn.");
-            Vignette = Add(config, "Effects", "Vignette", true, null, 0f, order--,
+            Vignette = Add(config, "Effects", "Vignette", true, null, order--,
                 "Vignette", "Tối viền (Vignette)",
                 "Keeps the game's darkened screen corners. Off: the whole picture is evenly lit.",
                 "Giữ bốn góc màn hình tối như game làm. Tắt: cả khung hình sáng đều.");
-            Saturation = Add(config, "Effects", "Saturation", 1f, new AcceptableValueRange<float>(0f, 2f), 0.05f, order--,
+            Saturation = Add(config, "Effects", "Saturation", 1f, new AcceptableValueRange<float>(0f, 2f), order--,
                 "Saturation", "Độ bão hòa màu",
                 "Colour strength. 1 = the game's own colours.",
                 "Độ đậm của màu. 1 = màu gốc của game.");
-            Contrast = Add(config, "Effects", "Contrast", 1f, new AcceptableValueRange<float>(0.5f, 1.5f), 0.05f, order--,
+            Contrast = Add(config, "Effects", "Contrast", 1f, new AcceptableValueRange<float>(0.5f, 1.5f), order--,
                 "Contrast", "Độ tương phản",
                 "1 = the game's own contrast.",
                 "1 = độ tương phản gốc của game.");
-            Brightness = Add(config, "Effects", "Brightness", 0f, new AcceptableValueRange<float>(-1f, 1f), 0.05f, order--,
+            Brightness = Add(config, "Effects", "Brightness", 0f, new AcceptableValueRange<float>(-1f, 1f), order--,
                 "Brightness", "Độ sáng",
                 "Exposure in stops. 0 = the game's own brightness.",
                 "Độ phơi sáng, tính theo stop. 0 = độ sáng gốc của game.");
@@ -202,14 +189,14 @@ namespace GraphicsPlus
         }
 
         private static ConfigEntry<T> Add<T>(ConfigFile config, string section, string key, T value,
-            AcceptableValueBase range, float step, int order, string nameEn, string nameVi, string descEn, string descVi)
+            AcceptableValueBase range, int order, string nameEn, string nameVi, string descEn, string descVi)
         {
             var names = new ConfigurationManagerAttributes { Order = order };
             if (typeof(T).IsEnum) names.ObjToStr = EnumLabel;
             ConfigEntry<T> entry = config.Bind(section, key, value, new ConfigDescription(descEn, range, names));
             Rows.Add(new Row
             {
-                Entry = entry, Names = names, Step = step,
+                Entry = entry, Names = names,
                 NameEn = nameEn, NameVi = nameVi,
                 DescEn = descEn, DescVi = descVi,
             });
