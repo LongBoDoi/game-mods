@@ -37,7 +37,7 @@ These two HostTools settings are the **same** in-game emote: the OK bubble reads
 ## Build
 
 ```
-build.cmd           build and stage in ..\dist\
+build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\EmoteSync (game closed)
 ```
 

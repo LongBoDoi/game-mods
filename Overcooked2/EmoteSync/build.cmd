@@ -1,16 +1,15 @@
 @echo off
-rem Builds EmoteSync.dll with the C# compiler that ships with Windows (no .NET SDK needed) and
-rem stages it in ..\dist\. It compiles against the game's own mscorlib/System (the .NET 3.5
-rem profile Overcooked! 2 runs on), so it can't accidentally use APIs the game doesn't have.
-rem   build.cmd            build and stage in ..\dist\
-rem   build.cmd deploy     also copy into the game's BepInEx\plugins\EmoteSync (game closed)
-rem   set GAME_DIR=D:\Games\Overcooked! 2   before running, if the game is somewhere else
+rem Builds EmoteSync.dll with the C# compiler that ships with Windows (no .NET SDK needed),
+rem against the game's own mscorlib/System (the .NET 3.5 profile Overcooked! 2 runs on), and copies it
+rem straight into the installed game: <game>\BepInEx\plugins\EmoteSync. Close the game first.
+rem The game is found through Steam; set GAME_DIR before running to point at another copy.
+rem Release.ps1 sets OC2_BUILD_OUT to collect the files in a temporary folder instead.
 setlocal
-if "%GAME_DIR%"=="" set "GAME_DIR=E:\Steam\steamapps\common\Overcooked! 2"
+call "%~dp0..\find-game.cmd" || exit /b 1
 set "MANAGED=%GAME_DIR%\Overcooked2_Data\Managed"
 set "CORE=%GAME_DIR%\BepInEx\core"
 set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-set "OUT=%~dp0bin\Release"
+set "OUT=%TEMP%\oc2-build-EmoteSync"
 
 if not exist "%MANAGED%\Assembly-CSharp.dll" (
     echo Overcooked! 2 not found at "%GAME_DIR%". Set GAME_DIR to your game folder.
@@ -49,17 +48,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist "%~dp0..\dist" mkdir "%~dp0..\dist"
-copy /y "%OUT%\EmoteSync.dll" "%~dp0..\dist\EmoteSync.dll" >nul
-echo Built: %OUT%\EmoteSync.dll  (staged in dist\)
-
-if /i "%~1"=="deploy" (
-    if not exist "%GAME_DIR%\BepInEx\plugins\EmoteSync" mkdir "%GAME_DIR%\BepInEx\plugins\EmoteSync"
-    copy /y "%OUT%\EmoteSync.dll" "%GAME_DIR%\BepInEx\plugins\EmoteSync\EmoteSync.dll" >nul
-    if errorlevel 1 (
-        echo Could not copy into the game. Close Overcooked! 2 and try again.
-        exit /b 1
-    )
-    echo Installed into "%GAME_DIR%\BepInEx\plugins\EmoteSync".
+if defined OC2_BUILD_OUT (set "DEST=%OC2_BUILD_OUT%") else set "DEST=%GAME_DIR%\BepInEx\plugins\EmoteSync"
+if not exist "%DEST%" mkdir "%DEST%"
+copy /y "%OUT%\EmoteSync.dll" "%DEST%\EmoteSync.dll" >nul
+if errorlevel 1 (
+    echo Could not copy into "%DEST%". Close Overcooked! 2 and try again.
+    exit /b 1
 )
+rmdir /s /q "%OUT%"
+echo Built: %DEST%\EmoteSync.dll
 endlocal

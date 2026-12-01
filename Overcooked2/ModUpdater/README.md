@@ -57,7 +57,7 @@ Only mods whose DLL actually changed are swapped. When the game closes, the file
 ## Build
 
 ```
-build.cmd           build ModUpdater.dll and stage it with ModUpdater.ps1 in ..\dist\
+build.cmd           build ModUpdater.dll and install it into the game
 build.cmd deploy    also copy both into the game's BepInEx\plugins\ModUpdater (game closed)
 ```
 

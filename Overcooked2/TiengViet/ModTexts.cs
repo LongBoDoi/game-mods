@@ -29,10 +29,18 @@ namespace TiengViet
         private static readonly Dictionary<string, string> modSettings = new Dictionary<string, string>();
         private static readonly Dictionary<string, string> hostTools = new Dictionary<string, string>();
         private static readonly Dictionary<string, string> settings = new Dictionary<string, string>();
+        /// <summary>The Setting rows the other way round, Vietnamese to English: this collection's
+        /// mods word their settings in the language in use when they load, so after a switch to
+        /// English a Vietnamese wording is turned back.</summary>
+        private static readonly Dictionary<string, string> settingsEnglish = new Dictionary<string, string>();
         private static readonly HashSet<string> vietnamese = new HashSet<string>();
         private static readonly HashSet<string> missed = new HashSet<string>();
 
-        internal static int Count { get { return modSettings.Count + hostTools.Count + settings.Count; } }
+        /// <summary>Settings a mod words only in another language (Chinese), by that wording, to
+        /// their English: the Key column of their Setting row.</summary>
+        private static readonly Dictionary<string, string> settingsShownEnglish = new Dictionary<string, string>();
+
+        internal static int Count { get { return modSettings.Count + hostTools.Count + settings.Count + ShownTexts.Count; } }
 
         internal static void Load()
         {
@@ -58,11 +66,37 @@ namespace TiengViet
                     {
                         case "ModSettings": modSettings[cells[1]] = text; break;
                         case "HostTools": hostTools[cells[1]] = text; break;
-                        case "Setting": settings[Unescape(cells[2])] = text; break;
+                        case "Setting": AddSetting(cells, text, false); break;
+                        case "OwnSetting": AddSetting(cells, text, true); break;
+                        case "Text":
+                        {
+                            string english = Unescape(cells[2]);
+                            ShownTexts.Add(cells[1].Length > 0 ? Unescape(cells[1]) : english, english, text, number);
+                            break;
+                        }
                     }
                 }
             }
         }
+
+        /// <summary>
+        /// A setting's name, section or description: Key is the wording the mod shows when it is
+        /// not the English (a Chinese-only setting), else empty. OwnSetting rows are this
+        /// collection's mods, which word their settings in the language in use when they load
+        /// (Lang.T), so they are turned either way after a switch, also to Steam's language on
+        /// Default (Steam); other mods' settings are left alone there.
+        /// </summary>
+        private static void AddSetting(string[] cells, string vietnamese, bool own)
+        {
+            string english = Unescape(cells[2]);
+            string shown = cells[1].Length > 0 ? Unescape(cells[1]) : english;
+            settings[shown] = vietnamese;
+            if (shown != english) settingsShownEnglish[shown] = english;
+            if (!settingsEnglish.ContainsKey(vietnamese)) settingsEnglish[vietnamese] = english;
+            if (own) { ownWordings.Add(english); ownWordings.Add(vietnamese); }
+        }
+
+        private static readonly HashSet<string> ownWordings = new HashSet<string>();
 
         private static string Unescape(string text)
         {
@@ -110,7 +144,7 @@ namespace TiengViet
 
             // Arcade MOD handed its setting names to MOD Settings while loading, before these
             // hooks were in place, so both are asked to look them up again.
-            if (Plugin.Vietnamese) Relabel();
+            if (Plugin.ModsVietnamese) Relabel();
         }
 
         private static void Hook(Harmony harmony, Type type, string method, Type[] parameters, string postfix)
@@ -135,24 +169,37 @@ namespace TiengViet
 
         private static FieldInfo nameField, categoryField, descriptionField;
 
-        /// <summary>MOD Settings reads each setting's name, section and description from its mod.</summary>
+        /// <summary>
+        /// MOD Settings reads each setting's name, section and description from its mod. They are
+        /// shown in the language this collection's mods are in (<see cref="Plugin.ModsVietnamese"/>),
+        /// which on Default (Steam) is Steam's: the mods word their settings once, when they load,
+        /// so after a switch this turns a wording into the other language either way.
+        /// </summary>
         private static void SettingNames(object __result)
         {
-            if (!Plugin.Vietnamese || __result == null || nameField == null) return;
-            Translate(__result, nameField);
-            Translate(__result, categoryField);
-            Translate(__result, descriptionField);
+            if (Plugin.Language == null || __result == null || nameField == null) return;
+            bool vi = Plugin.ModsVietnamese;
+            Translate(__result, nameField, vi);
+            Translate(__result, categoryField, vi);
+            Translate(__result, descriptionField, vi);
         }
 
-        private static void Translate(object metadata, FieldInfo field)
+        private static void Translate(object metadata, FieldInfo field, bool vi)
         {
             if (field == null) return;
-            var english = field.GetValue(metadata) as string;
-            if (string.IsNullOrEmpty(english)) return;
+            var shown = field.GetValue(metadata) as string;
+            if (string.IsNullOrEmpty(shown)) return;
+            if (Plugin.Off && !ownWordings.Contains(shown)) return;
             string text;
-            if (settings.TryGetValue(english, out text)) field.SetValue(metadata, text);
-            else if (!vietnamese.Contains(english) && !LooksVietnamese(english) && missed.Add(english))
-                Plugin.Log.LogDebug("No Vietnamese for MOD Settings text: " + english.Replace("\n", "\\n"));
+            if (!vi)
+            {
+                if (settingsEnglish.TryGetValue(shown, out text) || settingsShownEnglish.TryGetValue(shown, out text))
+                    field.SetValue(metadata, text);
+                return;
+            }
+            if (settings.TryGetValue(shown, out text)) field.SetValue(metadata, text);
+            else if (!vietnamese.Contains(shown) && !LooksVietnamese(shown) && missed.Add(shown))
+                Plugin.Log.LogDebug("No Vietnamese for MOD Settings text: " + shown.Replace("\n", "\\n"));
         }
 
         /// <summary>Mods in this collection already write some of their settings in Vietnamese.</summary>

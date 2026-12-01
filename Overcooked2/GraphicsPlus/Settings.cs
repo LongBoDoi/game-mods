@@ -193,7 +193,9 @@ namespace GraphicsPlus
         {
             var names = new ConfigurationManagerAttributes { Order = order };
             if (typeof(T).IsEnum) names.ObjToStr = EnumLabel;
-            ConfigEntry<T> entry = config.Bind(section, key, value, new ConfigDescription(descEn, range, names));
+            // The bound description is written once; TiengViet relabels it live (its mods.tsv), and
+            // the names and descriptions MOD Settings shows follow Rename.
+            ConfigEntry<T> entry = config.Bind(section, key, value, new ConfigDescription(Lang.T(descEn, descVi), range, names));
             Rows.Add(new Row
             {
                 Entry = entry, Names = names,

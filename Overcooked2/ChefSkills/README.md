@@ -122,7 +122,7 @@ Every PC uses **the same numbers**: they are fixed in the mod, so a build means 
 No .NET SDK is needed: `build.cmd` uses the C# compiler that ships with Windows, and compiles against the game's own `mscorlib`.
 
 ```
-ChefSkills\build.cmd            build and stage in dist\
+ChefSkills\build.cmd            build and install into the game
 ChefSkills\build.cmd deploy     also install into the game (close the game first)
 powershell -NoProfile -File tests\CheckChefSkills.ps1
 ```

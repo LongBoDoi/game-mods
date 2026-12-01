@@ -59,6 +59,10 @@ namespace TiengViet
         /// from the language row, so the player can switch back.</summary>
         internal static bool Off { get { return Language != null && Language.Value == GameLanguage.GameDefault; } }
 
+        /// <summary>The language this collection's mods show: the one chosen, or on Default (Steam)
+        /// Steam's, as they read it themselves when <see cref="Slot"/> is empty.</summary>
+        internal static bool ModsVietnamese { get { return Off ? SteamLanguage.Vietnamese : Vietnamese; } }
+
         /// <summary>How each choice reads in the language row and MOD Settings.</summary>
         internal static string LanguageLabel(object value)
         {
@@ -101,6 +105,10 @@ namespace TiengViet
             Patch(typeof(LanguageRow), "the language option in Game Settings");
             Patch(typeof(HeaderFont.TextSet), "the title font fix");
             Patch(typeof(HeaderFont.TextEnable), "the title font fix");
+            Patch(typeof(ShownTexts.TextSet), "other mods' words on screen (uGUI)");
+            Patch(typeof(ShownTexts.GuiTyping), "other mods' words on screen (IMGUI text fields)");
+            Patch(typeof(ShownTexts.GuiTemp), "other mods' words on screen (IMGUI)");
+            Patch(typeof(ShownTexts.GuiContentNew), "other mods' words on screen (IMGUI)");
 
             Language.SettingChanged += delegate { Apply(); };
             Titles.SettingChanged += delegate { HeaderFont.Reset(); HeaderFont.Sweep(); };
@@ -138,7 +146,8 @@ namespace TiengViet
 
         private static void Publish()
         {
-            // Nothing for Default: each mod then shows the language it has without TiengViet.
+            // Nothing for Default: each mod then shows the language it has without TiengViet,
+            // which is Steam's (see SteamLanguage).
             AppDomain.CurrentDomain.SetData(Slot, Off ? null : Vietnamese ? "vi" : "en");
         }
 
@@ -147,6 +156,7 @@ namespace TiengViet
         {
             Publish();
             Refresh.All();
+            ShownTexts.Sweep();
             HeaderFont.Sweep();
             ModTexts.Relabel();
             LanguageRow.SyncAll();

@@ -12,8 +12,9 @@ choose one of:
   show English too.
 - **Tiếng Việt**: everything below.
 - **Default (Steam)**: the game in the language Steam has for it (Chinese, French, Korean…), with
-  nothing from this mod: no translations, no font changes, and each mod in its own language, just
-  as if TiengViet were not installed. Only this row stays, so you can switch back.
+  nothing from this mod: no translations, no font changes, just as if TiengViet were not
+  installed. The mods in this collection follow Steam too: Vietnamese if the Steam client is in
+  Vietnamese, English otherwise. Only this row stays, so you can switch back.
 
 The change happens straight away and is saved at once. The screen's Save/Cancel buttons only
 cover the game's own options, so Cancel does not undo it.
@@ -121,12 +122,20 @@ old copy swapped, and points the existing LANGUAGE row at its own setting.
 TiengViet writes `"vi"` or `"en"` into one AppDomain slot,
 `com.manhl.overcooked2.language` (nothing for Default (Steam)). Each mod in the collection has a small `Lang.cs` that reads
 that slot when it builds text, through `Lang.T("English", "Tiếng Việt")`. No mod references
-another, so each one still works on its own. Without TiengViet installed, each mod keeps the
-language it always had: ChefSkills and EmoteSync in English, RandomLevel and ModUpdater in Vietnamese.
+another, so each one still works on its own. When the slot is empty (Default (Steam), or
+TiengViet not installed) every mod follows Steam's language: Vietnamese if the Steam client is
+in Vietnamese, English otherwise. That is the Steam client's language, not the game's: Steam can
+never give the game itself Vietnamese, as the game does not offer it. It is read from Steam once
+Steam is running, and before that from the setting Steam keeps in the registry
+(`HKCU\Software\Valve\Steam\Language`).
 
-To make a new mod follow the setting, copy any mod's `Lang.cs`, change its namespace and
-`Default`, and wrap each visible string in `Lang.T(...)`. Read the value when text is built
-rather than caching it, because the player can switch languages mid-game.
+To make a new mod follow the setting, copy any mod's `Lang.cs`, change its namespace, and wrap
+each visible string in `Lang.T(...)`. Read the value when text is built rather than caching it,
+because the player can switch languages mid-game.
+
+A mod's settings are worded once, when it loads, so write each setting's name and description
+as `Lang.T("English", "Tiếng Việt")` and add the same pair to `mods.tsv` as a `Setting` row
+(below): MOD Settings then shows them in the new language after a switch, either way.
 
 ## The translation table
 
@@ -155,18 +164,45 @@ break):
   its lookups in Vietnamese and adds the Vietnamese to its table, so choice settings still
   match.
 - `Setting`: names, sections and descriptions of other mods' settings as MOD Settings shows
-  them, matched by their exact English (the Key column is empty). With BepInEx's disk log at
-  `Debug`, each text MOD Settings shows that has no row is logged once as
-  `No Vietnamese for MOD Settings text`.
+  them, matched by their exact words: the Key column when the mod words a setting only in
+  another language (Chinese), so English shows the English column, else the English column
+  (Key empty). Left alone on Default (Steam).
+- `OwnSetting`: the same for this collection's mods. They word their settings with `Lang.T`
+  when they load, so these work both ways: after a switch a Vietnamese wording turns back into
+  the English, and on Default (Steam) they follow Steam's language like the mods do.
+- `Text`: words other mods put on screen themselves, with no text table to hook (DIY level and
+  chef tools, the recipe viewer, plugin names in MOD Settings…). Each string is matched where
+  every text reaches the screen: uGUI `Text.text` (the game's `T17Text` too, but not what the
+  player types into an input field), IMGUI's `GUIContent.Temp` and `GUIContent` constructor
+  (every `GUI`/`GUILayout` call that takes a string; not text fields), and the game's lookup
+  of a quoted tag (`"\"words\""`, which mods use on the game's dialogs). Key is the words as the
+  mod shows them when they are not the English column (Chinese-only), else empty.
+  `{0}`…`{9}` stand for parts that change, such as numbers and names; a pattern needs three
+  fixed letters at its start or end, and each part is looked up again on its own. After a
+  switch, uGUI texts already on screen are turned too; IMGUI is drawn again every frame.
+  Nothing is changed on Default (Steam).
 
-Both mods relabel themselves only when the game's language changes, so TiengViet tells them
-to look again when you switch. A mod that is not installed, or changed its code, keeps its own
+The rows cover the other mods installed alongside this collection: MOD Settings, Arcade MOD
+(HostTools, including its settings page, which MOD Settings is handed in English with raw
+section keys), DIYLevel and its Ingredient Splitter module, DIYLevel FastInit, DIYLevel
+Experience Optimization, DIYLevel Search, Long Message Fix, the W and Young level loaders, DIYChef
+FastInit, Throw Any, Recipe Viewer, and the plugin names of Clean Plates, Music Sync, Plate
+Partial Plating and Skip Loading (which show nothing else). DebugLog shows nothing on screen.
+Not covered: player and level-pack content (names, authors), text a mod truncates to fit before
+showing it, and messages shaped like `{0}: {1}` (a name and a .NET error), which no pattern can
+tell apart.
+
+With BepInEx's disk log at `Debug`, each text MOD Settings shows that has no row is logged once
+as `No Vietnamese for MOD Settings text`.
+
+MOD Settings and Arcade MOD relabel themselves only when the game's language changes, so
+TiengViet tells them to look again when you switch. A mod that is not installed, or changed its code, keeps its own
 words.
 
 ## Building
 
 ```
-TiengViet\build.cmd            build and stage in ..\dist\
+TiengViet\build.cmd            build and install into the game
 TiengViet\build.cmd deploy     also copy into the game (game closed)
 powershell -NoProfile -File tests\CheckTiengViet.ps1
 ```

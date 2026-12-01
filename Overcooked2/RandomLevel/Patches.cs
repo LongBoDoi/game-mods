@@ -13,9 +13,39 @@ namespace RandomLevel
             if (menu == null) return;
             const string path = "SettingsBody/ContentPC/Viewport/Content/RandomLevel_All";
             if (menu.transform.Find(path) != null) return;
-            string label = Lang.T("Play random — all levels", "Chơi ngẫu nhiên — tất cả màn");
+            string label = Label();
             var button = OC2DIYLevel.UIUtils.AddButton(menu, "RandomLevel_All", label, label, Plugin.StartRandom);
-            if (button != null) button.transform.SetAsFirstSibling();
+            if (button == null) return;
+            button.transform.SetAsFirstSibling();
+            Transform title = button.transform.Find("Title");
+            T17Text text = title != null ? title.GetComponent<T17Text>() : null;
+            if (text != null) button.gameObject.AddComponent<RandomButtonLabel>().Text = text;
+        }
+
+        internal static string Label()
+        {
+            return Lang.T("Play random — all levels", "Chơi ngẫu nhiên — tất cả màn");
+        }
+    }
+
+    /// <summary>The button stays for as long as the menu does, and the language can change while
+    /// the game runs: its words are picked again whenever it is shown.</summary>
+    internal sealed class RandomButtonLabel : MonoBehaviour
+    {
+        internal T17Text Text;
+        private string shown;
+
+        private void OnEnable() { shown = null; Retitle(); }
+
+        private void Update() { Retitle(); }
+
+        private void Retitle()
+        {
+            if (Text == null) return;
+            string label = AddRandomButton.Label();
+            if (label == shown) return;
+            Text.SetNonLocalizedText(label);
+            shown = label;
         }
     }
 

@@ -142,6 +142,14 @@ namespace TiengViet
             // Literals other mods show are in the table too, with the quotes as their tag.
             if (string.IsNullOrEmpty(tag)) return true;
             string text = Translations.Find(tag);
+            if (text == null && tag.Length > 2 && tag[0] == '"' && tag[tag.Length - 1] == '"')
+            {
+                // A mod's own words with no row in vi.tsv: the Text rows of mods.tsv, which
+                // also give English for a mod that has only Chinese.
+                string words = tag.Substring(1, tag.Length - 2);
+                string shown = ShownTexts.Translate(words);
+                if (shown != words) text = shown;
+            }
             if (text == null) return true;
             localised = Translations.Replace(text, findReplace);
             __result = true;

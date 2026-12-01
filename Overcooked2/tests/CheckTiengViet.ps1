@@ -72,6 +72,17 @@ Assert-Field  $game 'FrontendOptionsMenu' 'm_ScrollView'
 Assert-Method $ui 'UnityEngine.UI.Text' 'set_text' 'System.String'                    # HeaderFont patches
 Assert-Method $ui 'UnityEngine.UI.Text' 'OnEnable' ''
 Assert-Method $ui 'UnityEngine.UI.Text' 'OnPopulateMesh' 'UnityEngine.UI.VertexHelper'
+Assert-Method $ui 'UnityEngine.UI.InputField' 'get_textComponent' '' # ShownTexts.Typed
+# ShownTexts: IMGUI's internal choke point, the constructor the others call, and the text
+# fields whose content must be left alone.
+$imgui = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $managed 'UnityEngine.IMGUIModule.dll'), $reader)
+Assert-Method $imgui 'UnityEngine.GUIContent' 'Temp' 'System.String'
+Assert-Method $imgui 'UnityEngine.GUIContent' 'Temp' 'System.String,System.String'
+Assert-Method $imgui 'UnityEngine.GUIContent' '.ctor' 'System.String,UnityEngine.Texture,System.String'
+foreach ($m in 'TextField', 'TextArea', 'PasswordField', 'DoTextField') {
+    Assert-Method $imgui 'UnityEngine.GUI' $m $null
+}
+Assert-Method $imgui 'UnityEngine.GUILayout' 'DoTextField' $null
 
 # --- plugin identity and the table ------------------------------------------------------------
 $plugin = $assembly.MainModule.GetType('TiengViet.Plugin')
@@ -96,10 +107,30 @@ if (-not $resource) { $failed += 'mods.tsv is not built into the DLL' }
 else {
     $text = [Text.Encoding]::UTF8.GetString($resource.GetResourceData())
     $rows = @($text -split "`n" | Where-Object { $_ -and -not $_.StartsWith('#') })
-    $bad = @($rows | Where-Object { $cells = $_ -split "`t"; $cells.Count -ne 4 -or -not $cells[3] -or
-        @('ModSettings', 'HostTools', 'Setting') -notcontains $cells[0] })
+    $rows = @($rows | ForEach-Object { $_.TrimEnd("`r") })
+    $bad = @($rows | Where-Object { $cells = $_ -split "`t"; $cells.Count -ne 4 -or -not $cells[3] -or -not $cells[2] -or
+        @('ModSettings', 'HostTools', 'Setting', 'OwnSetting', 'Text') -notcontains $cells[0] })
     if ($rows.Count -lt 600) { $failed += "mods.tsv has only $($rows.Count) rows" } else { $checked++ }
     if ($bad.Count) { $failed += "mods.tsv has $($bad.Count) bad rows, e.g. $($bad[0])" } else { $checked++ }
+    # Text and Setting rows match by their shown words (Key, else English): one row each, and
+    # a Text pattern's {0}..{9} are the same in every column, with 3 fixed letters at an end.
+    $holes = { param($s) (([regex]::Matches($s, '\{\d\}') | ForEach-Object { $_.Value } | Sort-Object -Unique) -join ',') }
+    foreach ($kind in 'Text', 'Setting', 'OwnSetting') {
+        $shown = @($rows | Where-Object { $_.StartsWith("$kind`t") } | ForEach-Object {
+            $cells = $_ -split "`t"; if ($cells[1]) { $cells[1] } else { $cells[2] } })
+        $twice = @($shown | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 })
+        if ($twice.Count) { $failed += "mods.tsv has $($twice.Count) $kind texts twice, e.g. $($twice[0].Name)" } else { $checked++ }
+    }
+    foreach ($row in @($rows | Where-Object { $_.StartsWith("Text`t") })) {
+        $cells = $row -split "`t"
+        $source = if ($cells[1]) { $cells[1] } else { $cells[2] }
+        $set = & $holes $source
+        if (-not $set) { continue }
+        if ((& $holes $cells[2]) -ne $set -or (& $holes $cells[3]) -ne $set) { $failed += "mods.tsv Text row has different {n} per column: $row"; continue }
+        $first = [regex]::Match($source, '\{\d\}').Index
+        $last = [regex]::Matches($source, '\{\d\}') | Select-Object -Last 1
+        if ($first + ($source.Length - $last.Index - 3) -lt 3) { $failed += "mods.tsv Text pattern has under 3 fixed letters at its ends: $row" } else { $checked++ }
+    }
 }
 
 # The template for the game's title font with Vietnamese letters (GameTitleFont.cs): LZ4 with

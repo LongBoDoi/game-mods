@@ -51,6 +51,6 @@ During online play, an overlay in the top-right corner (**F9** shows or hides it
 ## Build
 
 ```
-build.cmd           build and stage in ..\dist\
+build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\RelayNet (game closed)
 ```

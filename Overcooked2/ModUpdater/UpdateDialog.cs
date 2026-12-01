@@ -43,7 +43,8 @@ namespace ModUpdater
         private float manualUntil;
         private T17DialogBox shown;
         private T17DialogBox spinner;
-        private string pendingTitle, pendingMessage;
+        private Reloader.Result pendingResult;   // an update's report, waiting to be shown
+        private List<string> pendingAdded;
         private bool pendingOfferQuit;
         private string changesFor;
         private List<Reloader.Change> cachedChanges;
@@ -82,11 +83,12 @@ namespace ModUpdater
             if (shown != null && !shown.IsActive) shown = null;
             if (shown != null || !CanShow()) return;
 
-            if (pendingMessage != null)
+            if (pendingResult != null)
             {
-                string title = pendingTitle, message = pendingMessage;
-                pendingTitle = pendingMessage = null;
-                ShowNote(title, message, pendingOfferQuit);
+                string message = ReportText(pendingResult, pendingAdded);
+                pendingResult = null;
+                pendingAdded = null;
+                ShowNote(Lang.T("Mods updated", "Đã cập nhật mod"), message, pendingOfferQuit);
                 return;
             }
             if (plugin.CanLoadNow(report) && (report.Latest != answered || reopen))
@@ -179,6 +181,15 @@ namespace ModUpdater
                 foreach (Reloader.Change change in Reloader.Changes(updater.StagedDir, RemovedMods(), Needs))
                     if (change.OldVersion == null) added.Add(change.Name);
             }
+            pendingResult = result;
+            pendingAdded = added;
+            pendingOfferQuit = added.Count > 0 || result.Failed.Count > 0;
+        }
+
+        /// <summary>The words of the dialog <see cref="Report"/> asked for, in the language in use
+        /// when it opens (it may wait a while for the main menu).</summary>
+        private string ReportText(Reloader.Result result, List<string> added)
+        {
             string version = plugin.LoadedVersion;
             var text = new System.Text.StringBuilder(Lang.T(
                 "The mods now run version " + version + ". Their files are replaced when you close the game.",
@@ -189,9 +200,7 @@ namespace ModUpdater
             if (result.Failed.Count > 0)
                 text.Append("\n\n").Append(Lang.T("Couldn't load these now; they update when you restart the game: ",
                     "Không nạp được ngay các mod này; chúng được cập nhật khi bạn mở lại game: ")).Append(string.Join(", ", result.Failed.ToArray())).Append(".");
-            pendingTitle = Lang.T("Mods updated", "Đã cập nhật mod");
-            pendingMessage = text.ToString();
-            pendingOfferQuit = added.Count > 0 || result.Failed.Count > 0;
+            return text.ToString();
         }
 
         private void ShowNote(string title, string message, bool offerQuit)

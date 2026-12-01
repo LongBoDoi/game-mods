@@ -7,8 +7,9 @@
       deliberately means latest 5.x and never simply the newest release on GitHub.
     - Mods are copied into BepInEx\plugins\<Mod>\, leaving other plugins alone.
 
-    The mod files are taken from this script's folder (release zip) or from ..\dist (repo checkout,
-    after build.cmd). A BepInEx zip placed next to this script is used instead of downloading.
+    The mod files are taken from this script's folder (the release zip). In a repo checkout, use a mod's
+    build.cmd, which installs straight into the game. A BepInEx zip placed next to this script is used
+    instead of downloading.
 
     Run with no arguments and it asks Install or Uninstall first, then asks what you want,
     does it, and asks again until you choose Q. Pass -All/-Only/-Yes and it does that one thing
@@ -222,7 +223,7 @@ function Find-GameDir {
 }
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-
+# Release zip: files sit next to this script (a repo checkout has no staged files; use a mod's build.cmd).
 # Release zip: files sit next to this script. Repo checkout: build.cmd stages them in ..\dist.
 function Find-Payload($name) {
     foreach ($dir in $here, (Join-Path $here '..\dist')) {
@@ -839,7 +840,7 @@ function Invoke-Install($selected) {
     $packSelected   = [bool]($selected | Where-Object { $_.Kind -eq 'Pack' })
 
     if (-not $payloads.Count -and -not $loaderSelected -and -not $packSelected) {
-        Write-Warn "No mod DLLs found. Keep them next to this installer, or run each mod's build.cmd first."
+        Write-Warn "No mod DLLs found. Keep them next to this installer."
         return $false
     }
 

@@ -521,11 +521,14 @@ namespace ChefSkills
         internal static void Bind(ConfigFile config)
         {
             _enabled = config.Bind("Specials", "Enabled", true,
-                "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng.");
+                Lang.T("Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.",
+                    "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng."));
             _versus = config.Bind("Specials", "VersusSpecials", false,
-                "Cho phép các kỹ năng đặc biệt phá đối thủ (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). Dùng cài đặt của chủ phòng.");
+                Lang.T("Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.",
+                    "Cho phép các kỹ năng đặc biệt phá đối thủ (Xô đẩy, Móc túi, Vệt dầu, Bom hắt xì, Nguyền rủa, Đơn giả). Dùng cài đặt của chủ phòng."));
             _secondActiveCooldown = config.Bind("Specials", "SecondActiveCooldown", 1.25f,
-                "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Pocket, Pack Mule hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng.");
+                Lang.T("A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.",
+                    "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Túi áo, Thồ hàng hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng."));
         }
 
         /// <summary>

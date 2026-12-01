@@ -100,6 +100,6 @@ On Windows, with the game's Quality setting at its lowest and then its highest:
 ## Build
 
 ```
-build.cmd           build and stage in ..\dist\
+build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\GraphicsPlus (game closed)
 ```
