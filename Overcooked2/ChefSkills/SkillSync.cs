@@ -17,7 +17,7 @@ namespace ChefSkills
     /// the host: the host decides what actually happens, but each machine also simulates chopping
     /// and washing progress and its own players' movement, and those must run at the host's
     /// speed or the bars lie and the chef gets pulled back. For the same reason every machine
-    /// uses the host's numbers (MaxLevel, PercentPerLevel), which the host writes into the lobby.
+    /// uses the host's numbers (MaxLevel, the skills' MinLevel), which the host writes into the lobby.
     ///
     /// It needs no network message of its own: each machine writes its players' skill levels,
     /// ready flags and chef entity IDs into its own Steam lobby member data (a key/value store
@@ -538,7 +538,7 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// The host writes its MaxLevel and PercentPerLevel numbers into the lobby; everyone else
+        /// The host writes its MaxLevel and MinLevel numbers into the lobby; everyone else
         /// uses them in place of their own, so the same build means the same speed everywhere.
         /// </summary>
         private static void SyncRules(CSteamID lobby, bool host)

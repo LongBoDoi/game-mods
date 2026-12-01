@@ -77,9 +77,6 @@ $Targets = @(
     [pscustomobject]@{ Key = 'RelayNet'; Kind = 'Mod'
         Blurb = 'online play over Steam''s relay network (everyone needs it); F9 shows ping'
         Id = 'com.manhl.overcooked2.relaynet'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'DIYChefFix'; Kind = 'Mod'
-        Blurb = 'fixes the default chef + chef grid of the third-party DIYChef FastInit'
-        Id = 'com.manhl.overcooked2.diycheffix'; LegacyId = $null; Files = @(); Requires = 'DIYChefFastInit.dll' }
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
@@ -114,10 +111,10 @@ function Remove-RenamedMod($key) {
 
 <#
     Mods no longer in this collection. Release 4.3.0 installed OC2Tweaks for everyone it
-    updated, so every install takes it back out: the plugin DLL (and its folder when nothing
+    updated, and DIYChefFix was dropped later, so every install takes them back out: the plugin DLL (and its folder when nothing
     else is in it) and the Relay Kitchen level. Their settings are left alone.
 #>
-$RetiredMods = @('OC2Tweaks')
+$RetiredMods = @('OC2Tweaks', 'DIYChefFix')
 $RetiredLevel = 'OC2DIYLevel\levels\manhl_relay_kitchen'
 
 function Remove-RetiredMods {

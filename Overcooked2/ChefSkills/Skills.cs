@@ -36,8 +36,8 @@ namespace ChefSkills
     }
 
     /// <summary>
-    /// What each skill level is worth, read from the BepInEx config so it can be tuned without a
-    /// rebuild. A level is worth PercentPerLevel: at 12, level +3 is 36% faster and level -2 is
+    /// What each skill level is worth, fixed per skill (only the lowest level is in the BepInEx
+    /// config). A level is worth that skill's percent: at 12, level +3 is 36% faster and level -2 is
     /// 24% slower.
     /// </summary>
     internal static class SkillStats
@@ -47,14 +47,11 @@ namespace ChefSkills
         private const float MinMultiplier = 0.1f;
         private const float MaxMultiplier = 5f;
 
-        private static readonly ConfigEntry<int>[] Percent = new ConfigEntry<int>[Count];
+        // What one level of each skill is worth, in percent (fixed: not in the config), in Skill order.
+        private static readonly int[] Percent = { 12, 20, 12, 15, 20, 6, 10, 12, 20 };
         private static readonly ConfigEntry<int>[] MinLevels = new ConfigEntry<int>[Count];
         private static ConfigEntry<int> _maxLevel;
         private static ConfigEntry<int> _maxPointsFreed;
-        private static ConfigEntry<int> _balanceVersion;
-
-        // What this build's balance numbers are (see MigrateDefaults).
-        private const int CurrentBalance = 2;
 
         // Skill names in English (also what the log uses) and in Vietnamese.
         private static readonly string[] NamesEn =
@@ -124,59 +121,23 @@ namespace ChefSkills
                 new ConfigDescription("Số điểm tối đa có được từ việc hạ các kỹ năng (điểm của tật cộng thêm ngoài số này). " +
                     "0 = gấp đôi MaxLevel (6 khi MaxLevel là 3).",
                     new AcceptableValueRange<int>(0, 45)));
-            _balanceVersion = config.Bind("General", "BalanceVersion", 0,
-                "Phiên bản cân bằng của các số mặc định trong tệp này (mod tự cập nhật, đừng sửa).");
 
-            BindSkill(config, Skill.Cooking, 12, -5, "Tốc độ nấu/trộn của nồi, chảo, bát trộn mà đầu bếp cho nguyên liệu vào gần nhất");
-            BindSkill(config, Skill.SlowBurn, 20, -5, "Thời gian món đã chín giữ được trước khi cháy (hoặc trộn quá tay)");
-            BindSkill(config, Skill.Chopping, 12, -5, "Tốc độ thái");
-            BindSkill(config, Skill.Washing, 15, -5, "Tốc độ rửa đĩa");
-            BindSkill(config, Skill.Serving, 20, -5, "Tốc độ đĩa bẩn quay lại sau khi đầu bếp giao món");
-            BindSkill(config, Skill.Running, 6, -5, "Tốc độ chạy");
-            BindSkill(config, Skill.Dashing, 10, -5, "Quãng lướt và tốc độ hồi lướt");
-            BindSkill(config, Skill.Throwing, 12, -1, "Độ xa khi ném");
-            BindSkill(config, Skill.Firefighting, 20, -1, "Tốc độ dập lửa của bình cứu hỏa");
-            MigrateDefaults(config);
+            BindSkill(config, Skill.Cooking, -5);
+            BindSkill(config, Skill.SlowBurn, -5);
+            BindSkill(config, Skill.Chopping, -5);
+            BindSkill(config, Skill.Washing, -5);
+            BindSkill(config, Skill.Serving, -5);
+            BindSkill(config, Skill.Running, -5);
+            BindSkill(config, Skill.Dashing, -5);
+            BindSkill(config, Skill.Throwing, -1);
+            BindSkill(config, Skill.Firefighting, -1);
         }
 
-        private static void BindSkill(ConfigFile config, Skill skill, int percent, int minLevel, string what)
+        private static void BindSkill(ConfigFile config, Skill skill, int minLevel)
         {
-            Percent[(int)skill] = config.Bind("Skill." + skill, "PercentPerLevel", percent,
-                new ConfigDescription(what + ": mỗi mức +1 nhanh hơn (mỗi mức -1 chậm hơn) bấy nhiêu phần trăm.",
-                    new AcceptableValueRange<int>(0, 50)));
             MinLevels[(int)skill] = config.Bind("Skill." + skill, "MinLevel", minLevel,
                 new ConfigDescription("Mức thấp nhất được hạ kỹ năng này xuống (không thấp hơn -MaxLevel).",
                     new AcceptableValueRange<int>(-5, 0)));
-        }
-
-        /// <summary>
-        /// An existing config file keeps the numbers it was written with, even when a new version
-        /// changes a default (and online the host's file is what everyone plays by). So a file from
-        /// before the balance pass moves each number still at its old default to the new one.
-        /// </summary>
-        private static void MigrateDefaults(ConfigFile config)
-        {
-            if (_balanceVersion == null || _balanceVersion.Value >= CurrentBalance) return;
-            if (_balanceVersion.Value < 2)
-            {
-                MoveDefault(Skill.Dashing, 15, 10);
-                MoveDefault(Skill.Serving, 15, 20);
-            }
-            _balanceVersion.Value = CurrentBalance;
-            try
-            {
-                config.Save();
-            }
-            catch (Exception error)
-            {
-                Plugin.Log.LogWarning("Không lưu được tệp cài đặt sau khi cập nhật số cân bằng: " + error.Message);
-            }
-        }
-
-        private static void MoveDefault(Skill skill, int oldDefault, int newDefault)
-        {
-            ConfigEntry<int> entry = Percent[(int)skill];
-            if (entry != null && entry.Value == oldDefault) entry.Value = newDefault;
         }
 
         // Online, the host's numbers replace this machine's own, so every machine computes the
@@ -244,8 +205,7 @@ namespace ChefSkills
         private static int PercentOf(Skill skill)
         {
             if (s_hostPercent != null) return s_hostPercent[(int)skill];
-            ConfigEntry<int> entry = Percent[(int)skill];
-            return entry != null ? Mathf.Clamp(entry.Value, 0, 50) : 0;
+            return Percent[(int)skill];
         }
 
         /// <summary>1 = game default, 1.36 = 36% faster, 0.76 = 24% slower.</summary>
@@ -266,8 +226,7 @@ namespace ChefSkills
             for (int i = 0; i < Count; i++)
             {
                 if (i > 0) text.Append('.');
-                ConfigEntry<int> entry = Percent[i];
-                text.Append((entry != null ? Mathf.Clamp(entry.Value, 0, 50) : 0).ToString(CultureInfo.InvariantCulture));
+                text.Append(Percent[i].ToString(CultureInfo.InvariantCulture));
             }
             // The special-skill switches (see SpecialCatalog.OwnFlags).
             text.Append('|').Append(SpecialCatalog.OwnFlags().ToString(CultureInfo.InvariantCulture));

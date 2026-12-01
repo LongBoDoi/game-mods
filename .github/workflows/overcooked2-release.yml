@@ -1,0 +1,74 @@
+name: Overcooked 2 release
+
+# Publishes a new GitHub release (tag Overcooked2-vX.Y.Z + zip) whenever a commit that touches
+# Overcooked2/ lands on main.
+#
+# The mods compile against the game's own DLLs (Assembly-CSharp, BepInEx...), which can't be
+# stored in the repo, so this job runs on a SELF-HOSTED WINDOWS runner that has Overcooked! 2 +
+# BepInEx installed, registered with the label "overcooked2" (repo Settings > Actions > Runners >
+# New self-hosted runner > Windows; add the label when running config.cmd).
+#
+# Version: the latest Overcooked2-v* tag with its patch number +1. For a minor/major bump run the
+# workflow by hand (Actions > Overcooked 2 release > Run workflow) and type the version.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Overcooked2/**'
+      - '!Overcooked2/**/*_PROPOSAL.md'   # design notes are not a release
+      - '!Overcooked2/_decompiled/**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 5.5.0). Empty = latest tag with patch + 1.'
+        required: false
+        type: string
+
+# One release at a time; a second push waits instead of racing for the same version number.
+concurrency:
+  group: overcooked2-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # create the tag and the release
+
+jobs:
+  release:
+    runs-on: [self-hosted, windows, overcooked2]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # all history + tags, to find the last release
+
+      - name: Pick the version
+        id: version
+        shell: powershell
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:INPUT_VERSION) {
+              $v = $env:INPUT_VERSION.Trim().TrimStart('v')
+          } else {
+              $last = git tag --list 'Overcooked2-v*' |
+                  ForEach-Object { if ($_ -match '^Overcooked2-v(\d+)\.(\d+)\.(\d+)$') { [version]"$($matches[1]).$($matches[2]).$($matches[3])" } } |
+                  Sort-Object -Descending | Select-Object -First 1
+              if ($last) { $v = "$($last.Major).$($last.Minor).$($last.Build + 1)" } else { $v = '1.0.0' }
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version '$v'." }
+          if (git tag --list "Overcooked2-v$v") { throw "Overcooked2-v$v already exists." }
+          "Releasing Overcooked2-v$v"
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build, package and publish
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Where Overcooked! 2 (with BepInEx 5) lives on the runner. The mods' build.cmd files
+          # read GAME_DIR; set a repository variable of the same name to override the default.
+          GAME_DIR: ${{ vars.GAME_DIR || 'E:\Steam\steamapps\common\Overcooked! 2' }}
+        run: |
+          .\scripts\Release.ps1 Overcooked2 '${{ steps.version.outputs.version }}' -Publish
+          if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { exit $LASTEXITCODE }

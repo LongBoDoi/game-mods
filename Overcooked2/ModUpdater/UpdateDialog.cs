@@ -30,7 +30,6 @@ namespace ModUpdater
         /// <summary>Companions that only install when the third-party mod they extend is there.</summary>
         private static readonly Dictionary<string, string> Needs = new Dictionary<string, string>
         {
-            { "DIYChefFix", "dev.gua.overcooked.diychef" },
             { "RandomLevel", "dev.gua.overcooked.diylevel" },
         };
 

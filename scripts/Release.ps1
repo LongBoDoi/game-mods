@@ -39,27 +39,35 @@ if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') { throw "Version s
 $api = $null
 if ($Publish) {
     if (Invoke-Git status --porcelain) { throw 'Working tree has uncommitted changes; commit (and push) before publishing.' }
-    Invoke-Git fetch --quiet origin
-    $head = Invoke-Git rev-parse HEAD
-    if ($head -ne (Invoke-Git rev-parse '@{u}')) { throw 'HEAD is not pushed (or is behind origin); push/pull before publishing.' }
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN) {
+        # Running inside GitHub Actions (.github/workflows/overcooked2-release.yml): the checkout is
+        # the pushed commit, and the workflow's own token replaces the saved login.
+        $head  = $env:GITHUB_SHA
+        $slug  = $env:GITHUB_REPOSITORY
+        $token = $env:GITHUB_TOKEN
+    } else {
+        Invoke-Git fetch --quiet origin
+        $head = Invoke-Git rev-parse HEAD
+        if ($head -ne (Invoke-Git rev-parse '@{u}')) { throw 'HEAD is not pushed (or is behind origin); push/pull before publishing.' }
 
-    $remote = Invoke-Git remote get-url origin
-    if ($remote -notmatch 'github\.com[:/]([^/]+)/([^/]+?)(\.git)?$') { throw "origin is not a GitHub repo: $remote" }
-    $slug = "$($matches[1])/$($matches[2])"
+        $remote = Invoke-Git remote get-url origin
+        if ($remote -notmatch 'github\.com[:/]([^/]+)/([^/]+?)(\.git)?$') { throw "origin is not a GitHub repo: $remote" }
+        $slug = "$($matches[1])/$($matches[2])"
 
-    # Ask Git Credential Manager for the saved login. Fed through files: piping text into
-    # git from some PowerShell hosts arrives without the protocol line.
-    $env:GCM_INTERACTIVE = 'never'
-    $credIn = [IO.Path]::GetTempFileName(); $credOut = [IO.Path]::GetTempFileName()
-    try {
-        [IO.File]::WriteAllText($credIn, "protocol=https`nhost=github.com`n`n")
-        Start-Process git.exe -ArgumentList 'credential', 'fill' -RedirectStandardInput $credIn `
-            -RedirectStandardOutput $credOut -NoNewWindow -Wait
-        $token = (Get-Content $credOut | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
-    } finally {
-        Remove-Item $credIn, $credOut -Force -ErrorAction SilentlyContinue
+        # Ask Git Credential Manager for the saved login. Fed through files: piping text into
+        # git from some PowerShell hosts arrives without the protocol line.
+        $env:GCM_INTERACTIVE = 'never'
+        $credIn = [IO.Path]::GetTempFileName(); $credOut = [IO.Path]::GetTempFileName()
+        try {
+            [IO.File]::WriteAllText($credIn, "protocol=https`nhost=github.com`n`n")
+            Start-Process git.exe -ArgumentList 'credential', 'fill' -RedirectStandardInput $credIn `
+                -RedirectStandardOutput $credOut -NoNewWindow -Wait
+            $token = (Get-Content $credOut | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
+        } finally {
+            Remove-Item $credIn, $credOut -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $token) { throw 'No GitHub login in Git Credential Manager (push to github.com once to store one).' }
     }
-    if (-not $token) { throw 'No GitHub login in Git Credential Manager (push to github.com once to store one).' }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $api = @{ Headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json' } }
