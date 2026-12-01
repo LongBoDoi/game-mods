@@ -3,10 +3,11 @@
     running the real installer against a throwaway game folder.
 
     An update upgrades the mods that are there and adds the release's mods the player doesn't
-    have yet, so a mod that arrived in a later release (TiengViet, DIYChefFix) reaches people who
+    have yet, so a mod that arrived in a later release (TiengViet) reaches people who
     update through Mod Updater. It must not bring back a mod the player removed, and must not
-    add a companion whose third-party plugin is missing. Mods that left the collection
-    (OC2Tweaks, the Relay Kitchen level) are taken back out.
+    add a companion whose third-party plugin is missing. GraphicsPlus is never touched by it:
+    not added, and an installed copy is not upgraded. Mods that left the collection
+    (OC2Tweaks, DIYChefFix, the Relay Kitchen level) are taken back out.
 
     Needs every mod's build.cmd to have run (..\dist), and a real BepInEx.dll to copy in so the
     installer sees a loader and never reaches the network.
@@ -50,7 +51,7 @@ try {
     }
     Copy-Item -LiteralPath $bepInEx -Destination (Join-Path $root 'BepInEx\core\BepInEx.dll')
     foreach ($stub in 'ChefSkills\ChefSkills.dll', 'ModUpdater\ModUpdater.dll', 'OC2Tweaks\OC2Tweaks.dll',
-                      'RandomLevel\RandomLevel.dll', 'RandomLevel\keep.txt',
+                      'RandomLevel\RandomLevel.dll', 'RandomLevel\keep.txt', 'DIYChefFix\DIYChefFix.dll',
                       'OC2DIYLevel\OC2DIYLevel.dll', 'OC2DIYLevel\levels\manhl_relay_kitchen\info_manhl_relay') {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $plugins $stub)) | Out-Null
         Set-Content -LiteralPath (Join-Path $plugins $stub) -Value 'old' -Encoding Ascii
@@ -67,13 +68,8 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $plugins 'RandomLevel\keep.txt')) 'other files in its folder kept'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\manhl_relay_kitchen'))) 'retired Relay Kitchen level removed'
     Check (-not (Installed 'EmoteSync')) 'update did not bring back a mod the player removed'
-    Check (-not (Installed 'DIYChefFix')) 'update did not add DIYChefFix without DIYChef'
-
-    # --- DIYChef appears: the next update adds its companion ----------------------------------
-    New-Item -ItemType Directory -Force -Path (Join-Path $plugins 'OC2DIYChef-FastInit') | Out-Null
-    Set-Content -LiteralPath (Join-Path $plugins 'OC2DIYChef-FastInit\DIYChefFastInit.dll') -Value 'third party' -Encoding Ascii
-    Check ((Invoke-Installer '-Update') -eq 0) 'second update exited 0'
-    Check (Installed 'DIYChefFix') 'update added DIYChefFix once DIYChef is there'
+    Check (-not (Installed 'GraphicsPlus')) 'update did not add GraphicsPlus'
+    Check (-not (Installed 'DIYChefFix')) 'retired DIYChefFix removed'
 
     # --- removing a mod keeps it out of later updates; installing it again lets it back in -----
     Check ((Invoke-Installer '-Uninstall', '-Only', 'TiengViet', '-Yes') -eq 0) 'uninstall exited 0'
@@ -84,14 +80,21 @@ try {
     Check ($removed -notcontains 'EmoteSync') 'installing EmoteSync again took it off the removed list'
     Check ($removed -contains 'TiengViet') 'TiengViet still on the removed list'
 
+    # --- GraphicsPlus: installed by hand, then left at its version by updates ----------------
+    Check ((Invoke-Installer '-Only', 'GraphicsPlus', '-Yes') -eq 0) 'install GraphicsPlus exited 0'
+    Check (Installed 'GraphicsPlus') 'GraphicsPlus installed when picked'
+    Set-Content -LiteralPath (Join-Path $plugins 'GraphicsPlus\GraphicsPlus.dll') -Value 'old' -Encoding Ascii
+    Check ((Invoke-Installer '-Update') -eq 0) 'update with GraphicsPlus exited 0'
+    Check ((Get-Content -LiteralPath (Join-Path $plugins 'GraphicsPlus\GraphicsPlus.dll') -Raw) -eq "old`r`n") 'update left GraphicsPlus alone'
+
     # --- a companion chosen by hand without its third-party plugin is skipped -----------------
-    Remove-Item -LiteralPath (Join-Path $plugins 'OC2DIYChef-FastInit') -Recurse -Force
-    Check ((Invoke-Installer '-Uninstall', '-Only', 'DIYChefFix', '-Yes') -eq 0) 'uninstall DIYChefFix exited 0'
-    Invoke-Installer '-Only', 'DIYChefFix', '-Yes' | Out-Null
-    Check (-not (Installed 'DIYChefFix')) 'DIYChefFix skipped without DIYChef'
+    Remove-Item -LiteralPath (Join-Path $plugins 'OC2DIYLevel') -Recurse -Force
+    Check ((Invoke-Installer '-Uninstall', '-Only', 'RandomLevel', '-Yes') -eq 0) 'uninstall RandomLevel exited 0'
+    Invoke-Installer '-Only', 'RandomLevel', '-Yes' | Out-Null
+    Check (-not (Installed 'RandomLevel')) 'RandomLevel skipped without OC2DIYLevel'
 
     if ($failed.Count) { throw "$($failed.Count) check(s) failed." }
-    Write-Host "PASS: $checked checks (-Update upgrades, adds new mods, respects removals and requirements, drops retired mods)."
+    Write-Host "PASS: $checked checks (-Update upgrades, adds new mods, respects removals and requirements, drops retired mods, leaves GraphicsPlus alone)."
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
 }

@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Configuration;
+
+namespace GraphicsPlus
+{
+    /// <summary>
+    /// One setting as a row of the game's own menus: a left/right selector (the game's
+    /// <see cref="INameListOption"/>) stepping through a fixed list of values. Numbers get a short
+    /// list of useful steps; a value set elsewhere (config file, MOD Settings) that is not in the
+    /// list shows as the nearest step. Changes apply and are saved straight away.
+    /// </summary>
+    internal sealed class MenuChoice : INameListOption
+    {
+        internal readonly ConfigEntryBase Entry;
+        private readonly string en;
+        private readonly string vi;
+        private readonly object[] values;
+        private readonly Func<object, string> show;
+
+        private MenuChoice(ConfigEntryBase entry, string en, string vi, object[] values, Func<object, string> show)
+        {
+            Entry = entry;
+            this.en = en;
+            this.vi = vi;
+            this.values = values;
+            this.show = show;
+        }
+
+        /// <summary>The row's title in the language in use.</summary>
+        internal string Title { get { return Lang.T(en, vi); } }
+
+        public OptionsData.Categories Category { get { return OptionsData.Categories.Graphics; } }
+        public string Label { get { return en; } }
+        public void Commit() { }
+
+        public string[] GetNames()
+        {
+            var names = new string[values.Length];
+            for (int i = 0; i < values.Length; i++) names[i] = show(values[i]);
+            return names;
+        }
+
+        public int GetOption()
+        {
+            object current = Entry.BoxedValue;
+            int best = 0;
+            double bestDistance = double.MaxValue;
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (Equals(values[i], current)) return i;
+                if (current is float || current is int)
+                {
+                    double distance = Math.Abs(Convert.ToDouble(values[i]) - Convert.ToDouble(current));
+                    if (distance < bestDistance) { bestDistance = distance; best = i; }
+                }
+            }
+            return best;
+        }
+
+        public void SetOption(int value)
+        {
+            value = ((value % values.Length) + values.Length) % values.Length;
+            if (!Equals(Entry.BoxedValue, values[value])) Entry.BoxedValue = values[value];
+            MenuRows.SyncAll();
+        }
+
+        // ---- the rows ----------------------------------------------------------------------------
+
+        private static List<MenuChoice> all;
+
+        /// <summary>Every row, in menu order. Built once the settings are bound.</summary>
+        internal static List<MenuChoice> All
+        {
+            get
+            {
+                if (all == null) all = Build();
+                return all;
+            }
+        }
+
+        private static List<MenuChoice> Build()
+        {
+            var rows = new List<MenuChoice>();
+            rows.Add(Toggle(Settings.Enabled, "Graphics Plus", "Graphics Plus"));
+            rows.Add(Number(Settings.RenderScale, "Render Scale", "Độ phân giải dựng",
+                new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f },
+                v => v == 1f ? Lang.T("Off", "Tắt") : v.ToString("0.##") + "x"));
+            rows.Add(Enum(Settings.AntiAliasing, "Anti-Aliasing", "Khử răng cưa"));
+            rows.Add(Enum(Settings.Shadows, "Shadows", "Bóng đổ"));
+            rows.Add(Enum(Settings.ShadowResolution, "Shadow Quality", "Chất lượng bóng"));
+            rows.Add(Enum(Settings.ShadowCascades, "Shadow Cascades", "Số tầng bóng"));
+            rows.Add(Number(Settings.ShadowDistance, "Shadow Distance", "Tầm xa bóng",
+                new[] { 0f, 10f, 15f, 20f, 30f, 40f, 60f, 80f, 100f, 150f },
+                v => v == 0f ? Lang.T("Game", "Theo game") : v.ToString("0") + " m"));
+            rows.Add(Toggle(Settings.AmbientOcclusion, "Ambient Occlusion", "Che khuất (AO)"));
+            rows.Add(Number(Settings.AoIntensity, "AO Strength", "Độ đậm AO",
+                new[] { 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f }, Plain));
+            rows.Add(Number(Settings.AoRadius, "AO Spread", "Độ lan AO",
+                new[] { 0.15f, 0.2f, 0.25f, 0.3f, 0.35f, 0.4f, 0.5f, 0.6f, 0.8f, 1f }, Plain));
+            rows.Add(Enum(Settings.AoSamples, "AO Quality", "Chất lượng AO"));
+            rows.Add(Whole(Settings.PixelLights, "Pixel Lights", "Đèn từng điểm ảnh",
+                new[] { 0, 2, 4, 6, 8, 12, 16 },
+                v => v == 0 ? Lang.T("Game", "Theo game") : v.ToString()));
+            rows.Add(Enum(Settings.Anisotropic, "Texture Filtering", "Lọc kết cấu"));
+            rows.Add(Number(Settings.LodBias, "Detail Distance", "Tầm chi tiết",
+                new[] { 0f, 1f, 1.5f, 2f, 3f, 4f },
+                v => v == 0f ? Lang.T("Game", "Theo game") : v.ToString("0.#")));
+            rows.Add(Toggle(Settings.FullResTextures, "Full-Res Textures", "Kết cấu đầy đủ"));
+            rows.Add(Toggle(Settings.Bloom, "Bloom", "Bloom"));
+            rows.Add(Number(Settings.BloomIntensity, "Bloom Strength", "Độ mạnh Bloom",
+                new[] { 0.1f, 0.2f, 0.3f, 0.5f, 0.75f, 1f, 1.5f, 2f }, Plain));
+            rows.Add(Number(Settings.BloomThreshold, "Bloom Threshold", "Ngưỡng Bloom",
+                new[] { 0.5f, 0.7f, 0.8f, 0.9f, 0.95f, 1f, 1.1f, 1.25f, 1.5f }, Plain));
+            rows.Add(Toggle(Settings.Vignette, "Vignette", "Tối viền"));
+            rows.Add(Number(Settings.Saturation, "Saturation", "Độ bão hòa",
+                Steps(0.5f, 1.5f, 0.1f), Plain));
+            rows.Add(Number(Settings.Contrast, "Contrast", "Độ tương phản",
+                new[] { 0.8f, 0.85f, 0.9f, 0.95f, 1f, 1.05f, 1.1f, 1.15f, 1.2f, 1.3f }, Plain));
+            rows.Add(Number(Settings.Brightness, "Brightness", "Độ sáng",
+                Steps(-0.5f, 0.5f, 0.1f), v => (v > 0f ? "+" : "") + v.ToString("0.0")));
+            return rows;
+        }
+
+        private static string Plain(float value) { return value.ToString("0.##"); }
+
+        private static float[] Steps(float from, float to, float step)
+        {
+            var steps = new List<float>();
+            for (int i = 0; from + i * step <= to + step / 2f; i++)
+                steps.Add((float)Math.Round(from + i * step, 3));
+            return steps.ToArray();
+        }
+
+        private static MenuChoice Toggle(ConfigEntry<bool> entry, string en, string vi)
+        {
+            return new MenuChoice(entry, en, vi, new object[] { false, true },
+                v => (bool)v ? Lang.T("On", "Bật") : Lang.T("Off", "Tắt"));
+        }
+
+        private static MenuChoice Number(ConfigEntry<float> entry, string en, string vi, float[] steps, Func<float, string> show)
+        {
+            var values = new object[steps.Length];
+            for (int i = 0; i < steps.Length; i++) values[i] = steps[i];
+            return new MenuChoice(entry, en, vi, values, v => show((float)v));
+        }
+
+        private static MenuChoice Whole(ConfigEntry<int> entry, string en, string vi, int[] steps, Func<int, string> show)
+        {
+            var values = new object[steps.Length];
+            for (int i = 0; i < steps.Length; i++) values[i] = steps[i];
+            return new MenuChoice(entry, en, vi, values, v => show((int)v));
+        }
+
+        private static MenuChoice Enum<T>(ConfigEntry<T> entry, string en, string vi)
+        {
+            Array all = System.Enum.GetValues(typeof(T));
+            var values = new object[all.Length];
+            for (int i = 0; i < all.Length; i++) values[i] = all.GetValue(i);
+            return new MenuChoice(entry, en, vi, values, Settings.EnumLabel);
+        }
+
+        // ---- undo for the pause menu's Cancel ------------------------------------------------------
+
+        /// <summary>Every setting's value now, to put back with <see cref="Restore"/>.</summary>
+        internal static object[] Snapshot()
+        {
+            var values = new object[All.Count];
+            for (int i = 0; i < values.Length; i++) values[i] = All[i].Entry.BoxedValue;
+            return values;
+        }
+
+        internal static bool Differs(object[] snapshot)
+        {
+            for (int i = 0; i < snapshot.Length; i++)
+                if (!Equals(All[i].Entry.BoxedValue, snapshot[i])) return true;
+            return false;
+        }
+
+        internal static void Restore(object[] snapshot)
+        {
+            for (int i = 0; i < snapshot.Length; i++)
+                if (!Equals(All[i].Entry.BoxedValue, snapshot[i])) All[i].Entry.BoxedValue = snapshot[i];
+            MenuRows.SyncAll();
+        }
+    }
+}

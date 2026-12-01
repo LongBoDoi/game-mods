@@ -1,6 +1,6 @@
 <#
     Builds MonitorCoop.jar (the Java agent that gives each local split-screen player a monitor) and
-    stages it in ..\dist\MonitorCoop\ for scripts\Release.ps1.
+    stages it in ..\dist\MonitorCoop\ for Release.ps1.
 
     -Install then runs ..\installer\Install.ps1 on the result.
     -GameDir  the game folder to compile against, if it is not found through Steam.

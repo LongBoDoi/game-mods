@@ -1,6 +1,6 @@
 using System;
 
-namespace DIYChefFix
+namespace GraphicsPlus
 {
     /// <summary>
     /// Which language this mod's own text is shown in. The TiengViet mod's option in the game's

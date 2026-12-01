@@ -56,7 +56,7 @@
     <!-- HoldAct 1.0 is now part of this plugin; left in place it would patch the same method twice. -->
     <RemoveDir Directories="$(BepInExDir)\plugins\HoldAct" Condition="'@(Deployed)' != ''" ContinueOnError="WarnAndContinue" />
 
-    <!-- Stage the DLL in the game's dist\ folder, which scripts\Release.ps1 zips with the installer. -->
+    <!-- Stage the DLL in the game's dist\ folder, which Release.ps1 zips with the installer. -->
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)\..\dist\" />
   </Target>
 

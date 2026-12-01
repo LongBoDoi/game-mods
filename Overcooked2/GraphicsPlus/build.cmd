@@ -1,9 +1,9 @@
 @echo off
-rem Builds DIYChefFix.dll with the C# compiler that ships with Windows (no .NET SDK needed) and
+rem Builds GraphicsPlus.dll with the C# compiler that ships with Windows (no .NET SDK needed) and
 rem stages it in ..\dist\. It compiles against the game's own mscorlib/System (the .NET 3.5
 rem profile Overcooked! 2 runs on), so it can't accidentally use APIs the game doesn't have.
 rem   build.cmd            build and stage in ..\dist\
-rem   build.cmd deploy     also copy into the game's BepInEx\plugins\DIYChefFix (game closed)
+rem   build.cmd deploy     also copy into the game's BepInEx\plugins\GraphicsPlus (game closed)
 rem   set GAME_DIR=D:\Games\Overcooked! 2   before running, if the game is somewhere else
 setlocal
 if "%GAME_DIR%"=="" set "GAME_DIR=E:\Steam\steamapps\common\Overcooked! 2"
@@ -22,9 +22,9 @@ if not exist "%CORE%\BepInEx.dll" (
 )
 if not exist "%OUT%" mkdir "%OUT%"
 
-echo Building DIYChefFix.dll...
+echo Building GraphicsPlus.dll...
 "%CSC%" /nologo /noconfig /nostdlib+ /target:library /optimize+ /langversion:5 ^
-  /out:"%OUT%\DIYChefFix.dll" ^
+  /out:"%OUT%\GraphicsPlus.dll" ^
   /r:"%MANAGED%\mscorlib.dll" ^
   /r:"%MANAGED%\System.dll" ^
   /r:"%MANAGED%\System.Core.dll" ^
@@ -50,16 +50,16 @@ if errorlevel 1 (
 )
 
 if not exist "%~dp0..\dist" mkdir "%~dp0..\dist"
-copy /y "%OUT%\DIYChefFix.dll" "%~dp0..\dist\DIYChefFix.dll" >nul
-echo Built: %OUT%\DIYChefFix.dll  (staged in dist\)
+copy /y "%OUT%\GraphicsPlus.dll" "%~dp0..\dist\GraphicsPlus.dll" >nul
+echo Built: %OUT%\GraphicsPlus.dll  (staged in dist\)
 
 if /i "%~1"=="deploy" (
-    if not exist "%GAME_DIR%\BepInEx\plugins\DIYChefFix" mkdir "%GAME_DIR%\BepInEx\plugins\DIYChefFix"
-    copy /y "%OUT%\DIYChefFix.dll" "%GAME_DIR%\BepInEx\plugins\DIYChefFix\DIYChefFix.dll" >nul
+    if not exist "%GAME_DIR%\BepInEx\plugins\GraphicsPlus" mkdir "%GAME_DIR%\BepInEx\plugins\GraphicsPlus"
+    copy /y "%OUT%\GraphicsPlus.dll" "%GAME_DIR%\BepInEx\plugins\GraphicsPlus\GraphicsPlus.dll" >nul
     if errorlevel 1 (
         echo Could not copy into the game. Close Overcooked! 2 and try again.
         exit /b 1
     )
-    echo Installed into "%GAME_DIR%\BepInEx\plugins\DIYChefFix".
+    echo Installed into "%GAME_DIR%\BepInEx\plugins\GraphicsPlus".
 )
 endlocal

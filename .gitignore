@@ -3,6 +3,8 @@ bin/
 obj/
 build/
 dist/
+# Overcooked 2 commits its built DLLs (Overcooked2\release.cmd does it when the mods changed)
+!Overcooked2/dist/
 *.user
 .vs/
 __pycache__/

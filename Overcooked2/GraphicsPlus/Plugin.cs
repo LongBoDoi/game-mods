@@ -1,0 +1,159 @@
+using System;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Bootstrap;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+
+namespace GraphicsPlus
+{
+    /// <summary>
+    /// Graphics Plus: better image quality for Overcooked! 2, from what the game's engine (Unity
+    /// 2017.4, built-in forward renderer) and the game's own files already have.
+    ///
+    /// - Supersampling and MSAA/TAA/FXAA for the 3D scene (<see cref="CameraFx"/>).
+    /// - Ambient occlusion, bloom, colour adjustments and the vignette, through the post-processing
+    ///   profiles every kitchen camera already carries (<see cref="ProfileFx"/>).
+    /// - Shadows, texture filtering, detail distance and per-pixel lights (<see cref="QualityFx"/>).
+    ///
+    /// Purely local: nothing is sent online, and other players don't need it. Every setting is in
+    /// the game's own menus: Settings → Game Settings (<see cref="SettingsScreen"/>) and a Graphics
+    /// screen in the pause menu inside a level (<see cref="PauseScreen"/>), and in MOD Settings.
+    /// Changes apply at once. Switched off, every value goes back to the game's.
+    /// </summary>
+    [BepInPlugin(Id, "Graphics Plus", Version)]
+    [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInProcess("Overcooked2.exe")]
+    public sealed class Plugin : BaseUnityPlugin
+    {
+        public const string Id = "com.manhl.overcooked2.graphicsplus";
+        public const string Version = "1.0.0";
+
+        internal static ManualLogSource Log;
+        internal static bool Running;
+
+        private Harmony harmony;
+        private float nextCameraScan;
+
+        private void Awake()
+        {
+            Log = Logger;
+            Settings.Bind(Config);
+            harmony = new Harmony(Id);
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(T17ScrollView), "SingleTimeInitialize"),
+                    prefix: new HarmonyMethod(typeof(SettingsScreen), "Prefix"));
+                foreach (string method in new[] { "LoadLevel", "LoadLevelAsync" })
+                    harmony.Patch(AccessTools.Method(typeof(AssetBundles.AssetBundleManager), method),
+                        prefix: new HarmonyMethod(typeof(Plugin), "BeforeLoadLevel"));
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus can't add its rows to the game's Settings: " + error);
+            }
+            SceneManager.sceneLoaded += SceneLoaded;
+            Running = true;
+            Log.LogInfo("Đã tải Graphics Plus " + Version + ": "
+                + (Settings.Active ? "đang bật" : "đang tắt") + " (Cài đặt → Game Settings, và nút Đồ họa trong menu tạm dừng).");
+        }
+
+        private void SceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            nextCameraScan = 0f;
+            QualityFx.ForceLightScan();
+            try
+            {
+                MenuRows.EnsurePausePool();
+                if (scene.name == "InGameMenu") PauseScreen.Setup();
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus (menus): " + error);
+            }
+        }
+
+        private void Update()
+        {
+            try
+            {
+                if (Settings.Rename())
+                {
+                    RefreshModSettings();
+                    MenuRows.SyncAll();
+                }
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus: " + error);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            try
+            {
+                QualityFx.Tick(Settings.Active);
+                if (Time.unscaledTime >= nextCameraScan)
+                {
+                    nextCameraScan = Time.unscaledTime + 0.5f;
+                    foreach (Camera camera in Camera.allCameras)
+                        if (CameraFx.Wants(camera)) camera.gameObject.AddComponent<CameraFx>();
+                }
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus: " + error);
+            }
+        }
+
+        /// <summary>Every scene change goes through here. A level replacing the current scenes
+        /// would destroy the pause menu's rows with them, so they are taken back out first.</summary>
+        private static void BeforeLoadLevel(bool isAdditive)
+        {
+            if (isAdditive) return;
+            try { MenuRows.Rescue(); }
+            catch (Exception error) { Log.LogError("Graphics Plus (level change): " + error); }
+        }
+
+        /// <summary>MOD Settings (OC2ModSettings) copies the names when it builds its list; after a
+        /// language change, ask it to build the list again. Reached by name, so it is optional.</summary>
+        private static void RefreshModSettings()
+        {
+            try
+            {
+                PluginInfo info;
+                if (!Chainloader.PluginInfos.TryGetValue("com.ch3ngyz.plugin.overcooked2.modsettings", out info) || info.Instance == null) return;
+                MethodInfo refresh = info.Instance.GetType().GetMethod("RefreshV1", BindingFlags.Instance | BindingFlags.Public);
+                if (refresh != null && refresh.GetParameters().Length == 0) refresh.Invoke(info.Instance, null);
+            }
+            catch (Exception error)
+            {
+                Log.LogWarning("MOD Settings không làm mới được: " + error.Message);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            Running = false;
+            SceneManager.sceneLoaded -= SceneLoaded;
+            try
+            {
+                foreach (CameraFx fx in CameraFx.All.ToArray())
+                    if (fx != null) DestroyImmediate(fx);
+                ProfileFx.ReleaseAll();
+                QualityFx.ReleaseAll();
+                if (harmony != null) harmony.UnpatchSelf();
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus (unload): " + error);
+            }
+        }
+    }
+}

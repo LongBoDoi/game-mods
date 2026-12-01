@@ -1,6 +1,6 @@
 <#
     Builds MK11Tweaks.asi with llvm-mingw (no Visual Studio needed) and stages it, together with the
-    Ultimate ASI Loader (dinput8.dll), in ..\dist\ for scripts\Release.ps1.
+    Ultimate ASI Loader (dinput8.dll), in ..\dist\ for Release.ps1.
 
     -Install then runs ..\installer\Install.ps1 on the result.
     -Clean   rebuilds everything instead of only what changed.

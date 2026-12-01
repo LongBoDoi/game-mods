@@ -31,8 +31,8 @@ The Overcooked! 2 installer instead stays open on a menu: it asks which mods you
   <Mod>/           source, README.md, build.cmd
   installer/       Install.cmd, Uninstall.cmd, Install.ps1
   dist/            build output staged for the release zip (not committed)
-scripts/
-  Release.ps1      build a game's mods, zip them with its installer, publish a GitHub release
+  release.cmd      build this game's mods, zip them with its installer, publish a GitHub release
+  Release.ps1      (the script release.cmd runs; each game has its own copy)
 ```
 
 ## Building
@@ -50,8 +50,10 @@ Every mod has a `build.cmd`, which builds the mod and stages the result in `<Gam
 ## Releasing
 
 ```
-scripts\release.cmd <Game> <version>              e.g.  scripts\release.cmd MK11 1.0.1
-scripts\release.cmd <Game> <version> -Publish     also tag <Game>-v<version> and publish the GitHub release
+<Game>\release.cmd <version>              e.g.  MK11\release.cmd 1.0.1
+<Game>\release.cmd <version> -Publish     also tag <Game>-v<version> and publish the GitHub release
 ```
 
 Publishing needs a clean, pushed working tree, and uses the GitHub login saved in Git Credential Manager.
+
+**Overcooked! 2 releases itself.** `Overcooked2\release.cmd` takes no version: it builds every mod into `Overcooked2\dist\` and, if the mods changed since the last release, commits and pushes the new DLLs and publishes the next patch version (`release.cmd 5.5.0` for a specific one, `-DryRun` to only check). It needs the mod sources committed first.

@@ -1,6 +1,6 @@
 @echo off
 rem Builds MonitorCoop.jar (the Java agent, compiled against the game's own projectzomboid.jar) and
-rem stages it in ..\dist\MonitorCoop\ for scripts\Release.ps1.
+rem stages it in ..\dist\MonitorCoop\ for Release.ps1.
 rem   build.cmd install                              also installs it into the game
 rem   build.cmd clean                                rebuilds everything
 rem   build.cmd -GameDir "D:\Games\ProjectZomboid"   game somewhere else

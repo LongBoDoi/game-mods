@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds one game's mods and packages them with that game's installer; optionally publishes
+    Builds this game's mods and packages them with its installer; optionally publishes
     the package as its own GitHub release.
 
 .DESCRIPTION
@@ -11,28 +11,25 @@
        that is pushed, and uses the GitHub login saved in Git Credential Manager.
 
 .EXAMPLE
-    scripts\release.cmd MK11 1.0.1
+    ProjectZomboid\release.cmd 1.0.1
 .EXAMPLE
-    scripts\release.cmd MK11 1.0.1 -Publish
+    ProjectZomboid\release.cmd 1.0.1 -Publish
 #>
 param(
-    [Parameter(Mandatory = $true, Position = 0)] [string] $Game,
-    [Parameter(Mandatory = $true, Position = 1)] [string] $Version,
+    [Parameter(Mandatory = $true, Position = 0)] [string] $Version,
     [switch] $Publish
 )
 
 $ErrorActionPreference = 'Stop'
-$repo    = Split-Path $PSScriptRoot -Parent
-$gameDir = Join-Path $repo $Game
+$gameDir = $PSScriptRoot                    # this script lives in the game's folder
+$repo    = Split-Path $gameDir -Parent
+$Game    = Split-Path $gameDir -Leaf
 $tag     = "$Game-v$Version"
 
 function Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Invoke-Git { $out = & git.exe -C $repo @args; if ($LASTEXITCODE -ne 0) { throw "git $args failed" }; $out }
 
-if (-not (Test-Path -LiteralPath (Join-Path $gameDir 'installer\Install.ps1'))) {
-    $games = Get-ChildItem -LiteralPath $repo -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'installer') } | ForEach-Object Name
-    throw "Unknown game '$Game'. Games: $($games -join ', ')"
-}
+if (-not (Test-Path -LiteralPath (Join-Path $gameDir 'installer\Install.ps1'))) { throw "$Game has no installer\Install.ps1." }
 if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') { throw "Version should look like 1.2.3, got '$Version'." }
 
 # --- GitHub ------------------------------------------------------------------------------
@@ -131,7 +128,8 @@ if (Test-Path -LiteralPath $bundleList) {
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
+# The last argument puts everything inside a "<tag>" folder in the zip instead of loose at its root.
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object { '    ' + $_.FullName.Substring($stage.Length + 1) }
 Write-Host "    -> $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 

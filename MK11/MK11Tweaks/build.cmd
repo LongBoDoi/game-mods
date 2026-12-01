@@ -1,6 +1,6 @@
 @echo off
 rem Builds MK11Tweaks.asi (llvm-mingw, fetched on first run) and stages it with the ASI loader
-rem in ..\dist\ for scripts\Release.ps1.
+rem in ..\dist\ for Release.ps1.
 rem   build.cmd install    also installs it into the game's Binaries\Retail
 rem   build.cmd clean      rebuilds everything
 setlocal

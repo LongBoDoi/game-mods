@@ -66,7 +66,7 @@ build.cmd
 ```
 
 `build.cmd` stages `MonitorCoop.dll` and `manifest.json` in `..\dist\MonitorCoop\`, which
-`scripts\release.cmd StardewValley <version>` zips with the installer.
+`StardewValley\release.cmd <version>` zips with the installer.
 
 - `build.cmd -p:GameDir="D:\Games\Stardew Valley"` builds against another install.
 - `build.cmd -p:DeployToGame=true` also copies the mod into the game's `Mods` folder (close it first).

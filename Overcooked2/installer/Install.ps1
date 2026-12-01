@@ -24,8 +24,9 @@
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
       Install.ps1 -Update                          upgrade the mods already installed and add the
                                                    ones this player doesn't have yet (except mods
-                                                   they removed), once; what Mod Updater runs
-                                                   after the game closes
+                                                   they removed, and GraphicsPlus, which is never
+                                                   updated automatically), once; what Mod Updater
+                                                   runs after the game closes
 #>
 param(
     [string]$GameDir,
@@ -61,6 +62,8 @@ $BepInExFallback = '5.4.23.2'
 # Files: other files the mod needs next to its DLL in its plugin folder.
 # Requires: a third-party plugin DLL the mod cannot load without, looked for anywhere under
 # BepInEx\plugins. Without it the mod is skipped, and -Update does not add it.
+# AutoUpdate = $false: -Update (Mod Updater) neither upgrades nor adds the mod; it changes only
+# when the player picks it here. Mod Updater's Reloader.NotUpdated lists the same mods.
 $Targets = @(
     [pscustomobject]@{ Key = 'OC2DIYLevel'; Kind = 'Pack'
         Blurb = 'custom level pack + helper plugins (not bundled: ~400 MB)'
@@ -77,9 +80,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'RelayNet'; Kind = 'Mod'
         Blurb = 'online play over Steam''s relay network (everyone needs it); F9 shows ping'
         Id = 'com.manhl.overcooked2.relaynet'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'DIYChefFix'; Kind = 'Mod'
-        Blurb = 'fixes the default chef + chef grid of the third-party DIYChef FastInit'
-        Id = 'com.manhl.overcooked2.diycheffix'; LegacyId = $null; Files = @(); Requires = 'DIYChefFastInit.dll' }
+    [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'; AutoUpdate = $false
+        Blurb = 'sharper image, shadows, AO; set in Settings and pause (not auto-updated)'
+        Id = 'com.manhl.overcooked2.graphicsplus'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
@@ -114,10 +117,10 @@ function Remove-RenamedMod($key) {
 
 <#
     Mods no longer in this collection. Release 4.3.0 installed OC2Tweaks for everyone it
-    updated, so every install takes it back out: the plugin DLL (and its folder when nothing
+    updated, and DIYChefFix was dropped later, so every install takes them back out: the plugin DLL (and its folder when nothing
     else is in it) and the Relay Kitchen level. Their settings are left alone.
 #>
-$RetiredMods = @('OC2Tweaks')
+$RetiredMods = @('OC2Tweaks', 'DIYChefFix')
 $RetiredLevel = 'OC2DIYLevel\levels\manhl_relay_kitchen'
 
 function Remove-RetiredMods {
@@ -915,6 +918,10 @@ function Invoke-Install($selected) {
         Write-Note 'RandomLevel : More Levels -> Choi ngau nhien. F8 = skip round, Continue = next random level,'
         Write-Note '              Restart = same level, F7 = main menu from the results. Host only.'
     }
+    if ($installedNames -contains 'GraphicsPlus') {
+        Write-Note 'GraphicsPlus : Settings > Game Settings > Graphics Plus, or Pause > Graphics in a level.'
+        Write-Note '               Mod Updater leaves it alone; run this installer again to update it.'
+    }
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {
         Write-Note 'ModUpdater : new releases now download by themselves and install when you close the game.'
         Write-Note '             Switch it off or update right away from its page in MOD Settings.'
@@ -980,10 +987,12 @@ while ($true) {
         # Every mod of this release: the ones already there are upgraded, and the ones this
         # player doesn't have yet are added, so a mod that arrived in a later release reaches
         # people who update through Mod Updater. Not a mod they removed (Get-RemovedMods), and not
-        # a companion whose third-party plugin isn't installed.
+        # a companion whose third-party plugin isn't installed, and never a mod kept out of
+        # automatic updates (AutoUpdate = $false), whether it is installed or not.
         $removedMods = Get-RemovedMods
         $selected = @($Targets | Where-Object {
-            $_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or
+            $_.Kind -eq 'Mod' -and $_.AutoUpdate -ne $false -and
+                ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or
                 ($removedMods -notcontains $_.Key -and (Test-Requirement $_)))
         })
         $script:choseAll = $false
