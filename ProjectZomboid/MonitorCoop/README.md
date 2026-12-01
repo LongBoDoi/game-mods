@@ -4,10 +4,24 @@ The game splits one window between two to four local players. This mod stretches
 your monitors instead and gives each player a whole one, in the order the monitors are arranged on
 your desktop. Only the computer running the game needs the mod.
 
-Each player already has their own inventory, health panel, map and menus in the game's own
-split-screen; this mod does not touch any of that, so opening the map on one screen still leaves
-the other players alone. What it changes is where each player's view and HUD go: a whole monitor
-instead of half a window.
+Each monitor then behaves like a screen of its own, as if every player had a machine to
+themselves:
+
+- **The pause menu** opens on the screen of the player who opened it (Escape for player one, Start
+  on a controller for the others), laid out for that monitor alone, and the others play on: it
+  does not pause them, hide their HUD or take over their controllers.
+- **The map** is one per player, on their own screen. Opening it holds only that player still and
+  pauses nobody.
+- **Joining or respawning** builds the new character on the screen that player is getting.
+- **Every window, dialog, tooltip and context menu** stays on the screen of the player it belongs
+  to, even the ones the game centres on "the screen" (which would otherwise be the seam between two
+  monitors), and "Game paused" is written in the middle of every screen.
+- **Player one's mouse works on whichever monitor player one sits on**: what is under the pointer,
+  right-click menus, clicking doors and containers, aiming and the cursor all line up with the
+  pointer, and the mouse and keyboard never reach another player's windows.
+
+`SeparateScreens=false` puts all of that back the way the game's own split-screen has it, and
+`PauseForEveryone=true` keeps the menus and the map pausing everybody.
 
 ## Using it
 
@@ -48,10 +62,17 @@ resolution. A gap in the arrangement is part of the window but no monitor shows 
 it.
 
 **Keyboard and mouse still belong to player one** — that is the game's own rule, so every other
-local player needs a controller. The mod only decides where each player's screen goes; it adds no
-player slots and changes nothing about saves or how players join. Player one's mouse pointer is kept
-on player one's monitor so it cannot wander onto someone else's screen and click their windows;
-alt-tab frees it, and `ConfineMouseToPlayerOne=false` turns the holding off.
+local player needs a controller. The mod decides where each player's screen goes and keeps each
+player's menus on it; it adds no player slots and changes nothing about saves or how players join.
+Player one's mouse pointer is kept on player one's monitor so it cannot wander onto someone else's
+screen; alt-tab frees it, and `ConfineMouseToPlayerOne=false` turns the holding off. Even with the
+pointer free, player one's clicks and keys go to player one's own windows only.
+
+The game speed is still one for everybody, because it is one world: player one's pause and
+fast-forward keys, and the pause and fast-forward on a controller's Back wheel, still pause or speed
+up the whole game, and every screen says so. The pause menu (one at a time — while one player is
+in it, another player's Start button does nothing) and the map are the ones that no longer pause
+anybody.
 
 ## Settings
 
@@ -66,6 +87,8 @@ alt-tab frees it, and `ConfineMouseToPlayerOne=false` turns the holding off.
 | `RestoreWindowOnExit` | `true` | Put the window back when the extra players leave. `false` leaves it spanning. |
 | `FullMonitorView` | `true` | Show each player as much of the world as they would see playing on that monitor alone. The game otherwise keeps the view it had at the window size the session started at, so a bigger window shows the same world more sharply rather than more of it — which would leave every player looking at about as much world as the half window showed them. `false` keeps the game's own behaviour, which is lighter on the graphics card. |
 | `ConfineMouseToPlayerOne` | `true` | Hold the mouse pointer inside player one's monitor while the game has focus. |
+| `SeparateScreens` | `true` | Make each monitor behave like a screen of its own: the pause menu, the map, the join screen and every window, dialog, tooltip and context menu stay on the screen of the player they belong to, and player one's mouse and keyboard only reach player one's own windows. `false` spreads those over every monitor the way the game's own split-screen spreads them over one window. Player one's mouse lines up with the world on any monitor either way. |
+| `PauseForEveryone` | `false` | Whether one player opening the pause menu or the map pauses everybody, as the game's own split-screen does. `false` lets the others play on, as they would on machines of their own. The menu and the map stay on the opener's screen either way. |
 | `PretendPlayers` | `0` | Act as if this many players were in split-screen, to try a seating arrangement on your own: the window spans and player one lands on their monitor, with the other screens left empty. Back to `0` to play. |
 | `ShowPlayerAreas` | `false` | Draw a frame around each player's area in their own colour — player one red, two green, three blue, four yellow, with that many marks inside the top left corner. The frame is exactly the rectangle the mod handed the game, so a screenshot says whether the mod and the monitors agree, and whether what is drawn inside sits where the frame is. |
 | `PlayerRects` | *(empty)* | The escape hatch: exact rectangles in desktop pixels, one per player, e.g. `0,0,2560,1440; -1920,356,1920,1080`. Use it if the mod reads your desktop wrongly. |
@@ -80,8 +103,11 @@ alt-tab frees it, and `ConfineMouseToPlayerOne=false` turns the holding off.
 - **Nothing about multiplayer itself**: no extra player slots, no change to saves, servers or how
   players join. Four local players is still the limit.
 - **The game's own split-screen code does the drawing.** The mod hands the game a different
-  rectangle per player; it draws nothing itself, so the HUD, menus, zoom and UI scale stay the
-  game's own.
+  rectangle per player and draws nothing of its own but the "Game paused" box (the game's own,
+  once per screen), so the HUD, menus, zoom and UI scale stay the game's own.
+- **The game's own menus, laid out by the game.** The mod's Lua (see *A screen each*) wraps a
+  handful of the game's Lua functions; it does not replace any menu, so the pause menu, the
+  options and the map are the game's, with the game's own layout for a monitor that size.
 
 ## Building and installing
 
@@ -147,6 +173,71 @@ game as it ships. Nothing is guessed, either — each method and call is named w
 signature and counted, and if a game update moves one, the class is left alone and the mod turns
 itself off with a line in the log instead of drawing nonsense.
 
+### Player one's mouse
+
+The game turns the mouse into a place in the world as if player one's view started at the
+window's top left corner, which in its own split-screen it always does. With player one on any
+monitor but the leftmost one, that put the tile under the pointer, the hover highlight, right-click
+menus, opening doors and containers, aiming and the cursor a monitor's width away. Three places
+are measured from player one's own view instead:
+
+- `Mouse.getX/getY`, the mouse in player one's view (the tile under it, the iso cursor, the
+  cut-away around it, vehicles under it), get new bodies doing the same sum from player one's
+  corner.
+- `AimingReticle.getXA/getYA` answer a gamepad player's aim from their own view already; the
+  mouse player's two reads of the mouse are made relative to their view too, so the reticle, the
+  way they face and what they shoot at follow the pointer.
+- The object pickers (`IsoObjectPicker.ContextPick`, `PickDoor`, `PickWindow`, `PickWindowFrame`,
+  `PickThumpable`, `PickHoppable`, `PickCorpse`, `PickTree`) and `IsoObject.getContainerClickedOn`
+  are handed the mouse's place in the window; their first two arguments are made relative to player
+  one's view first thing.
+
+Each of these is exactly the game's own sum while player one's view does start at the corner.
+
+### A screen each
+
+Nearly all of the game's UI is Lua, and a lot of it is laid out against
+`getCore():getScreenWidth()` — the whole window, which now covers every monitor. The mod adds to
+the game's Lua without touching the game folder: a call at the end of `LuaManager.LoadDirBase` runs
+`MonitorCoop.lua` from inside `MonitorCoop.jar`, once the game has loaded its client Lua and every
+enabled mod's, compiled the same way the game compiles its own files. Four things make it work:
+
+- **A screen scope.** Lua finds a Java object's methods in one table per class, so replacing
+  `Core.getScreenWidth/getScreenHeight` in that table with the mod's own changes what Lua gets back
+  and nothing for the game's Java. Inside a scope they answer one player's screen; outside, the
+  game's own value. A menu laid out inside a scope fits that monitor exactly as it would fit a
+  monitor of that size on its own.
+- **Whole-screen windows.** A window marked as laid out for a player's screen — the pause menu, a
+  map, a join screen — is pinned to that screen's corner, and `UIManager` runs it inside that
+  screen's scope whenever it draws it, updates it or hands it the mouse or keyboard: those calls
+  (`render`, `update`, the mouse buttons, mouse moves and wheel, the keys) all go through the mod.
+- **Whose window it is.** Most of the game's per-player windows remember their player
+  (`playerNum`, `player`, the character they are about, or the window they belong to); for the
+  rest, the mod's Lua remembers who opened them — the player whose controller was being handled,
+  or player one. Before every update and every frame, a window that is not on its owner's screen is
+  moved onto it: one mostly there already is pushed back inside the edges, and one placed against
+  the whole window keeps its place relative to the screen instead, so a dialog centred on the window
+  ends up centred on its owner's monitor. A window that only has a guessed owner is moved only if
+  it is on nobody's screen. Player one's mouse and keyboard never reach a window belonging to
+  anybody else, including the "click outside" that would close their context menus.
+- **The Lua itself** wraps the few functions that pause, hide or block everybody:
+  - the pause menu (`ToggleEscapeMenu` for the keyboard, `JoypadControllerData:onPauseButtonPressed`
+    for a controller) is opened the game's way, but laid out for and pinned to the opener's screen,
+    and while it opens and closes, `setGameSpeed`, `setShowPausedMessage`, hiding the UI and saving
+    and restoring controller focus only reach the opener. A menu opened while the layout was off is
+    closed the game's way too, whatever happened in between. A controller in play keeps playing
+    while somebody else is in the menu, rather than having its buttons swallowed or taking the menu
+    over;
+  - the map keeps one `ISWorldMap` per player, opened inside that player's scope and pinned to
+    their screen. It holds only its own player still, keeps the world drawn for the others, and
+    leaves the game's `ISWorldMap_instance` pointing at player one's when it is open;
+  - joining (`CoopCharacterCreation.newPlayer`) builds the character screen inside the screen that
+    player is getting, and only pauses if that screen covers somebody else's;
+  - "hide UI" (player one's key) hides player one's UI.
+
+While no layout is live, or with `SeparateScreens=false`, every one of these hands straight over to
+the game's own function.
+
 ### Why it has its own launcher
 
 A Java agent is loaded by the virtual machine at startup, and the library that does the
@@ -205,10 +296,17 @@ The offline checks cover the layout maths with no game involved — how players 
 monitors, the seating order (including monitors at different heights, a monitor at negative
 coordinates and a 2x2 grid), the window that has to be spanned, mixed resolutions, players sharing
 a monitor, where the empty player slot is parked so the black the game paints for it lands on
-nobody, and the cursor clamp — and then run the real patches over the installed
-`projectzomboid.jar`: every method and call site they need is still there, what comes out of each
-patch is a class file the runtime accepts, and the patched `IsoCamera` is loaded for real and asked
-where each player's view goes.
+nobody, the cursor clamp, and where a stray window goes to be on its owner's screen — and then run
+the real patches over the installed `projectzomboid.jar`: every method and call site they need is
+still there, what comes out of each patch is a class file the runtime accepts, and the patched
+`IsoCamera` is loaded for real and asked where each player's view goes. Last, `MonitorCoop.lua` is
+run in the game's own Lua engine against stand-ins for the game functions it wraps
+(`tests\src\monitorcoop\stubs.lua`) and the mod's real `MonitorCoop` table, with player one on the
+right-hand monitor, and played through (`scenarios.lua`): each player's pause menu and map on
+their own monitor and laid out for it, nobody paused or held still by somebody else's, controllers
+carrying on, dialogs landing on the right screen, and the game's own behaviour back once the layout
+goes. What that cannot catch is the game reshaping one of those functions in an update; that is
+what the checklist below is for.
 
 What none of that can check is the picture on the monitors. That needs a real session with a
 controller for every player but the first — `PretendPlayers=2` gets you most of the way on your
@@ -222,25 +320,36 @@ quickest way to tell a layout problem from a rendering one:
    name the layout it applied.
 3. Check both players' HUD corners, the moodles, the clock, and that inventory and crafting windows
    open on their own player's monitor.
-4. Open the map on one screen: the other player's screen should carry on as it was.
-5. Move player one's mouse: the cursor should sit under the pointer, reach all four corners of
+4. Open the map on one screen: it should fill that monitor only, the other player should carry on
+   moving, unpaused, with the world still drawn. Open the second player's map too: two maps, one
+   each, and closing one leaves the other.
+5. Press Escape: the pause menu should open on player one's monitor only, laid out for it
+   (Options fits the monitor), with player two still playing and their HUD still up. Player two's
+   controller should neither be stuck nor take over the menu. Now open it with player two's Start:
+   it should be on player two's monitor, Escape should not close it, and its own Return to Game
+   should.
+6. Move player one's mouse: the cursor should sit under the pointer, reach all four corners of
    player one's own monitor and stop at its edges instead of crossing onto the other screen.
    Clicking near those edges should hit what the cursor is on, and alt-tab should let the pointer
-   leave.
-6. Check the view cone shading and the lighting on both screens, and that items and bodies on the
+   leave. Do this with player one on the right-hand monitor too (`PlayerMonitors=2,1`): hovering,
+   right-click menus, opening doors and containers, and aiming should all line up with the pointer.
+7. Open things the game centres on the screen — vehicle mechanics, a journal, a dialog — for each
+   player: each should come up in the middle of its own player's monitor, never on the seam. Pause
+   with player one's pause key: "Game paused" should be in the middle of every screen.
+8. Check the view cone shading and the lighting on both screens, and that items and bodies on the
    ground are not clipped or doubled.
-7. Press **F7**: back to one window and the game's own split-screen. Press it again: back to a
+9. Press **F7**: back to one window and the game's own split-screen. Press it again: back to a
    monitor each.
-8. Have player two leave, or go back to the main menu: the window should return to the size,
+10. Have player two leave, or go back to the main menu: the window should return to the size,
    position and window mode it started with.
-9. Repeat from a fullscreen and a borderless start, and confirm the mode comes back.
-10. Add a third and a fourth player: the extra players should share a monitor the way the game
+11. Repeat from a fullscreen and a borderless start, and confirm the mode comes back.
+12. Add a third and a fourth player: the extra players should share a monitor the way the game
     splits one screen.
-11. Try it with the monitors at different resolutions, with the second monitor to the left of the
+13. Try it with the monitors at different resolutions, with the second monitor to the left of the
     primary one, and stacked vertically.
-12. Change `PlayerMonitors` in `MonitorCoop.ini` (e.g. `2,1`), save it, and confirm the players
+14. Change `PlayerMonitors` in `MonitorCoop.ini` (e.g. `2,1`), save it, and confirm the players
     swap monitors within a second or two without leaving the game. `PlayerMonitors=1,1` should put
     both players on one monitor, split down the middle, with the other monitor left out of the
     window altogether.
-13. Unplug or re-arrange a monitor while playing: within a couple of seconds the layout should be
+15. Unplug or re-arrange a monitor while playing: within a couple of seconds the layout should be
     rebuilt for what is left.

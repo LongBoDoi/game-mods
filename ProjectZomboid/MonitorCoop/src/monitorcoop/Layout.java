@@ -305,6 +305,57 @@ public final class Layout {
         return new Rect(rect.x - window.x, rect.y - window.y, rect.w, rect.h);
     }
 
+    /**
+     * Where a window, dialog or menu belonging to one player has to go so that it is on that
+     * player's own screen, or null when it already is.
+     *
+     * <p>The game places a lot of its windows against the whole window - centred on it, or clamped
+     * to its edges - because it was written for one screen. With the window spread over several
+     * monitors, that puts them on the seam or on somebody else's monitor. Something that is mostly
+     * on its owner's screen already (more than half of it) is only pushed back inside the edges; anything
+     * else was placed against the whole window, so its position in the whole window is carried over
+     * to the same position on the owner's screen - centred stays centred, the top right corner
+     * stays the top right corner.</p>
+     *
+     * @param x the element's left edge, in window pixels
+     * @param y its top edge
+     * @param w its width
+     * @param h its height
+     * @param screen the owner's screen, in window pixels
+     * @param windowW the whole window's width
+     * @param windowH the whole window's height
+     * @return the new {x, y}, or null to leave it where it is
+     */
+    public static double[] keepOnScreen(double x, double y, double w, double h, Rect screen,
+                                        double windowW, double windowH) {
+        boolean inside = x >= screen.x && y >= screen.y
+            && x + w <= screen.right() && y + h <= screen.bottom();
+        if (inside) {
+            return null;
+        }
+
+        double centreX = x + w / 2.0;
+        double centreY = y + h / 2.0;
+        double newX = x;
+        double newY = y;
+        double overlapW = Math.max(0.0, Math.min(x + w, screen.right()) - Math.max(x, screen.x));
+        double overlapH = Math.max(0.0, Math.min(y + h, screen.bottom()) - Math.max(y, screen.y));
+        boolean mostlyThere = overlapW * overlapH > 0.5 * w * h;
+        if (!mostlyThere && windowW > 0.0 && windowH > 0.0) {
+            newX = screen.x + centreX * screen.w / windowW - w / 2.0;
+            newY = screen.y + centreY * screen.h / windowH - h / 2.0;
+        }
+        // Inside the edges; something bigger than the screen keeps its top left corner on it.
+        newX = Math.max(screen.x, Math.min(newX, screen.right() - w));
+        newY = Math.max(screen.y, Math.min(newY, screen.bottom() - h));
+        newX = Math.round(newX);
+        newY = Math.round(newY);
+        if (newX == x && newY == y) {
+            return null;
+        }
+        return new double[] { newX, newY };
+    }
+
     /** Keeps a value inside a run of pixels, one short of its far edge. */
     public static int clamp(int value, int min, int size) {
         int max = min + Math.max(0, size - 1);

@@ -25,6 +25,11 @@ public final class Rect {
         return this.y + this.h;
     }
 
+    /** Whether a point is inside, counting the left and top edges but not the right and bottom. */
+    public boolean contains(double px, double py) {
+        return px >= this.x && px < this.right() && py >= this.y && py < this.bottom();
+    }
+
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Rect)) {

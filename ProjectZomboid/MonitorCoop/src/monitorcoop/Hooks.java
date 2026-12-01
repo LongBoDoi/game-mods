@@ -9,6 +9,7 @@ import zombie.core.opengl.ShaderProgram;
 import zombie.iso.Vector2;
 import zombie.ui.Clock;
 import zombie.ui.MoodlesUI;
+import zombie.ui.UIElementInterface;
 import zombie.ui.UIManager;
 
 /**
@@ -283,6 +284,11 @@ public final class Hooks {
      */
     public static void uiRendered() {
         try {
+            Screens.drawPausedMessages();
+        } catch (Throwable t) {
+            // The message is a courtesy; never worth a crash.
+        }
+        try {
             Plan live = plan;
             if (live == null || !Session.showPlayerAreas()) {
                 return;
@@ -325,7 +331,246 @@ public final class Hooks {
 
     /** Runs once a frame, from GameWindow.frameStep. */
     public static void tick() {
+        Screens.reset();
         Session.tick();
+    }
+
+    // --- The game's Lua ------------------------------------------------------------------------
+
+    /** Runs at the end of LuaManager.LoadDirBase, once the game has loaded a folder of Lua. */
+    public static void luaDirLoaded(String dir) {
+        LuaBridge.loaded(dir);
+    }
+
+    // --- Each player's own windows -------------------------------------------------------------
+
+    /** First thing in UIManager.update and UIManager.render. */
+    public static void uiBefore() {
+        try {
+            Screens.keepWindowsOnTheirScreens();
+        } catch (Throwable t) {
+            // Leave the windows where they are this frame.
+        }
+    }
+
+    /**
+     * UIManager hands every top-level window its turn to draw, update and take the mouse and
+     * keyboard through these. A window laid out for a whole screen gets its player's screen as the
+     * screen while it runs; a window belonging to a player other than player one gets none of
+     * player one's mouse and keyboard.
+     */
+    public static void render(UIElementInterface element) {
+        Rect screen = Screens.virtualScreen(element);
+        if (screen == null) {
+            element.render();
+            return;
+        }
+        Screens.push(screen);
+        try {
+            element.render();
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static void update(UIElementInterface element) {
+        Rect screen = Screens.virtualScreen(element);
+        if (screen == null) {
+            element.update();
+            return;
+        }
+        Screens.push(screen);
+        try {
+            element.update();
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static boolean onConsumeMouseButtonDown(UIElementInterface element, int button, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return false;
+        }
+        Rect screen = Screens.virtualScreen(element);
+        Screens.push(screen);
+        try {
+            return element.onConsumeMouseButtonDown(button, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static boolean onConsumeMouseButtonUp(UIElementInterface element, int button, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return false;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeMouseButtonUp(button, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static void onMouseButtonDownOutside(UIElementInterface element, int button, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            element.onMouseButtonDownOutside(button, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static void onMouseButtonUpOutside(UIElementInterface element, int button, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            element.onMouseButtonUpOutside(button, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static Boolean onConsumeMouseMove(UIElementInterface element, double dx, double dy, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return Boolean.FALSE;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeMouseMove(dx, dy, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static void onExtendMouseMoveOutside(UIElementInterface element, double dx, double dy, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            element.onExtendMouseMoveOutside(dx, dy, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static Boolean onConsumeMouseWheel(UIElementInterface element, double delta, double x, double y) {
+        if (Screens.notPlayerOnes(element)) {
+            return Boolean.FALSE;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeMouseWheel(delta, x, y);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static boolean onConsumeKeyPress(UIElementInterface element, int key) {
+        if (Screens.notPlayerOnes(element)) {
+            return false;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeKeyPress(key);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static boolean onConsumeKeyRepeat(UIElementInterface element, int key) {
+        if (Screens.notPlayerOnes(element)) {
+            return false;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeKeyRepeat(key);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    public static boolean onConsumeKeyRelease(UIElementInterface element, int key) {
+        if (Screens.notPlayerOnes(element)) {
+            return false;
+        }
+        Screens.push(Screens.virtualScreen(element));
+        try {
+            return element.onConsumeKeyRelease(key);
+        } finally {
+            Screens.pop();
+        }
+    }
+
+    /** Stands in for UIManager.isShowPausedMessage where the game draws "Game paused". */
+    public static boolean showPausedMessage() {
+        return Screens.gameDrawsPausedMessage();
+    }
+
+    // --- Player one's mouse in the world -------------------------------------------------------
+
+    /**
+     * Mouse.getX/getY: the mouse in player one's view, zoomed, which is what everything that looks
+     * at the world under the mouse wants (the tile under it, the iso cursor, the cut-away around
+     * it, what is hovered). The game works it out from the mouse's place in the window, which is
+     * only the same thing while player one's view starts at the window's top left corner - true of
+     * the game's own split-screen, but not once player one sits on a monitor to the right of
+     * another one.
+     */
+    public static int mouseX() {
+        int x = zombie.input.Mouse.getXA();
+        Rect rect = rect(0);
+        if (rect != null) {
+            x -= rect.x;
+        }
+        return (int)((float)x * Core.getInstance().getZoom(0));
+    }
+
+    public static int mouseY() {
+        int y = zombie.input.Mouse.getYA();
+        Rect rect = rect(0);
+        if (rect != null) {
+            y -= rect.y;
+        }
+        return (int)((float)y * Core.getInstance().getZoom(0));
+    }
+
+    /**
+     * AimingReticle.getXA/getYA for a player on the mouse: where they aim, measured from their own
+     * view's top left corner the way a gamepad player's aim already is, so the reticle, the
+     * direction they face and what they shoot at all follow the pointer on their own monitor.
+     */
+    public static int aimX(int player) {
+        int x = zombie.input.Mouse.getXA();
+        Rect rect = rect(player);
+        return rect != null ? x - rect.x : x;
+    }
+
+    public static int aimY(int player) {
+        int y = zombie.input.Mouse.getYA();
+        Rect rect = rect(player);
+        return rect != null ? y - rect.y : y;
+    }
+
+    /**
+     * The object pickers (what is under the mouse to click, right-click, open or climb through)
+     * are handed the mouse's place in the window and compare it against player one's view, so the
+     * mouse is made relative to player one's view as they start.
+     */
+    public static int pickX(int x) {
+        Rect rect = rect(0);
+        return rect != null ? x - rect.x : x;
+    }
+
+    public static int pickY(int y) {
+        Rect rect = rect(0);
+        return rect != null ? y - rect.y : y;
     }
 
     // --- Shared ------------------------------------------------------------------------------

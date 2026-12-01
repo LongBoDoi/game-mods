@@ -186,6 +186,10 @@ Step "Compiling $($sources.Count) files"
 # anything into the jar that the game's own runtime would not understand.
 Invoke-Tool $javac (@('--release', $needed, '-Xlint:all,-serial,-this-escape', '-classpath', $gameJar, '-d', $classes) + $sources)
 
+# The Lua the mod adds to the game's own (LuaBridge.java runs it from inside the jar).
+Get-ChildItem -LiteralPath (Join-Path $here 'src\monitorcoop') -Filter *.lua |
+    Copy-Item -Destination (Join-Path $classes 'monitorcoop') -Force
+
 # --- Package -----------------------------------------------------------------------------------
 # Premain-Class is what -javaagent looks for; Agent-Class lets the same jar attach to a running game.
 $version = (Select-String -LiteralPath (Join-Path $here 'src\monitorcoop\Agent.java') -Pattern 'VERSION = "([^"]+)"').Matches[0].Groups[1].Value

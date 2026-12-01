@@ -33,17 +33,21 @@ second player joins, and goes back to its old size, position and window mode whe
   follow left to right.
 - **`<user>\Zomboid\MonitorCoop.ini`** holds that and the rest: the toggle key, whether each player
   sees as much of the world as they would playing on that monitor alone, whether the mouse pointer
-  is held inside player one's monitor, and `PretendPlayers` for trying a seating arrangement on
-  your own. The mod re-reads the file a second or two after you save it, and it survives
+  is held inside player one's monitor, whether each monitor behaves like a screen of its own and
+  whether one player's pause menu or map pauses everybody, and `PretendPlayers` for trying a
+  seating arrangement on your own. The mod re-reads the file a second or two after you save it, and it survives
   uninstalling.
 - **`<user>\Zomboid\console.txt`** is the game's log: every line the mod writes is tagged
   `[MonitorCoop]`, including the monitors it found and the layout it applied.
 - More players than monitors share one, split the way the game splits a single screen: with two
   monitors, three players give two side by side on the first and one on the second.
 
-**Every player already has their own menus** in the game's own split-screen — inventory, health,
-crafting, the map — and the mod does not touch any of that, so one player opening the map leaves the
-others alone. What it changes is where each player's view and HUD go.
+**Each monitor behaves like a screen of its own**, as if every player had a machine to themselves:
+the pause menu opens on the screen of whoever opened it and pauses nobody else, every player has a
+map of their own, every window, dialog, tooltip and context menu stays on its owner's screen
+(never on the seam between two monitors), and player one's mouse lines up with the world on
+whichever monitor player one sits on. `SeparateScreens=false` puts the game's own split-screen
+behaviour back, and `PauseForEveryone=true` keeps the menu and the map pausing everybody.
 
 **Keyboard and mouse still belong to player one**, which is the game's own rule, so every other
 local player needs a controller. Player one's pointer is kept on player one's monitor so it cannot

@@ -332,6 +332,31 @@ public final class Session {
         return config != null && config.showPlayerAreas;
     }
 
+    /** Whether each monitor should behave like a screen of its own (SeparateScreens). */
+    static boolean separateScreens() {
+        return config == null || config.separateScreens;
+    }
+
+    /** Whether one player's pause menu or map pauses everybody (PauseForEveryone). */
+    static boolean pauseForEveryone() {
+        return config != null && config.pauseForEveryone;
+    }
+
+    /**
+     * The layout there would be for this many players, worked out the same way as the one in use -
+     * for somebody who is joining and so has no screen yet. Null when there would be none.
+     */
+    static Plan planFor(int players) {
+        if (config == null || players < 2 || players > Plan.MAX_PLAYERS) {
+            return null;
+        }
+        try {
+            return wanted(players);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static String describe(List<Rect> list) {
         if (list.isEmpty()) {
             return "none yet";

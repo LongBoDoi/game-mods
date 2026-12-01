@@ -8,6 +8,7 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
@@ -114,6 +115,21 @@ final class Patch implements ClassFileTransformer {
             }
             if (name.equals("zombie/ui/UIManager")) {
                 return uiManager(bytes);
+            }
+            if (name.equals("zombie/Lua/LuaManager")) {
+                return luaManager(bytes);
+            }
+            if (name.equals("zombie/input/Mouse")) {
+                return mouse(bytes);
+            }
+            if (name.equals("zombie/input/AimingReticle")) {
+                return aimingReticle(bytes);
+            }
+            if (name.equals("zombie/iso/IsoObjectPicker")) {
+                return mouseRelativeEntry(bytes, name, PICKERS, "the object pickers");
+            }
+            if (name.equals("zombie/iso/IsoObject")) {
+                return mouseRelativeEntry(bytes, name, CONTAINER_CLICK, "the container under the mouse");
             }
             if (name.startsWith("zombie/core/skinnedmodel/DeadBodyAtlas")
                 || name.startsWith("zombie/core/skinnedmodel/model/WorldItemAtlas")) {
@@ -249,38 +265,99 @@ final class Patch implements ClassFileTransformer {
     // --- UIManager -----------------------------------------------------------------------------
 
     /**
+     * The calls UIManager makes to hand each top-level window its turn - to draw, to update and to
+     * take the mouse and keyboard - and that end up in the window's Lua. Each goes through a hook
+     * of the same name that takes the window first (see {@link Hooks#render}).
+     */
+    private static final Map<String, String> DISPATCH = new LinkedHashMap<>();
+
+    static {
+        DISPATCH.put("render", "()V");
+        DISPATCH.put("update", "()V");
+        DISPATCH.put("onConsumeMouseButtonDown", "(IDD)Z");
+        DISPATCH.put("onConsumeMouseButtonUp", "(IDD)Z");
+        DISPATCH.put("onMouseButtonDownOutside", "(IDD)V");
+        DISPATCH.put("onMouseButtonUpOutside", "(IDD)V");
+        DISPATCH.put("onConsumeMouseMove", "(DDDD)Ljava/lang/Boolean;");
+        DISPATCH.put("onExtendMouseMoveOutside", "(DDDD)V");
+        DISPATCH.put("onConsumeMouseWheel", "(DDD)Ljava/lang/Boolean;");
+        DISPATCH.put("onConsumeKeyPress", "(I)Z");
+        DISPATCH.put("onConsumeKeyRepeat", "(I)Z");
+        DISPATCH.put("onConsumeKeyRelease", "(I)Z");
+    }
+
+    private static final String UI_ELEMENT = "zombie/ui/UIElementInterface";
+    private static final MethodTypeDesc BOOLEAN = MethodTypeDesc.ofDescriptor("()Z");
+
+    /**
      * UIManager.resize puts the game's own moodles, clock and speed controls against the edges of
      * each player's half of the window. A call at the end of it moves them onto the player's own
      * monitor instead - and is also the one place per frame that runs while the screen is being
      * drawn, which is where the mouse pointer is kept on player one's monitor.
+     *
+     * <p>Beyond that, UIManager is where each player's windows are kept on their own screen: the
+     * calls that give each window its turn go through the mod (see {@link #DISPATCH}), update and
+     * render start by moving any window that strayed back onto its owner's screen, and the
+     * "Game paused" message render writes on the seam is left to the mod to write on every
+     * screen.</p>
      */
     private byte[] uiManager(byte[] bytes) {
         final int[] returns = new int[2];
         final boolean[] found = { false, false };
+        final int[] dispatched = new int[1];
+        final int[] prologues = new int[1];
+        final int[] paused = new int[1];
         ClassFile files = ClassFile.of();
         byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
             @Override
             public void accept(ClassBuilder builder, ClassElement element) {
-                if (element instanceof MethodModel method
-                    && method.methodType().stringValue().equals("()V")
-                    && method.flags().has(AccessFlag.STATIC)) {
-                    // resize places the game's own UI; render is where the mod can draw over it.
-                    final int which = method.methodName().stringValue().equals("resize") ? 0
-                        : method.methodName().stringValue().equals("render") ? 1 : -1;
-                    if (which >= 0) {
-                        found[which] = true;
-                        final String hook = which == 0 ? "uiResized" : "uiRendered";
-                        builder.transformMethod(method, MethodTransform.transformingCode((code, instruction) -> {
-                            if (instruction instanceof ReturnInstruction) {
-                                code.invokestatic(HOOKS, hook, VOID);
-                                returns[which]++;
-                            }
-                            code.with(instruction);
-                        }));
-                        return;
-                    }
+                if (!(element instanceof MethodModel method)) {
+                    builder.with(element);
+                    return;
                 }
-                builder.with(element);
+                String name = method.methodName().stringValue();
+                boolean staticVoid = method.methodType().stringValue().equals("()V")
+                    && method.flags().has(AccessFlag.STATIC);
+                // resize places the game's own UI; render is where the mod can draw over it.
+                final int which = staticVoid && name.equals("resize") ? 0
+                    : staticVoid && name.equals("render") ? 1 : -1;
+                final boolean prologue = staticVoid && (name.equals("render") || name.equals("update"));
+                final boolean render = which == 1;
+                if (which >= 0) {
+                    found[which] = true;
+                }
+                final boolean[] started = { false };
+                builder.transformMethod(method, MethodTransform.transformingCode((code, instruction) -> {
+                    if (prologue && !started[0]) {
+                        started[0] = true;
+                        code.invokestatic(HOOKS, "uiBefore", VOID);
+                        prologues[0]++;
+                    }
+                    if (which >= 0 && instruction instanceof ReturnInstruction) {
+                        code.invokestatic(HOOKS, which == 0 ? "uiResized" : "uiRendered", VOID);
+                        returns[which]++;
+                    }
+                    if (instruction instanceof InvokeInstruction call) {
+                        String owner = call.owner().asInternalName();
+                        String called = call.name().stringValue();
+                        String signature = call.type().stringValue();
+                        if (call.opcode() == Opcode.INVOKEINTERFACE && UI_ELEMENT.equals(owner)
+                            && signature.equals(DISPATCH.get(called))) {
+                            code.invokestatic(HOOKS, called, MethodTypeDesc.ofDescriptor(
+                                "(L" + UI_ELEMENT + ";" + signature.substring(1)));
+                            dispatched[0]++;
+                            return;
+                        }
+                        if (render && call.opcode() == Opcode.INVOKESTATIC
+                            && "zombie/ui/UIManager".equals(owner) && called.equals("isShowPausedMessage")
+                            && signature.equals("()Z")) {
+                            code.invokestatic(HOOKS, "showPausedMessage", BOOLEAN);
+                            paused[0]++;
+                            return;
+                        }
+                    }
+                    code.with(instruction);
+                }));
             }
         });
 
@@ -289,8 +366,180 @@ final class Patch implements ClassFileTransformer {
                 + " sit where the game puts them.");
             return null;
         }
+        if (dispatched[0] == 0 || prologues[0] < 2) {
+            Log.warn("UIManager no longer hands windows their turn the way the mod expects (found "
+                + dispatched[0] + " calls); windows will not be kept on their owner's screen.");
+        }
         done("UIManager.resize (the moodles, clock and pointer)"
-            + (found[1] && returns[1] > 0 ? " and UIManager.render (ShowPlayerAreas)" : ""));
+            + (found[1] && returns[1] > 0 ? ", UIManager.render (ShowPlayerAreas)" : "")
+            + ", " + dispatched[0] + " window calls (each player's own windows)"
+            + (paused[0] > 0 ? ", the paused message" : ""));
+        return out;
+    }
+
+    // --- The game's Lua ------------------------------------------------------------------------
+
+    /**
+     * LuaManager.LoadDirBase loads a folder of the game's Lua (and every enabled mod's). A call at
+     * the end of it is where the mod adds its own Lua, once the client folder is in.
+     */
+    private byte[] luaManager(byte[] bytes) {
+        final int[] returns = new int[1];
+        ClassFile files = ClassFile.of();
+        byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
+            @Override
+            public void accept(ClassBuilder builder, ClassElement element) {
+                if (element instanceof MethodModel method
+                    && method.methodName().stringValue().equals("LoadDirBase")
+                    && method.methodType().stringValue().equals("(Ljava/lang/String;Z)V")
+                    && method.flags().has(AccessFlag.STATIC)) {
+                    builder.transformMethod(method, MethodTransform.transformingCode((code, instruction) -> {
+                        if (instruction instanceof ReturnInstruction) {
+                            code.aload(0).invokestatic(HOOKS, "luaDirLoaded", STRING_VOID);
+                            returns[0]++;
+                        }
+                        code.with(instruction);
+                    }));
+                    return;
+                }
+                builder.with(element);
+            }
+        });
+        if (returns[0] == 0) {
+            Log.warn("LuaManager.LoadDirBase is not there any more; the pause menu, the map and the"
+                + " join screen will be spread over every monitor.");
+            return null;
+        }
+        done("LuaManager.LoadDirBase (the mod's Lua)");
+        return out;
+    }
+
+    private static final MethodTypeDesc STRING_VOID = MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)V");
+
+    // --- Player one's mouse in the world -------------------------------------------------------
+
+    private static final MethodTypeDesc NO_ARGS_INT = MethodTypeDesc.ofDescriptor("()I");
+
+    /**
+     * Mouse.getX/getY are the mouse in player one's view, zoomed, worked out as if player one's
+     * view started at the window's top left corner. Their bodies are replaced with the same sum
+     * measured from where player one's view really starts.
+     */
+    private byte[] mouse(byte[] bytes) {
+        final TreeSet<String> replaced = new TreeSet<>();
+        ClassFile files = ClassFile.of();
+        byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
+            @Override
+            public void accept(ClassBuilder builder, ClassElement element) {
+                if (element instanceof MethodModel method && method.flags().has(AccessFlag.STATIC)
+                    && method.methodType().stringValue().equals("()I")) {
+                    String name = method.methodName().stringValue();
+                    if (name.equals("getX") || name.equals("getY")) {
+                        final String hook = name.equals("getX") ? "mouseX" : "mouseY";
+                        builder.withMethodBody(name, method.methodTypeSymbol(), method.flags().flagsMask(),
+                            code -> code.invokestatic(HOOKS, hook, NO_ARGS_INT).ireturn());
+                        replaced.add(name);
+                        return;
+                    }
+                }
+                builder.with(element);
+            }
+        });
+        if (replaced.size() != 2) {
+            Log.warn("Mouse.getX/getY are not there any more; with player one on any monitor but the"
+                + " leftmost, the tile under the mouse will be off.");
+            return null;
+        }
+        done("Mouse.getX/getY (the mouse in player one's view)");
+        return out;
+    }
+
+    /**
+     * AimingReticle.getXA/getYA say where a player aims, measured from their own view - except
+     * for a player on the mouse, where they answer the mouse's place in the whole window. Those
+     * two reads of the mouse are made relative to the player's own view.
+     */
+    private byte[] aimingReticle(byte[] bytes) {
+        final int[] redirects = new int[1];
+        ClassFile files = ClassFile.of();
+        byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
+            @Override
+            public void accept(ClassBuilder builder, ClassElement element) {
+                if (element instanceof MethodModel method && method.flags().has(AccessFlag.STATIC)
+                    && method.methodType().stringValue().equals("(I)I")
+                    && (method.methodName().stringValue().equals("getXA")
+                        || method.methodName().stringValue().equals("getYA"))) {
+                    final String axis = method.methodName().stringValue().equals("getXA") ? "X" : "Y";
+                    builder.transformMethod(method, MethodTransform.transformingCode((code, instruction) -> {
+                        if (instruction instanceof InvokeInstruction call
+                            && "zombie/input/Mouse".equals(call.owner().asInternalName())
+                            && call.name().stringValue().equals("get" + axis + "A")
+                            && call.type().stringValue().equals("()I")) {
+                            code.iload(0).invokestatic(HOOKS, "aim" + axis, INT_TO_INT);
+                            redirects[0]++;
+                            return;
+                        }
+                        code.with(instruction);
+                    }));
+                    return;
+                }
+                builder.with(element);
+            }
+        });
+        if (redirects[0] < 2) {
+            Log.warn("AimingReticle no longer reads the mouse the way the mod expects; with player one"
+                + " on any monitor but the leftmost, mouse aiming will be off.");
+            return null;
+        }
+        done("AimingReticle.getXA/getYA (mouse aiming)");
+        return out;
+    }
+
+    /** The pickers that are handed the mouse's place in the window: (x, y) are the first two ints. */
+    private static final List<String> PICKERS = Arrays.asList("ContextPick", "PickDoor", "PickWindow",
+        "PickWindowFrame", "PickThumpable", "PickHoppable", "PickCorpse", "PickTree");
+    private static final List<String> CONTAINER_CLICK = Arrays.asList("getContainerClickedOn");
+
+    /**
+     * Methods that are handed the mouse's place in the window and compare it with player one's
+     * view: their first two arguments are made relative to where player one's view starts, first
+     * thing, so whichever way the method goes on from there it sees the right place.
+     */
+    private byte[] mouseRelativeEntry(byte[] bytes, String className, List<String> methods, String what) {
+        final TreeSet<String> patched = new TreeSet<>();
+        ClassFile files = ClassFile.of();
+        byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
+            @Override
+            public void accept(ClassBuilder builder, ClassElement element) {
+                if (element instanceof MethodModel method && !method.flags().has(AccessFlag.STATIC)
+                    && methods.contains(method.methodName().stringValue())
+                    && method.methodType().stringValue().startsWith("(II")) {
+                    patched.add(method.methodName().stringValue());
+                    final boolean[] started = { false };
+                    builder.transformMethod(method, MethodTransform.transformingCode((code, instruction) -> {
+                        if (!started[0]) {
+                            started[0] = true;
+                            code.iload(1).invokestatic(HOOKS, "pickX", INT_TO_INT).istore(1)
+                                .iload(2).invokestatic(HOOKS, "pickY", INT_TO_INT).istore(2);
+                        }
+                        code.with(instruction);
+                    }));
+                    return;
+                }
+                builder.with(element);
+            }
+        });
+        if (patched.isEmpty()) {
+            Log.warn(simple(className) + " has none of " + methods + " any more; with player one on any"
+                + " monitor but the leftmost, " + what + " will be off.");
+            return null;
+        }
+        if (patched.size() != methods.size()) {
+            TreeSet<String> missing = new TreeSet<>(methods);
+            missing.removeAll(patched);
+            Log.warn(simple(className) + " has no " + missing + " any more; the rest are patched.");
+        }
+        done(simple(className) + ": " + patched.size() + " methods (" + what + ")");
         return out;
     }
 

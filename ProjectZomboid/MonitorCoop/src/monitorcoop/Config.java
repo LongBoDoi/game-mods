@@ -59,6 +59,20 @@ public final class Config {
     public boolean confineMouseToPlayerOne = true;
 
     /**
+     * Make each monitor behave like a screen of its own: the pause menu, the map, the join
+     * screen and every window, dialog, tooltip and context menu stay on the screen of the player
+     * they belong to, and player one's mouse and keyboard only reach player one's own windows.
+     * false leaves those as the game's own split-screen has them, spread over every monitor.
+     */
+    public boolean separateScreens = true;
+
+    /**
+     * Whether one player opening the pause menu or the map pauses everybody, as the game's own
+     * split-screen does. false lets the others play on, as they would on machines of their own.
+     */
+    public boolean pauseForEveryone;
+
+    /**
      * Act as if this many players were in split-screen, to try a seating arrangement on your own:
      * the window spans and player one lands on their monitor while the other screens stay empty.
      * 0 uses the real number of players, which is what you want for playing.
@@ -124,6 +138,8 @@ public final class Config {
             this.restoreWindowOnExit = fresh.restoreWindowOnExit;
             this.fullMonitorView = fresh.fullMonitorView;
             this.confineMouseToPlayerOne = fresh.confineMouseToPlayerOne;
+            this.separateScreens = fresh.separateScreens;
+            this.pauseForEveryone = fresh.pauseForEveryone;
             this.pretendPlayers = fresh.pretendPlayers;
             this.showPlayerAreas = fresh.showPlayerAreas;
             this.playerRects = fresh.playerRects;
@@ -156,7 +172,9 @@ public final class Config {
             .append(" PlayerOneOnPrimary=").append(this.playerOneOnPrimary)
             .append(" RestoreWindowOnExit=").append(this.restoreWindowOnExit)
             .append(" FullMonitorView=").append(this.fullMonitorView)
-            .append(" ConfineMouseToPlayerOne=").append(this.confineMouseToPlayerOne);
+            .append(" ConfineMouseToPlayerOne=").append(this.confineMouseToPlayerOne)
+            .append(" SeparateScreens=").append(this.separateScreens)
+            .append(" PauseForEveryone=").append(this.pauseForEveryone);
         if (this.pretendPlayers > 0) {
             text.append(" PretendPlayers=").append(this.pretendPlayers);
         }
@@ -201,6 +219,8 @@ public final class Config {
         this.restoreWindowOnExit = bool(values, "restorewindowonexit", this.restoreWindowOnExit);
         this.fullMonitorView = bool(values, "fullmonitorview", this.fullMonitorView);
         this.confineMouseToPlayerOne = bool(values, "confinemousetoplayerone", this.confineMouseToPlayerOne);
+        this.separateScreens = bool(values, "separatescreens", this.separateScreens);
+        this.pauseForEveryone = bool(values, "pauseforeveryone", this.pauseForEveryone);
         this.pretendPlayers = number(values, "pretendplayers", this.pretendPlayers);
         this.showPlayerAreas = bool(values, "showplayerareas", this.showPlayerAreas);
         this.playerRects = rects(values.get("playerrects"));
@@ -319,6 +339,18 @@ public final class Config {
         text.append("# Hold the mouse pointer inside player one's monitor while the game has focus, so\n");
         text.append("# it cannot wander onto another player's screen. Alt-tab always frees it.\n");
         text.append("ConfineMouseToPlayerOne=true\n");
+        text.append("\n");
+        text.append("# Make each monitor behave like a screen of its own: the pause menu, the map,\n");
+        text.append("# the join screen and every window, dialog, tooltip and context menu stay on the\n");
+        text.append("# screen of the player they belong to, and player one's mouse and keyboard only\n");
+        text.append("# reach player one's own windows. false spreads those over every monitor, the\n");
+        text.append("# way the game's own split-screen spreads them over one window.\n");
+        text.append("SeparateScreens=true\n");
+        text.append("\n");
+        text.append("# Whether one player opening the pause menu or the map pauses everybody, as the\n");
+        text.append("# game's own split-screen does. false lets the others play on, as they would on\n");
+        text.append("# machines of their own.\n");
+        text.append("PauseForEveryone=false\n");
         text.append("\n");
         text.append("# Act as if this many players were in split-screen, so you can try a seating\n");
         text.append("# arrangement on your own: the window spans and player one lands on their own\n");

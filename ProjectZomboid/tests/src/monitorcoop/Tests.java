@@ -28,8 +28,8 @@ import java.util.zip.ZipEntry;
  * needs a real split-screen session; MonitorCoop\README.md has that checklist.</p>
  */
 public final class Tests {
-    private static int checks;
-    private static final List<String> failures = new ArrayList<>();
+    static int checks;
+    static final List<String> failures = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
         layout();
@@ -39,6 +39,9 @@ public final class Tests {
             System.out.println("No game folder given, so the patches were not checked against the game.");
         } else {
             patches(Path.of(gameDir, "projectzomboid.jar"));
+            if (args.length > 2) {
+                LuaTests.run(Path.of(gameDir), Path.of(args[1]), Path.of(args[2]));
+            }
         }
 
         System.out.println();
@@ -181,6 +184,24 @@ public final class Tests {
         is("clamped to the left edge", 1920, Layout.clamp(1900, 1920, 2560));
         is("clamped to the right edge", 4479, Layout.clamp(5000, 1920, 2560));
         is("left where it is", 2000, Layout.clamp(2000, 1920, 2560));
+
+        // Every player's windows stay on their own screen. Player one is on the right here.
+        Rect right = new Rect(2560, 0, 2560, 1440);
+        isNull("a window on its own screen stays put", Layout.keepOnScreen(3000, 100, 400, 300, right, 5120, 1440));
+        is("a dialog centred on the whole window is centred on its owner's screen", "3640,620",
+            point(Layout.keepOnScreen(2360, 620, 400, 200, right, 5120, 1440)));
+        is("a window mostly on its screen is pushed back inside", "2560,100",
+            point(Layout.keepOnScreen(2500, 100, 400, 300, right, 5120, 1440)));
+        is("a tooltip off the right edge comes back", "4920,1340",
+            point(Layout.keepOnScreen(5000, 1400, 200, 100, right, 5120, 1440)));
+        is("a window placed top left of the window goes top left of the screen", "2560,0",
+            point(Layout.keepOnScreen(0, 0, 300, 200, right, 5120, 1440)));
+        is("something bigger than the screen keeps its corner on it", "2560,0",
+            point(Layout.keepOnScreen(0, 0, 3000, 1500, right, 5120, 1440)));
+    }
+
+    private static String point(double[] xy) {
+        return xy == null ? "unmoved" : Math.round(xy[0]) + "," + Math.round(xy[1]);
     }
 
     // --- The patches, against the game ---------------------------------------------------------
@@ -252,6 +273,54 @@ public final class Tests {
                 } else {
                     pass();
                 }
+
+                // Each player's own windows: every turn a window is given goes through the mod.
+                for (String call : Arrays.asList("render", "update", "onConsumeMouseButtonDown",
+                    "onConsumeMouseButtonUp", "onMouseButtonDownOutside", "onMouseButtonUpOutside",
+                    "onConsumeMouseMove", "onExtendMouseMoveOutside", "onConsumeMouseWheel",
+                    "onConsumeKeyPress", "onConsumeKeyRepeat", "onConsumeKeyRelease")) {
+                    atLeast("UIManager hands " + call + " through the mod", 1,
+                        callsAnywhere(uiManager, "monitorcoop/Hooks", call));
+                    is("UIManager has no " + call + " left to the window itself", 0,
+                        callsAnywhere(uiManager, "zombie/ui/UIElementInterface", call));
+                }
+                is("UIManager.update keeps windows on their screens", 1, calls(uiManager, "update", "monitorcoop/Hooks", "uiBefore"));
+                is("UIManager.render keeps windows on their screens", 1, calls(uiManager, "render", "monitorcoop/Hooks", "uiBefore"));
+                is("UIManager.render leaves \"Game paused\" to the mod", 1,
+                    calls(uiManager, "render", "monitorcoop/Hooks", "showPausedMessage"));
+            }
+
+            // The game's Lua: the mod's own is run once the client folder is loaded.
+            byte[] luaManager = patched(patch, game, "zombie/Lua/LuaManager");
+            if (luaManager != null) {
+                atLeast("LuaManager.LoadDirBase tells the mod", 1,
+                    calls(luaManager, "LoadDirBase", "monitorcoop/Hooks", "luaDirLoaded"));
+            }
+
+            // Player one's mouse in the world, wherever player one sits.
+            byte[] mouse = patched(patch, game, "zombie/input/Mouse");
+            if (mouse != null) {
+                is("Mouse.getX asks the mod", 1, calls(mouse, "getX", "monitorcoop/Hooks", "mouseX"));
+                is("Mouse.getY asks the mod", 1, calls(mouse, "getY", "monitorcoop/Hooks", "mouseY"));
+            }
+            byte[] reticle = patched(patch, game, "zombie/input/AimingReticle");
+            if (reticle != null) {
+                is("mouse aiming across asks the mod", 1, calls(reticle, "getXA", "monitorcoop/Hooks", "aimX"));
+                is("mouse aiming down asks the mod", 1, calls(reticle, "getYA", "monitorcoop/Hooks", "aimY"));
+                is("mouse aiming reads no raw mouse", 0, callsAnywhere(reticle, "zombie/input/Mouse", "getXA"));
+            }
+            byte[] picker = patched(patch, game, "zombie/iso/IsoObjectPicker");
+            if (picker != null) {
+                for (String method : Arrays.asList("ContextPick", "PickDoor", "PickWindow", "PickWindowFrame",
+                    "PickThumpable", "PickHoppable", "PickCorpse", "PickTree")) {
+                    is("IsoObjectPicker." + method + " measures from player one's view", 1,
+                        calls(picker, method, "monitorcoop/Hooks", "pickX"));
+                }
+            }
+            byte[] isoObject = patched(patch, game, "zombie/iso/IsoObject");
+            if (isoObject != null) {
+                is("IsoObject.getContainerClickedOn measures from player one's view", 1,
+                    calls(isoObject, "getContainerClickedOn", "monitorcoop/Hooks", "pickY"));
             }
 
             // The atlases clip to the player's part of the offscreen buffer.
@@ -475,17 +544,24 @@ public final class Tests {
         return text.toString();
     }
 
-    private static void is(String what, String expected, String actual) {
+    static void is(String what, String expected, String actual) {
         checks++;
         if (!expected.equals(actual)) {
             failures.add(what + ": expected " + expected + ", got " + actual);
         }
     }
 
-    private static void is(String what, int expected, int actual) {
+    static void is(String what, int expected, int actual) {
         checks++;
         if (expected != actual) {
             failures.add(what + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    static void atLeast(String what, int least, int actual) {
+        checks++;
+        if (actual < least) {
+            failures.add(what + ": expected at least " + least + ", got " + actual);
         }
     }
 
@@ -496,11 +572,11 @@ public final class Tests {
         }
     }
 
-    private static void pass() {
+    static void pass() {
         checks++;
     }
 
-    private static void fail(String what, String why) {
+    static void fail(String what, String why) {
         checks++;
         failures.add(what + ": " + why);
     }

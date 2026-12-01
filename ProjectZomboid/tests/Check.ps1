@@ -113,4 +113,5 @@ Step "Compiling $($sources.Count) files"
 Invoke-Tool $javac (@('-nowarn', '-classpath', $classpath, '-d', $out) + $sources)
 
 Step 'Running the checks'
-Invoke-Tool $java @('-classpath', "$out;$classpath", 'monitorcoop.Tests', [string]$GameDir)
+# The Lua checks read the mod's Lua and their own stand-ins straight from the source folders.
+Invoke-Tool $java @('-classpath', "$out;$classpath", 'monitorcoop.Tests', [string]$GameDir, $modSrc, (Join-Path $here 'src\monitorcoop'))
