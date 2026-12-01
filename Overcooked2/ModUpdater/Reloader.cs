@@ -32,6 +32,18 @@ namespace ModUpdater
         private static readonly MethodInfo SetMetadata =
             typeof(PluginInfo).GetProperty("Metadata").GetSetMethod(true);
 
+        /// <summary>
+        /// Mods of this collection that are never updated automatically: they stay at the version
+        /// the player installed until they pick them in the installer again. Install.ps1 -Update
+        /// leaves the same mods alone (their AutoUpdate = $false there).
+        /// Graphics Plus: a new version could look different or cost more frame rate, so the
+        /// player chooses when to take it.
+        /// </summary>
+        internal static readonly ICollection<string> NotUpdated = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "com.manhl.overcooked2.graphicsplus",
+        };
+
         /// <summary>What is running now, per plugin GUID, so the same build is never loaded twice.</summary>
         private static readonly Dictionary<string, string> running = new Dictionary<string, string>();
 
@@ -66,7 +78,7 @@ namespace ModUpdater
             {
                 string guid = pair.Key;
                 PluginInfo info = pair.Value;
-                if (!guid.StartsWith(OwnPrefix, StringComparison.Ordinal) || guid == Plugin.Id) continue;
+                if (!guid.StartsWith(OwnPrefix, StringComparison.Ordinal) || guid == Plugin.Id || NotUpdated.Contains(guid)) continue;
                 if (info.Instance == null || string.IsNullOrEmpty(info.Location)) continue;
                 string staged = Path.Combine(stagedDir, Path.GetFileName(info.Location));
                 if (!File.Exists(staged)) continue;
@@ -117,8 +129,9 @@ namespace ModUpdater
         /// What the download in <paramref name="stagedDir"/> would change: every mod DLL in it
         /// that differs from the running copy, and the ones not running at all (they arrive when
         /// the game closes). Read with Cecil, so nothing is loaded. Mod Updater itself is left
-        /// out, as are mods the player removed (<paramref name="removed"/>) and companions whose
-        /// third-party mod isn't loaded (<paramref name="needs"/>, by DLL name).
+        /// out, as are the mods in <see cref="NotUpdated"/>, mods the player removed
+        /// (<paramref name="removed"/>) and companions whose third-party mod isn't loaded
+        /// (<paramref name="needs"/>, by DLL name).
         /// </summary>
         internal static List<Change> Changes(string stagedDir, ICollection<string> removed, IDictionary<string, string> needs)
         {
@@ -135,7 +148,7 @@ namespace ModUpdater
                 try
                 {
                     string guid, name, version;
-                    if (!ReadPlugin(staged, out guid, out name, out version) || guid == Plugin.Id) continue;
+                    if (!ReadPlugin(staged, out guid, out name, out version) || guid == Plugin.Id || NotUpdated.Contains(guid)) continue;
                     PluginInfo current;
                     if (loaded.TryGetValue(file, out current) && current.Metadata.GUID == guid)
                     {

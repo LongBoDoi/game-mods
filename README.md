@@ -8,7 +8,7 @@ My mods for various games, one folder per game. Each game has its own GitHub rel
 | [Kebab Chefs! - Restaurant Simulator](KebabChefs/) | PlayerTweaks, LoadTweaks | BepInEx 6 (IL2CPP) | [KebabChefs](../../releases?q=KebabChefs) |
 | [Lemon Cake](LemonCake/) | LemonCoop (split-screen co-op, save backup + upgrade repair, achievements) | UE4SS 3.0.1 (Lua) + patch pak | [LemonCake](../../releases?q=LemonCake) |
 | [Mortal Kombat 11](MK11/) | MK11Tweaks | Ultimate ASI Loader (C++) | [MK11](../../releases?q=MK11) |
-| [Overcooked! 2](Overcooked2/) | ChefSkills (trade skill levels and pick special skills before each kitchen), EmoteSync (Arcade MOD emote texts follow each player online), RelayNet (online play over Steam Datagram Relay, F9 shows ping), RandomLevel (plays random DIY levels back to back), TiengViet (the game and all these mods in Vietnamese, switched in Settings), ModUpdater (asks to update when a new release is out) | BepInEx 5 (Mono, x86) | [Overcooked2](../../releases?q=Overcooked2) |
+| [Overcooked! 2](Overcooked2/) | ChefSkills (trade skill levels and pick special skills before each kitchen), EmoteSync (Arcade MOD emote texts follow each player online), RelayNet (online play over Steam Datagram Relay, F9 shows ping), GraphicsPlus (supersampling, MSAA, soft shadows and ambient occlusion, F10 panel), RandomLevel (plays random DIY levels back to back), TiengViet (the game and all these mods in Vietnamese, switched in Settings), ModUpdater (asks to update when a new release is out) | BepInEx 5 (Mono, x86) | [Overcooked2](../../releases?q=Overcooked2) |
 | [Project Zomboid](ProjectZomboid/) | MonitorCoop (local split-screen on a monitor each, laid out like your monitors, with who sits where up to you) | Java agent, with its own launcher | [ProjectZomboid](../../releases?q=ProjectZomboid) |
 | [Stardew Valley](StardewValley/) | MonitorCoop (local co-op on a monitor each, laid out like your monitors), AutoFishCoop (Auto Fishing settings per local player, with controller shortcuts and a menu each) | SMAPI 4 | [StardewValley](../../releases?q=StardewValley) |
 | [Tasty Chef](TastyChef/) | LocalCoop (local co-op for up to four: a window and a controller each, joined through the game's LAN room) | BepInEx 5.4.23.5 (Mono) | [TastyChef](../../releases?q=TastyChef) |
@@ -31,8 +31,8 @@ The Overcooked! 2 installer instead stays open on a menu: it asks which mods you
   <Mod>/           source, README.md, build.cmd
   installer/       Install.cmd, Uninstall.cmd, Install.ps1
   dist/            build output staged for the release zip (not committed)
-scripts/
-  Release.ps1      build a game's mods, zip them with its installer, publish a GitHub release
+  release.cmd      build this game's mods, zip them with its installer, publish a GitHub release
+  Release.ps1      (the script release.cmd runs; each game has its own copy)
 ```
 
 ## Building
@@ -50,8 +50,10 @@ Every mod has a `build.cmd`, which builds the mod and stages the result in `<Gam
 ## Releasing
 
 ```
-scripts\release.cmd <Game> <version>              e.g.  scripts\release.cmd MK11 1.0.1
-scripts\release.cmd <Game> <version> -Publish     also tag <Game>-v<version> and publish the GitHub release
+<Game>\release.cmd <version>              e.g.  MK11\release.cmd 1.0.1
+<Game>\release.cmd <version> -Publish     also tag <Game>-v<version> and publish the GitHub release
 ```
 
 Publishing needs a clean, pushed working tree, and uses the GitHub login saved in Git Credential Manager.
+
+**Overcooked! 2 releases itself.** `Overcooked2\release.cmd` takes no version: it builds every mod into `Overcooked2\dist\` and, if the mods changed since the last release, commits and pushes the new DLLs and publishes the next patch version (`release.cmd 5.5.0` for a specific one, `-DryRun` to only check). It needs the mod sources committed first.

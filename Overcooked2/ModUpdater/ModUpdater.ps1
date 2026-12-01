@@ -121,11 +121,20 @@ try {
                     -Headers @{ 'User-Agent' = 'OC2-ModUpdater' }
                 if (Test-Path -LiteralPath $unpack) { Remove-Item -LiteralPath $unpack -Recurse -Force }
                 Expand-Archive -LiteralPath $zip -DestinationPath $unpack -Force
-                if (-not (Test-Path -LiteralPath (Join-Path $unpack 'Install.ps1'))) { throw 'The release zip has no Install.ps1.' }
+                # Packages from 5.5.0 on keep everything inside one "<tag>" folder; older ones have
+                # the files at the top of the zip. Take whichever holds Install.ps1.
+                $root = $unpack
+                if (-not (Test-Path -LiteralPath (Join-Path $root 'Install.ps1'))) {
+                    $inner = @(Get-ChildItem -LiteralPath $unpack -Directory |
+                        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Install.ps1') })
+                    if ($inner.Count -eq 1) { $root = $inner[0].FullName }
+                }
+                if (-not (Test-Path -LiteralPath (Join-Path $root 'Install.ps1'))) { throw 'The release zip has no Install.ps1.' }
                 # Older packages carry no version.txt; the tag says the same thing.
-                Set-Content -LiteralPath (Join-Path $unpack 'version.txt') -Value $latest.Version -Encoding ASCII
+                Set-Content -LiteralPath (Join-Path $root 'version.txt') -Value $latest.Version -Encoding ASCII
                 if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Recurse -Force }
-                Move-Item -LiteralPath $unpack -Destination $staged
+                Move-Item -LiteralPath $root -Destination $staged
+                if (Test-Path -LiteralPath $unpack) { Remove-Item -LiteralPath $unpack -Recurse -Force }
             } catch {
                 Set-State 'error' @{ error = 'download'; latest = $latest.Version; detail = $_.Exception.Message }
                 exit 1

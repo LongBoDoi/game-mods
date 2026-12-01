@@ -47,6 +47,7 @@ Only mods whose DLL actually changed are swapped. When the game closes, the file
 
 ## Notes
 
+- **GraphicsPlus is never updated by ModUpdater.** It isn't listed in the dialog or reloaded, and the installer's `-Update` neither adds nor upgrades it (`Reloader.NotUpdated`, and `AutoUpdate = $false` in `Install.ps1`). A new version of it could look different or cost frame rate, so players update it themselves with `Install.cmd`.
 - **Hand-made and developer installs** (from a repo checkout, which has no `version.txt`, or copied in by hand) record no release version, so every release counts as new and the dialog offers it.
 - **Players need one manual install to get ModUpdater.** Releases from before ModUpdater don't include it. After that one install, each new release is offered in game.
 - **Moving from ModUpdater 1.x:** the update that brings 2.0 is still installed the 1.x way (automatically when the game closes, if that was on). From then on, every update waits for your answer in the dialog.
@@ -60,4 +61,4 @@ build.cmd           build ModUpdater.dll and stage it with ModUpdater.ps1 in ..\
 build.cmd deploy    also copy both into the game's BepInEx\plugins\ModUpdater (game closed)
 ```
 
-`scripts\Release.ps1` writes `version.txt` into every release zip. The installer copies that version into the game, and ModUpdater compares it with GitHub.
+`Release.ps1` writes `version.txt` into every release zip. The installer copies that version into the game, and ModUpdater compares it with GitHub.

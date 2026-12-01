@@ -606,6 +606,10 @@ HostTools	Text_Chat_Status_Supported	Supported	Hỗ trợ
 HostTools	Text_Chat_Status_Unsupported	Unsupported	Không hỗ trợ
 Setting		Filtering	Bộ lọc
 Setting		General	Chung
+Setting		Image	Hình ảnh
+Setting		Lighting	Ánh sáng
+Setting		Textures	Kết cấu
+Setting		Effects	Hiệu ứng
 Setting		Show advanced	Hiện mục nâng cao
 Setting		Show keybinds	Hiện phím tắt
 Setting		Show settings	Hiện cài đặt

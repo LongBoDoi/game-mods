@@ -4,8 +4,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.1.0")]
 
 namespace TiengViet
 {
@@ -44,7 +44,7 @@ namespace TiengViet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.tiengviet";
-        public const string Version = "1.2.0";
+        public const string Version = "1.2.1";
 
         /// <summary>The AppDomain slot every mod in the collection reads: "vi" or "en".</summary>
         internal const string Slot = "com.manhl.overcooked2.language";

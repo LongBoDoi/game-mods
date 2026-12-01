@@ -96,7 +96,7 @@ build.cmd
 ```
 
 `build.cmd` stages `MonitorCoop.jar` with `Play.cmd` and `Play.ps1` in `..\dist\MonitorCoop\`, which
-`scripts\release.cmd ProjectZomboid <version>` zips with the installer.
+`ProjectZomboid\release.cmd <version>` zips with the installer.
 
 - `build.cmd -GameDir "D:\Games\ProjectZomboid"` builds against another install.
 - `build.cmd install` also installs it (close the game first).

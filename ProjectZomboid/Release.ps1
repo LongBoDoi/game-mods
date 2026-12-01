@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds one game's mods and packages them with that game's installer; optionally publishes
+    Builds this game's mods and packages them with its installer; optionally publishes
     the package as its own GitHub release.
 
 .DESCRIPTION
@@ -11,63 +11,52 @@
        that is pushed, and uses the GitHub login saved in Git Credential Manager.
 
 .EXAMPLE
-    scripts\release.cmd MK11 1.0.1
+    ProjectZomboid\release.cmd 1.0.1
 .EXAMPLE
-    scripts\release.cmd MK11 1.0.1 -Publish
+    ProjectZomboid\release.cmd 1.0.1 -Publish
 #>
 param(
-    [Parameter(Mandatory = $true, Position = 0)] [string] $Game,
-    [Parameter(Mandatory = $true, Position = 1)] [string] $Version,
+    [Parameter(Mandatory = $true, Position = 0)] [string] $Version,
     [switch] $Publish
 )
 
 $ErrorActionPreference = 'Stop'
-$repo    = Split-Path $PSScriptRoot -Parent
-$gameDir = Join-Path $repo $Game
+$gameDir = $PSScriptRoot                    # this script lives in the game's folder
+$repo    = Split-Path $gameDir -Parent
+$Game    = Split-Path $gameDir -Leaf
 $tag     = "$Game-v$Version"
 
 function Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Invoke-Git { $out = & git.exe -C $repo @args; if ($LASTEXITCODE -ne 0) { throw "git $args failed" }; $out }
 
-if (-not (Test-Path -LiteralPath (Join-Path $gameDir 'installer\Install.ps1'))) {
-    $games = Get-ChildItem -LiteralPath $repo -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'installer') } | ForEach-Object Name
-    throw "Unknown game '$Game'. Games: $($games -join ', ')"
-}
+if (-not (Test-Path -LiteralPath (Join-Path $gameDir 'installer\Install.ps1'))) { throw "$Game has no installer\Install.ps1." }
 if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') { throw "Version should look like 1.2.3, got '$Version'." }
 
 # --- GitHub ------------------------------------------------------------------------------
 $api = $null
 if ($Publish) {
     if (Invoke-Git status --porcelain) { throw 'Working tree has uncommitted changes; commit (and push) before publishing.' }
-    if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_TOKEN) {
-        # Running inside GitHub Actions (.github/workflows/overcooked2-release.yml): the checkout is
-        # the pushed commit, and the workflow's own token replaces the saved login.
-        $head  = $env:GITHUB_SHA
-        $slug  = $env:GITHUB_REPOSITORY
-        $token = $env:GITHUB_TOKEN
-    } else {
-        Invoke-Git fetch --quiet origin
-        $head = Invoke-Git rev-parse HEAD
-        if ($head -ne (Invoke-Git rev-parse '@{u}')) { throw 'HEAD is not pushed (or is behind origin); push/pull before publishing.' }
+    Invoke-Git fetch --quiet origin
+    $head = Invoke-Git rev-parse HEAD
+    if ($head -ne (Invoke-Git rev-parse '@{u}')) { throw 'HEAD is not pushed (or is behind origin); push/pull before publishing.' }
 
-        $remote = Invoke-Git remote get-url origin
-        if ($remote -notmatch 'github\.com[:/]([^/]+)/([^/]+?)(\.git)?$') { throw "origin is not a GitHub repo: $remote" }
-        $slug = "$($matches[1])/$($matches[2])"
+    $remote = Invoke-Git remote get-url origin
+    if ($remote -notmatch 'github\.com[:/]([^/]+)/([^/]+?)(\.git)?$') { throw "origin is not a GitHub repo: $remote" }
+    $slug = "$($matches[1])/$($matches[2])"
 
-        # Ask Git Credential Manager for the saved login. Fed through files: piping text into
-        # git from some PowerShell hosts arrives without the protocol line.
-        $env:GCM_INTERACTIVE = 'never'
-        $credIn = [IO.Path]::GetTempFileName(); $credOut = [IO.Path]::GetTempFileName()
-        try {
-            [IO.File]::WriteAllText($credIn, "protocol=https`nhost=github.com`n`n")
-            Start-Process git.exe -ArgumentList 'credential', 'fill' -RedirectStandardInput $credIn `
-                -RedirectStandardOutput $credOut -NoNewWindow -Wait
-            $token = (Get-Content $credOut | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
-        } finally {
-            Remove-Item $credIn, $credOut -Force -ErrorAction SilentlyContinue
-        }
-        if (-not $token) { throw 'No GitHub login in Git Credential Manager (push to github.com once to store one).' }
+    # Ask Git Credential Manager for the saved login. Fed through files: piping text into
+    # git from some PowerShell hosts arrives without the protocol line.
+    $env:GCM_INTERACTIVE = 'never'
+    $credIn = [IO.Path]::GetTempFileName(); $credOut = [IO.Path]::GetTempFileName()
+    try {
+        [IO.File]::WriteAllText($credIn, "protocol=https`nhost=github.com`n`n")
+        Start-Process git.exe -ArgumentList 'credential', 'fill' -RedirectStandardInput $credIn `
+            -RedirectStandardOutput $credOut -NoNewWindow -Wait
+        $token = (Get-Content $credOut | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
+    } finally {
+        Remove-Item $credIn, $credOut -Force -ErrorAction SilentlyContinue
     }
+    if (-not $token) { throw 'No GitHub login in Git Credential Manager (push to github.com once to store one).' }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $api = @{ Headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json' } }
@@ -139,7 +128,8 @@ if (Test-Path -LiteralPath $bundleList) {
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)
+# The last argument puts everything inside a "<tag>" folder in the zip instead of loose at its root.
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object { '    ' + $_.FullName.Substring($stage.Length + 1) }
 Write-Host "    -> $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 
