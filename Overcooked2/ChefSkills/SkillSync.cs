@@ -84,8 +84,8 @@ namespace ChefSkills
         // cooldowns, protocol 4), which changes what every machine simulates.
         // 9: passive levels and a second active (SpecialNet protocol 5). 10: fixed skill numbers
         // (no MaxLevel, PercentPerLevel or MinLevel settings); the host publishes only its special
-        // switches.
-        private const string Version = "10";
+        // switches. 11: no cap on freed points, and new Running, Dashing and Throwing numbers.
+        private const string Version = "11";
         private const float TickSeconds = 0.5f;
         private const int LevelLimit = 5;
 

@@ -7,8 +7,8 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 namespace GraphicsPlus
 {
@@ -32,7 +32,7 @@ namespace GraphicsPlus
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.graphicsplus";
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
 
         internal static ManualLogSource Log;
         internal static bool Running;
@@ -59,6 +59,15 @@ namespace GraphicsPlus
             }
             try
             {
+                ShaderPack.Load();
+                ShaderPack.Patch(harmony);
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus can't load its shaders: " + error);
+            }
+            try
+            {
                 Presets.Init(Config);
                 Presets.Patch(harmony);
             }
@@ -76,6 +85,11 @@ namespace GraphicsPlus
         {
             nextCameraScan = 0f;
             QualityFx.ForceLightScan();
+            KitchenLights.ForceScan();
+            Kitchen.ForceScan();
+            RichMaterials.ForceScan();
+            LiveLamps.ForceScan();
+            LightShafts.ForceSearch();
             try
             {
                 MenuRows.EnsurePausePool();
@@ -108,6 +122,12 @@ namespace GraphicsPlus
             try
             {
                 QualityFx.Tick(Settings.Active);
+                LightShafts.Tick(Settings.Active);
+                bool lights = Settings.Active && Settings.KitchenLights.Value;
+                bool haze = Settings.Active && Settings.HeatHaze.Value && ShaderPack.HeatHaze != null;
+                KitchenLights.Tick(lights || haze, lights);
+                RichMaterials.Tick(Settings.Active && Settings.RichMaterials.Value);
+                LiveLamps.Tick(Settings.Active && Settings.LiveLamps.Value);
                 if (Time.unscaledTime >= nextCameraScan)
                 {
                     nextCameraScan = Time.unscaledTime + 0.5f;
@@ -156,6 +176,10 @@ namespace GraphicsPlus
                 foreach (CameraFx fx in CameraFx.All.ToArray())
                     if (fx != null) DestroyImmediate(fx);
                 Presets.Release();
+                KitchenLights.ReleaseAll();
+                RichMaterials.ReleaseAll();
+                LiveLamps.ReleaseAll();
+                LightShafts.ReleaseAll();
                 ProfileFx.ReleaseAll();
                 QualityFx.ReleaseAll();
                 if (harmony != null) harmony.UnpatchSelf();

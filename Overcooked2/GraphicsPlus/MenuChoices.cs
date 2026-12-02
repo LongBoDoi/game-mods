@@ -83,6 +83,19 @@ namespace GraphicsPlus
         {
             var rows = new List<MenuChoice>();
             rows.Add(Toggle(Settings.Enabled, "Enabled", "Kích hoạt"));
+            rows.Add(Enum(Settings.Miniature, "Miniature", "Mô hình thu nhỏ"));
+            rows.Add(Toggle(Settings.KitchenLights, "Kitchen Lights", "Ánh sáng bếp"));
+            rows.Add(Number(Settings.KitchenLightStrength, "Kitchen Light Strength", "Độ sáng bếp",
+                new[] { 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f }, v => v.ToString("0.##") + "x"));
+            rows.Add(Toggle(Settings.FilmLook, "Film Look", "Màu phim"));
+            rows.Add(Toggle(Settings.HeatHaze, "Heat Haze", "Hơi nóng"));
+            rows.Add(Enum(Settings.Outlines, "Ink Outlines", "Viền mực"));
+            rows.Add(Toggle(Settings.RichMaterials, "Rich Materials", "Chất liệu phong phú"));
+            rows.Add(Toggle(Settings.LiveLamps, "Live Lamps", "Đèn sống động"));
+            rows.Add(Number(Settings.FloorReflections, "Floor Reflections", "Phản chiếu sàn",
+                new[] { 0f, 0.2f, 0.35f, 0.5f, 0.75f, 1f }, v => v == 0f ? Lang.T("Off", "Tắt") : v.ToString("0.##")));
+            rows.Add(Number(Settings.LightShafts, "Light Shafts", "Tia sáng",
+                new[] { 0f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f }, v => v == 0f ? Lang.T("Off", "Tắt") : v.ToString("0.##")));
             rows.Add(Number(Settings.RenderScale, "Render Scale", "Độ phân giải dựng",
                 new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f },
                 v => v == 1f ? Lang.T("Off", "Tắt") : v.ToString("0.##") + "x"));
@@ -99,6 +112,7 @@ namespace GraphicsPlus
             rows.Add(Number(Settings.AoRadius, "AO Spread", "Độ lan AO",
                 new[] { 0.15f, 0.2f, 0.25f, 0.3f, 0.35f, 0.4f, 0.5f, 0.6f, 0.8f, 1f }, Plain));
             rows.Add(Enum(Settings.AoSamples, "AO Quality", "Chất lượng AO"));
+            rows.Add(Toggle(Settings.BetterAO, "Better AO", "AO tốt hơn"));
             rows.Add(Whole(Settings.PixelLights, "Pixel Lights", "Đèn từng điểm ảnh",
                 new[] { 0, 2, 4, 6, 8, 12, 16 },
                 v => v == 0 ? Lang.T("Game", "Theo game") : v.ToString()));

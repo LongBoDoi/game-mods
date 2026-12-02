@@ -51,15 +51,12 @@ namespace ChefSkills
         /// <summary>The highest level a skill can be set to on the card (and minus it, the lowest).</summary>
         internal const int MaxLevel = 3;
 
-        /// <summary>
-        /// The most points lowering skills can free (a quirk's points come on top): without a cap a
-        /// chef could dump every skill they never use and max everything else.
-        /// </summary>
-        internal const int MaxPointsFreed = 2 * MaxLevel;
-
         // What one level of each skill is worth, in percent, in Skill order: Cooking, Slow burn,
-        // Chopping, Washing, Serving, Running, Dashing, Throwing, Firefighting.
-        private static readonly int[] PercentPerLevel = { 12, 20, 12, 15, 20, 6, 10, 12, 20 };
+        // Chopping, Washing, Serving, Running, Dashing, Throwing, Firefighting. Lowering skills
+        // frees as many points as it likes, so every chef can max the skills everyone wants
+        // (Running, Dashing): those are worth less per level. Throwing is worth more, so dumping
+        // it costs something on the levels where it matters.
+        private static readonly int[] PercentPerLevel = { 12, 20, 12, 15, 20, 5, 8, 15, 20 };
 
         // Skill names in English (also what the log uses) and in Vietnamese.
         private static readonly string[] NamesEn =
@@ -203,21 +200,18 @@ namespace ChefSkills
             return new int[Count];
         }
 
-        /// <summary>
-        /// Points lowering skills frees: one per level below 0, up to <see cref="MaxPointsFreed"/>.
-        /// </summary>
+        /// <summary>Points lowering skills frees: one per level below 0.</summary>
         internal static int PointsFreed(int[] levels)
         {
             int freed = 0;
             for (int i = 0; levels != null && i < levels.Length; i++)
                 if (levels[i] < 0) freed -= levels[i];
-            return Mathf.Min(freed, MaxPointsFreed);
+            return freed;
         }
 
         /// <summary>
-        /// Points freed by lowering skills (at most <see cref="MaxPointsFreed"/>) and not yet spent
-        /// raising others: 0 when balanced, below 0 when more were spent than freed (only a
-        /// balanced build can be locked in).
+        /// Points freed by lowering skills and not yet spent raising others: 0 when balanced, below
+        /// 0 when more were spent than freed (only a balanced build can be locked in).
         /// </summary>
         internal static int FreePoints(int[] levels)
         {

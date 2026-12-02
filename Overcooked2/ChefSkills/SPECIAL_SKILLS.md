@@ -91,7 +91,7 @@ The level is how much of the 3-level budget a passive takes (see Picking).
 
 | Special | Level | What it does |
 |---|---|---|
-| **SPRINTER** | 3 | Hold DASH to sprint +35% (+24.5% at DASHING -3, +45.5% at +3; 4 s of stamina). You can't dash at all |
+| **SPRINTER** | 3 | Hold DASH to sprint +35% (+26.6% at DASHING -3, +43.4% at +3; 4 s of stamina). You can't dash at all |
 | **DOUBLE DASH** | 1 | Two dash charges that refill 25% faster: chain two dashes back to back |
 | **CHARGE DASH** | 2 | Hold DASH to charge, release for up to twice the distance |
 | **MOMENTUM** | 2 | Keep running to build up to +30% speed. Stopping keeps it for 0.4 s, then it fades; chopping or washing loses it at once |
@@ -111,7 +111,7 @@ The level is how much of the 3-level budget a passive takes (see Picking).
 | **CATCHER'S MITT** | 1 | Catch from any direction and further away; Strong Arm tosses from 2.5 m. Also does what Magnet and Rebound did: uncaught throws (yours too) landing within 4.5 m of you hop onto a free counter (within 6 m; a throw falling into a pit counts as landed), and loose items on the floor within 6 m slide to you (into empty hands; items lying next to another chef, and ones you have just put down or thrown (3 s), stay put) |
 | **STICKY FINGERS** | 1 | Keep what you hold when shoved, and even when you fall off the map; a fall with something in your hands respawns you after 3 s |
 | **STRONG ARM** | 2 | Throw anything (pots, pans, dishes). Hold USE to aim with the throw arrow, as with food. A teammate you aim at within 8 m gets it (the toss flies to them); teammates catch tosses from 1.8 m. Homing Throw, Lob and Catcher's Mitt work on it like on any throw; Juggler only makes an aimed toss arrive sooner. It lands in the station it comes down on (a pot on a cooker; a dish on the pass is handed in) as if you put it there |
-| **HOMING THROW** | 3 | Throws fly to the teammate you aim at (10 m, scaled by THROWING: 13.6 m at +3); they catch from any side. Aim within 30° |
+| **HOMING THROW** | 3 | Throws fly to the teammate you aim at (10 m, scaled by THROWING: 14.5 m at +3); they catch from any side. Aim within 30° |
 | **LOB** | 1 | Throws arc high over counters and chefs, and go 30% further |
 | **ASSEMBLY LINE** | 1 | Take from a crate, then face a teammate with free hands within 2.5 s: it flies to them (range scaled by THROWING) |
 | **JUGGLER** | 1 | Re-throw within 2 s of a catch, or of taking from a crate, for a 50% longer throw. A throw aimed at a teammate (Homing Throw, Assembly Line, Strong Arm) goes no further, it only gets there sooner |

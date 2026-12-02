@@ -1,0 +1,11 @@
+# Unity makes these when it opens the project; only Assets and the build script are kept.
+Library/
+Temp/
+Logs/
+obj/
+ProjectSettings/
+UnityPackageManager/
+Packages/
+*.csproj
+*.sln
+*.meta

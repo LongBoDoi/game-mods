@@ -19,17 +19,29 @@ namespace GraphicsPlus
     {
         private sealed class Saved
         {
-            internal bool AaTaken, AoTaken, BloomTaken, VignetteTaken, GradingTaken;
-            internal bool AaEnabled, AoEnabled, BloomEnabled, VignetteEnabled, GradingEnabled;
+            internal bool AaTaken, AoTaken, BloomTaken, VignetteTaken, GradingTaken, DofTaken;
+            internal bool AaEnabled, AoEnabled, BloomEnabled, VignetteEnabled, GradingEnabled, DofEnabled;
             internal AntialiasingModel.Settings Aa;
             internal AmbientOcclusionModel.Settings Ao;
             internal BloomModel.Settings Bloom;
             internal ColorGradingModel.Settings Grading;
+            internal DepthOfFieldModel.Settings Dof;
         }
+
+        /// <summary>Film look: exposure added on top of the profile's, since ACES darkens the
+        /// middle tones a little; and the bloom it uses when the Bloom setting is off.</summary>
+        private const float FilmExposure = 0.2f;
+
+        /// <summary>Miniature's lens, in millimetres: long, as for a model filmed up close.</summary>
+        internal const float FocalLength = 250f;
+        private const float FilmBloomIntensity = 0.6f;
+        private const float FilmBloomThreshold = 1.1f;
 
         private static readonly Dictionary<PostProcessingProfile, Saved> saved = new Dictionary<PostProcessingProfile, Saved>();
 
-        internal static void Apply(PostProcessingProfile profile, bool on)
+        /// <param name="focus">Where Miniature's lens focuses, in metres from the camera (0 = no Miniature).</param>
+        /// <param name="aperture">Its f-number.</param>
+        internal static void Apply(PostProcessingProfile profile, bool on, float focus, float aperture)
         {
             if (profile == null) return;
             Saved s;
@@ -41,19 +53,21 @@ namespace GraphicsPlus
             }
 
             AntiAliasing(profile, s, on ? Settings.AntiAliasing.Value : AntiAliasingMode.Game);
-            AmbientOcclusion(profile, s, on && Settings.AmbientOcclusion.Value);
-            Bloom(profile, s, on && Settings.Bloom.Value);
+            // Better AO replaces the game's (see OpaqueFx).
+            AmbientOcclusion(profile, s, on && Settings.AmbientOcclusion.Value && !(Settings.BetterAO.Value && ShaderPack.AmbientOcclusion != null));
+            Bloom(profile, s, on && (Settings.Bloom.Value || Settings.FilmLook.Value));
             Vignette(profile, s, on && !Settings.Vignette.Value);
-            Grading(profile, s, on && !Neutral());
+            Grading(profile, s, on && (!Neutral() || Settings.FilmLook.Value));
+            Miniature(profile, s, on ? Settings.Miniature.Value : MiniatureMode.Off, focus, aperture);
 
-            if (!s.AaTaken && !s.AoTaken && !s.BloomTaken && !s.VignetteTaken && !s.GradingTaken) saved.Remove(profile);
+            if (!s.AaTaken && !s.AoTaken && !s.BloomTaken && !s.VignetteTaken && !s.GradingTaken && !s.DofTaken) saved.Remove(profile);
         }
 
         /// <summary>Gives every profile back as it was (the mod is being unloaded).</summary>
         internal static void ReleaseAll()
         {
             foreach (PostProcessingProfile profile in new List<PostProcessingProfile>(saved.Keys))
-                if (profile != null) Apply(profile, false);
+                if (profile != null) Apply(profile, false, 0f, 0f);
             saved.Clear();
         }
 
@@ -186,11 +200,15 @@ namespace GraphicsPlus
             }
             if (!s.BloomTaken) { s.Bloom = model.settings; s.BloomEnabled = model.enabled; s.BloomTaken = true; }
 
+            // The Bloom setting's own values when it is on; otherwise Film look's.
+            bool own = Settings.Bloom.Value;
+            float intensity = own ? Settings.BloomIntensity.Value : FilmBloomIntensity;
+            float threshold = own ? Settings.BloomThreshold.Value : FilmBloomThreshold;
             BloomModel.Settings settings = model.settings;
-            if (!model.enabled || settings.bloom.intensity != Settings.BloomIntensity.Value || settings.bloom.threshold != Settings.BloomThreshold.Value)
+            if (!model.enabled || settings.bloom.intensity != intensity || settings.bloom.threshold != threshold)
             {
-                settings.bloom.intensity = Settings.BloomIntensity.Value;
-                settings.bloom.threshold = Settings.BloomThreshold.Value;
+                settings.bloom.intensity = intensity;
+                settings.bloom.threshold = threshold;
                 settings.bloom.softKnee = 0.5f;
                 settings.bloom.radius = 4f;
                 settings.bloom.antiFlicker = true;
@@ -232,18 +250,52 @@ namespace GraphicsPlus
             ColorGradingModel.Settings settings = model.settings;
             float saturation = (s.GradingEnabled ? s.Grading.basic.saturation : 1f) * Settings.Saturation.Value;
             float contrast = (s.GradingEnabled ? s.Grading.basic.contrast : 1f) * Settings.Contrast.Value;
-            float exposure = (s.GradingEnabled ? s.Grading.basic.postExposure : 0f) + Settings.Brightness.Value;
+            bool film = Settings.FilmLook.Value;
+            float exposure = (s.GradingEnabled ? s.Grading.basic.postExposure : 0f) + Settings.Brightness.Value + (film ? FilmExposure : 0f);
+            ColorGradingModel.Tonemapper tonemapper = film ? ColorGradingModel.Tonemapper.ACES
+                : s.GradingEnabled ? s.Grading.tonemapping.tonemapper : ColorGradingModel.Tonemapper.None;
             if (model.enabled && settings.basic.saturation == saturation && settings.basic.contrast == contrast
-                && settings.basic.postExposure == exposure)
+                && settings.basic.postExposure == exposure && settings.tonemapping.tonemapper == tonemapper)
                 return;
-            if (!s.GradingEnabled)
-            {
-                settings = ColorGradingModel.Settings.defaultSettings;
-                settings.tonemapping.tonemapper = ColorGradingModel.Tonemapper.None;
-            }
+            if (!s.GradingEnabled) settings = ColorGradingModel.Settings.defaultSettings;
+            settings.tonemapping.tonemapper = tonemapper;
             settings.basic.saturation = saturation;
             settings.basic.contrast = contrast;
             settings.basic.postExposure = exposure;
+            model.settings = settings;
+            model.enabled = true;
+        }
+
+        /// <summary>
+        /// Miniature: the stack's depth of field through a long lens, focused on the kitchen, as
+        /// if it were a model on a table filmed up close. The focus and f-number come from
+        /// <see cref="CameraFx"/>, fitted to the kitchen in view each frame.
+        /// </summary>
+        private static void Miniature(PostProcessingProfile profile, Saved s, MiniatureMode mode, float focus, float aperture)
+        {
+            DepthOfFieldModel model = profile.depthOfField;
+            if (mode == MiniatureMode.Off || focus <= 0f)
+            {
+                if (!s.DofTaken) return;
+                model.settings = s.Dof;
+                model.enabled = s.DofEnabled;
+                s.DofTaken = false;
+                return;
+            }
+            if (!s.DofTaken) { s.Dof = model.settings; s.DofEnabled = model.enabled; s.DofTaken = true; }
+
+            const float focalLength = FocalLength;
+            DepthOfFieldModel.KernelSize kernel = mode == MiniatureMode.Strong ? DepthOfFieldModel.KernelSize.VeryLarge : DepthOfFieldModel.KernelSize.Large;
+            DepthOfFieldModel.Settings settings = model.settings;
+            if (model.enabled && !settings.useCameraFov && settings.aperture == aperture && settings.focalLength == focalLength
+                && settings.kernelSize == kernel && Mathf.Abs(settings.focusDistance - focus) < 0.02f
+                && Mathf.Abs(settings.aperture - aperture) < 0.01f)
+                return;
+            settings.focusDistance = focus;
+            settings.aperture = aperture;
+            settings.focalLength = focalLength;
+            settings.useCameraFov = false;
+            settings.kernelSize = kernel;
             model.settings = settings;
             model.enabled = true;
         }

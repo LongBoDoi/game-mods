@@ -39,8 +39,11 @@ echo Building GraphicsPlus.dll...
   /r:"%MANAGED%\UnityEngine.AnimationModule.dll" ^
   /r:"%MANAGED%\UnityEngine.AudioModule.dll" ^
   /r:"%MANAGED%\UnityEngine.PhysicsModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.AssetBundleModule.dll" ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
+  /resource:"%~dp0Bundles\mac\graphicsplus-shaders",GraphicsPlus.shaders.mac ^
+  /resource:"%~dp0Bundles\windows\graphicsplus-shaders",GraphicsPlus.shaders.windows ^
   "%~dp0*.cs"
 if errorlevel 1 (
     echo.

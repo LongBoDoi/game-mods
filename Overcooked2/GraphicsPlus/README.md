@@ -1,13 +1,13 @@
 # GraphicsPlus
 
-Better image quality for Overcooked! 2: supersampling, better anti-aliasing, real shadows, ambient occlusion and sharper textures, all adjustable while you play.
+Better image quality for Overcooked! 2, and a cinematic look: kitchens filmed like miniatures, fires and stoves that really light the room, film-like colour and glow, heat haze over flames and optional cartoon ink outlines. Chefs, food and pans get glossy highlights and reflections, the level's lamps light whoever walks under them, polished floors reflect the kitchen and sunlight hangs in the air. Underneath: supersampling, better anti-aliasing, real shadows, better ambient occlusion and sharper textures. Everything follows the game's Quality option and is adjustable while you play.
 
 ## What it can and can't do
 
-The game runs on Unity 2017.4 with its built-in forward renderer. Its files already contain everything below: Unity's Post Processing Stack, with shaders for ambient occlusion, TAA, FXAA and bloom, and the engine's shadow and texture-filtering settings. Most of it is turned off or set low. GraphicsPlus switches these on and tunes them. It doesn't add new shaders.
+The game runs on Unity 2017.4 with its built-in forward renderer. Its files already contain most of what GraphicsPlus uses: Unity's Post Processing Stack, with shaders for ambient occlusion, depth of field, TAA, FXAA, bloom and tone mapping, and the engine's shadow, light and texture-filtering settings. Most of it is turned off or set low, and GraphicsPlus switches it on and tunes it. Several effects need shaders the game doesn't have (the miniature focus band, heat haze, ink outlines, rich materials, better ambient occlusion, floor reflections and light shafts). GraphicsPlus carries its own for those, built with the game's Unity version (see [Shaders](Shaders/README.md)).
 
 - **No DLSS, FSR or frame generation.** They lower the rendering resolution or invent frames to gain frame rate, and this game already runs fast at full resolution, so there's nothing for them to win back. Frame generation would also add input lag. Adding DLSS to a 2017 Unity build would need a native graphics hook and motion vectors for every object. GraphicsPlus goes the other way: it spends frame rate on quality.
-- **No new lighting model or textures.** The art stays the same. What changes is how cleanly it's drawn: edges, shadows, contact shading and texture sharpness.
+- **No new art or engine.** The models, textures and Team17's own shading stay the same, and the game stays on its Unity 2017 engine (a newer Unity can't load the shipped game). What changes is how it's filmed and lit: lens, live light from fire and lamps, highlights and reflections laid over the game's materials, colour, edges, shadows, contact shading and texture sharpness.
 - **Only local.** Nothing is sent online, so other players don't need it, and it doesn't change gameplay.
 
 ## What it changes
@@ -17,14 +17,38 @@ The game runs on Unity 2017.4 with its built-in forward renderer. Its files alre
 | Supersampling | none | the 3D scene drawn at **1.5×** your resolution, then shrunk to fit |
 | Anti-aliasing | FXAA (blurry) | **MSAA 4x** (also offers 2x, 8x, TAA, sharper FXAA) |
 | Shadows | set by Quality (none on the lowest) | **soft**, *very high* resolution, 2 cascades |
-| Ambient occlusion | off | **on**: soft shading in corners and under objects |
+| Ambient occlusion | off | **on**, GraphicsPlus's own: soft shading in corners and under objects |
 | Texture filtering | off | **16x** anisotropic |
 | Detail distance | set by Quality (0.4 on the lowest) | **2** |
 | Per-pixel lights | set by Quality (4 on the lowest) | **8** |
 | Texture resolution | set by Quality | always **full** |
 | Bloom, colour, vignette | the level's own look | unchanged by default; bloom, saturation, contrast and brightness can be adjusted |
 
+The Cinematic settings below come on as well; they're the change you notice first.
+
 **Supersampling** gives the biggest improvement: palm leaves, railings and counter edges stop shimmering. It's also the most expensive setting (2× means 4× the pixels). The menus, order tickets, progress bars and icons are drawn at your normal resolution and aren't affected.
+
+## Cinematic
+
+| Setting | Default | What you see |
+|---|---|---|
+| **Miniature** | Light | The kitchen is filmed like a model on a table through a long lens: the whole kitchen stays sharp, and what is in front of it (trees, beams, the street) and behind it goes soft. *Strong* is the full miniature look. Only in kitchens. |
+| **Kitchen Lights** | On | Live lights where there's fire. Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything that catches fire lights the kitchen around it, flickering, and casts shadows when shadows are on. **Kitchen Light Strength** scales them (0.25×–2×). |
+| **Film Look** | On | The kitchen is rendered in high dynamic range and developed like film (ACES tone mapping), with its own bloom: flames, lamps and sunlight glow instead of clipping to flat white. If **Bloom** is on, its own strength and threshold are used instead. |
+| **Heat Haze** | On | Hot air shimmers above fires, fire pits and anything cooking. |
+| **Ink Outlines** | Off | Cartoon ink lines around chefs, counters and everything in the kitchen. *Thin* or *Bold*. Off by default because it changes the game's art style. |
+
+Almost every light the level designers placed is *baked* into the level's textures: it brightens the walls and floor it was baked onto, but nothing that moves, and a fire lights nothing at all. That's why Kitchen Lights stand out, especially in the night and cave kitchens.
+
+## Materials and light
+
+| Setting | High | What you see |
+|---|---|---|
+| **Rich Materials** | On | Chefs, customers, food, pans and plates get glossy highlights from the sun, fires and lamps, reflections of the kitchen on smooth and metal surfaces (pans shine, plates look glazed) and a soft rim of light. It's drawn as a second layer over the game's own material, so chef colours, the highlight on what you can pick up and burnt food look as the game draws them. |
+| **Live Lamps** | On | The level's lamps, candles and spotlights are baked into its textures: they brighten the walls and floor but never a chef walking under them. With this on, each one also lights chefs, customers, held food, pans and plates, and only those, so the level isn't lit twice. |
+| **Floor Reflections** | 0.35 | The kitchen floor reflects the counters, chefs and pans standing on it, like a polished floor. 0 = off. From the game's high camera the reflections show mostly near the bases of counters and chefs. |
+| **Light Shafts** | 0.5 | Sunlight hangs in the air: beams through gaps in walls and trees, and shadows with depth. Works in kitchens with a sun, whatever the shadow settings. 0 = off. |
+| **Better AO** | On | GraphicsPlus's own ambient occlusion in place of the game's: measured in metres and following the shape of surfaces, so corners and the ground under chefs and pans darken while flat floors stay clean. Uses AO Strength and AO Quality, and needs Ambient Occlusion on. |
 
 ## In game
 
@@ -40,22 +64,36 @@ All changes apply immediately. With GraphicsPlus off, every value goes back to w
 
 ## Quality
 
-GraphicsPlus follows the game's own **Quality** option (Settings → Game Settings), which gets two more choices after the game's levels: **Highest** and **Custom**. Like the game's other options, a new Quality takes effect when you press **Save**; Cancel drops it.
+GraphicsPlus follows the game's own **Quality** option (Settings → Game Settings), which gets two more choices after the game's levels: **Highest** and **Custom**. Every GraphicsPlus setting except **Enabled** belongs to the presets. Like the game's other options, a new Quality takes effect when you press **Save**; Cancel drops it.
 
-| Quality | Render scale | Anti-aliasing | Shadows | Ambient occlusion | Per-pixel lights | Texture filtering | Detail distance |
-|---|---|---|---|---|---|---|---|
-| Super Low | 1 (off) | game's | game's | off | game's | game's | game's |
-| Low | 1 (off) | FXAA | hard, medium, 1 cascade | off | 4 | 4x | 1 |
-| Medium | 1.25 | MSAA 2x | soft, high, 2 cascades | on, low | 6 | 8x | 1.5 |
-| High | 1.5 | MSAA 4x | soft, very high, 2 cascades | on, medium | 8 | 16x | 2 |
-| **Highest** | 2 | MSAA 8x | soft, ultra, 4 cascades | on, high | 16 | 16x | 3 |
-| **Custom** | as you set them | | | | | | |
+| | Super Low | Low | Medium | High | **Highest** |
+|---|---|---|---|---|---|
+| Miniature | off | off | Light | Light | Light |
+| Kitchen Lights | off | on | on | on | on |
+| Film Look, Heat Haze, Rich Materials | off | off | on | on | on |
+| Live Lamps, Better AO | off | off | off | on | on |
+| Floor Reflections | off | off | off | 0.35 | 0.5 |
+| Light Shafts | off | off | off | 0.5 | 0.75 |
+| Ink Outlines | off | off | off | off | off |
+| Render scale | 1 (off) | 1 (off) | 1.25 | 1.5 | 2 |
+| Anti-aliasing | game's | FXAA | MSAA 2x | MSAA 4x | MSAA 8x |
+| Shadows | game's | hard, medium, 1 cascade | soft, high, 2 cascades | soft, very high, 2 cascades | soft, ultra, 4 cascades |
+| Ambient occlusion | off | off | on, low | on, medium | on, high |
+| Per-pixel lights | game's | 4 | 6 | 8 | 16 |
+| Texture filtering | game's | 4x | 8x | 16x | 16x |
+| Detail distance | game's | 1 | 1.5 | 2 | 3 |
+| Full-res textures | game's | on | on | on | on |
+| Bloom, vignette, saturation, contrast, brightness | the level's own | | | | |
 
-Highest also sets the game's own quality to its top level (High). Changing any of these settings by hand, in Advanced Graphics, the pause menu, MOD Settings or the config file, turns Quality to **Custom**. The Enabled switch and the look settings (bloom, vignette, saturation, contrast, brightness) aren't part of Quality and keep their values. Cancel in Advanced Graphics or the pause screen undoes the switch to Custom along with the change.
+Super Low is the game's own look. High is every setting's default. **Custom** keeps the settings as you set them.
+
+Highest also sets the game's own quality to its top level (High). Changing any setting by hand, in Advanced Graphics, the pause menu, MOD Settings or the config file, turns Quality to **Custom**. Cancel in Advanced Graphics or the pause screen undoes the switch to Custom along with the change. Ink Outlines and the look settings (bloom, vignette, colour) are the same in every preset, so turning one of them on is a Custom choice.
 
 ## Performance
 
-Roughly from cheapest to most expensive: texture filtering and detail distance (nearly free), per-pixel lights, MSAA, shadows (*Ultra* uses an 8192 shadow map), ambient occlusion, then supersampling.
+Roughly from cheapest to most expensive: texture filtering and detail distance (nearly free), heat haze, ink outlines, Live Lamps, Rich Materials (each object drawn once more), per-pixel lights and Kitchen Lights (each lit station draws the objects near it once more), Film Look, Floor Reflections, MSAA, Miniature, Better AO, Light Shafts (the kitchen drawn once more from the sun), shadows (*Ultra* uses an 8192 shadow map; a burning fire's light casts shadows in every direction), then supersampling.
+
+Measured on a Mac with an M2 Pro (the game runs there through Rosetta and OpenGL), in a busy mine kitchen: Super Low to High all hold the game's 75 FPS; Highest runs at about 45, mostly from Render scale 2 with MSAA 8x.
 
 If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off), then MSAA. On a recent graphics card, try Render scale 2. MSAA and supersampling multiply, so 2× with MSAA 8x is very heavy.
 
@@ -69,6 +107,13 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 - **Supersampling.** The simplest method, pointing the camera at a bigger texture, would shift the game's progress bars and icons, because they're placed by the camera's pixel size. Instead, a hidden copy of each 3D camera (same position, lens and post-processing profile, copied every frame) renders the scene into a texture *Render scale* times larger. The game's camera keeps its normal size, draws nothing itself, and shows that texture, halved in steps (each 2×2 block averaged) down to the screen size.
 - **Post-processing.** Every kitchen camera already has a Post Processing Stack profile set up by the level designers (FXAA, vignette, a colour look-up table). GraphicsPlus changes only the features whose setting differs from *Game*. It saves the profile's own values the first time and puts them back when you switch back. The game's ambient occlusion is Team17's version: it needs a small noise texture and a blur, which some kitchens' profiles don't have, so GraphicsPlus uses the game's own 4×4 noise (`Noise 1`) and a blur of 2.
 - **Quality settings.** The game sets shadows, anti-aliasing and the rest when you change Quality in Settings, and some levels change the shadow settings while they're loaded. GraphicsPlus checks each value every frame. When the game has changed one, it remembers the new value as the game's own and then applies its own setting again.
+- **Miniature.** The game's own depth of field, focused on the kitchen. The kitchen is found from its counters and stations (every one is an `AttachStation`), as a box from the floor to a chef's height, measured again every two seconds since some kitchens move. A real lens can only be sharp at one distance, so GraphicsPlus swaps a modified copy of the game's depth-of-field shader onto the material the game makes (`MaterialFactory.Get`): its first pass, which decides how blurred each pixel is, keeps the kitchen's whole depth sharp and blurs more the further something is in front of it or behind it. Every other pass is unchanged, so the game's own component drives it. Without GraphicsPlus's shaders (an unsupported graphics card), it falls back to the game's lens, fitted each frame so the kitchen's near and far edges stay almost sharp, which gives a much milder effect.
+- **Kitchen Lights.** Twice a second GraphicsPlus finds the cooking stations (`CookingStation`: fire pits and barbecues always, hobs, ovens, fryers and burners while their `ClientCookingStation` is cooking or their flame effect shows) and everything on fire (`ClientFlammable.GetAllOnFire`, with its fire strength). Each gets a real-time point light, flickering from two noise curves and fading in and out. These lights are local to your screen: the stations and fires are the ones the game already shows you.
+- **Film Look.** HDR on the kitchen camera, ACES tone mapping and +0.2 exposure in the profile's colour grading (added to the level's own grading, if it has some), and bloom from a threshold of 1.1 at strength 0.6.
+- **Heat haze and ink outlines.** Drawn over the finished picture, after the game's post-processing, on the camera that renders the kitchen. The haze moves the picture with rising ripples inside a column above each flame (up to eight at once, from the same flames Kitchen Lights finds). The outlines darken a pixel where the depth of the scene jumps or bends, fade with distance, and leave out whatever Miniature blurs.
+- **Rich Materials.** Every moving object drawn with one of Team17's opaque materials (`Overcooked_2/…`, one material, not lightmapped) gets a second material, the Rich Overlay shader, drawn additively on top with the same texture coordinates. It reads the object's own `_Roughness`/`_Metallic` (or the packed `_SAORRoughnessGMetallicBAO` map) and adds GGX highlights for the sun and every real-time light, reflections and a rim; characters (`OC2_Character_*`) get less gloss and more rim. The reflections come from GraphicsPlus's own cubemap of the kitchen (a hidden camera at a chef's head height in the middle of the kitchen, filmed one face per frame when the kitchen is found and every 20 seconds after), so the level's own materials keep the reflections they had. The overlays are taken off again when the setting or the mod is switched off.
+- **Live Lamps.** Every point and spot light the level baked gets a real-time twin with the same colour, strength, range and cone. Its culling mask keeps only the layers of things that move (Players, Beings, Attachments, HeldAttachments, AttachedBackpack, PlayersRespawn and the plates' layer 19), and it follows the lamp if the level dims or switches it.
+- **Better AO, Floor Reflections, Light Shafts.** Drawn on the opaque scene (`ImageEffectOpaque`), before smoke, fire and the game's colour grading. Each pixel's position is rebuilt from the depth texture and the camera's corner rays. Better AO takes 8, 12 or 16 samples in a half-metre hemisphere at half resolution, then blurs them without crossing edges, and replaces the game's AO. Floor Reflections apply only to level pixels at the kitchen floor's height (where its stations stand) inside the kitchen, and march the mirrored view ray across the depth of the picture, so only what is on screen can be reflected. Light Shafts render the kitchen from the sun each frame with a depth-only replacement shader (1024², orthographic, around the kitchen), then march 40 steps of air per pixel at half resolution through that view.
 - **Lights.** Lights the level gave hard shadows get soft ones. With *Ultra* shadow resolution, shadow-casting directional lights get an 8192 shadow map. Lights the level made shadowless stay that way.
 
 ## Settings
@@ -78,7 +123,18 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 | Setting | Default | |
 |---|---|---|
 | `General.Enabled` | `true` | Master switch |
-| `General.Quality` | `FollowGame` | `FollowGame` (the game's Quality level), `Highest`, `Custom`; see [Quality](#quality). The Image, Lighting and Textures defaults below are the High preset |
+| `General.Quality` | `FollowGame` | `FollowGame` (the game's Quality level), `Highest`, `Custom`; see [Quality](#quality). Every default below is the High preset |
+| `Cinematic.Miniature` | `Light` | `Off`, `Light`, `Strong` |
+| `Cinematic.KitchenLights` | `true` | |
+| `Cinematic.KitchenLightStrength` | `1` | 0.25–2 |
+| `Cinematic.FilmLook` | `true` | |
+| `Cinematic.HeatHaze` | `true` | |
+| `Cinematic.Outlines` | `Off` | `Off`, `Thin`, `Bold` |
+| `Lighting.RichMaterials` | `true` | |
+| `Lighting.LiveLamps` | `true` | |
+| `Lighting.FloorReflections` | `0.35` | 0–1; 0 = off |
+| `Lighting.LightShafts` | `0.5` | 0–2; 0 = off |
+| `Lighting.BetterAO` | `true` | needs `Lighting.AmbientOcclusion` |
 | `Image.RenderScale` | `1.5` | 1–3; 1 = no supersampling |
 | `Image.AntiAliasing` | `Msaa4x` | `Game`, `Off`, `Fxaa`, `Msaa2x`, `Msaa4x`, `Msaa8x`, `Taa` |
 | `Lighting.Shadows` | `Soft` | `Game`, `Off`, `Hard`, `Soft` |
@@ -110,8 +166,12 @@ On Windows, with the game's Quality setting at its lowest and then its highest:
 3. In a level, Pause → Graphics: change Render scale to 1, then 2; the HUD doesn't move. Cancel puts it back, Save and Back keep it, and the selection returns to the Graphics button. Do it again in the next level (the screen's rows are kept between levels).
 4. Try each anti-aliasing mode. With TAA, check for trails behind running chefs.
 5. Settings → Game Settings → Quality: step through Super Low … High, Highest, Custom and Save each; Advanced Graphics shows each level's values. Pick Highest and press Cancel, then Discard: nothing changes. Change one setting in Advanced Graphics: Quality shows Custom. In a level, change a setting in Pause → Graphics, then Cancel: Quality goes back to what it was. Switch GraphicsPlus off: the game's values for that Quality level return.
-6. Online with a friend who doesn't have it: nothing changes for them.
-7. Watch the frame rate (Steam's FPS counter) in a busy kitchen.
+6. Cinematic: in a kitchen with trees or beams in front (Campfire Cook Off, the mines), Miniature blurs them while every counter stays sharp; Strong blurs more, still not the kitchen. Let a pan burn: the fire lights the counters and chefs around it, its light fades when it's put out, and hot air shimmers above it. A fire pit or barbecue kitchen glows. Film Look off and on: bright things glow, then flatten. Ink Outlines Thin and Bold: lines around chefs and counters, none on blurred trees.
+7. The main menu, the world map and a menu over a kitchen: no Miniature blur where there's no kitchen.
+8. Materials and light: pans shine and plates look glazed, chefs keep their colours, and the highlight on what a chef can pick up still shows. In the mines, a chef under a lantern is lit by it. The sushi kitchen's floor reflects counter bases. At the beach and the campsite the air in the sun is brighter than in shade. Switch Better AO off and on: corners and the ground under chefs darken, and flat floors show no stripes.
+9. Quality: step through Super Low … Highest and check Advanced Graphics shows each column of the [Quality](#quality) table; change any row and Quality shows Custom.
+10. Online with a friend who doesn't have it: nothing changes for them.
+11. Watch the frame rate (Steam's FPS counter) in a busy kitchen, with a fire burning, at High and Highest.
 
 ## Build
 
@@ -119,3 +179,5 @@ On Windows, with the game's Quality setting at its lowest and then its highest:
 build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\GraphicsPlus (game closed)
 ```
+
+`build.cmd` embeds the shader bundles from `Bundles\` (committed) into GraphicsPlus.dll; it doesn't need Unity. To change a shader, edit it under `Shaders\Assets\GraphicsPlus` and rebuild the bundles with Unity 2017.4.8f1, the game's own version: `Shaders\build-shaders.cmd` on Windows or `Shaders/build-shaders.sh` on a Mac. Either one builds the bundles for both platforms. [Shaders/README.md](Shaders/README.md) explains how to install that Unity version inside the repo (`.tools\Unity-2017.4.8f1`) on each.

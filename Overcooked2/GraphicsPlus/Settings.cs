@@ -10,6 +10,8 @@ namespace GraphicsPlus
     internal enum ShadowCascadeMode { Game, One, Two, Four }
     internal enum AnisoMode { Game, Off, X2, X4, X8, X16 }
     internal enum AoQuality { Low, Medium, High }
+    internal enum MiniatureMode { Off, Light, Strong }
+    internal enum OutlineMode { Off, Thin, Bold }
 
     /// <summary>Read by name by MOD Settings (OC2ModSettings) and the Configuration Manager.</summary>
     internal sealed class ConfigurationManagerAttributes
@@ -30,6 +32,18 @@ namespace GraphicsPlus
     {
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<QualityPreset> Preset;
+
+        internal static ConfigEntry<MiniatureMode> Miniature;
+        internal static ConfigEntry<bool> KitchenLights;
+        internal static ConfigEntry<float> KitchenLightStrength;
+        internal static ConfigEntry<bool> FilmLook;
+        internal static ConfigEntry<bool> HeatHaze;
+        internal static ConfigEntry<OutlineMode> Outlines;
+        internal static ConfigEntry<bool> RichMaterials;
+        internal static ConfigEntry<bool> LiveLamps;
+        internal static ConfigEntry<float> FloorReflections;
+        internal static ConfigEntry<float> LightShafts;
+        internal static ConfigEntry<bool> BetterAO;
 
         internal static ConfigEntry<float> RenderScale;
         internal static ConfigEntry<AntiAliasingMode> AntiAliasing;
@@ -102,6 +116,53 @@ namespace GraphicsPlus
                 "Quality", "Chất lượng",
                 "What sets the image, lighting and texture settings below. Game's Quality: a preset for each level of the game's own Quality option (Settings → Game Settings). Highest: the game's top level and the highest settings. Custom: they stay as you set them; changing any of them makes this Custom.",
                 "Cái quyết định các cài đặt hình ảnh, ánh sáng và kết cấu bên dưới. Theo Chất lượng của game: mỗi mức trong tùy chọn Chất lượng của game (Cài đặt → Game Settings) có một bộ cài đặt sẵn. Cao nhất: mức cao nhất của game và các cài đặt cao nhất. Tùy chỉnh: giữ nguyên như bạn chỉnh; đổi bất kỳ cài đặt nào trong số đó sẽ chuyển sang Tùy chỉnh.");
+
+            Miniature = Add(config, "Cinematic", "Miniature", MiniatureMode.Light, null, order--,
+                "Miniature (depth of field)", "Mô hình thu nhỏ (độ sâu trường ảnh)",
+                "Films the kitchen like a model on a table through a long lens: the kitchen stays sharp, what is in front of it and behind it goes soft. Light keeps more of the surroundings readable; Strong is the full miniature look.",
+                "Quay nhà bếp như một mô hình đặt trên bàn qua ống kính tele: nhà bếp vẫn nét, phần phía trước và phía sau mờ đi. Nhẹ giữ cảnh xung quanh dễ nhìn hơn; Mạnh là hiệu ứng mô hình đầy đủ.");
+            KitchenLights = Add(config, "Cinematic", "KitchenLights", true, null, order--,
+                "Kitchen lights", "Ánh sáng bếp",
+                "Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything on fire lights the kitchen around it, flickering, and casts shadows when shadows are on.",
+                "Bếp lửa trại và lò nướng tỏa sáng, bếp, lò và nồi chiên sáng lên khi đang nấu, và thứ gì bốc cháy cũng chiếu sáng nhà bếp xung quanh, lập lòe, và đổ bóng khi bóng đổ đang bật.");
+            KitchenLightStrength = Add(config, "Cinematic", "KitchenLightStrength", 1f, new AcceptableValueRange<float>(0.25f, 2f), order--,
+                "Kitchen light strength", "Độ sáng ánh sáng bếp",
+                "How bright the kitchen lights are. 1 = as designed.",
+                "Ánh sáng bếp sáng đến mức nào. 1 = mặc định.");
+            FilmLook = Add(config, "Cinematic", "FilmLook", true, null, order--,
+                "Film look", "Màu phim",
+                "Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight glow instead of turning flat white, and colours roll off softly. Uses its own bloom unless Bloom is on.",
+                "Dựng nhà bếp ở dải tương phản động cao và xử lý màu như phim (ACES): lửa, đèn và nắng sáng rực thay vì trắng bệt, màu chuyển mềm mại. Dùng hào quang riêng trừ khi Bloom đang bật.");
+
+            HeatHaze = Add(config, "Cinematic", "HeatHaze", true, null, order--,
+                "Heat haze", "Hơi nóng",
+                "Hot air shimmers above fires, fire pits and anything cooking.",
+                "Không khí nóng lung linh phía trên lửa, bếp lửa trại và những gì đang nấu.");
+            Outlines = Add(config, "Cinematic", "Outlines", OutlineMode.Off, null, order--,
+                "Ink outlines", "Viền mực",
+                "Draws cartoon ink lines around chefs, counters and everything in the kitchen, like a comic. Thin or Bold lines; off by default since it changes the game's art style.",
+                "Vẽ đường viền mực kiểu hoạt hình quanh đầu bếp, quầy và mọi thứ trong bếp, như truyện tranh. Viền Mảnh hoặc Đậm; mặc định tắt vì nó đổi phong cách hình ảnh của game.");
+
+            RichMaterials = Add(config, "Lighting", "RichMaterials", true, null, order--,
+                "Rich materials", "Chất liệu phong phú",
+                "Chefs, customers, food, pans and plates get glossy highlights from the sun, fires and lamps, reflections of the kitchen on smooth and metal surfaces, and a soft rim of light. Drawn on top of the game's own materials, so colours and highlights stay the game's.",
+                "Đầu bếp, khách, thức ăn, chảo và đĩa có điểm sáng bóng từ mặt trời, lửa và đèn, phản chiếu nhà bếp trên bề mặt nhẵn và kim loại, và một viền sáng mềm. Vẽ chồng lên chất liệu của game, nên màu sắc và hiệu ứng làm nổi vẫn như game.");
+            LiveLamps = Add(config, "Lighting", "LiveLamps", true, null, order--,
+                "Live lamps", "Đèn sống động",
+                "The level's lamps and spotlights are baked into its textures, so they don't light anything that moves. With this on they also light chefs, customers, held food, pans and plates as they pass under them.",
+                "Đèn và đèn chiếu của màn chơi được nướng sẵn vào kết cấu, nên không chiếu sáng thứ gì di chuyển. Bật lên thì chúng cũng chiếu sáng đầu bếp, khách, thức ăn đang cầm, chảo và đĩa khi đi qua.");
+            FloorReflections = Add(config, "Lighting", "FloorReflections", 0.35f, new AcceptableValueRange<float>(0f, 1f), order--,
+                "Floor reflections", "Phản chiếu trên sàn",
+                "The kitchen floor reflects chefs, counters and pans, like a polished floor. 0 = off.",
+                "Sàn bếp phản chiếu đầu bếp, quầy và chảo như sàn được đánh bóng. 0 = tắt.");
+            LightShafts = Add(config, "Lighting", "LightShafts", 0.5f, new AcceptableValueRange<float>(0f, 2f), order--,
+                "Light shafts", "Tia sáng",
+                "Sunlight in the air: beams through gaps in walls and trees, and shadows with depth. Only in kitchens with a sun. 0 = off.",
+                "Ánh nắng trong không khí: tia sáng xuyên qua khe tường và cây, và bóng đổ có chiều sâu. Chỉ ở những bếp có mặt trời. 0 = tắt.");
+            BetterAO = Add(config, "Lighting", "BetterAO", true, null, order--,
+                "Better ambient occlusion", "Che khuất môi trường tốt hơn",
+                "Graphics Plus's own ambient occlusion instead of the game's: measured in metres and following the shape of surfaces, so corners and the ground under chefs and pans darken while flat floors stay clean. Uses AO strength and quality; needs Ambient occlusion on.",
+                "AO riêng của Graphics Plus thay cho của game: đo bằng mét và theo hình dạng bề mặt, nên góc và mặt đất dưới đầu bếp và chảo tối đi còn sàn phẳng vẫn sạch. Dùng Độ đậm và Chất lượng AO; cần bật Che khuất môi trường.");
 
             RenderScale = Add(config, "Image", "RenderScale", 1.5f, new AcceptableValueRange<float>(1f, 3f), order--,
                 "Render scale (supersampling)", "Độ phân giải dựng (siêu lấy mẫu)",
@@ -243,6 +304,10 @@ namespace GraphicsPlus
                 case "Taa": return "TAA";
                 case "Hard": return Lang.T("Hard", "Cứng");
                 case "Soft": return Lang.T("Soft", "Mềm");
+                case "Light": return Lang.T("Light", "Nhẹ");
+                case "Thin": return Lang.T("Thin", "Mảnh");
+                case "Bold": return Lang.T("Bold", "Đậm");
+                case "Strong": return Lang.T("Strong", "Mạnh");
                 case "Low": return Lang.T("Low", "Thấp");
                 case "Medium": return Lang.T("Medium", "Vừa");
                 case "High": return Lang.T("High", "Cao");
