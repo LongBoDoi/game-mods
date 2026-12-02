@@ -197,15 +197,22 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// A special's name followed by more words, in both languages (<see cref="Lang.Both"/>), for
-        /// text sent to other machines: each screen shows it in its own player's language.
+        /// A special's name in both languages, as a <see cref="Lang.BothF"/> part, for text sent to
+        /// other machines: each screen shows it in its own player's language. The words around it
+        /// go in the template: <c>Lang.BothF("{0}: NO PENALTY", "{0}: KHÔNG BỊ PHẠT", NamePart(special))</c>.
         /// </summary>
-        internal static string NameBoth(Special special, string en, string vi)
+        internal static string NamePart(Special special)
         {
             SpecialInfo info = SpecialCatalog.Info(special);
             string nameEn = info != null ? info.NameEn : "NONE";
             string nameVi = info != null && !string.IsNullOrEmpty(info.NameVi) ? info.NameVi : nameEn;
-            return Lang.Both(nameEn + en, nameVi + vi);
+            return Lang.Part(nameEn, nameVi);
+        }
+
+        /// <summary>Just a special's name, for text sent to other machines (see <see cref="NamePart"/>).</summary>
+        internal static string NameBoth(Special special)
+        {
+            return Lang.BothF("{0}", "{0}", NamePart(special));
         }
 
         // --- shared art -------------------------------------------------------------------------

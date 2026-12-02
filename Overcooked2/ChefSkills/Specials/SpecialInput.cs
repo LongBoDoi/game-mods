@@ -127,14 +127,14 @@ namespace ChefSkills
 
         internal static void Bind(ConfigFile config)
         {
-            s_key = config.Bind("Controls", "SkillKey", KeyCode.None, new ConfigDescription(
+            s_key = config.Bind(Lang.En("Controls"), "SkillKey", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard: the key that uses your active special (any key). None = the game's EMOTE key. " +
                     "Press Rebind, then the key; Backspace clears it. Also set on the skill screen's SKILL KEY row.",
                     "Bàn phím: phím dùng kỹ năng chủ động của bạn (phím nào cũng được). None = phím BIỂU CẢM của game. " +
                     "Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím. Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill key (keyboard)", "Phím kỹ năng (bàn phím)"), ObjToStr = FormatSkillKey, Order = 0 }));
-            s_button = config.Bind("Controls", "SkillButton", DefaultSkillButton, new ConfigDescription(
+            s_button = config.Bind(Lang.En("Controls"), "SkillButton", DefaultSkillButton, new ConfigDescription(
                 Lang.T("Controller: the button that uses your selected active special (any button: shoulders, triggers, d-pad and stick clicks too). " +
                     "Default RB (LB on the left half of a shared controller; another free button if the game uses it, e.g. to switch chefs alone). " +
                     "Emote = the game's EMOTE button (Y). Each player's own controller is read. " +
@@ -145,14 +145,14 @@ namespace ChefSkills
                     "Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill button (controller)", "Nút kỹ năng (tay cầm)"), ObjToStr = FormatSkillButton, Order = -1 }));
-            s_detailsKey = config.Bind("Controls", "DetailsKey", KeyCode.Tab, new ConfigDescription(
+            s_detailsKey = config.Bind(Lang.En("Controls"), "DetailsKey", KeyCode.Tab, new ConfigDescription(
                 Lang.T("Keyboard: the key that shows or hides your skills' details during a level (any key). " +
                     "Press Rebind, then the key; Backspace clears it (no key). Also set on the skill screen's INFO KEY row.",
                     "Bàn phím: phím hiện hoặc ẩn chi tiết kỹ năng của bạn trong màn chơi (phím nào cũng được). " +
                     "Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím (không có phím). Cũng đặt được ở dòng PHÍM XEM của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill info key (keyboard)", "Phím xem kỹ năng (bàn phím)"), ObjToStr = FormatDetailsKey, Order = -2 }));
-            s_detailsButton = config.Bind("Controls", "DetailsButton", PadKey.None, new ConfigDescription(
+            s_detailsButton = config.Bind(Lang.En("Controls"), "DetailsButton", PadKey.None, new ConfigDescription(
                 Lang.T("Controller: the button that shows or hides your skills' details during a level (any button; Back or a stick " +
                     "click work well). None = no button. Also set on the skill screen's INFO KEY row by pressing the button.",
                     "Tay cầm: nút hiện hoặc ẩn chi tiết kỹ năng của bạn trong màn chơi (nút nào cũng được; nên dùng Back hoặc bấm " +
@@ -160,7 +160,7 @@ namespace ChefSkills
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill info button (controller)", "Nút xem kỹ năng (tay cầm)"), ObjToStr = FormatDetailsButton, Order = -3 }));
 
-            s_switchButton = config.Bind("Controls", "SwitchButton", DefaultSwitchButton, new ConfigDescription(
+            s_switchButton = config.Bind(Lang.En("Controls"), "SwitchButton", DefaultSwitchButton, new ConfigDescription(
                 Lang.T("Controller: the button that switches between your two active specials. Default RT (LT on the left half " +
                     "of a shared controller; another free button if the game uses it). None = no button. " +
                     "Also set on the skill screen's SWITCH KEY row by pressing the button.",
@@ -169,26 +169,26 @@ namespace ChefSkills
                     "Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch button (controller)", "Nút đổi (tay cầm)"), ObjToStr = FormatSwitchButton, Order = -4 }));
-            s_switchKey = config.Bind("Controls", "SwitchKey", KeyCode.None, new ConfigDescription(
+            s_switchKey = config.Bind(Lang.En("Controls"), "SwitchKey", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard: the key that switches between your two active specials. None = the first of Q, R, F, Z, X, C, G " +
                     "the game doesn't use. Also set on the skill screen's SWITCH KEY row.",
                     "Bàn phím: phím đổi qua lại giữa hai kỹ năng chủ động của bạn. None = phím đầu tiên trong Q, R, F, Z, X, C, G " +
                     "mà game không dùng. Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (keyboard)", "Phím đổi (bàn phím)"), ObjToStr = FormatSwitchKey, Order = -5 }));
-            s_switchKeyRight = config.Bind("Controls", "SwitchKeyRight", KeyCode.None, new ConfigDescription(
+            s_switchKeyRight = config.Bind(Lang.En("Controls"), "SwitchKeyRight", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard, the right-hand player of a shared keyboard: the switch key. None = the first of R CONTROL, " +
                     "PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 the game doesn't use. Also set on that player's SWITCH KEY row.",
                     "Bàn phím, người chơi bên phải của bàn phím dùng chung: phím đổi. None = phím đầu tiên trong R CONTROL, " +
                     "PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 mà game không dùng. Cũng đặt được ở dòng PHÍM ĐỔI của người chơi đó."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (right-hand keyboard player)", "Phím đổi (người chơi bên phải bàn phím)"), ObjToStr = FormatSwitchKeyRight, Order = -6 }));
-            s_inputLayout = config.Bind("Controls", "InputLayout", 0, new ConfigDescription(
+            s_inputLayout = config.Bind(Lang.En("Controls"), "InputLayout", 0, new ConfigDescription(
                 Lang.T("Which version of the default buttons this file has been moved to (set by the mod).",
                     "Phiên bản nút mặc định mà tệp này đã được chuyển sang (do mod tự đặt)."),
                 null,
                 new ConfigurationManagerAttributes { Browsable = false }));
-            s_switchAfterUse = config.Bind("Controls", "SwitchAfterUse", false, new ConfigDescription(
+            s_switchAfterUse = config.Bind(Lang.En("Controls"), "SwitchAfterUse", false, new ConfigDescription(
                 Lang.T("With two actives: after using one, the SKILL KEY moves to the other by itself.",
                     "Có hai kỹ năng chủ động: dùng xong một cái, PHÍM KỸ NĂNG tự chuyển sang cái kia."),
                 null,
@@ -261,13 +261,13 @@ namespace ChefSkills
         private static string FormatSwitchKey(object value)
         {
             KeyCode key = value is KeyCode ? (KeyCode)value : KeyCode.None;
-            return key == KeyCode.None ? Lang.T("Automatic", "Tự động") + " (" + KeyName(AutoSwitchKey(false)) + ")" : KeyName(key);
+            return key == KeyCode.None ? Lang.F("Automatic ({0})", "Tự động ({0})", KeyName(AutoSwitchKey(false))) : KeyName(key);
         }
 
         private static string FormatSwitchKeyRight(object value)
         {
             KeyCode key = value is KeyCode ? (KeyCode)value : KeyCode.None;
-            return key == KeyCode.None ? Lang.T("Automatic", "Tự động") + " (" + KeyName(AutoSwitchKey(true)) + ")" : KeyName(key);
+            return key == KeyCode.None ? Lang.F("Automatic ({0})", "Tự động ({0})", KeyName(AutoSwitchKey(true))) : KeyName(key);
         }
 
         private static string FormatDetailsButton(object value)
@@ -967,20 +967,23 @@ namespace ChefSkills
                 }
             }
 
-            private static string YoursOf(CaptureTarget target)
+            /// <summary>"Q IS YOUR SKILL KEY": <paramref name="name"/> is already this player's key for <paramref name="target"/>.</summary>
+            private static string IsYours(string name, CaptureTarget target)
             {
                 switch (target)
                 {
-                    case CaptureTarget.Details: return Lang.T("YOUR INFO KEY", "PHÍM XEM KỸ NĂNG CỦA BẠN");
-                    case CaptureTarget.Switch: return Lang.T("YOUR SWITCH KEY", "PHÍM ĐỔI CỦA BẠN");
-                    default: return Lang.T("YOUR SKILL KEY", "PHÍM KỸ NĂNG CỦA BẠN");
+                    case CaptureTarget.Details: return Lang.F("{0} IS YOUR INFO KEY", "{0} ĐÃ LÀ PHÍM XEM KỸ NĂNG CỦA BẠN", name);
+                    case CaptureTarget.Switch: return Lang.F("{0} IS YOUR SWITCH KEY", "{0} ĐÃ LÀ PHÍM ĐỔI CỦA BẠN", name);
+                    default: return Lang.F("{0} IS YOUR SKILL KEY", "{0} ĐÃ LÀ PHÍM KỸ NĂNG CỦA BẠN", name);
                 }
             }
 
             private bool Done(out string result, string shown, bool gameButton)
             {
                 Saved = true;
-                result = LabelOf(Target) + ": " + shown + (gameButton ? Lang.T(" (ALSO A GAME BUTTON)", " (CŨNG LÀ NÚT CỦA GAME)") : "");
+                result = gameButton
+                    ? Lang.F("{0}: {1} (ALSO A GAME BUTTON)", "{0}: {1} (CŨNG LÀ NÚT CỦA GAME)", LabelOf(Target), shown)
+                    : LabelOf(Target) + ": " + shown;
                 return true;
             }
 
@@ -1004,7 +1007,7 @@ namespace ChefSkills
                 {
                     SaveKey(Target, right, KeyCode.None);
                     string cleared = Target == CaptureTarget.Details ? Lang.T("NONE", "KHÔNG CÓ")
-                        : Target == CaptureTarget.Switch ? Lang.T("AUTOMATIC", "TỰ ĐỘNG") + " (" + KeyName(SwitchKeyFor(right)) + ")"
+                        : Target == CaptureTarget.Switch ? Lang.F("AUTOMATIC ({0})", "TỰ ĐỘNG ({0})", KeyName(SwitchKeyFor(right)))
                         : Lang.T("EMOTE", "BIỂU CẢM");
                     return Done(out result, cleared, false);
                 }
@@ -1021,12 +1024,12 @@ namespace ChefSkills
                     foreach (KeyValuePair<CaptureTarget, KeyCode> other in others)
                     {
                         if (other.Key == Target || other.Value != key) continue;
-                        result = KeyName(key) + Lang.T(" IS ", " ĐÃ LÀ ") + YoursOf(other.Key);
+                        result = IsYours(KeyName(key), other.Key);
                         return true;
                     }
                     if (key == SwitchKeyFor(!right) && Side != PadSide.Both)
                     {
-                        result = KeyName(key) + Lang.T(" IS THE OTHER PLAYER'S SWITCH KEY", " LÀ PHÍM ĐỔI CỦA NGƯỜI KIA");
+                        result = Lang.F("{0} IS THE OTHER PLAYER'S SWITCH KEY", "{0} LÀ PHÍM ĐỔI CỦA NGƯỜI KIA", KeyName(key));
                         return true;
                     }
                     if (Target == CaptureTarget.Skill && right)
@@ -1089,7 +1092,7 @@ namespace ChefSkills
                 foreach (KeyValuePair<CaptureTarget, ControlPadInput.Button> other in others)
                 {
                     if (other.Key == Target || other.Value != pressed) continue;
-                    result = ButtonName(pressed) + Lang.T(" IS ", " ĐÃ LÀ ") + YoursOf(other.Key);
+                    result = IsYours(ButtonName(pressed), other.Key);
                     return true;
                 }
                 SaveButton(Target, key);

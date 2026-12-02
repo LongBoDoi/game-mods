@@ -1,0 +1,9 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+Play random — all levels	随机游玩 — 所有关卡	隨機遊玩 — 所有關卡
+Return to the main menu from the results screen during random play.	随机游玩时从结算界面返回主菜单。	隨機遊玩時，從結算畫面返回主選單。
+Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.	跳过当前关卡，立刻加载另一个随机关卡。仅限主机；至少需要 2 个有效关卡。	跳過目前關卡並立即載入另一個隨機關卡。僅限主機；至少需要 2 個有效關卡。
+{0} — Main menu	{0} — 主菜单	{0} — 主選單

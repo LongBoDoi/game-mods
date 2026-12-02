@@ -152,6 +152,11 @@ namespace GraphicsPlus
                 menu.header = headerBacker != null ? headerBacker.GetComponentInChildren<T17Text>(true) : null;
                 MenuRows.FitHeader(menu.header);
 
+                T17ScrollView scroll = PauseScreen.Parent<T17ScrollView>(list);   // the copy is inactive: GetComponentInParent would miss it
+                if (scroll != null && menu.rows.Count > 0)
+                    PreviewPanel.Attach((RectTransform)scroll.transform, MenuRows.RowFont(menu.rows[0]),
+                        delegate { return menu.m_CachedEventSystem != null ? menu.m_CachedEventSystem.currentSelectedGameObject : null; });
+
                 // The root menu keeps a stack of open screens for Back; join it like its own do.
                 MethodInfo onShow = AccessTools.Method(typeof(InGameRootMenu), "OnMenuShow");
                 MethodInfo onHide = AccessTools.Method(typeof(InGameRootMenu), "OnMenuHide");

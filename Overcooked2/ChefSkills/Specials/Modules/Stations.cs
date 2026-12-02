@@ -381,8 +381,8 @@ namespace ChefSkills.Specials
                 if (!chef.Local) continue;
                 Mine mine = Of(chef);
                 // One chip each (SetStatus does nothing when a chip is unchanged).
-                chef.SetStatus("Stations.Zen", chef.Has(Special.Zen) && mine.ZenCharged ? SpecialCatalog.NameOf(Special.Zen) + Lang.T(" READY", " SẴN SÀNG") : null, Special.Zen);
-                chef.SetStatus("Stations.Hex", HexLeft(mine) > 0 ? Lang.T("HEXED x", "BỊ NGUYỀN x") + mine.HexClient : null, Special.Hex);
+                chef.SetStatus("Stations.Zen", chef.Has(Special.Zen) && mine.ZenCharged ? Lang.F("{0} READY", "{0} SẴN SÀNG", SpecialCatalog.NameOf(Special.Zen)) : null, Special.Zen);
+                chef.SetStatus("Stations.Hex", HexLeft(mine) > 0 ? Lang.F("HEXED x{0}", "BỊ NGUYỀN x{0}", mine.HexClient) : null, Special.Hex);
                 chef.SetStatus("Stations.Tunnel", chef.Has(Special.TunnelVision) && mine.TunnelMode != 0 ? TunnelText(mine.TunnelMode) : null,
                     Special.TunnelVision);
             }
@@ -753,7 +753,7 @@ namespace ChefSkills.Specials
                 if (Finish(board, item, chef))
                 {
                     SpecialFx.BurstAll(board.transform.position, Special.Zen);
-                    SpecialFx.TextAll(board.gameObject, SpecialFx.NameBoth(Special.Zen, "!", "!"), Special.Zen);
+                    SpecialFx.TextAll(board.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Zen)), Special.Zen);
                 }
                 return false;
             }
@@ -825,7 +825,7 @@ namespace ChefSkills.Specials
             Mine mine = Of(chef);
             if (HexLeft(mine) <= 0) return true;
             mine.HexClient--;
-            SpecialFx.Text(board.gameObject, mine.HexClient > 0 ? Lang.T("HEXED x", "BỊ NGUYỀN x") + mine.HexClient : Lang.T("HEX BROKEN", "GIẢI NGUYỀN"), ColourOf(Special.Hex));
+            SpecialFx.Text(board.gameObject, mine.HexClient > 0 ? Lang.F("HEXED x{0}", "BỊ NGUYỀN x{0}", mine.HexClient) : Lang.T("HEX BROKEN", "GIẢI NGUYỀN"), ColourOf(Special.Hex));
             return false;
         }
 
@@ -1068,7 +1068,7 @@ namespace ChefSkills.Specials
                 if (!mine.ZenCharged && mine.Still >= ZenStillSeconds)
                 {
                     SetZen(chef, true);
-                    SpecialFx.TextAll(chef.Chef, SpecialFx.NameBoth(Special.Zen, "", ""), Special.Zen);
+                    SpecialFx.TextAll(chef.Chef, SpecialFx.NameBoth(Special.Zen), Special.Zen);
                 }
                 else if (resend) SetZen(chef, mine.ZenCharged);
             }
@@ -1142,7 +1142,7 @@ namespace ChefSkills.Specials
                 SinkTimer.SetValue(sink, config.m_cleanPlateTime + 0.01f);
                 s_scrub.Remove(sink);
                 SpecialFx.BurstAll(sink.transform.position, Special.Zen);
-                SpecialFx.TextAll(sink.gameObject, SpecialFx.NameBoth(Special.Zen, "!", "!"), Special.Zen);
+                SpecialFx.TextAll(sink.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Zen)), Special.Zen);
                 return;
             }
             if (!lucky) return;
@@ -1613,7 +1613,7 @@ namespace ChefSkills.Specials
                     target = other;
                 }
             }
-            if (target == null) return state.Refuse(lonely ? SpecialFx.NameBoth(Special.LoneWolf, " IGNORES IT", " PHỚT LỜ") : Lang.Both("NO CHEF IN FRONT", "KHÔNG CÓ ĐẦU BẾP TRƯỚC MẶT"));
+            if (target == null) return state.Refuse(lonely ? Lang.BothF("{0} IGNORES IT", "{0} PHỚT LỜ", SpecialFx.NamePart(Special.LoneWolf)) : Lang.Both("NO CHEF IN FRONT", "KHÔNG CÓ ĐẦU BẾP TRƯỚC MẶT"));
             // B = seconds of washing it swallows, C = when it started (the host's level time).
             if (target.Id == 0) ApplyHex(target, HexStrokes, HexWashSeconds, 0f);
             else SpecialNet.SendToAll(new SpecialMessage { Topic = TopicHex, Chef = target.Id, I = HexStrokes, D = state.Id,
@@ -1805,7 +1805,7 @@ namespace ChefSkills.Specials
             // The game's own "wash the whole stack" (clean plates onto the rack, clients told).
             best.WashAllPlates();
             SpecialFx.BurstAll(best.transform.position, Special.WashBurst);
-            SpecialFx.TextAll(bestRack != null ? bestRack.gameObject : best.gameObject, Lang.Both("CLEAN x" + plates, "SẠCH x" + plates), Special.WashBurst);
+            SpecialFx.TextAll(bestRack != null ? bestRack.gameObject : best.gameObject, Lang.BothF("CLEAN x{0}", "SẠCH x{0}", plates.ToString()), Special.WashBurst);
             return true;
         }
 

@@ -1,0 +1,595 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+PLAYER {0}	玩家 {0}	玩家 {0}
+General	常规	一般
+Turns on the skill screen before each level and the skills' effects.	开启每关开始前的技能界面及技能效果。	開啟每關開始前的技能畫面與技能效果。
+CHOOSE YOUR ACTIVE	选择主动技能	選擇主動技能
+CHOOSE A SECOND ACTIVE	选择第二个主动技能	選擇第二個主動技能
+CHOOSE A QUIRK	选择怪癖	選擇怪癖
+CHOOSE A PASSIVE	选择被动技能	選擇被動技能
+CURRENT	当前	目前
+TAKEN	已被选	已被選
+NEEDS {0}	需要 {0}	需要 {0}
+CLASH	冲突	衝突
+EMPTY	空	空
+EMPTY: SELECT TO CHOOSE ONE	空：按选择键挑选	空：按選擇來挑一個
+YOUR CURRENT PICK	当前已选	你目前的選擇
+YOUR CURRENT PICK: SELECT AGAIN TO REMOVE IT	当前已选：再按选择键移除	你目前的選擇：再按選擇即可移除
+ANOTHER PLAYER HAS IT: ONE PER KITCHEN	已被其他玩家选走：每个厨房限一人	已被其他玩家選走：每個廚房限一人
+NEEDS {0} LEVELS, {1} LEFT (PASSIVES ADD UP TO {2})	需要 {0} 级，剩余 {1} 级（被动技能合计最多 {2} 级）	需要 {0} 級，剩 {1} 級（被動合計上限 {2}）
+CAN'T GO WITH {0} (YOUR OTHER PICK)	与 {0}（你的另一项选择）冲突	無法與 {0}（你的另一個選擇）並用
+NOT AVAILABLE HERE	此处不可用	此處無法使用
+SELECT TO PICK	按选择键选取	按選擇來挑選
+NO ACTIVE	无主动技能	無主動技能
+NO QUIRK	无怪癖	無怪癖
+NO PASSIVE	无被动技能	無被動技能
+ONCE PER LEVEL	每关一次	每關一次
+{0} S COOLDOWN	冷却 {0} 秒	冷卻 {0} 秒
+LEVEL {0}	等级 {0}	等級 {0}
+FREES {0} POINT	返还 {0} 点	返還 {0} 點
+FREES {0} POINTS	返还 {0} 点	返還 {0} 點
+WHOLE TEAM, ONE PER KITCHEN	全队生效，每个厨房限一人	全隊生效，每個廚房限一人
+SOLO: BOTH CHEFS	单人：两名厨师	單人：兩名廚師皆有
+CHANGE	更改	變更
+PICK / REMOVE	选取 / 移除	選取 / 移除
+CLOSE	关闭	關閉
+BACK	后退	後退
+NO SPECIAL	无特殊技能	無特殊技能
+NONE	无	無
+HOLD: SKIP FOR ALL	按住：全员跳过	按住：全員跳過
+HOLD: SKIP	按住：跳过	按住：跳過
+{0} IS TAKEN: ONE PER KITCHEN	{0} 已被选：每个厨房限一人	{0} 已被選走：每個廚房限一人
+TWO ACTIVES NEED A SWITCH KEY: SET ONE IN SETTINGS	两个主动技能需要切换键：请在设定中设置	兩個主動技能需要切換鍵：請到設定中設定
+{0}: {1} STAYS AT 0 OR ABOVE	{0}：{1} 不能低于 0	{0}：{1}不得低於 0
+{0} CAN'T GO BELOW {1}	{0} 不能低于 {1}	{0}不得低於 {1}
+ONLY FOR A BAR ON SCREEN	仅适用于屏幕上的技能栏	僅適用於畫面上的技能列
+CAN'T OPEN THE LIST (SEE LOG)	无法打开列表（见日志）	無法開啟清單（請看記錄檔）
+SKILL KEY	技能键	技能鍵
+SWITCH KEY	切换键	切換鍵
+INFO KEY	信息键	資訊鍵
+DISPLAY	显示	顯示
+BAR SIZE	技能栏大小	技能列大小
+BAR POSITION	技能栏位置	技能列位置
+CHOOSE YOUR SKILLS	选择你的技能	選擇你的技能
+CHOOSE SKILLS	选择技能	選擇技能
+SETTINGS	设定	設定
+READY!	准备就绪！	準備好了！
+PASSIVES {0}/{1}	被动技能 {0}/{1}	被動 {0}/{1}
+No special skills yet. SELECT to choose your actives, passives and quirk	还没有特殊技能。按选择键挑选主动技能、被动技能和怪癖	尚未選擇特殊技能。按選擇來挑選主動技能、被動技能與怪癖
+Skill key {0}, switch key {1}, info key {2}. SELECT to change	技能键 {0}，切换键 {1}，信息键 {2}。按选择键更改	技能鍵 {0}，切換鍵 {1}，資訊鍵 {2}。按選擇來變更
+Press any key now (Esc: cancel, Backspace: back to emote)	请按任意键（Esc：取消，Backspace：恢复为表情键）	請按任意鍵（Esc：取消，Backspace：改回表情鍵）
+Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)	请按任意按钮：肩键、扳机键、十字键……（Start：取消，Y：恢复为表情键）	請按任意按鈕：肩鍵、扳機、方向鍵……（Start：取消，Y：改回表情鍵）
+The key or button that uses your selected active special. SELECT to change it	用于发动所选主动技能的按键。按选择键更改	用來使用所選主動特殊技能的按鍵。按選擇來變更
+Press any key now (Esc: cancel, Backspace: automatic)	请按任意键（Esc：取消，Backspace：自动）	請按任意鍵（Esc：取消，Backspace：自動）
+Press any button now (Start: cancel, the same button again: none)	请按任意按钮（Start：取消，再按同一按钮：无）	請按任意按鈕（Start：取消，再按同一按鈕：無）
+With two actives, the key or button that switches which one your SKILL KEY uses. SELECT to change it	有两个主动技能时，用于切换技能键所发动技能的按键。按选择键更改	有兩個主動技能時，切換技能鍵要用哪一個的按鍵。按選擇來變更
+Press any key now (Esc: cancel, Backspace: no key)	请按任意键（Esc：取消，Backspace：不设按键）	請按任意鍵（Esc：取消，Backspace：不設按鍵）
+In the kitchen, a key shows or hides your skills' details. SELECT to change it	在厨房中，可用一个按键显示或隐藏技能详情。按选择键更改	在廚房中，用一個按鍵顯示或隱藏技能詳情。按選擇來變更
+In the kitchen, {0} shows or hides your skills' details. SELECT to change it	在厨房中，{0} 可显示或隐藏技能详情。按选择键更改	在廚房中，按 {0} 顯示或隱藏技能詳情。按選擇來變更
+Your skill bar in the kitchen: on screen, over your chef or hidden. LEFT / RIGHT to change	厨房中的技能栏：屏幕上、厨师头顶或隐藏。按左/右更改	廚房中的技能列：在畫面上、在廚師頭上或隱藏。按左 / 右變更
+How big your skill bar is, on screen and over your head. LEFT / RIGHT to change	技能栏的大小（屏幕上和头顶）。按左/右更改	技能列的大小（畫面上與頭上）。按左 / 右變更
+Move the bar with the directions. SELECT: done, BACK: cancel, HIDE: back to automatic	用方向键移动技能栏。选择键：完成，后退键：取消，隐藏：恢复自动	用方向鍵移動技能列。選擇：完成，後退：取消，隱藏：改回自動
+Where your bar sits on screen: automatic, or anywhere you put it. SELECT to move it	技能栏在屏幕上的位置：自动，或任意你放置的位置。按选择键移动	技能列在畫面上的位置：自動，或放在任何地方。按選擇來移動
+PICK	选取	選取
+LOCK IN	锁定	確定
+UNDO	撤销	復原
+HIDE	隐藏	隱藏
+SHOW SKILLS	显示技能	顯示技能
+LET'S COOK!	开工吧！	開煮吧！
+WAITING FOR HOST	正在等待主机	等待主機
+READY {0}/{1}	就绪 {0}/{1}	準備 {0}/{1}
+PRESS A KEY...	请按键……	請按一個鍵……
+MOVING...	移动中……	移動中……
+BALANCED	已平衡	已平衡
+{0} POINT TO SPEND	剩余 {0} 点可分配	剩 {0} 點可用
+{0} POINTS TO SPEND	剩余 {0} 点可分配	剩 {0} 點可用
+{0} POINT OVER	超出 {0} 点	超出 {0} 點
+{0} POINTS OVER	超出 {0} 点	超出 {0} 點
+WAITING...	等待中……	等待中……
+SET KEY	设置按键	設定按鍵
+DONE	完成	完成
+MOVE	移动	移動
+OPEN	打开	開啟
+CHOOSE	选择	選擇
+CHOOSING...	选择中……	選擇中……
+LOADING...	加载中……	載入中……
+NO MOD	无模组	未裝模組
+COOKING	烹饪	烹飪
+SLOW BURN	防焦	耐燒
+CHOPPING	切菜	切菜
+WASHING	洗碗	洗碗
+SERVING	上菜	上菜
+RUNNING	奔跑	跑步
+DASHING	加速	加速
+THROWING	投掷	投擲
+FIREFIGHTING	灭火	滅火
+How fast pots, pans and mixers you fill cook and mix	你装填的锅和搅拌机烹饪、搅拌的速度	你裝填的鍋子與攪拌機烹煮、攪拌的速度
+How long the food you cooked lasts before it burns	你烹饪的食物多久后才会烧焦	你煮的食物要多久才會燒焦
+How much each of your chops counts	你每一刀的切菜效果	你每一刀切菜算多少
+How fast you wash dirty plates	你洗脏盘子的速度	你清洗髒盤子的速度
+How soon the plate comes back after you serve	上菜后盘子多快回来	上菜後盤子多快回來
+How fast you run	你的奔跑速度	你的跑步速度
+How far you dash and how soon it recharges	加速的距离和恢复速度	加速的距離與恢復速度
+How far you throw	你的投掷距离	投擲的距離
+How fast your extinguisher puts out fire	你用灭火器灭火的速度	你用滅火器滅火的速度
+ACTIVE 1	主动技能 1	主動 1
+PASSIVE	被动技能	被動
+QUIRK	怪癖	怪癖
+ACTIVE 2	主动技能 2	主動 2
+Your active special: press your SKILL KEY to use it (with two, your SWITCH KEY picks which)	你的主动技能：按技能键发动（有两个时，用切换键选择）	你的主動特殊技能：按技能鍵使用（有兩個時，用切換鍵選擇）
+A passive special: always on. Your passives' levels add up to at most 3	被动技能：始终生效。所有被动技能等级合计最多 3 级	被動特殊技能：永遠生效。被動技能等級合計最多 3
+A second passive special: always on. Your passives' levels add up to at most 3	第二个被动技能：始终生效。所有被动技能等级合计最多 3 级	第二個被動特殊技能：永遠生效。被動技能等級合計最多 3
+Optional drawback that gives you skill points to spend	可选的负面效果，换取可分配的技能点	可選的缺點，換來可分配的技能點數
+A third passive special: always on. Your passives' levels add up to at most 3	第三个被动技能：始终生效。所有被动技能等级合计最多 3 级	第三個被動特殊技能：永遠生效。被動技能等級合計最多 3
+A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer	第二个主动技能：用切换键选中，用技能键发动。有两个主动技能时，冷却时间延长 25%	第二個主動特殊技能：用切換鍵選取，用技能鍵使用。有兩個主動技能時，冷卻時間延長 25%
+VAULT	翻越	翻越
+Hop over whatever is right in front of you (walls too), landing just past it	跳过正前方的任何东西（包括墙），落在它后面	跳過正前方的任何東西（牆也行），落在它後面
+BLINK	闪现	閃現
+Teleport to the farthest free spot up to 6 m ahead, through counters and walls	穿过台面和墙壁，传送到前方 6 米内最远的空位	傳送到前方 6 公尺內最遠的空位，可穿過檯面與牆壁
+SPRINTER	疾跑	疾跑
+Hold DASH to sprint +35% (more with DASHING; 4 s of stamina); you can't dash	按住加速键疾跑 +35%（加速技能越高越快；耐力 4 秒）；无法加速	按住加速鍵疾跑 +35%（加速越高越多；體力 4 秒）；無法加速
+DOUBLE DASH	二段加速	二連加速
+Two dash charges that refill 25% faster: chain two dashes back to back	两次加速次数，恢复快 25%：可连续加速两次	兩次加速次數，恢復快 25%：可連續加速兩次
+CHARGE DASH	蓄力加速	蓄力加速
+Hold DASH to charge, release for up to twice the distance	按住加速键蓄力，松开后最多冲出两倍距离	按住加速鍵蓄力，放開後距離最多兩倍
+MOMENTUM	冲劲	動能
+Keep running to build up to +30% speed; it fades soon after you stop	持续奔跑可逐渐提速，最高 +30%；停下后很快消退	持續奔跑可累積最多 +30% 速度；停下後很快消失
+SLIPSTREAM	尾流	尾流
+Co-op: teammates running close behind you get +20% speed, and you +10%	合作：紧跟在你身后奔跑的队友速度 +20%，你 +10%	合作：緊跟在你身後跑的隊友速度 +20%，你 +10%
+SURE-FOOTED	稳步	穩步
+No slipping on ice, slopes or puddles; walkways carry you but never slow you	在冰面、斜坡或水坑上不会打滑；传送带会带着你走，但不会让你减速	在冰面、斜坡或水窪上不會滑倒；輸送帶會帶著你走，但不會拖慢你
+IMMOVABLE	不动如山	不動如山
+Dashes, thrown items, fire and wind can't knock or push you	加速冲撞、投掷物、火焰和风都无法撞开或推动你	加速衝撞、投擲物、火與風都無法撞開或推動你
+GHOST	幽灵	幽靈
+Walk straight through other chefs (in versus, only your own team)	直接穿过其他厨师（对战模式中仅限己方队伍）	直接穿過其他廚師（對戰中僅限隊友）
+RECALL	回溯	回溯
+Plant a flag; use again within 20 s to teleport back to it (cooldown starts on return)	插下旗帜；20 秒内再次使用可传送回旗帜处（返回后开始冷却）	插下旗子；20 秒內再次使用可傳送回去（返回後才開始冷卻）
+SWAP	换位	換位
+Trade places with the teammate you face (or the nearest)	与面前（或最近）的队友交换位置	與你面向的隊友（或最近的隊友）交換位置
+SUMMON	召唤	召喚
+Pull the teammate you face (or the nearest) to your side	把面前（或最近）的队友拉到你身边	把你面向的隊友（或最近的隊友）拉到身邊
+QUICK RESPAWN	快速重生	快速重生
+Respawn after 1 s, back at the last safe spot you stood on	1 秒后在你最后站过的安全位置重生	1 秒後在你最後站過的安全位置重生
+SAFETY NET	安全网	安全網
+Once every 30 s, falling off puts you back where you fell	每 30 秒一次，掉落时会回到掉落处	每 30 秒一次，掉落時會回到掉下去的地方
+CONVEYOR RIDER	传送带达人	輸送帶達人
+Moving floors and wind carry you twice as fast and never slow you down	移动地面和风带你移动的速度翻倍，且不会让你减速	移動地板與風帶你的速度加倍，且不會拖慢你
+BIG CHEF	大块头	巨大廚師
+Bigger: can't be knocked, knock others further, dash 25% further, -5% speed	体型更大：不会被撞开，撞人更远，加速距离 +25%，速度 -5%	變大：不會被撞開，撞人更遠，加速距離 +25%，速度 -5%
+TINY CHEF	小不点	迷你廚師
+Smaller: +15% speed, but knocks send you further	体型更小：速度 +15%，但被撞时飞得更远	變小：速度 +15%，但被撞會飛得更遠
+HOVER	悬浮	滯空
+Dash across a gap, up to 0.6 s in the air (10 s recharge)	加速越过缺口，最多滞空 0.6 秒（10 秒恢复）	加速越過缺口，最多滯空 0.6 秒（恢復 10 秒）
+GRAPPLE	钩索	鉤索
+Pull yourself to the counter you face, up to 7 m away, over gaps too	把自己拉到面前 7 米内的台面，也能越过缺口	把自己拉到面向的檯面，最遠 7 公尺，可越過缺口
+PACK MULE	驮骡	搬運工
+Carry a second item on your back; SKILL KEY swaps hand and back	背上多带一件物品；技能键交换手中与背上的物品	背上可多背一件物品；技能鍵交換手上與背上的物品
+POCKET	口袋	口袋
+Pocket up to 2 ingredients, hidden; SKILL KEY stores or takes the last out	最多把 2 个食材藏进口袋；技能键收起或取出最后一个	可藏起最多 2 份食材；技能鍵放入或取出最後一份
+WAITER	服务员	服務生
+Put a dish onto another dish to carry both; hand one in and the other goes in too if it's ordered	把一道菜叠在另一道上一起端；上其中一道时，若另一道也在订单中则一并上菜	把一道菜疊在另一道上一起端；交出一道時，另一道若有人點也會一起交出
+LONG ARMS	长臂	長臂
+Pick up, put down, chop and wash one tile further away	捡起、放下、切菜和洗碗的距离远一格	撿起、放下、切菜與洗碗的距離多一格
+MAGNET	磁铁	磁鐵
+Loose items on the floor within 6 m slide to you (none by another chef)	6 米内地上的散落物品会滑向你（其他厨师身旁的除外）	6 公尺內地上的物品會滑向你（其他廚師的除外）
+TELEKINESIS	念力	念力
+Pull the item you face, up to 6 m away (through walls, or from a crate), into your hands	把面前 6 米内的物品拉到手中（可隔墙，也可从食材箱中取）	把面向的物品（最遠 6 公尺，可穿牆或從食材箱）拉到手上
+BULK BUYER	批发商	大量採購
+Taking from a crate also gives a spare, on an empty board if it can be chopped (8 s)	从食材箱拿取时额外得到一份，可切的放到空菜板上（8 秒）	從食材箱拿取時多給一份，可切的會放到空砧板上（8 秒）
+CATCHER'S MITT	捕手手套	捕手手套
+Catch from any side and further away; uncaught throws near you hop onto a counter, loose items within 6 m slide to you	可从任意方向、更远距离接住；附近没接住的投掷物会跳到台面上，6 米内散落物品滑向你	從任何方向、更遠處都能接住；附近沒接到的投擲物會跳上檯面，6 公尺內地上的物品會滑向你
+STICKY FINGERS	粘手	黏黏手
+Keep what you hold when shoved or falling off; a fall holding something respawns you in 3 s	被推或掉落时不会丢下手中物品；拿着东西掉落时 3 秒后重生	被推或掉落時不會掉手上的東西；拿著東西掉落會在 3 秒後重生
+STRONG ARM	怪力	怪力臂
+Throw anything (pots, dishes), aimed like a throw: to a teammate you aim at (8 m), or onto stations	什么都能投掷（锅、菜肴），像普通投掷一样瞄准：投给瞄准的队友（8 米）或投到工作台上	什麼都能丟（鍋子、菜餚），瞄準方式同投擲：丟給瞄準的隊友（8 公尺）或丟到工作站上
+HOMING THROW	追踪投掷	追蹤投擲
+Throws fly to the teammate you aim at (10 m, more with THROWING); they catch from any side	投掷物飞向瞄准的队友（10 米，投掷技能越高越远）；队友可从任意方向接住	投擲物會飛向你瞄準的隊友（10 公尺，投擲越高越遠）；對方從任何方向都能接住
+LOB	高抛	高拋
+Throws arc high over counters and chefs, and go 30% further	投掷物以高弧线越过台面和厨师，距离远 30%	投擲物高高越過檯面與廚師，距離 +30%
+ASSEMBLY LINE	流水线	流水線
+Take from a crate, then face a free teammate within 2.5 s: it flies to them	从食材箱拿取后，2.5 秒内面向空手的队友：物品会飞向对方	從食材箱拿取後，2.5 秒內面向空手的隊友：食材會飛過去
+JUGGLER	杂耍师	雜耍師
+Re-throw within 2 s of a catch (or of taking from a crate) for a 50% longer throw	接住（或从食材箱拿取）后 2 秒内再次投掷，距离远 50%	接住（或從食材箱拿取）後 2 秒內再丟出，投擲距離 +50%
+REBOUND	反弹	反彈
+Uncaught throws (yours too) landing within 4.5 m of you hop onto a free counter	落在你 4.5 米内没接住的投掷物（包括你自己的）会跳到空台面上	落在你 4.5 公尺內沒接到的投擲物（包括你的）會跳上空檯面
+HAND-OFF	传递	傳遞
+PICK UP facing a teammate within 3 m gives them what you hold	面向 3 米内的队友按捡起键，把手中物品交给对方	面向 3 公尺內的隊友按撿起，把手上的東西交給對方
+MULTITASK	一心二用	一心多用
+Up to 2 boards or sinks you leave keep working at 40% speed (2 per player, also in solo)	你离开后，最多 2 个菜板或水槽以 40% 速度继续工作（每名玩家 2 个，单人也适用）	你離開的砧板或水槽最多 2 個會以 40% 速度繼續運作（每名玩家 2 個，單人也適用）
+ECHO KNIFE	回声刀	回音刀
+60% of your chops also chop the last other board you used (within 6 m)	你 60% 的切菜动作也会作用于你上一个使用的其他菜板（6 米内）	你的切菜有 60% 也會切到你上一個用過的其他砧板（6 公尺內）
+POWER CHOP	强力切	強力切
+Finish the item on the board you face at once	立刻切好面前菜板上的食材	立刻切好面前砧板上的食材
+LUCKY KNIFE	幸运刀	幸運刀
+Each chop has a 10% chance to finish the item at once (about 30-40% faster)	每一刀有 10% 几率立刻切好（约快 30-40%）	每一刀有 10% 機率立刻切好（約快 30-40%）
+PREP COOK	备菜员	備料廚師
+Every 15 s, an ingredient you take from a crate comes chopped	每 15 秒，从食材箱拿取的食材会是切好的	每 15 秒，從食材箱拿的食材會是切好的
+DASH-CHOP	加速切	加速切
+Dashing past a loaded board chops it 3 times (each board once per 2 s)	加速经过放有食材的菜板时切 3 刀（每个菜板每 2 秒一次）	加速經過放有食材的砧板會切 3 刀（每個砧板每 2 秒一次）
+WASH BURST	秒洗	瞬洗
+Wash every plate in the sink you face at once (not when its rack is full)	立刻洗完面前水槽里的所有盘子（沥水架满时无效）	立刻洗好面前水槽裡的所有盤子（盤架滿時無效）
+DISHWASHER	洗碗机	洗碗機
+Every second dish you hand in comes back clean, on a sink's drying rack	你每上两道菜，就有一个盘子干净地回到水槽沥水架上	你每交出兩道菜，就有一個乾淨盤子回到水槽的瀝水架
+BUTLER	管家	管家
+Your dirty plates come back twice as fast, straight into a sink	你的脏盘子回来快一倍，并直接进入水槽	你的髒盤子以兩倍速度回來，直接送進水槽
+PLATE CONJURER	盘子魔术师	盤子魔術師
+Conjure a clean plate in your empty hands; it's gone once its dish is handed in	空手变出一个干净盘子；菜上完后盘子消失	空手時變出一個乾淨盤子；菜交出後盤子就會消失
+SPARE PAN	备用锅	備用鍋
+Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied	复制面前的空平底锅、汤锅或碗（同时只能有一个）；清空后消失	複製面前的空平底鍋、鍋子或攪拌盆（一次一個）；倒空後就會消失
+HOT HANDS	热手	火熱雙手
+A pot or pan you carry cooks 25% faster than on a cooker and stops when done	你拿着的锅比放在灶台上烹饪快 25%，熟了就停止	你拿著的鍋子比放在爐上快 25% 煮熟，熟了就停
+COLD HANDS	冷手	冰冷雙手
+Pots and pans you carry or fill wait 8 s at done before they burn	你拿过或装填的锅在熟了之后多等 8 秒才会烧焦	你拿著或裝填的鍋子煮好後多等 8 秒才會燒焦
+RESCUE	抢救	搶救
+Un-burn the pot or pan you hold or face, put out its cooker's fire and hold it at done for 10 s	让手中或面前烧焦的锅复原，扑灭其灶台的火，并保持熟透状态 10 秒	讓你拿著或面前的燒焦鍋子復原，撲滅爐火，並保持煮好狀態 10 秒
+OVERCLOCK	超频	超頻
+The cooker or mixer you face works (and burns) three times as fast for 10 s	面前的灶台或搅拌机工作（及烧焦）速度变为三倍，持续 10 秒	面前的爐子或攪拌機 10 秒內以三倍速度運作（燒焦也更快）
+SIZZLE MASTER	爆炒大师	火候大師
+Pots and pans you carry or fill cook (and burn) twice as fast	你拿过或装填的锅烹饪（及烧焦）速度翻倍	你拿著或裝填的鍋子烹煮（與燒焦）速度加倍
+STEADY MIXER	搅拌达人	穩定攪拌
+Bowls you carry or fill mix 75% faster and never over-mix	你拿过或装填的碗搅拌快 75%，且不会搅拌过度	你拿著或裝填的攪拌盆攪拌快 75%，且不會攪拌過度
+FIREPROOF	防火	防火
+Walk through flames, and fire right next to you dies out in 2 s	可穿过火焰，紧挨着你的火 2 秒内熄灭	可穿過火焰，緊鄰你的火會在 2 秒內熄滅
+FIRE MARSHAL	消防队长	消防隊長
+A cooker under a pot or pan you carried or filled never catches fire, and its food burns half as fast	放着你拿过或装填的锅的灶台不会着火，食物烧焦速度减半	放著你拿過或裝填過的鍋子的爐子不會起火，食物燒焦速度減半
+FIRE BLAST	灭火冲击	爆破滅火
+Put out every fire within 6 m at once	立刻扑灭 6 米内的所有火焰	立刻撲滅 6 公尺內所有的火
+HOSE HANDS	水枪手	水管手
+Hold USE with empty hands facing a fire to spray it like an extinguisher	空手面向火焰按住使用键，像灭火器一样喷水	空手面向火按住使用鍵，像滅火器一樣噴水
+SLOW SPREAD	阻燃	阻燃
+Fire can't spread within 7 m of you	火焰无法在你 7 米内蔓延	火無法在你 7 公尺內蔓延
+CHARMER	万人迷	萬人迷
+Dishes you hand in give +50% tip	你上的菜小费 +50%	你交出的菜小費 +50%
+MAITRE D'	领班	領班
+Every order lasts 25% longer (whole team; levels with timed orders)	每个订单的时限延长 25%（全队；限有订单时限的关卡）	每張訂單時限延長 25%（全隊；限有訂單時限的關卡）
+CLUTCH	绝杀	關鍵時刻
+A dish handed in during its order's last 20% scores x1.5	在订单最后 20% 时间内上菜，得分 x1.5	在訂單最後 20% 時間內交出的菜得分 x1.5
+COMBO KEEPER	连击守护	連擊守護
+A missed order or wrong dish keeps the tip streak (every 25 s; not with Second Chance)	错过订单或上错菜时保留小费连击（每 25 秒一次；不能与第二次机会同时使用）	漏單或送錯菜時保住小費連擊（每 25 秒；不能與第二次機會並用）
+SECOND CHANCE	第二次机会	第二次機會
+An order's first expiry costs nothing, streak kept (every 30 s; not with Combo Keeper)	订单第一次过期不受惩罚，保留连击（每 30 秒一次；不能与连击守护同时使用）	訂單第一次逾時不受懲罰，保住連擊（每 30 秒；不能與連擊守護並用）
+GAMBLER	赌徒	賭徒
+Your tips are multiplied by 0, 1, 2 or 3 at random	你的小费随机乘以 0、1、2 或 3	你的小費隨機乘以 0、1、2 或 3
+FRESH DELIVERY	新鲜直送	新鮮直送
+A dish handed in within 25 s of its first part cooking gets +50% tip	第一份食材开始烹饪后 25 秒内上菜，小费 +50%	第一份材料煮好後 25 秒內交出的菜，小費 +50%
+REROLL	换单	重抽
+Replace the oldest order with a different dish, at no cost (whole team)	把最早的订单免费换成另一道菜（全队）	把最舊的訂單換成別的菜，不受懲罰（全隊）
+TIME OUT	叫停	暫停計時
+Order timers (and new orders) stop for 10 s (whole team)	订单计时（及新订单）停止 10 秒（全队）	訂單計時（與新訂單）暫停 10 秒（全隊）
+CLOSE ENOUGH	将就一下	差不多啦
+Every 45 s, a dish nobody ordered counts as the oldest order	每 45 秒，一道没人点的菜可算作最早的订单	每 45 秒，一道沒人點的菜可算作最舊的訂單
+FORTUNE TELLER	占卜师	占卜師
+The next order shows early on the order bar and comes with 10% more time (not on phased levels)	下一个订单会提前显示在订单栏，并多 10% 时间（分阶段关卡除外）	下一張訂單提早出現在訂單列，並多 10% 時間（分階段關卡除外）
+BOUNTY HUNTER	赏金猎人	賞金獵人
+One order at a time is framed in gold: hand it in for x1.5 points (next one 15 s later)	每次有一个订单带金框：完成可获得 x1.5 分（15 秒后出现下一个）	每次有一張訂單鑲上金框：交出可得 x1.5 分（15 秒後出現下一張）
+GOLDEN HOUR	黄金时刻	黃金時刻
+In the last 60 s of the level, your tips are doubled	关卡最后 60 秒内，你的小费翻倍	關卡最後 60 秒，你的小費加倍
+RALLY CRY	集结号	集結號令
+You and every teammate run 30% faster for 8 s	你和所有队友奔跑速度 +30%，持续 8 秒	你與所有隊友跑速 +30%，持續 8 秒
+INSPIRING	鼓舞	鼓舞
+Teammates within 3.5 m of you chop and wash about 25% faster (not your own other chef in solo)	你 3.5 米内的队友切菜和洗碗快约 25%（单人时你的另一名厨师除外）	你 3.5 公尺內的隊友切菜與洗碗快約 25%（單人時不含你的另一名廚師）
+MEDIC	医疗兵	醫護兵
+Teammates who fall empty-handed respawn next to you after 1 s; you respawn within 2.5 s	空手掉落的队友 1 秒后在你身边重生；你 2.5 秒内重生	空手掉落的隊友 1 秒後在你身旁重生；你在 2.5 秒內重生
+BODYGUARD	保镖	保鑣
+Teammates within 6 m of you can't be knocked back or slip	你 6 米内的队友不会被撞退或滑倒	你 6 公尺內的隊友不會被撞飛或滑倒
+BATTERY	充电宝	充電寶
+Your active (5 s+ cooldown) cuts a teammate's longest cooldown, by up to half of it and 65% of yours (max 6.5 s); once per 10 s	你的主动技能（冷却 5 秒以上）可缩短一名队友最长的冷却，最多减其一半及你冷却的 65%（上限 6.5 秒）；每 10 秒一次	使用主動技能（冷卻 5 秒以上）時縮短隊友最長的冷卻，最多為其一半及你冷卻的 65%（上限 6.5 秒）；每 10 秒一次
+BUDDY SYSTEM	好搭档	好夥伴
+Near your closest teammate (5 m) both run 15% faster and share speed buffs	靠近最近的队友（5 米）时，两人奔跑快 15% 并共享速度增益	靠近最近的隊友（5 公尺）時，兩人跑速 +15% 並共享加速效果
+QUARTERMASTER	军需官	軍需官
+Teammates taking from a crate within 5 m of you get a spare, put on a counter next to you (5 s)	队友在你 5 米内从食材箱拿取时额外得到一份，放在你旁边的台面上（5 秒）	隊友在你 5 公尺內從食材箱拿取時多給一份，放在你旁邊的檯面上（5 秒）
+FRENZY	狂热	狂熱
+All your skills +2 for 10 s, then -1 for 4 s	你的所有技能 +2，持续 10 秒，之后 -1，持续 4 秒	所有技能 +2 持續 10 秒，之後 -1 持續 4 秒
+OVERDRIVE	超载	超載
+No dash recharge and +20% speed for 6 s	6 秒内加速无需恢复，速度 +20%	6 秒內加速無需恢復，速度 +20%
+SECOND WIND	后劲	回氣
+In the last 60 s, all skills +1 (RUNNING and DASHING +3)	最后 60 秒内，所有技能 +1（奔跑和加速 +3）	最後 60 秒，所有技能 +1（跑步與加速 +3）
+ADRENALINE	肾上腺素	腎上腺素
+After a knock, slip, respawn or team mistake: +50% run speed, free dashes for 8 s	被撞、滑倒、重生或团队失误后：奔跑速度 +50%，8 秒内加速无需恢复	被撞、滑倒、重生或團隊失誤後：8 秒內跑速 +50%，加速無需恢復
+ZEN	禅定	禪定
+Stand still (not working) 1.5 s while you control the chef: your next chop or wash finishes at once	操控该厨师时静止不动（不干活）1.5 秒：下一次切菜或洗碗立刻完成	操控此廚師時靜止（不工作）1.5 秒：下一次切菜或洗碗立刻完成
+COFFEE RUN	咖啡续命	咖啡時間
+Every correct dish you hand in gives you +25% run speed for 10 s	每上对一道菜，奔跑速度 +25%，持续 10 秒	每交出一道正確的菜，跑速 +25% 持續 10 秒
+GLASS CANNON	玻璃大炮	玻璃大砲
+All skills +1, but a knock (even blocked), slip, fall or team mistake makes them -1 for 20 s	所有技能 +1，但被撞（即使被挡下）、滑倒、掉落或团队失误会使其 -1，持续 20 秒	所有技能 +1，但被撞（即使擋下）、滑倒、掉落或團隊失誤時，改為 -1 持續 20 秒
+SLOW STARTER	慢热	慢熱
+All skills -1 for the first 45 s of play, then +1	开局前 45 秒所有技能 -1，之后 +1	開局 45 秒所有技能 -1，之後 +1
+UNDER PRESSURE	压力山大	壓力爆發
++7% run speed for each order waiting beyond the second, up to +21%	等待中的订单超过 2 个后，每多一个奔跑速度 +7%，最高 +21%	等待中的訂單超過兩張後，每多一張跑速 +7%，最多 +21%
+LUCKY CHARM	幸运符	幸運符
+Each chop stroke (or half-second washing) 25% chance to count double	每一刀（或每洗半秒）有 25% 几率算作两次	每一刀（或每洗半秒）有 25% 機率算兩倍
+HOT STREAK	手感火热	手感火熱
+Team orders in a row without a miss: +3% speed each (up to 15%); at 8, +1 to every skill but RUNNING and DASHING	团队连续完成订单无失误：每单速度 +3%（最高 15%）；达到 8 单时，除奔跑和加速外所有技能 +1	全隊連續完成訂單不失誤：每張速度 +3%（最多 15%）；達 8 張時，跑步與加速以外的技能全部 +1
+TRANSIT PRO	交通达人	交通達人
+After a teleporter, cannon or steered platform: run 40% faster, free dashes for 4 s; no cannon fuse, steer 50% faster	使用传送器、大炮或操控平台后：奔跑快 40%，4 秒内加速无需恢复；大炮无需引信，操控快 50%	使用傳送門、大砲或操控平台後：4 秒內跑速 +40%，加速無需恢復；大砲無引信，操控快 50%
+CANNONEER	炮手	砲手
+Cannons fire you the moment the button is pressed, without the fuse	按下按钮后大炮立即发射你，无需等待引信	一按按鈕大砲就立刻發射你，不用等引信
+DRIVER	司机	駕駛
+Platforms and carts you steer move 50% faster	你操控的平台和推车移动快 50%	你操控的平台與推車移動快 50%
+WEATHERPROOF	风雨无阻	風雨無阻
+Wind and moving floors only push you the way you face	风和移动地面只会把你往你面向的方向推	風與移動地板只會把你往面向的方向推
+LIFEGUARD	救生员	救生員
+Teammates who fall within 7 m of you are put back instead	在你 7 米内掉落的队友会被放回原处	在你 7 公尺內掉落的隊友會被救回原處
+SHOVE	推搡	推擠
+Your dashes knock harder and make chefs drop what they hold (in versus, only rivals)	你的加速撞得更狠，并让厨师掉落手中物品（对战模式中仅限对手）	你的加速撞得更重，會讓廚師掉落手上的東西（對戰中僅限對手）
+PICKPOCKET	扒手	扒手
+Dashing into a chef takes what they hold (in versus, only rivals; not from Sticky Fingers)	加速撞向厨师可抢走其手中物品（对战模式中仅限对手；对粘手无效）	加速撞上廚師時搶走對方手上的東西（對戰中僅限對手；對黏黏手無效）
+GREASE TRAIL	油渍	油膩足跡
+For 4 s you leave a slippery trail; chefs who step on it slip (in versus, only rivals)	4 秒内你会留下湿滑痕迹；踩到的厨师会滑倒（对战模式中仅限对手）	4 秒內你會留下濕滑的足跡；踩到的廚師會滑倒（對戰中僅限對手）
+SNEEZE BOMB	喷嚏炸弹	噴嚏炸彈
+Every chef within 4 m of you (teammates too) sneezes, drops what they hold and freezes for 2 s	你 4 米内的所有厨师（包括队友）打喷嚏，掉落手中物品并定住 2 秒	你 4 公尺內的所有廚師（包括隊友）打噴嚏、掉落手上的東西並定住 2 秒
+HEX	诅咒	詛咒
+The chef you face (5 m): their next 10 chops (within 30 s) don't count, and their washing starts 3 s late	面前的厨师（5 米）：接下来 10 刀（30 秒内）无效，洗碗延迟 3 秒开始	你面向的廚師（5 公尺）：接下來 10 刀（30 秒內）無效，洗碗延遲 3 秒開始
+DECOY ORDER	假订单	假訂單
+Add a fake order to the rival team's list for 25 s (it scores nothing)	给对手队伍的订单列表加一个假订单，持续 25 秒（不得分）	在對手隊伍的訂單中加入一張假訂單 25 秒（不得分）
+HEAVY BOOTS	铁靴	沉重靴子
+You can't dash at all (DASHING can't go below 0)	你完全无法加速（加速技能不能低于 0）	完全無法加速（加速不得低於 0）
+CLUMSY	笨手笨脚	笨手笨腳
+Dashing drops a plate you hold (clean, dirty or with food)	加速时会掉落手中的盘子（干净的、脏的或装菜的）	加速時會掉落手上的盤子（乾淨、髒的或裝了菜的）
+WEAK ARM	臂力弱	無力臂
+You can't throw (THROWING can't go below 0)	你无法投掷（投掷技能不能低于 0）	無法投擲（投擲不得低於 0）
+BUTTERFINGERS	手滑	滑溜手
+You can't catch thrown items	你接不住投掷物	無法接住投擲物
+PYROPHOBE	恐火症	怕火
+Fire extinguishers won't spray for you	你用不了灭火器	你用滅火器噴不出東西
+GERMAPHOBE	洁癖	潔癖
+You can't wash plates (WASHING can't go below 0)	你无法洗盘子（洗碗技能不能低于 0）	無法洗盤子（洗碗不得低於 0）
+VEGETARIAN	素食者	素食者
+You won't pick up or catch raw meat or fish	你不会捡起或接住生肉或生鱼	你不會撿起或接住生肉或生魚
+SLEEPY	瞌睡虫	愛睏
+Every 30 s you doze off for 2 s: you can't move, chop or wash	每 30 秒打瞌睡 2 秒：无法移动、切菜或洗碗	每 30 秒打瞌睡 2 秒：無法移動、切菜或洗碗
+FRAGILE	脆弱	脆弱
+Respawning takes 5 s longer	重生时间延长 5 秒	重生時間多 5 秒
+SHOW-OFF	爱显摆	愛現
+After every dish you hand in, you pose for 1 s	每上一道菜，你都要摆姿势 1 秒	每交出一道菜，就會擺姿勢 1 秒
+TUNNEL VISION	一根筋	一根筋
+You can only work at the first board or sink you use	你只能在第一个使用的菜板或水槽工作	只能在第一個使用的砧板或水槽工作
+LONE WOLF	独狼	獨行俠
+Teammates' specials and auras don't affect you	队友的特殊技能和光环对你无效	隊友的特殊技能與光環對你無效
+Specials	特殊技能	特殊技能
+Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.	允许玩家选择特殊技能（最多 2 个主动技能、最多 3 个被动技能且等级合计不超过 3 级、1 个怪癖）。在线时使用主机的设定。	讓玩家選擇特殊技能（最多 2 個主動、最多 3 個被動且等級合計不超過 3、1 個怪癖）。線上遊戲以主機的設定為準。
+Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.	允许使用妨碍对手的特殊技能（推搡、扒手、油渍、喷嚏炸弹、诅咒、假订单）。使用主机的设定。	允許妨礙對手的特殊技能（推擠、扒手、油膩足跡、噴嚏炸彈、詛咒、假訂單）。以主機的設定為準。
+A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.	拥有两个主动技能的厨师：冷却时间乘以此值（1.25 = 延长 25%；口袋、驮骡和每关一次的技能除外）。使用主机的设定。	有兩個主動特殊技能的廚師，冷卻時間乘以此值（1.25 = 延長 25%；口袋、搬運工與每關一次的技能除外）。以主機的設定為準。
+MOVEMENT	移动	移動
+CARRYING & THROWING	搬运与投掷	搬運與投擲
+PREP STATIONS	备菜台	備料站
+COOKING & FIRE	烹饪与火	烹飪與火
+ORDERS & SCORE	订单与得分	訂單與分數
+TEAM SUPPORT	团队支援	團隊支援
+BOOSTS	增益	增益
+HAZARDS & VEHICLES	机关与载具	機關與載具
+VERSUS	对战模式	對戰
+QUIRKS	怪癖	怪癖
+Display	显示	顯示
+Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, showing only what is ready or running) or Hidden. Also the skill screen's DISPLAY row.	本机玩家 {0}（按玩家顺序计数，在线时也一样）在关卡中技能栏的显示方式：OnScreen（屏幕上）、AboveHead（头顶，较小，只显示已就绪或进行中的技能）或 Hidden（隐藏）。也可在技能界面的“显示”行设置。	本機玩家 {0}（依玩家順序計算，線上也一樣）在關卡中技能列的位置：OnScreen（畫面上）、AboveHead（廚師頭上，較小，只顯示可用或生效中的技能）或 Hidden（隱藏）。也可在技能畫面的「顯示」列設定。
+Skill bar: player {0}	技能栏：玩家 {0}	技能列：玩家 {0}
+How big player {0} on this PC (counted in player order, online too)'s skill bar is drawn, in percent (on screen and over the head). Also the skill screen's BAR SIZE row.	本机玩家 {0}（按玩家顺序计数，在线时也一样）技能栏的绘制大小，单位为百分比（屏幕上及头顶）。也可在技能界面的“技能栏大小”行设置。	本機玩家 {0}（依玩家順序計算，線上也一樣）技能列的大小，以百分比表示（畫面上與頭上）。也可在技能畫面的「技能列大小」列設定。
+Skill bar size: player {0}	技能栏大小：玩家 {0}	技能列大小：玩家 {0}
+Where player {0} on this PC (counted in player order, online too)'s on-screen skill bar sits: Auto (along the bottom, next to the other players') or x,y (the bar's bottom centre, as fractions of the screen from the bottom-left, e.g. 0.15,0.05). Easiest set on the skill screen's BAR POSITION row.	本机玩家 {0}（按玩家顺序计数，在线时也一样）屏幕技能栏的位置：Auto（沿底部，挨着其他玩家的技能栏）或 x,y（技能栏底部中点，以屏幕左下角起算的比例，如 0.15,0.05）。在技能界面的“技能栏位置”行设置最方便。	本機玩家 {0}（依玩家順序計算，線上也一樣）畫面上技能列的位置：Auto（沿底部，排在其他玩家旁）或 x,y（技能列底部中心，以畫面左下角起算的比例表示，例如 0.15,0.05）。在技能畫面的「技能列位置」列設定最方便。
+Skill bar position: player {0}	技能栏位置：玩家 {0}	技能列位置：玩家 {0}
+OVER HEAD	头顶	頭上
+HIDDEN	隐藏	隱藏
+ON SCREEN	屏幕上	畫面上
+CUSTOM	自定义	自訂
+AUTO	自动	自動
+Above the chef's head	厨师头顶	廚師頭上
+Hidden	隐藏	隱藏
+On screen	屏幕上	畫面上
+MOVE: CHOOSE  -  LET GO: USE	移动：选择  -  松开：使用	移動：選擇  -  放開：使用
+LET GO: USE	松开：使用	放開：使用
+YOUR SKILLS	你的技能	你的技能
+{0} TO CLOSE	按 {0} 关闭	按 {0} 關閉
++{0} POINTS	+{0} 点	+{0} 點
+WHOLE TEAM	全队	全隊
+NOT READY	未就绪	尚未就緒
+NOT SYNCED YET	尚未同步	尚未同步
+NOT AVAILABLE	不可用	無法使用
+ERROR (SEE LOG)	错误（见日志）	錯誤（請看記錄檔）
+NOTHING TO USE IT ON	没有可用目标	沒有可用的目標
+PRESS AGAIN TO RETURN	再按一次返回	再按一次返回
+HIDE INFO	隐藏信息	隱藏資訊
+SKILL INFO	技能信息	技能資訊
+P{0}	P{0}	P{0}
+USED	已使用	已使用
+Controls	控制	控制
+Keyboard: the key that uses your active special (any key). None = the game's EMOTE key. Press Rebind, then the key; Backspace clears it. Also set on the skill screen's SKILL KEY row.	键盘：用于发动主动技能的按键（任意键）。无 = 游戏的表情键。按 Rebind 后再按该键；Backspace 清除。也可在技能界面的“技能键”行设置。	鍵盤：使用主動特殊技能的按鍵（任意鍵）。無 = 遊戲的表情鍵。按 Rebind 後再按該鍵；Backspace 清除。也可在技能畫面的「技能鍵」列設定。
+Skill key (keyboard)	技能键（键盘）	技能鍵（鍵盤）
+Controller: the button that uses your selected active special (any button: shoulders, triggers, d-pad and stick clicks too). Default RB (LB on the left half of a shared controller; another free button if the game uses it, e.g. to switch chefs alone). Emote = the game's EMOTE button (Y). Each player's own controller is read. Also set on the skill screen's SKILL KEY row by pressing the button.	控制器：用于发动所选主动技能的按钮（任意按钮，包括肩键、扳机键、十字键和按下摇杆）。默认 RB（共用控制器的左半边为 LB；若游戏已占用则改用其他空闲按钮，例如单人切换厨师时）。表情 = 游戏的表情按钮（Y）。读取每名玩家各自的控制器。也可在技能界面的“技能键”行按下按钮设置。	控制器：使用所選主動特殊技能的按鈕（任意按鈕，包括肩鍵、扳機、方向鍵與按下搖桿）。預設 RB（共用控制器的左半邊為 LB；若遊戲已使用則改用其他空閒按鈕，例如單人切換廚師時）。表情 = 遊戲的表情按鈕（Y）。會讀取每位玩家自己的控制器。也可在技能畫面的「技能鍵」列按下按鈕設定。
+Skill button (controller)	技能按钮（控制器）	技能按鈕（控制器）
+Keyboard: the key that shows or hides your skills' details during a level (any key). Press Rebind, then the key; Backspace clears it (no key). Also set on the skill screen's INFO KEY row.	键盘：关卡中显示或隐藏技能详情的按键（任意键）。按 Rebind 后再按该键；Backspace 清除（不设按键）。也可在技能界面的“信息键”行设置。	鍵盤：在關卡中顯示或隱藏技能詳情的按鍵（任意鍵）。按 Rebind 後再按該鍵；Backspace 清除（不設按鍵）。也可在技能畫面的「資訊鍵」列設定。
+Skill info key (keyboard)	技能信息键（键盘）	技能資訊鍵（鍵盤）
+Controller: the button that shows or hides your skills' details during a level (any button; Back or a stick click work well). None = no button. Also set on the skill screen's INFO KEY row by pressing the button.	控制器：关卡中显示或隐藏技能详情的按钮（任意按钮；Back 或按下摇杆都很合适）。无 = 不设按钮。也可在技能界面的“信息键”行按下按钮设置。	控制器：在關卡中顯示或隱藏技能詳情的按鈕（任意按鈕；Back 或按下搖桿都很合適）。無 = 不設按鈕。也可在技能畫面的「資訊鍵」列按下按鈕設定。
+Skill info button (controller)	技能信息按钮（控制器）	技能資訊按鈕（控制器）
+Controller: the button that switches between your two active specials. Default RT (LT on the left half of a shared controller; another free button if the game uses it). None = no button. Also set on the skill screen's SWITCH KEY row by pressing the button.	控制器：在两个主动技能间切换的按钮。默认 RT（共用控制器的左半边为 LT；若游戏已占用则改用其他空闲按钮）。无 = 不设按钮。也可在技能界面的“切换键”行按下按钮设置。	控制器：在兩個主動特殊技能間切換的按鈕。預設 RT（共用控制器的左半邊為 LT；若遊戲已使用則改用其他空閒按鈕）。無 = 不設按鈕。也可在技能畫面的「切換鍵」列按下按鈕設定。
+Switch button (controller)	切换按钮（控制器）	切換按鈕（控制器）
+Keyboard: the key that switches between your two active specials. None = the first of Q, R, F, Z, X, C, G the game doesn't use. Also set on the skill screen's SWITCH KEY row.	键盘：在两个主动技能间切换的按键。无 = Q、R、F、Z、X、C、G 中第一个游戏未占用的键。也可在技能界面的“切换键”行设置。	鍵盤：在兩個主動特殊技能間切換的按鍵。無 = Q、R、F、Z、X、C、G 中遊戲未使用的第一個。也可在技能畫面的「切換鍵」列設定。
+Switch key (keyboard)	切换键（键盘）	切換鍵（鍵盤）
+Keyboard, the right-hand player of a shared keyboard: the switch key. None = the first of R CONTROL, PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 the game doesn't use. Also set on that player's SWITCH KEY row.	键盘，共用键盘的右侧玩家：切换键。无 = R CONTROL、PERIOD、COMMA、SEMICOLON、QUOTE、O、U、NUM 0 中第一个游戏未占用的键。也可在该玩家的“切换键”行设置。	鍵盤（共用鍵盤的右手邊玩家）：切換鍵。無 = R CONTROL、PERIOD、COMMA、SEMICOLON、QUOTE、O、U、NUM 0 中遊戲未使用的第一個。也可在該玩家的「切換鍵」列設定。
+Switch key (right-hand keyboard player)	切换键（键盘右侧玩家）	切換鍵（鍵盤右手邊玩家）
+Which version of the default buttons this file has been moved to (set by the mod).	此文件的默认按键已迁移到的版本（由模组设置）。	此檔案的預設按鍵已移轉到哪個版本（由模組設定）。
+With two actives: after using one, the SKILL KEY moves to the other by itself.	有两个主动技能时：使用一个后，技能键会自动切换到另一个。	有兩個主動技能時：使用其中一個後，技能鍵會自動換到另一個。
+Switch after use	使用后切换	使用後切換
+EMOTE	表情	表情
+Controller button (moves to Skill button)	控制器按钮（已移至“技能按钮”）	控制器按鈕（移至技能按鈕）
+None	无	無
+Controller button (moves to Skill info button)	控制器按钮（已移至“技能信息按钮”）	控制器按鈕（移至技能資訊按鈕）
+EMOTE (Y)	表情 (Y)	表情（Y）
+Automatic ({0})	自动（{0}）	自動（{0}）
+D-PAD UP	十字键上	方向鍵上
+D-PAD DOWN	十字键下	方向鍵下
+D-PAD LEFT	十字键左	方向鍵左
+D-PAD RIGHT	十字键右	方向鍵右
+NO KEY PRESSED	未按下按键	未按下按鍵
+{0} IS YOUR INFO KEY	{0} 是你的信息键	{0} 是你的資訊鍵
+{0} IS YOUR SWITCH KEY	{0} 是你的切换键	{0} 是你的切換鍵
+{0} IS YOUR SKILL KEY	{0} 是你的技能键	{0} 是你的技能鍵
+{0}: {1} (ALSO A GAME BUTTON)	{0}：{1}（也是游戏按键）	{0}：{1}（也是遊戲按鍵）
+CANCELLED	已取消	已取消
+AUTOMATIC ({0})	自动（{0}）	自動（{0}）
+{0} IS THE OTHER PLAYER'S SWITCH KEY	{0} 是另一名玩家的切换键	{0} 是另一位玩家的切換鍵
+RIGHT-HAND PLAYER: SKILL KEY STAYS EMOTE	右侧玩家：技能键保持为表情键	右手邊玩家：技能鍵維持表情鍵
+Pocket: {0}	口袋：{0}	口袋：{0}
+Back: {0}	背上：{0}	背上：{0}
+RESPAWNING	重生中	重生中
+POCKET IS EMPTY	口袋是空的	口袋是空的
+NOTHING TO SWAP	没有可交换的	沒有可交換的
+HANDS BUSY	腾不出手	手上有東西
+CAN'T STORE THAT	无法收起	這個放不進去
+ONLY FOOD FITS	只能装食物	只能放食物
+NOT ORDERED	没人点	沒人點
+x2 SERVED!	x2 上菜！	上菜 x2！
+HANDS FULL	手满了	手上滿了
+NOTHING TO PULL	没有可拉的	沒有可拉的
+CAUGHT!	接住了！	接住了！
+CAN'T HAND OFF	无法传递	無法傳遞
+TEAMMATE BUSY	队友腾不出手	隊友沒空
+TOO FAR	太远了	太遠了
+PICKPOCKETED!	被扒了！	被扒了！
+NO MEAT!	不碰肉！	不吃肉！
+HOT	热	熱
+DONE!	熟了！	好了！
+COOL	降温	降溫
+NO FIRE	不着火	不起火
+STEADY	稳定	穩定
+PERFECT!	完美！	完美！
+SAFE	安全	安全
+NO FIRE!	没有火！	沒起火！
+NO SPREAD	不蔓延	不蔓延
+STAMPED OUT!	踩灭了！	踩熄了！
+NO BURNT POT IN REACH	附近没有烧焦的锅	附近沒有燒焦的鍋子
+SAVED!	救回来了！	救回來了！
+NO COOKER OR MIXER IN FRONT	面前没有灶台或搅拌机	面前沒有爐子或攪拌機
+NO FIRE WITHIN 6 M	6 米内没有火	6 公尺內沒有火
+OUT!	灭了！	熄滅！
+NO CHEF	没有厨师	沒有廚師
+SLIPPED!	滑倒了！	滑倒了！
+TOO SCARED OF FIRE	太怕火了	太怕火了
+TOO SCARED!	太害怕了！	嚇死了！
+MAX POWER!	满蓄力！	全力！
+POWER x{0}	蓄力 x{0}	力量 x{0}
+Zzz...	Zzz...	Zzz...
+MAX	满	最大
+*yawn*	*哈欠*	*呵欠*
+OUT OF BREATH	喘不过气	喘不過氣
+TIRED	累了	累了
+Let go of DASH	松开加速键	放開加速鍵
+TOO HEAVY TO DASH	太重了，无法加速	太重了無法加速
+OOPS!	哎呀！	哎呀！
+BLOCKED!	挡住了！	擋下了！
+BIG BUMP!	大冲撞！	大衝撞！
+WHOA!	哇！	哇！
+NO SLIP!	没滑倒！	沒滑倒！
+{0}! TIPS x2	{0}！小费 x2	{0}！小費 x2
+STREAK +{0}%	连击 +{0}%	連擊 +{0}%
+BOUNTY  x1.5	赏金  x1.5	賞金  x1.5
+NEXT ORDER	下一个订单	下一張訂單
+NOT READY YET	还没准备好	還沒準備好
+NO ORDERS	没有订单	沒有訂單
+WAIT FOR THE ORDER	等订单出现	等待訂單
+NEW: {0}	新：{0}	新：{0}
+CLOCK ALREADY STOPPED	计时已经停止	計時已暫停
+VERSUS ONLY	仅限对战模式	限對戰模式
+RIVAL ORDERS FULL	对手订单已满	對手訂單已滿
+NO ORDERS LEFT	没有剩余订单	沒有剩餘訂單
+DECOY! NO POINTS	假订单！不得分	假訂單！不得分
+{0} TIP +{1}%	{0} 小费 +{1}%	{0} 小費 +{1}%
+FRESH TIP +{0}%	新鲜小费 +{0}%	新鮮小費 +{0}%
+{0} TIP x2	{0} 小费 x2	{0} 小費 x2
+{0}: TIP LOST	{0}：小费没了	{0}：小費沒了
+{0} TIP x{1}	{0} 小费 x{1}	{0} 小費 x{1}
+{0}! x1.5	{0}！x1.5	{0}！x1.5
+BOUNTY! x1.5	赏金！x1.5	賞金！x1.5
+COFFEE! +{0}% SPEED	咖啡！速度 +{0}%	咖啡！速度 +{0}%
+TA-DA!	当当！	噹噹！
+STREAK LOST	连击中断	連擊中斷
+STREAK {0}! +1 SKILLS	连击 {0}！技能 +1	連擊 {0}！技能 +1
+STREAK {0}: MAX SPEED	连击 {0}：速度最大	連擊 {0}：最高速度
+STREAK {0}	连击 {0}	連擊 {0}
+{0}: NO PENALTY	{0}：无惩罚	{0}：無懲罰
+COMBO KEPT!	连击保住了！	連擊保住了！
+FORETOLD ORDER +{0}% TIME	预言订单 时间 +{0}%	預知訂單 時間 +{0}%
+NEW ORDER +{0}% TIME	新订单 时间 +{0}%	新訂單 時間 +{0}%
+FRESH	新鲜	新鮮
+{0} READY	{0} 就绪	{0} 就緒
+HEXED x{0}	被诅咒 x{0}	被詛咒 x{0}
+HEXED	被诅咒	被詛咒
+ECHO	回声	回音
+LUCKY x2	幸运 x2	幸運 x2
+LUCKY!	幸运！	好運！
+HEX BROKEN	诅咒解除	詛咒解除
+CLEAN PLATE	干净盘子	乾淨盤子
++1 PLATE	+1 盘子	+1 盤子
+CLEAN!	洗好了！	洗好了！
+PREPPED!	备好了！	備好料了！
+NO WASHING	不洗碗	不能洗碗
+THIS BOARD ONLY	只用这个菜板	只能用這個砧板
+THIS SINK ONLY	只用这个水槽	只能用這個水槽
+{0} IGNORES IT	{0} 不受影响	{0} 不受影響
+NO CHEF IN FRONT	面前没有厨师	面前沒有廚師
+HEXED!	被诅咒了！	被詛咒了！
+YOU CAN'T CHOP	你无法切菜	你無法切菜
+NO FOOD ON A BOARD IN FRONT	面前菜板上没有食材	面前砧板上沒有食材
+NOT YOUR BOARD	不是你的菜板	不是你的砧板
+NOTHING TO CHOP	没有可切的	沒東西可切
+CHOPPED!	切好了！	切好了！
+YOU CAN'T WASH	你无法洗碗	你無法洗碗
+DRYING RACK BLOCKED	沥水架被挡住了	瀝水架被擋住了
+NO DIRTY PLATES IN FRONT	面前没有脏盘子	面前沒有髒盤子
+CLEAN x{0}	洗净 x{0}	洗好 x{0}
+NO FREE CLEAN PLATE RACK	没有空的干净盘子架	沒有空的乾淨盤架
+NEEDS CHEF SKILLS ON ALL PCS	所有电脑都需要 ChefSkills	所有電腦都需安裝 ChefSkills
+SPARE STILL OUT	备用锅还在外面	備用鍋還在
+EMPTY THE PAN FIRST	先把锅清空	請先倒空鍋子
+NO PAN OR POT IN FRONT	面前没有锅	面前沒有鍋子
+NO FREE COUNTER NEARBY	附近没有空台面	附近沒有空檯面
+CAN'T COPY THIS PAN	无法复制这个锅	無法複製這個鍋子
+COPIED!	复制好了！	複製好了！
+NOBODY WITHIN {0} M	{0} 米内没有人	{0} 公尺內沒有人
+ACHOO!	阿嚏！	哈啾！
+CHARGED -{0}s	充能 -{0}秒	充能 -{0} 秒
+CHARGE STORED	充能已储存	已儲存充能
+RALLIED! +30%	集结！+30%	集結！+30%
+CRASH -1	虚脱 -1	虛脫 -1
+CRACKED! -1	碎了！-1	碎裂！-1
+MENDED +1	修好了 +1	修復 +1
+WARMED UP! +{0}	热身完毕！+{0}	熱身完畢！+{0}
+{0}: ALL +1, MOVE +3	{0}：全部 +1，移动 +3	{0}：全部 +1，移動 +3
+BUDDY +{0}% SPEED	搭档 速度 +{0}%	夥伴 速度 +{0}%
+{0} +{1}% SPEED	{0} 速度 +{1}%	{0} 速度 +{1}%
+GUARDED: NO KNOCKBACK	受保护：不会被撞退	受保護：不會被撞飛
+{0} +2 ({1}s)	{0} +2（{1}秒）	{0} +2（{1} 秒）
+CRASH -1 ({0}s)	虚脱 -1（{0}秒）	虛脫 -1（{0} 秒）
+CAN'T MOVE NOW	现在无法移动	現在無法移動
+BUSY	忙碌中	忙碌中
+NOTHING TO VAULT OVER	没有可翻越的东西	沒有可翻越的東西
+NO FLOOR BEHIND IT	后面没有地面	後面沒有地板
+NO FLOOR TO BLINK TO	没有可闪现的地面	沒有可閃現的地板
+NO ROOM TO LAND	没有落脚的地方	沒有落腳處
+ONLY PITS AHEAD	前方只有深坑	前方只有坑洞
+EDGE OF THE KITCHEN	厨房边缘	廚房邊緣
+NO COUNTER WITHIN 7 M	7 米内没有台面	7 公尺內沒有檯面
+ALREADY AT THE COUNTER	已经在台面旁	已經在檯面旁
+NO FLOOR BY THE COUNTER	台面旁没有地面	檯面旁沒有地板
+FLAG SPOT IS BLOCKED	旗帜位置被挡住了	插旗處被擋住了
+NOT ON SOLID FLOOR	不在坚实的地面上	不在穩固地面上
+FLAG	旗帜	旗子
+NO TEAMMATE	没有队友	沒有隊友
+TEAMMATE CAN'T MOVE NOW	队友现在无法移动	隊友現在無法移動
+TEAMMATE TOO CLOSE	队友太近了	隊友太近了
+MISSED!	没中！	沒中！
+SWAPPED!	换位了！	換位了！
+NO ROOM NEXT TO YOU	你身边没有空位	你旁邊沒有空位
+SUMMONED!	召唤成功！	召喚了！
+TEAMMATE ALREADY HERE	队友已经在这里	隊友已在身邊
+SPEED UP!	提速！	提速！
+FIRE!	发射！	發射！
+SPARE!	多一份！	多一份！
+JUGGLE!	杂耍！	雜耍！
+SHOVED!	推开了！	推開了！
+STICKY!	粘住了！	黏住了！
+DROPPED!	掉了！	掉了！
+KEPT IT!	没掉！	守住了！
+CAN'T THROW	无法投掷	無法投擲

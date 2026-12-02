@@ -211,7 +211,14 @@ namespace RelayNet
             sendCapacity = capacity;
         }
 
-        private static Delegate Method(IntPtr instance, int slot, Type type)
+        /// <summary>True when vtable methods are called through thiscall stubs (32-bit Windows).</summary>
+        internal static bool ThisCall { get { return thisCallStubs; } }
+
+        /// <summary>
+        /// A delegate for a vtable slot of a Steam interface object, through a thiscall stub on
+        /// 32-bit Windows. Only valid after Init, which decides the calling convention.
+        /// </summary>
+        internal static Delegate Method(IntPtr instance, int slot, Type type)
         {
             IntPtr vtable = Marshal.ReadIntPtr(instance);
             IntPtr target = Marshal.ReadIntPtr(vtable, slot * IntPtr.Size);

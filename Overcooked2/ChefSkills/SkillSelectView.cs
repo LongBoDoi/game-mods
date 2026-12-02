@@ -981,17 +981,16 @@ namespace ChefSkills
             if (selected == EditRow)
             {
                 // The picks, and how much of the passive budget they use.
-                string budget = (Lang.Vi ? "BỊ ĐỘNG " : "PASSIVES ") + SpecialCatalog.PassiveLevels(info.Specials, -1) +
-                    "/" + SpecialCatalog.PassiveBudget;
+                string budget = Lang.F("PASSIVES {0}/{1}", "BỊ ĐỘNG {0}/{1}", SpecialCatalog.PassiveLevels(info.Specials, -1),
+                    SpecialCatalog.PassiveBudget);
                 string picks = PicksSummary(info.Specials);
                 return picks != null ? picks + ". " + budget
                     : Lang.T("No special skills yet. SELECT to choose your actives, passives and quirk",
                         "Chưa có kỹ năng đặc biệt. SELECT để chọn kỹ năng chủ động, bị động và tật");
             }
             if (selected == SettingsRow)
-                return Lang.Vi
-                    ? "Phím kỹ năng " + info.KeyName + ", phím đổi " + info.SwitchKeyName + ", phím xem " + info.DetailsKeyName + ". SELECT để đổi"
-                    : "Skill key " + info.KeyName + ", switch key " + info.SwitchKeyName + ", info key " + info.DetailsKeyName + ". SELECT to change";
+                return Lang.F("Skill key {0}, switch key {1}, info key {2}. SELECT to change",
+                    "Phím kỹ năng {0}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName);
             return "";
         }
 
@@ -1019,7 +1018,11 @@ namespace ChefSkills
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
-                        : (Lang.Vi ? "Trong bếp, " + (detailsKey == null || detailsKey == "KHÔNG CÓ" || detailsKey == "NONE" ? "một phím" : detailsKey) + " hiện hoặc ẩn chi tiết kỹ năng của bạn. SELECT để đổi" : "In the kitchen, " + (detailsKey == null || detailsKey == "NONE" ? "a key" : detailsKey) + " shows or hides your skills' details. SELECT to change it");
+                        : detailsKey == null || detailsKey == "NONE" || detailsKey == Lang.T("NONE", "KHÔNG CÓ")
+                            ? Lang.T("In the kitchen, a key shows or hides your skills' details. SELECT to change it",
+                                "Trong bếp, một phím hiện hoặc ẩn chi tiết kỹ năng của bạn. SELECT để đổi")
+                            : Lang.F("In the kitchen, {0} shows or hides your skills' details. SELECT to change it",
+                                "Trong bếp, {0} hiện hoặc ẩn chi tiết kỹ năng của bạn. SELECT để đổi", detailsKey);
                 case BarSetting:
                     return Lang.T("Your skill bar in the kitchen: on screen, over your chef or hidden. LEFT / RIGHT to change",
                         "Thanh kỹ năng của bạn trong bếp: trên màn hình, trên đầu đầu bếp hoặc ẩn. TRÁI / PHẢI để đổi");
@@ -1377,7 +1380,7 @@ namespace ChefSkills
             else if (counted > 1)
             {
                 ShowTag(true);
-                _tag.text = Lang.T("READY ", "SẴN SÀNG ") + ready + "/" + counted;
+                _tag.text = Lang.F("READY {0}/{1}", "SẴN SÀNG {0}/{1}", ready, counted);
                 _tag.color = ready > 0 ? ReadyBadgeColour : TitleColour;
             }
             else
@@ -1523,8 +1526,8 @@ namespace ChefSkills
             if (free == UnknownPoints) return "";
             string text;
             if (free == 0) text = Lang.T("BALANCED", "ĐÃ CÂN BẰNG");
-            else if (free > 0) text = Lang.Vi ? "CÒN " + free + " ĐIỂM ĐỂ CỘNG" : free == 1 ? "1 POINT TO SPEND" : free + " POINTS TO SPEND";
-            else text = Lang.Vi ? "LỐ " + -free + " ĐIỂM" : free == -1 ? "1 POINT OVER" : -free + " POINTS OVER";
+            else if (free > 0) text = free == 1 ? Lang.F("{0} POINT TO SPEND", "CÒN {0} ĐIỂM ĐỂ CỘNG", free) : Lang.F("{0} POINTS TO SPEND", "CÒN {0} ĐIỂM ĐỂ CỘNG", free);
+            else text = free == -1 ? Lang.F("{0} POINT OVER", "LỐ {0} ĐIỂM", -free) : Lang.F("{0} POINTS OVER", "LỐ {0} ĐIỂM", -free);
             return text;
         }
 

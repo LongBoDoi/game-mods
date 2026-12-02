@@ -14,8 +14,8 @@ The game facts below were checked in the disassembled `Assembly-CSharp.dll` (Mac
 |---|---|---|
 | 1. Higher frame rate on both PCs | Up to 33 ms per side if a PC runs at 30 fps | Settings only |
 | 2. Wired connection | 5–20 ms, plus fewer spikes | A cable |
-| 3. Let Steam try a direct connection | 5–20 ms, only for nearby countries and open routers | Small code change (RelayNet 1.1) |
-| 4. Client-side prediction | Makes the delay *feel* gone; the round trip stays the same | Large, risky change |
+| 3. Let Steam try a direct connection | 5–20 ms, only for nearby countries and open routers | Setting `DirectConnection` (RelayNet 1.1) |
+| 4. Client-side prediction | Makes the delay *feel* gone; the round trip stays the same | Setting `PredictActions` (RelayNet 1.1), pick-up and put-down only |
 
 Do 1 and 2 first, because they're free. Then measure (section 2) and use section 7 to pick between 3 and 4.
 
@@ -103,15 +103,15 @@ Steam Datagram Relay can also try a direct UDP path to the friend (ICE) and swit
 
 ### Check before coding
 
-- Look up the enum values and the `SetConfigValue` / `GetConfigValue` vtable slots in `steamnetworkingtypes.h` and `isteamnetworkingutils.h` from a current Steamworks SDK. From memory, `k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable` is 104, and Private | Public is 2 | 4, but these are unverified.
-- Check whether the Steam client's own setting (Steam Settings → In Game → Steam Networking) overrides the game's value. If it does, both players must set it to allow direct connections.
+- Checked against the current Steamworks SDK headers (`steamnetworkingtypes.h`, `isteamnetworkingutils.h`): `k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable` is 104, Private | Public is 2 | 4, Global scope and Int32 are both 1. In `SteamNetworkingUtils004`, `InitRelayNetworkAccess` is inline, not virtual, so `SetConfigValue`, `GetConfigValue` and `GetConfigValueInfo` are vtable slots 16, 17 and 18. Only 004 is used: older versions have another layout. Before writing, RelayNet asks `GetConfigValueInfo` for value 104's name and stops unless it is `P2P_Transport_ICE_Enable`.
+- Still open: whether the Steam client's own setting (Steam Settings → In Game → Steam Networking) overrides the game's value. The default value (-1) means "use the user's setting". If the overlay never shows `direct` with both players on, set that option to allow direct connections on both PCs too.
 
 ### Test
 
 Both players turn `DirectConnection` on, play one match, then compare the overlay with a match where it's off. If the overlay never shows `direct`, a router blocks it, and the relay stays in use as before.
 
-- [ ] Look up the enum values and vtable slots
-- [ ] Build RelayNet 1.1 with `DirectConnection`
+- [x] Look up the enum values and vtable slots
+- [x] Build RelayNet 1.1 with `DirectConnection`
 - [ ] Test on the Mac (x86_64) and on Windows (32-bit)
 
 ---
@@ -135,12 +135,19 @@ Prediction hides the round trip instead of shortening it. It's the only option t
 - Plates, pans, sinks, conveyors and level events each need their own handling.
 - Mistakes can break the game's sync and end the session, so it needs long real-match testing.
 
-### First step
+### What the game code shows
 
-Read how the `Client*` components receive the host's answers to interactions, and check what the game already predicts (chef movement may already be local). Write that up before deciding whether to build it.
+- Pick-up: `ClientPlayerControlsImpl_Default.Update_Carry` sends `ClientMessenger.ChefEventMessage(PickUp, chef, target)` and nothing moves. The host answers with a carry event, and `ClientPlayerAttachmentCarrier.CarryItem` puts the item in the hand.
+- Put-down: `PlayerControlsHelper.PlaceHeldItem_Client` sends `ChefEventMessage(Place, chef, handler)`. The answer calls `ClientPlayerAttachmentCarrier.TakeItem`, and the station gets the item.
+- Already predicted by the game: chopping and other interactions (`m_predictedInteracted`) and items riding conveyors (`ConveyorPrediction`). Chef movement is local.
 
-- [ ] Study the client interaction flow in the game code
-- [ ] Decide whether to build a pick-up and put-down prototype
+### Prototype (RelayNet 1.1, `PredictActions`)
+
+When the request goes out, RelayNet hides the item's meshes and draws a copy (meshes and materials only, no colliders or scripts) where the item is about to be. When `CarryItem` / `TakeItem` runs with the host's answer, a prefix removes the copy and shows the real meshes before the game's own code runs. If no answer comes within about two round trips (from the game's own RTT, 0.25–1.2 s), the copy goes. No game state is changed, so a wrong guess can't break sync. Only items whose destination is known are predicted: an item lying loose or on a counter going to the hand, and an item going onto an empty counter that accepts it.
+
+- [x] Study the client interaction flow in the game code
+- [x] Build a pick-up and put-down prototype
+- [ ] Play real matches as the client and check how it feels, and how often the overlay counts "undone"
 
 ---
 

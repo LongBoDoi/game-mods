@@ -197,14 +197,14 @@ namespace ChefSkills
         internal static string ReasonText(string reason)
         {
             reason = Lang.Pick(reason);
-            if (reason == null || !Lang.Vi) return reason;
+            if (reason == null) return reason;
             switch (reason)
             {
-                case "NOT READY": return "CHƯA HỒI CHIÊU XONG";
-                case "NOT SYNCED YET": return "CHƯA ĐỒNG BỘ XONG";
-                case "NOT AVAILABLE": return "KHÔNG DÙNG ĐƯỢC";
-                case "ERROR (SEE LOG)": return "LỖI (XEM LOG)";
-                case "NOTHING TO USE IT ON": return "KHÔNG CÓ GÌ ĐỂ DÙNG";
+                case "NOT READY": return Lang.T("NOT READY", "CHƯA HỒI CHIÊU XONG");
+                case "NOT SYNCED YET": return Lang.T("NOT SYNCED YET", "CHƯA ĐỒNG BỘ XONG");
+                case "NOT AVAILABLE": return Lang.T("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC");
+                case "ERROR (SEE LOG)": return Lang.T("ERROR (SEE LOG)", "LỖI (XEM LOG)");
+                case "NOTHING TO USE IT ON": return Lang.T("NOTHING TO USE IT ON", "KHÔNG CÓ GÌ ĐỂ DÙNG");
                 default: return reason;
             }
         }
@@ -573,7 +573,7 @@ namespace ChefSkills
             if (tagged)
             {
                 PlayerInputLookup.Player player = PlayerOf(state);
-                bar.Player.text = "P" + ((int)player + 1);
+                bar.Player.text = Lang.F("P{0}", "P{0}", (int)player + 1);
                 int index = 0;
                 try
                 {

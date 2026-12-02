@@ -1,6 +1,7 @@
 # Tiếng Việt (Overcooked! 2)
 
-Plays Overcooked! 2 in Vietnamese, together with every mod in this collection.
+Plays Overcooked! 2 in Vietnamese, together with every mod in this collection, and adds a language
+menu to the game: English, Vietnamese, Simplified or Traditional Chinese, without changing Steam.
 
 ## Using it
 
@@ -11,16 +12,27 @@ choose one of:
 - **English**: the game in English, whatever language Steam is set to. The mods in this collection
   show English too.
 - **Tiếng Việt**: everything below.
-- **Default (Steam)**: the game in the language Steam has for it (Chinese, French, Korean…), with
-  nothing from this mod: no translations, no font changes, just as if TiengViet were not
-  installed. The mods in this collection follow Steam too: Vietnamese if the Steam client is in
-  Vietnamese, English otherwise. Only this row stays, so you can switch back.
+- **简体中文 / 繁體中文**: the game in Simplified or Traditional Chinese, from the game's own text
+  (it carries all its languages and picks one by asking Steam; the mod gives its answer
+  instead), whatever language Steam is set to. The mods in this collection show their own text
+  in that Chinese too.
+- **Default (Steam)**: the game in the language Steam has for it, with nothing from this mod: no
+  translations, no font changes, just as if TiengViet were not installed. The mods in this
+  collection follow the game's language when it is Chinese, show Vietnamese if the game is in
+  English and the Steam client is in Vietnamese, and English otherwise (French, German, Japanese
+  and the game's other languages included). Only this row stays, so you can switch back.
+
+Each language is named in its own words, so a player can find theirs whatever is on screen, and
+the row's title keeps "(Language)" after it in Chinese and Vietnamese.
 
 The change happens straight away and is saved at once. The screen's Save/Cancel buttons only
 cover the game's own options, so Cancel does not undo it.
 
-The default is **Default (Steam)**: a fresh install changes nothing until you pick **Tiếng Việt**
-(or **English**) in this row. A config that already has a language keeps it.
+The default is **Default (Steam)**: a fresh install changes nothing until you pick a language in
+this row. A config that already has a language keeps it.
+
+A few things the game sets up once per scene in its own language, such as some logos, catch up
+at the next scene.
 
 What changes:
 
@@ -29,8 +41,9 @@ What changes:
   Most text on screen redraws in the new language when you switch. A few texts the game builds
   from several pieces, such as score lines, switch the next time the game rewrites them.
 - **The mods in this collection**: ChefSkills (the skill screen, all 112 special skills, the
-  skill bar and its status chips), EmoteSync, RandomLevel and ModUpdater all follow
-  the same choice. Each mod shows its own text in English or Vietnamese to match.
+  skill bar and its status chips), EmoteSync, RandomLevel, RelayNet, GraphicsPlus and ModUpdater
+  all follow the same choice. Each mod shows its own text in English, Vietnamese or Chinese to
+  match.
 - **Titles**: the game's title font (Naughty Squirrel) has letters such as é and â, but not the
   Vietnamese letters with a hook, a dot below or a horn (ả, ạ, ơ, ư, ộ…). Unity would fill in only
   the missing letters from another font, leaving one word in two typefaces. So while Vietnamese is
@@ -50,6 +63,11 @@ What changes:
   (its settings, panels and dialogs: 580 texts), and the setting names and descriptions of the
   other installed mods, from `mods.tsv` (see below).
 
+Other mods' own texts (the last two points) have Vietnamese only. In Chinese and English those
+mods show their own words, in the languages they have (MOD Settings and Arcade MOD follow the
+game's language themselves); a mod worded only in Chinese shows the English from `mods.tsv` in
+English.
+
 It only changes what you see on your own PC. Other players can use any language, with or without
 the mod.
 
@@ -59,7 +77,7 @@ the mod.
 
 | Setting | Default | |
 |---|---|---|
-| `Language` | `GameDefault` | `Vietnamese`, `English` or `GameDefault` (Default (Steam): the mod changes nothing); the same setting as the in-game row |
+| `Language` | `GameDefault` | `English`, `Vietnamese`, `Chinese` (Simplified), `ChineseTraditional`, or `GameDefault` (Default (Steam): the mod changes nothing); the same setting as the in-game row |
 | `TitleFont` | `NaughtySquirrel` | Font for titles and buttons: `NaughtySquirrel`, the game's own with the Vietnamese letters added on your PC; `Coiny`, `Grandstander` (Black), `Baloo2` (ExtraBold), `Nunito` (Black), `PaytoneOne`, `FiraSans` (ExtraBold), all built into the mod; `SegoeUI` (Bold, from Windows); or `GameFont`, the game's own as it is, which lacks Vietnamese letters. A dropdown in MOD Settings; a change shows at once |
 
 The built-in fonts are in `fonts/` with their licences (SIL Open Font License 1.1). Unity 2017
@@ -108,34 +126,54 @@ MOD Settings (OC2ModSettings) copies its font from the game's titles and stops w
 font isn't the game's own. TiengViet gives it the game's title font, so its pages keep working
 and are fixed up like any other text.
 
-The game asks Steam for its language each time it looks up a text (`Localization.GetLanguage`).
-With **English** or **Tiếng Việt** chosen, TiengViet answers English, so English is English on
-any Steam language, and a text the Vietnamese table lacks falls back to English. With
-**Default (Steam)** the answer is left alone, and the language slot below is left empty.
+The game asks Steam for its language each time it looks up a text (`Localization.GetLanguage`),
+and keeps every language's text loaded. TiengViet answers with the language chosen, so it is that
+language on any Steam language; **Tiếng Việt** answers English, so a text the Vietnamese table
+lacks falls back to English. With **Default (Steam)** the answer is left alone, and the language
+slot below is left empty. MOD Settings and Arcade MOD ask the same question, so they follow too,
+in the languages they have.
 
-When Mod Updater loads a new version into the running game, the new copy reuses the font bundle
+When Mod Updater 2.x loads a new version into the running game (3.0 and later restart the game instead), the new copy reuses the font bundle
 the old copy opened (Unity opens a bundle only once), puts back and swaps again the titles the
 old copy swapped, and points the existing LANGUAGE row at its own setting.
 
 ## How the mods follow it
 
-TiengViet writes `"vi"` or `"en"` into one AppDomain slot,
-`com.manhl.overcooked2.language` (nothing for Default (Steam)). Each mod in the collection has a small `Lang.cs` that reads
-that slot when it builds text, through `Lang.T("English", "Tiếng Việt")`. No mod references
-another, so each one still works on its own. When the slot is empty (Default (Steam), or
-TiengViet not installed) every mod follows Steam's language: Vietnamese if the Steam client is
-in Vietnamese, English otherwise. That is the Steam client's language, not the game's: Steam can
-never give the game itself Vietnamese, as the game does not offer it. It is read from Steam once
-Steam is running, and before that from the setting Steam keeps in the registry
-(`HKCU\Software\Valve\Steam\Language`).
+TiengViet writes the chosen language's code into one AppDomain slot,
+`com.manhl.overcooked2.language`: `en`, `vi`, `zh-CN` or `zh-TW` (nothing for Default (Steam)).
+Each mod in the collection has a small `Lang.cs` that reads that slot when it builds text,
+through `Lang.T("English", "Tiếng Việt")`. English and Vietnamese are written in the code; the
+Chinese comes from the mod's `lang.tsv`, built into its DLL, by the English text, and a text the
+table lacks shows in English. No mod references another, so each one still works on its own.
+When the slot is empty (Default (Steam), or TiengViet not installed) every mod follows the
+game's own language when it is Chinese, shows Vietnamese if the game is in English and the Steam
+client is in Vietnamese (Steam can never give the game itself Vietnamese, as the game does not
+offer it), and English for any other language. The client's
+language is read from Steam once Steam is running, and before that from the setting Steam keeps
+in the registry (`HKCU\Software\Valve\Steam\Language`).
 
 To make a new mod follow the setting, copy any mod's `Lang.cs`, change its namespace, and wrap
-each visible string in `Lang.T(...)`. Read the value when text is built rather than caching it,
-because the player can switch languages mid-game.
+each visible string in `Lang.T(...)`, or `Lang.F("… {0} …", "… {0} …", value)` for a sentence
+with parts that change (never join translated pieces of one sentence). Read the value when text
+is built rather than caching it, because the player can switch languages mid-game. Then add the
+table (`/resource:"%~dp0lang.tsv",<Mod>.lang.tsv` in `build.cmd`) and fill it:
+
+```
+python -I Overcooked2\tools\langtable.py sync <Mod>     add rows for new texts
+python -I Overcooked2\tools\langtable.py check          missing cells, {0} parts that don't match
+python -I Overcooked2\tools\langtable.py export <Mod> zh-CN zh-CN.tsv   one language, to translate
+python -I Overcooked2\tools\langtable.py import <Mod> zh-CN zh-CN.tsv
+```
+
+The tool finds a text by the English literal at `Lang.T`, `Lang.F`, `Lang.Both`, `Lang.BothF`,
+`Lang.Part` or `Lang.En` (which only marks English kept in a data table), or anywhere between a
+`// lang-keys` and a `// lang-keys end` comment.
 
 A mod's settings are worded once, when it loads, so write each setting's name and description
-as `Lang.T("English", "Tiếng Việt")` and add the same pair to `mods.tsv` as a `Setting` row
-(below): MOD Settings then shows them in the new language after a switch, either way.
+as `Lang.T("English", "Tiếng Việt")`. MOD Settings then shows them in the new language after a
+switch: TiengViet asks each mod of the collection to reword its own (`Lang.Reword`, which every
+mod leaves in the AppDomain slot `com.manhl.overcooked2.reword`). The `OwnSetting` rows in
+`mods.tsv` (below) do the same between English and Vietnamese for older versions of the mods.
 
 ## The translation table
 

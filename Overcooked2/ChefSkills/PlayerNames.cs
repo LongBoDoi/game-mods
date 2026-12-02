@@ -21,7 +21,7 @@ namespace ChefSkills
             {
                 string first = FirstName();
                 name = string.IsNullOrEmpty(first)
-                    ? Lang.T("PLAYER ", "NGƯỜI CHƠI ") + (rank + 1)
+                    ? Lang.F("PLAYER {0}", "NGƯỜI CHƠI {0}", rank + 1)
                     : rank == 0 ? first : first + " " + (rank + 1);
             }
             return name.Trim();

@@ -331,7 +331,7 @@ namespace ChefSkills.Specials
                 else SpecialNet.SendToAll(new SpecialMessage { Topic = SneezeTopic, Chef = other.Id, D = state.Id, A = SneezeSeconds });
             }
             int range = Mathf.RoundToInt(SneezeRange);
-            return hit > 0 || state.Refuse(Lang.Both("NOBODY WITHIN " + range + " M", "KHÔNG CÓ AI TRONG " + range + " M"));
+            return hit > 0 || state.Refuse(Lang.BothF("NOBODY WITHIN {0} M", "KHÔNG CÓ AI TRONG {0} M", range.ToString()));
         }
 
         /// <summary>Host: a sneezed-on chef drops what it holds (the game's own drop, as Clumsy does).</summary>
@@ -530,7 +530,7 @@ namespace ChefSkills.Specials
             Color colour = SpecialFx.ColourOf(Special.Battery);
             if (holder != null && holder.Chef != null) SpecialFx.Beam(holder.Position, target.Position, colour, 0.8f);
             SpecialFx.Burst(target.Position, colour, 1.2f, 0.5f);
-            SpecialFx.Text(target.Chef, Lang.T("CHARGED -", "ĐƯỢC SẠC -") + Mathf.RoundToInt(seconds) + "s", colour);
+            SpecialFx.Text(target.Chef, Lang.F("CHARGED -{0}s", "ĐƯỢC SẠC -{0}s", Mathf.RoundToInt(seconds)), colour);
         }
 
         private static void SetCharge(ChefState holder, bool charged)
@@ -862,7 +862,7 @@ namespace ChefSkills.Specials
                     if ((started & FlagCracked) != 0) Pop(go, Lang.T("CRACKED! -1", "NỨT! -1"), CrackedColour);
                     else if ((ended & FlagCracked) != 0) SpecialFx.Text(go, Lang.T("MENDED +1", "LÀNH LẠI +1"), CrackedColour);
                     if ((ended & FlagSlow) != 0 && chef.Has(Special.SlowStarter))
-                        Pop(go, Lang.T("WARMED UP! +", "NÓNG MÁY! +") + SlowStarterBonus, SpecialFx.ColourOf(Special.SlowStarter));
+                        Pop(go, Lang.F("WARMED UP! +{0}", "NÓNG MÁY! +{0}", SlowStarterBonus), SpecialFx.ColourOf(Special.SlowStarter));
                 }
 
                 if (ring && !hidden)
@@ -928,12 +928,12 @@ namespace ChefSkills.Specials
                 }
                 chef.SetCount(Special.Bodyguard, guarding);
             }
-            chef.SetStatus("SecondWind", SpecialRuntime.HasBuff(chef, SecondWindBuff) ? SpecialCatalog.NameOf(Special.SecondWind) + Lang.T(": ALL +1, MOVE +3", ": TẤT CẢ +1, CHẠY +3") : null, Special.SecondWind);
+            chef.SetStatus("SecondWind", SpecialRuntime.HasBuff(chef, SecondWindBuff) ? Lang.F("{0}: ALL +1, MOVE +3", "{0}: TẤT CẢ +1, CHẠY +3", SpecialCatalog.NameOf(Special.SecondWind)) : null, Special.SecondWind);
             // Buffs from a teammate's special show on this player's bar too, not only on theirs.
             int buddy = Mathf.RoundToInt(BuddyStrength * 100f);
-            chef.SetStatus("Buddy", SpecialRuntime.HasBuff(chef, BuddyBuff) ? Lang.T("BUDDY +" + buddy + "% SPEED", "CẠ CỨNG +" + buddy + "% TỐC ĐỘ") : null, Special.BuddySystem);
+            chef.SetStatus("Buddy", SpecialRuntime.HasBuff(chef, BuddyBuff) ? Lang.F("BUDDY +{0}% SPEED", "CẠ CỨNG +{0}% TỐC ĐỘ", buddy) : null, Special.BuddySystem);
             int rally = Mathf.RoundToInt(RallyStrength * 100f);
-            chef.SetStatus("Rally", FromTeammate(chef, RallyBuff) ? SpecialCatalog.NameOf(Special.RallyCry) + Lang.T(" +" + rally + "% SPEED", " +" + rally + "% TỐC ĐỘ") : null, Special.RallyCry);
+            chef.SetStatus("Rally", FromTeammate(chef, RallyBuff) ? Lang.F("{0} +{1}% SPEED", "{0} +{1}% TỐC ĐỘ", SpecialCatalog.NameOf(Special.RallyCry), rally) : null, Special.RallyCry);
             chef.SetStatus("Guarded", FromTeammate(chef, GuardedBuff) ? Lang.T("GUARDED: NO KNOCKBACK", "ĐƯỢC BẢO VỆ: KHÔNG BỊ ĐẨY") : null, Special.Bodyguard);
 
             if (!chef.HasActive(Special.Frenzy))
@@ -946,8 +946,8 @@ namespace ChefSkills.Specials
             if (chef.Get("Frenzy.Key", -1) == key) return;
             chef.Set("Frenzy.Key", key);
             if (key == 0) chef.SetStatus("Frenzy", null);
-            else if (key < 200) chef.SetStatus("Frenzy", SpecialCatalog.NameOf(Special.Frenzy) + " +2 (" + (key - 100) + "s)", Special.Frenzy);
-            else chef.SetStatus("Frenzy", Lang.T("CRASH -1 (", "KIỆT SỨC -1 (") + (key - 200) + "s)", Special.Frenzy);
+            else if (key < 200) chef.SetStatus("Frenzy", Lang.F("{0} +2 ({1}s)", "{0} +2 ({1}s)", SpecialCatalog.NameOf(Special.Frenzy), key - 100), Special.Frenzy);
+            else chef.SetStatus("Frenzy", Lang.F("CRASH -1 ({0}s)", "KIỆT SỨC -1 ({0}s)", key - 200), Special.Frenzy);
         }
 
         /// <summary>A copy of a slippery surface without the slip (Bodyguard), made once per surface.</summary>

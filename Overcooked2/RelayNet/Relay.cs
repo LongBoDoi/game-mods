@@ -160,6 +160,7 @@ namespace RelayNet
             lobby = (CSteamID)LobbyField.GetValue(coordinator);
             self = SteamUser.GetSteamID().m_SteamID;
             relayOn = Plugin.Enabled.Value && SteamMessages.Init() && SelfTest.Usable;
+            if (relayOn) DirectConnection.Apply(Plugin.Direct.Value);
             if (relayOn)
                 Plugin.Log.LogInfo("Phiên online mới: RelayNet sẽ chuyển sang mạng relay của Steam với người chơi nào cũng có RelayNet.");
             else if (!Plugin.Enabled.Value)
@@ -575,25 +576,42 @@ namespace RelayNet
         /// <summary>One line about a player's connection, in the language in use (log: Vietnamese).</summary>
         internal static string Describe(Peer p, bool forScreen)
         {
-            bool vi = !forScreen || Lang.Vi;
             string path;
             if (p.Upgraded)
             {
-                path = (vi ? "relay Steam" : "Steam relay")
-                    + (p.RelayPing >= 0 ? " " + p.RelayPing + " ms" : "")
-                    + (p.RelayPop != null ? (vi ? " qua " : " via ") + p.RelayPop : "");
+                bool direct = p.State == SteamMessages.StateConnected && !p.RelayRelayed;
+                bool ping = p.RelayPing >= 0;
+                if (direct)
+                    path = ping ? Say(forScreen, Lang.En("Steam direct {0} ms"), "Steam trực tiếp {0} ms", p.RelayPing)
+                        : Say(forScreen, Lang.En("Steam direct"), "Steam trực tiếp");
+                else if (p.RelayPop != null)
+                    path = ping ? Say(forScreen, Lang.En("Steam relay {0} ms via {1}"), "relay Steam {0} ms qua {1}", p.RelayPing, p.RelayPop)
+                        : Say(forScreen, Lang.En("Steam relay via {0}"), "relay Steam qua {0}", p.RelayPop);
+                else
+                    path = ping ? Say(forScreen, Lang.En("Steam relay {0} ms"), "relay Steam {0} ms", p.RelayPing)
+                        : Say(forScreen, Lang.En("Steam relay"), "relay Steam");
             }
             else
             {
-                path = (vi ? "P2P cũ" : "old P2P")
-                    + (p.OldActive ? (p.OldRelay ? (vi ? " (qua máy chủ chuyển tiếp)" : " (relayed)") : (vi ? " (trực tiếp)" : " (direct)")) : "");
-                if (relayOn && !p.Failed && !p.GaveUp && !p.HeardFrom) path += vi ? ", đang chào relay…" : ", trying relay…";
-                else if (p.GaveUp) path += vi ? ", họ chưa có RelayNet" : ", they don't have RelayNet";
-                else if (p.Failed) path += vi ? ", relay lỗi" : ", relay failed";
+                if (!p.OldActive) path = Say(forScreen, Lang.En("old P2P"), "P2P cũ");
+                else if (p.OldRelay) path = Say(forScreen, Lang.En("old P2P (relayed)"), "P2P cũ (qua máy chủ chuyển tiếp)");
+                else path = Say(forScreen, Lang.En("old P2P (direct)"), "P2P cũ (trực tiếp)");
+                if (relayOn && !p.Failed && !p.GaveUp && !p.HeardFrom)
+                    path = Say(forScreen, Lang.En("{0}, trying relay…"), "{0}, đang chào relay…", path);
+                else if (p.GaveUp) path = Say(forScreen, Lang.En("{0}, they don't have RelayNet"), "{0}, họ chưa có RelayNet", path);
+                else if (p.Failed) path = Say(forScreen, Lang.En("{0}, relay failed"), "{0}, relay lỗi", path);
             }
             float rtt = p.GameRttReliable >= 0f ? p.GameRttReliable : p.GameRttUnreliable;
-            string game = rtt >= 0f ? (vi ? " · game đo " : " · game RTT ") + Mathf.RoundToInt(rtt) + " ms" : "";
-            return path + game;
+            if (rtt >= 0f) path = Say(forScreen, Lang.En("{0} · game RTT {1} ms"), "{0} · game đo {1} ms", path, Mathf.RoundToInt(rtt));
+            return path;
+        }
+
+        /// <summary>A <see cref="Describe"/> text: through <see cref="Lang.F"/> on screen, in
+        /// Vietnamese in the log (RelayNet logs in Vietnamese). Pass the English through Lang.En so
+        /// tools\langtable.py lists it.</summary>
+        private static string Say(bool forScreen, string en, string vi, params object[] args)
+        {
+            return forScreen ? Lang.F(en, vi, args) : string.Format(vi, args);
         }
 
         // ---- self-test hook --------------------------------------------------------------------

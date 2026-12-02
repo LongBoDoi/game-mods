@@ -710,7 +710,7 @@ namespace ChefSkills.Specials
                     if (!chef.Get("Orders.Golden", false))
                     {
                         chef.Set("Orders.Golden", true);
-                        SpecialFx.Text(chef.Chef, SpecialCatalog.NameOf(Special.GoldenHour) + Lang.T("! TIPS x2", "! BOA x2"), SpecialFx.ColourOf(Special.GoldenHour));
+                        SpecialFx.Text(chef.Chef, Lang.F("{0}! TIPS x2", "{0}! BOA x2", SpecialCatalog.NameOf(Special.GoldenHour)), SpecialFx.ColourOf(Special.GoldenHour));
                         SpecialFx.Burst(chef.Position, Special.GoldenHour);
                     }
                 }
@@ -727,7 +727,7 @@ namespace ChefSkills.Specials
 
                 var parts = new List<string>();
                 if (chef.Has(Special.HotStreak) && s_streak[t] > 0)
-                    parts.Add(Lang.T("STREAK +", "CHUỖI +") + (StreakOf(chef) * Mathf.RoundToInt(StreakStep * 100f)) + "%");
+                    parts.Add(Lang.F("STREAK +{0}%", "CHUỖI +{0}%", StreakOf(chef) * Mathf.RoundToInt(StreakStep * 100f)));
                 chef.SetStatus("Orders", parts.Count > 0 ? string.Join("  ", parts.ToArray()) : null, Special.HotStreak);
             }
         }
@@ -1217,7 +1217,7 @@ namespace ChefSkills.Specials
             uint id = target.ID.m_id;
             TakeDecoy(t, id);
             ServerRemoveOrder(team, id);
-            SpecialFx.TextAllAt(PassPoint(team), SpecialFx.NameBoth(Special.Reroll, ": " + OrderName(old), ": " + OrderName(old)), Special.Reroll);
+            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("{0}: {1}", "{0}: {1}", SpecialFx.NamePart(Special.Reroll), OrderName(old)), Special.Reroll);
             if (!wasFull)
             {
                 // Room on every bar: the new order can go out at once.
@@ -1271,7 +1271,7 @@ namespace ChefSkills.Specials
             if (orders != null && orders.Count > before && chef != null && chef.Chef != null)
             {
                 RecipeList.Entry added = orders[orders.Count - 1].RecipeListEntry;
-                SpecialFx.TextAll(chef.Chef, Lang.Both("NEW: " + OrderName(added != null ? added.m_order : null), "MỚI: " + OrderName(added != null ? added.m_order : null)), Special.Reroll);
+                SpecialFx.TextAll(chef.Chef, Lang.BothF("NEW: {0}", "MỚI: {0}", OrderName(added != null ? added.m_order : null)), Special.Reroll);
             }
         }
 
@@ -1378,7 +1378,7 @@ namespace ChefSkills.Specials
             Vector3 at = station != null ? station.transform.position : PassPoint(team) - Vector3.up * 1.7f;
             int line = 0;
 
-            if (CtxCloseEnough) PassText(at, ref line, SpecialFx.NameBoth(Special.CloseEnough, "!", "!"), Special.CloseEnough);
+            if (CtxCloseEnough) PassText(at, ref line, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.CloseEnough)), Special.CloseEnough);
 
             // A decoy was never a real order: it scores nothing.
             if (TakeDecoy(t, orderId.m_id))
@@ -1402,19 +1402,19 @@ namespace ChefSkills.Specials
                 if (placer.Has(Special.Charmer))
                 {
                     tipFactor *= CharmerTip;
-                    if (hasTip) PassText(at, ref line, SpecialFx.NameBoth(Special.Charmer, " TIP +" + Mathf.RoundToInt((CharmerTip - 1f) * 100f) + "%", ": BOA +" + Mathf.RoundToInt((CharmerTip - 1f) * 100f) + "%"), Special.Charmer);
+                    if (hasTip) PassText(at, ref line, Lang.BothF("{0} TIP +{1}%", "{0}: BOA +{1}%", SpecialFx.NamePart(Special.Charmer), Mathf.RoundToInt((CharmerTip - 1f) * 100f).ToString()), Special.Charmer);
                     if (hasTip && first == Special.None) first = Special.Charmer;
                 }
                 if (placer.Has(Special.FreshDelivery) && CtxCookedAt >= 0f && SpecialRuntime.Now - CtxCookedAt <= FreshSeconds)
                 {
                     tipFactor *= FreshTip;
-                    if (hasTip) PassText(at, ref line, Lang.Both("FRESH TIP +" + Mathf.RoundToInt((FreshTip - 1f) * 100f) + "%", "BOA NÓNG HỔI +" + Mathf.RoundToInt((FreshTip - 1f) * 100f) + "%"), Special.FreshDelivery);
+                    if (hasTip) PassText(at, ref line, Lang.BothF("FRESH TIP +{0}%", "BOA NÓNG HỔI +{0}%", Mathf.RoundToInt((FreshTip - 1f) * 100f).ToString()), Special.FreshDelivery);
                     if (hasTip && first == Special.None) first = Special.FreshDelivery;
                 }
                 if (placer.Has(Special.GoldenHour) && InGoldenHour(TimeLeft(flow)))
                 {
                     tipFactor *= 2f;
-                    if (hasTip) PassText(at, ref line, SpecialFx.NameBoth(Special.GoldenHour, " TIP x2", ": BOA x2"), Special.GoldenHour);
+                    if (hasTip) PassText(at, ref line, Lang.BothF("{0} TIP x2", "{0}: BOA x2", SpecialFx.NamePart(Special.GoldenHour)), Special.GoldenHour);
                     if (hasTip && first == Special.None) first = Special.GoldenHour;
                 }
                 if (placer.Has(Special.Gambler))
@@ -1422,14 +1422,14 @@ namespace ChefSkills.Specials
                     float roll = GamblerRolls[Random.Range(0, GamblerRolls.Length)];
                     tipFactor *= roll;
                     string shown = roll.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-                    if (hasTip) PassText(at, ref line, roll <= 0f ? SpecialFx.NameBoth(Special.Gambler, ": TIP LOST", ": MẤT BOA") : SpecialFx.NameBoth(Special.Gambler, " TIP x" + shown, ": BOA x" + shown), Special.Gambler);
+                    if (hasTip) PassText(at, ref line, roll <= 0f ? Lang.BothF("{0}: TIP LOST", "{0}: MẤT BOA", SpecialFx.NamePart(Special.Gambler)) : Lang.BothF("{0} TIP x{1}", "{0}: BOA x{1}", SpecialFx.NamePart(Special.Gambler), shown), Special.Gambler);
                     if (hasTip && first == Special.None) first = Special.Gambler;
                 }
                 // A Close Enough hand-in was never the right dish: no Clutch or Bounty on top.
                 if (placer.Has(Special.Clutch) && timeProp <= ClutchWindow && !CtxCloseEnough)
                 {
                     scoreFactor *= ClutchScore;
-                    PassText(at, ref line, SpecialFx.NameBoth(Special.Clutch, "! x1.5", "! x1.5"), Special.Clutch);
+                    PassText(at, ref line, Lang.BothF("{0}! x1.5", "{0}! x1.5", SpecialFx.NamePart(Special.Clutch)), Special.Clutch);
                     if (first == Special.None) first = Special.Clutch;
                 }
             }
@@ -1467,12 +1467,12 @@ namespace ChefSkills.Specials
                 {
                     SpecialRuntime.BroadcastBuff(placer, BuffId.RunSpeed, CoffeeSeconds, CoffeeSpeed, placer);
                     SpecialFx.MarkAll(placer.Chef, Special.CoffeeRun, CoffeeSeconds, null);
-                    SpecialFx.TextAll(placer.Chef, Lang.Both("COFFEE! +" + Mathf.RoundToInt(CoffeeSpeed * 100f) + "% SPEED", "CÀ PHÊ! +" + Mathf.RoundToInt(CoffeeSpeed * 100f) + "% TỐC ĐỘ"), Special.CoffeeRun);
+                    SpecialFx.TextAll(placer.Chef, Lang.BothF("COFFEE! +{0}% SPEED", "CÀ PHÊ! +{0}% TỐC ĐỘ", Mathf.RoundToInt(CoffeeSpeed * 100f).ToString()), Special.CoffeeRun);
                 }
                 if (placer.Has(Special.ShowOff))
                 {
                     SpecialRuntime.BroadcastBuff(placer, BuffId.Frozen, PoseSeconds, 1f, placer);
-                    SpecialFx.TextAll(placer.Chef, "TA-DA!", Special.ShowOff);
+                    SpecialFx.TextAll(placer.Chef, Lang.Both("TA-DA!", "TA-DA!"), Special.ShowOff);
                 }
             }
             if (CtxDecoy || !SpecialRuntime.AnyHas(Special.HotStreak)) return;
@@ -1498,12 +1498,12 @@ namespace ChefSkills.Specials
                 }
                 else if (after == StreakSkills)
                 {
-                    SpecialFx.TextAll(chef.Chef, Lang.Both("STREAK " + StreakSkills + "! +1 SKILLS", "CHUỖI " + StreakSkills + "! KỸ NĂNG +1"), Special.HotStreak);
+                    SpecialFx.TextAll(chef.Chef, Lang.BothF("STREAK {0}! +1 SKILLS", "CHUỖI {0}! KỸ NĂNG +1", StreakSkills.ToString()), Special.HotStreak);
                     SpecialFx.BurstAll(chef.Position, Special.HotStreak);
                 }
                 else if (after == StreakMax)
-                    SpecialFx.TextAll(chef.Chef, Lang.Both("STREAK " + after + ": MAX SPEED", "CHUỖI " + after + ": TỐC ĐỘ TỐI ĐA"), Special.HotStreak);
-                else if (after < StreakSkills) SpecialFx.TextAll(chef.Chef, Lang.Both("STREAK " + after, "CHUỖI " + after), Special.HotStreak);
+                    SpecialFx.TextAll(chef.Chef, Lang.BothF("STREAK {0}: MAX SPEED", "CHUỖI {0}: TỐC ĐỘ TỐI ĐA", after.ToString()), Special.HotStreak);
+                else if (after < StreakSkills) SpecialFx.TextAll(chef.Chef, Lang.BothF("STREAK {0}", "CHUỖI {0}", after.ToString()), Special.HotStreak);
             }
         }
 
@@ -1529,7 +1529,7 @@ namespace ChefSkills.Specials
                     score.TotalCombo = ExpiryCombo;
                     score.ComboMaintained = ExpiryMaintained;
                     SendTeamRecharge(Special.SecondChance, t, SecondChanceCooldown);
-                    PassText(at, ref line, SpecialFx.NameBoth(Special.SecondChance, ": NO PENALTY", ": KHÔNG BỊ PHẠT"), Special.SecondChance);
+                    PassText(at, ref line, Lang.BothF("{0}: NO PENALTY", "{0}: KHÔNG BỊ PHẠT", SpecialFx.NamePart(Special.SecondChance)), Special.SecondChance);
                     SpecialFx.BurstAll(at, Special.SecondChance);
                 }
                 // Combo Keeper never fires on an expiry Second Chance already forgave.
@@ -1613,10 +1613,10 @@ namespace ChefSkills.Specials
             if (fortune)
             {
                 int extra = Mathf.RoundToInt((FortuneLifetime - 1f) * 100f);
-                SpecialFx.TextAllAt(PassPoint(team), Lang.Both("FORETOLD ORDER +" + extra + "% TIME", "MÓN ĐÃ BÁO TRƯỚC +" + extra + "% THỜI GIAN"), Special.FortuneTeller);
+                SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("FORETOLD ORDER +{0}% TIME", "MÓN ĐÃ BÁO TRƯỚC +{0}% THỜI GIAN", extra.ToString()), Special.FortuneTeller);
                 return;
             }
-            SpecialFx.TextAllAt(PassPoint(team), Lang.Both("NEW ORDER +" + Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f) + "% TIME", "MÓN MỚI +" + Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f) + "% THỜI GIAN"), Special.MaitreD);
+            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("NEW ORDER +{0}% TIME", "MÓN MỚI +{0}% THỜI GIAN", Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f).ToString()), Special.MaitreD);
         }
 
         /// <summary>Host: Fresh Delivery's ring on a plate while its food is fresh.</summary>

@@ -33,31 +33,30 @@ namespace ChefSkills
         {
             for (int i = 0; i < Players; i++)
             {
-                string who = "player " + (i + 1) + " on this PC (counted in player order, online too)";
-                string whoVi = "người chơi " + (i + 1) + " trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến)";
-                s_modes[i] = config.Bind("Display", "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
-                    Lang.T("Where " + who + " sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, " +
+                int player = i + 1;
+                s_modes[i] = config.Bind(Lang.En("Display"), "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
+                    Lang.Setting("Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, " +
                         "showing only what is ready or running) or Hidden. Also the skill screen's DISPLAY row.",
-                        "Nơi " + whoVi + " thấy thanh kỹ năng của mình trong màn chơi: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
-                        "chỉ hiện những gì sẵn sàng hoặc đang chạy) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng."),
+                        "Nơi người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến) thấy thanh kỹ năng của mình trong màn chơi: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
+                        "chỉ hiện những gì sẵn sàng hoặc đang chạy) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
                     null,
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Skill bar: player " + (i + 1), "Thanh kỹ năng: người chơi " + (i + 1)),
+                    new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar: player {0}", "Thanh kỹ năng: người chơi {0}", player),
                         ObjToStr = FormatMode, Order = -10 - 3 * i }));
-                s_sizes[i] = config.Bind("Display", "SkillBarSizePlayer" + (i + 1), 100, new ConfigDescription(
-                    Lang.T("How big " + who + "'s skill bar is drawn, in percent (on screen and over the head). Also the skill screen's BAR SIZE row.",
-                        "Cỡ thanh kỹ năng của " + whoVi + ", tính bằng phần trăm (trên màn hình và trên đầu). Cũng đặt được ở dòng CỠ THANH của màn chọn kỹ năng."),
+                s_sizes[i] = config.Bind(Lang.En("Display"), "SkillBarSizePlayer" + (i + 1), 100, new ConfigDescription(
+                    Lang.Setting("How big player {0} on this PC (counted in player order, online too)'s skill bar is drawn, in percent (on screen and over the head). Also the skill screen's BAR SIZE row.",
+                        "Cỡ thanh kỹ năng của người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến), tính bằng phần trăm (trên màn hình và trên đầu). Cũng đặt được ở dòng CỠ THANH của màn chọn kỹ năng.", player),
                     new AcceptableValueRange<int>(MinSize, MaxSize),
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Skill bar size: player " + (i + 1), "Cỡ thanh kỹ năng: người chơi " + (i + 1)),
+                    new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar size: player {0}", "Cỡ thanh kỹ năng: người chơi {0}", player),
                         Order = -11 - 3 * i }));
-                s_positions[i] = config.Bind("Display", "SkillBarPositionPlayer" + (i + 1), "Auto", new ConfigDescription(
-                    Lang.T("Where " + who + "'s on-screen skill bar sits: Auto (along the bottom, next to the other players') or x,y " +
+                s_positions[i] = config.Bind(Lang.En("Display"), "SkillBarPositionPlayer" + (i + 1), "Auto", new ConfigDescription(
+                    Lang.Setting("Where player {0} on this PC (counted in player order, online too)'s on-screen skill bar sits: Auto (along the bottom, next to the other players') or x,y " +
                         "(the bar's bottom centre, as fractions of the screen from the bottom-left, e.g. 0.15,0.05). " +
                         "Easiest set on the skill screen's BAR POSITION row.",
-                        "Vị trí thanh kỹ năng trên màn hình của " + whoVi + ": Auto (dọc cạnh dưới, cạnh thanh của những người chơi khác) hoặc x,y " +
+                        "Vị trí thanh kỹ năng trên màn hình của người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến): Auto (dọc cạnh dưới, cạnh thanh của những người chơi khác) hoặc x,y " +
                         "(điểm giữa cạnh dưới của thanh, tính theo tỉ lệ màn hình từ góc dưới bên trái, ví dụ 0.15,0.05). " +
-                        "Dễ nhất là đặt ở dòng VỊ TRÍ THANH của màn chọn kỹ năng."),
+                        "Dễ nhất là đặt ở dòng VỊ TRÍ THANH của màn chọn kỹ năng.", player),
                     null,
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Skill bar position: player " + (i + 1), "Vị trí thanh kỹ năng: người chơi " + (i + 1)),
+                    new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar position: player {0}", "Vị trí thanh kỹ năng: người chơi {0}", player),
                         Order = -12 - 3 * i }));
             }
         }

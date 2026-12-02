@@ -23,16 +23,17 @@
       Install.ps1 -Only BepInEx -BepInExVersion 5.4.23.2    pin a version
       Install.ps1 -Uninstall                       ask what to remove, until you quit
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
-      Install.ps1 -Update                          upgrade the mods already installed and add the
-                                                   ones this player doesn't have yet (except mods
-                                                   they removed, and GraphicsPlus, which is never
-                                                   updated automatically), once; what Mod Updater
-                                                   runs after the game closes
+      Install.ps1 -Update                          upgrade only the mods already installed, once;
+                                                   never adds one. What Mod Updater runs after the
+                                                   game closes
+      Install.ps1 -Update -Add GraphicsPlus        the same, plus these mods (Mod Updater's Install
+                                                   button in MOD Settings)
 #>
 param(
     [string]$GameDir,
     [switch]$Uninstall,
     [switch]$Update,
+    [string[]]$Add,
     [Alias('Mods')]
     [string[]]$Only,
     [switch]$All,
@@ -62,9 +63,8 @@ $BepInExFallback = '5.4.23.2'
 # so settings made before the mod moved into this repo are not silently abandoned.
 # Files: other files the mod needs next to its DLL in its plugin folder.
 # Requires: a third-party plugin DLL the mod cannot load without, looked for anywhere under
-# BepInEx\plugins. Without it the mod is skipped, and -Update does not add it.
-# AutoUpdate = $false: -Update (Mod Updater) neither upgrades nor adds the mod; it changes only
-# when the player picks it here. Mod Updater's Reloader.NotUpdated lists the same mods.
+# BepInEx\plugins. Without it the mod is skipped.
+# Mod Updater's Catalog.cs lists the same mods (Kind = Mod, except ModUpdater) for its MOD Settings page.
 $Targets = @(
     [pscustomobject]@{ Key = 'OC2DIYLevel'; Kind = 'Pack'
         Blurb = 'custom level pack + helper plugins (not bundled: ~400 MB)'
@@ -81,14 +81,14 @@ $Targets = @(
     [pscustomobject]@{ Key = 'RelayNet'; Kind = 'Mod'
         Blurb = 'online play over Steam''s relay network (everyone needs it); F9 shows ping'
         Id = 'com.manhl.overcooked2.relaynet'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'; AutoUpdate = $false
-        Blurb = 'sharper image, shadows, AO; set in Settings and pause (not auto-updated)'
+    [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'
+        Blurb = 'sharper image, shadows, AO; set in Settings and pause'
         Id = 'com.manhl.overcooked2.graphicsplus'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
-        Blurb = 'asks to update when a new release is out, then updates in game'
+        Blurb = 'asks to update when a new release is out; add or remove mods in MOD Settings'
         Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null }
     [pscustomobject]@{ Key = 'TiengViet'; Kind = 'Mod'
         Blurb = 'Vietnamese for the game and these mods: Settings > Game Settings > LANGUAGE'
@@ -387,32 +387,6 @@ function Test-Requirement($target) {
         Select-Object -First 1)
 }
 
-<#
-    Mods the player removed on purpose. -Update (what Mod Updater runs) adds every mod of the
-    release the player doesn't have, so a mod that arrived in a later release reaches people who
-    update through Mod Updater; this list keeps it from bringing back one they took out.
-#>
-$RemovedListName = 'com.manhl.overcooked2.removed.txt'
-
-function Get-RemovedMods {
-    $path = Join-Path $configDir $RemovedListName
-    if (-not (Test-Path -LiteralPath $path)) { return @() }
-    return @(Get-Content -LiteralPath $path | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-}
-
-function Set-RemovedMod($key, [bool]$removed) {
-    $list = @(Get-RemovedMods | Where-Object { $_ -ne $key })
-    if ($removed) { $list += $key }
-    $path = Join-Path $configDir $RemovedListName
-    if ($list.Count) {
-        New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-        Set-Content -LiteralPath $path -Value $list -Encoding ASCII
-    } elseif (Test-Path -LiteralPath $path) {
-        Remove-Item -LiteralPath $path -Force
-    }
-}
-
-
 # --- What each target looks like right now ----------------------------------
 # Re-read at the top of every round so the menu reflects what just happened.
 function Update-LoaderState {
@@ -686,7 +660,6 @@ function Invoke-Remove($selected) {
                 if (Test-Path -LiteralPath $extra) { Remove-Item -LiteralPath $extra -Force }
             }
             Write-Note "$($target.Key) removed."
-            Set-RemovedMod $target.Key $true
             # Tidy up the folder the installer made, but never one with anything else in it.
             if ((Test-Path -LiteralPath $pluginDir) -and -not (Get-ChildItem -LiteralPath $pluginDir -Force)) {
                 Remove-Item -LiteralPath $pluginDir -Force
@@ -879,7 +852,6 @@ function Invoke-Install($selected) {
             Unblock-Copied (Join-Path $pluginDir (Split-Path -Leaf $file))
         }
         Remove-RenamedMod $target.Key
-        Set-RemovedMod $target.Key $false
 
         # The mod's GUID changed when it moved into this repo. BepInEx names the config after the
         # GUID, so carry the old file over rather than leaving the user's key binding behind.
@@ -921,11 +893,10 @@ function Invoke-Install($selected) {
     }
     if ($installedNames -contains 'GraphicsPlus') {
         Write-Note 'GraphicsPlus : Settings > Game Settings > Advanced Graphics, or Pause > Graphics in a level.'
-        Write-Note '               Mod Updater leaves it alone; run this installer again to update it.'
     }
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {
-        Write-Note 'ModUpdater : new releases now download by themselves and install when you close the game.'
-        Write-Note '             Switch it off or update right away from its page in MOD Settings.'
+        Write-Note 'ModUpdater : new releases download by themselves; the game asks before installing them.'
+        Write-Note '             Install or remove mods from its page in MOD Settings.'
     }
     return $true
 }
@@ -934,6 +905,9 @@ function Invoke-Install($selected) {
 # Flags mean "do this one thing": looping on them would never end.
 $oneShot = [bool]($All -or $Only -or $Yes -or $Update)
 if ($Update -and $Uninstall) { Fail '-Update and -Uninstall cannot be used together.' }
+if ($Add -and -not $Update) { Fail '-Add only goes with -Update.' }
+# Through powershell -File a list arrives as one "A,B" string.
+$Add = @($Add | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $didWork = $false
 $script:noConsole = $false
 $script:choseAll  = $false
@@ -985,17 +959,14 @@ while ($true) {
     # choseAll distinguishes "everything" from a deliberate pick, so optional extras that need a
     # separate download can be skipped quietly instead of interrogating someone who pressed Enter.
     if ($Update) {
-        # Every mod of this release: the ones already there are upgraded, and the ones this
-        # player doesn't have yet are added, so a mod that arrived in a later release reaches
-        # people who update through Mod Updater. Not a mod they removed (Get-RemovedMods), and not
-        # a companion whose third-party plugin isn't installed, and never a mod kept out of
-        # automatic updates (AutoUpdate = $false), whether it is installed or not.
-        $removedMods = Get-RemovedMods
+        # The mods already installed are upgraded (and Mod Updater, which installs the update), plus
+        # the ones named with -Add (installed from Mod Updater's page). A release never adds a mod
+        # on its own. Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install.
         $selected = @($Targets | Where-Object {
-            $_.Kind -eq 'Mod' -and $_.AutoUpdate -ne $false -and
-                ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or
-                ($removedMods -notcontains $_.Key -and (Test-Requirement $_)))
+            $_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)
         })
+        $unknown = @($Add | Where-Object { $_ -and -not ($Targets | Where-Object Key -eq $_) })
+        if ($unknown.Count) { Write-Warn "Not mods of this release, skipped: $($unknown -join ', ')." }
         $script:choseAll = $false
     }
     elseif ($All)  { $selected = @($candidates); $script:choseAll = $true }

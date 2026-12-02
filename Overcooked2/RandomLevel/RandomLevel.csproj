@@ -25,6 +25,7 @@
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.InputModule"><HintPath>$(ManagedDir)\UnityEngine.InputModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="lang.tsv" LogicalName="RandomLevel.lang.tsv" Condition="Exists('lang.tsv')" />
   </ItemGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(DiyDir)\OC2DIYLevel.dll')" Text="Install OC2DIYLevel into the game first, or pass -p:GameDir=&quot;&lt;game folder&gt;&quot;." />

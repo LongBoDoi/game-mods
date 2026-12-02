@@ -832,7 +832,7 @@ namespace ChefSkills.Specials
             Vector3 onCounter = flight.Item.transform.position;
             SpecialFx.BeamAll(position, onCounter, Special.CatchersMitt, 0.5f);
             SpecialFx.BurstAll(onCounter, Special.CatchersMitt);
-            SpecialFx.TextAll(flight.Item, SpecialFx.NameBoth(Special.CatchersMitt, "!", "!"), Special.CatchersMitt);
+            SpecialFx.TextAll(flight.Item, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.CatchersMitt)), Special.CatchersMitt);
         }
 
         // --- Catcher's Mitt magnet (once MAGNET) ---------------------------------------------------

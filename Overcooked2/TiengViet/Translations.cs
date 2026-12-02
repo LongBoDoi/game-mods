@@ -74,7 +74,7 @@ namespace TiengViet
         /// look it up itself (English mode, or a tag the table does not have).</summary>
         internal static string Find(string tag)
         {
-            if (tag == LanguageTitleTag) return Plugin.Vietnamese ? "Ngôn ngữ (Language)" : "Language";
+            if (tag == LanguageTitleTag) return Words.Pick(Words.Language, Plugin.GameCode);
             if (!Plugin.Vietnamese) return null;
             string text;
             return table.TryGetValue(tag, out text) ? text : null;
@@ -109,16 +109,17 @@ namespace TiengViet
 
     /// <summary>
     /// The game takes its language from Steam each time it asks (<c>Localization.GetLanguage</c>,
-    /// which MOD Settings asks too). English and Vietnamese both answer English, so English
-    /// means English whatever Steam is set to, and a text the Vietnamese table lacks falls back
-    /// to English. Default (Steam) leaves the answer alone.
+    /// which MOD Settings and Arcade MOD ask too), and keeps every language's text loaded, so the
+    /// answer picks the column. English and Chinese answer themselves, whatever Steam is set to;
+    /// Vietnamese answers English, so a text the Vietnamese table lacks falls back to
+    /// English. Default (Steam) leaves the answer alone.
     /// </summary>
     [HarmonyPatch(typeof(Localization), "GetLanguage")]
     internal static class LanguageGet
     {
         private static void Postfix(ref SupportedLanguages __result)
         {
-            if (Plugin.Language != null && !Plugin.Off) __result = SupportedLanguages.English;
+            if (Plugin.Language != null && !Plugin.Off) __result = Plugin.GameLanguageOf(Plugin.Language.Value);
         }
     }
 

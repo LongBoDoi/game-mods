@@ -39,6 +39,7 @@ echo Building EmoteSync.dll...
   /r:"%MANAGED%\UnityEngine.AnimationModule.dll" ^
   /r:"%MANAGED%\UnityEngine.AudioModule.dll" ^
   /r:"%MANAGED%\UnityEngine.PhysicsModule.dll" ^
+  /resource:"%~dp0lang.tsv",EmoteSync.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
   "%~dp0*.cs"

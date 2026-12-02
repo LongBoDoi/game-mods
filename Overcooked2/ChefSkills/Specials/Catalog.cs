@@ -169,44 +169,57 @@ namespace ChefSkills
         private static bool? s_hostVersus;
         private static float? s_hostSecondActive;
 
+        private static readonly string[] SlotNamesEn =
+        {
+            // lang-keys
+            "ACTIVE 1", "PASSIVE", "PASSIVE", "QUIRK", "PASSIVE", "ACTIVE 2",
+            // lang-keys end
+        };
+
+        private static readonly string[] SlotNamesVi = { "CHỦ ĐỘNG 1", "BỊ ĐỘNG", "BỊ ĐỘNG", "TẬT", "BỊ ĐỘNG", "CHỦ ĐỘNG 2" };
+
+        private static string[] s_slotNames;
+        private static string s_slotNamesCode;
+
         internal static string[] SlotNames
         {
-            get
-            {
-                return Lang.Vi
-                    ? new[] { "CHỦ ĐỘNG 1", "BỊ ĐỘNG", "BỊ ĐỘNG", "TẬT", "BỊ ĐỘNG", "CHỦ ĐỘNG 2" }
-                    : new[] { "ACTIVE 1", "PASSIVE", "PASSIVE", "QUIRK", "PASSIVE", "ACTIVE 2" };
-            }
+            get { return LangCache.Of(SlotNamesEn, SlotNamesVi, ref s_slotNames, ref s_slotNamesCode); }
         }
+
+        private static readonly string[] SlotHelpVi =
+        {
+            "Kỹ năng đặc biệt chủ động: bấm PHÍM KỸ NĂNG để dùng (có hai thì PHÍM ĐỔI chọn cái nào)",
+            "Kỹ năng đặc biệt bị động: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
+            "Kỹ năng đặc biệt bị động thứ hai: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
+            "Tật tùy chọn, đổi lại bạn có thêm điểm kỹ năng để cộng",
+            "Kỹ năng đặc biệt bị động thứ ba: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
+            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó. Có hai kỹ năng chủ động thì hồi chiêu lâu hơn 25%",
+        };
+
+        private static readonly string[] SlotHelpEn =
+        {
+            // lang-keys
+            "Your active special: press your SKILL KEY to use it (with two, your SWITCH KEY picks which)",
+            "A passive special: always on. Your passives' levels add up to at most 3",
+            "A second passive special: always on. Your passives' levels add up to at most 3",
+            "Optional drawback that gives you skill points to spend",
+            "A third passive special: always on. Your passives' levels add up to at most 3",
+            "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer",
+            // lang-keys end
+        };
+
+        private static string[] s_slotHelp;
+        private static string s_slotHelpCode;
 
         internal static string[] SlotHelp
         {
-            get
-            {
-                if (Lang.Vi)
-                    return new[]
-                    {
-                        "Kỹ năng đặc biệt chủ động: bấm PHÍM KỸ NĂNG để dùng (có hai thì PHÍM ĐỔI chọn cái nào)",
-                        "Kỹ năng đặc biệt bị động: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-                        "Kỹ năng đặc biệt bị động thứ hai: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-                        "Tật tùy chọn, đổi lại bạn có thêm điểm kỹ năng để cộng",
-                        "Kỹ năng đặc biệt bị động thứ ba: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-                        "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó. Có hai kỹ năng chủ động thì hồi chiêu lâu hơn 25%",
-                    };
-                return new[]
-                {
-                    "Your active special: press your SKILL KEY to use it (with two, your SWITCH KEY picks which)",
-                    "A passive special: always on. Your passives' levels add up to at most 3",
-                    "A second passive special: always on. Your passives' levels add up to at most 3",
-                    "Optional drawback that gives you skill points to spend",
-                    "A third passive special: always on. Your passives' levels add up to at most 3",
-                    "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer",
-                };
-            }
+            get { return LangCache.Of(SlotHelpEn, SlotHelpVi, ref s_slotHelp, ref s_slotHelpCode); }
         }
 
         static SpecialCatalog()
         {
+            // The English names and descriptions (the Vietnamese is in Vietnamese()).
+            // lang-keys
             // 1. Movement
             A(Special.Vault, "VAULT", "Hop over whatever is right in front of you (walls too), landing just past it", 9f, group: Jump);
             A(Special.Blink, "BLINK", "Teleport to the farthest free spot up to 6 m ahead, through counters and walls", 10f, group: Jump);
@@ -338,6 +351,7 @@ namespace ChefSkills
             Q(Special.ShowOff, "SHOW-OFF", "After every dish you hand in, you pose for 1 s", 1, 0);
             Q(Special.TunnelVision, "TUNNEL VISION", "You can only work at the first board or sink you use", 1, 0);
             Q(Special.LoneWolf, "LONE WOLF", "Teammates' specials and auras don't affect you", 1, 0);
+            // lang-keys end
 
             Vietnamese();
         }
@@ -520,13 +534,13 @@ namespace ChefSkills
 
         internal static void Bind(ConfigFile config)
         {
-            _enabled = config.Bind("Specials", "Enabled", true,
+            _enabled = config.Bind(Lang.En("Specials"), "Enabled", true,
                 Lang.T("Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.",
                     "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng."));
-            _versus = config.Bind("Specials", "VersusSpecials", false,
+            _versus = config.Bind(Lang.En("Specials"), "VersusSpecials", false,
                 Lang.T("Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.",
                     "Cho phép các kỹ năng đặc biệt phá đối thủ (Xô đẩy, Móc túi, Vệt dầu, Bom hắt xì, Nguyền rủa, Đơn giả). Dùng cài đặt của chủ phòng."));
-            _secondActiveCooldown = config.Bind("Specials", "SecondActiveCooldown", 1.25f,
+            _secondActiveCooldown = config.Bind(Lang.En("Specials"), "SecondActiveCooldown", 1.25f,
                 Lang.T("A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.",
                     "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Túi áo, Thồ hàng hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng."));
         }
@@ -722,21 +736,25 @@ namespace ChefSkills
         /// <summary>The categories specials are grouped in (by their number), in order.</summary>
         internal static string[] CategoryNames
         {
-            get
-            {
-                if (Lang.Vi)
-                    return new[]
-                    {
-                        "DI CHUYỂN", "BƯNG & NÉM", "SƠ CHẾ", "NẤU & LỬA", "ĐƠN & ĐIỂM",
-                        "HỖ TRỢ ĐỘI", "TĂNG SỨC", "BẪY & XE", "ĐỐI KHÁNG", "TẬT",
-                    };
-                return new[]
-                {
-                    "MOVEMENT", "CARRYING & THROWING", "PREP STATIONS", "COOKING & FIRE", "ORDERS & SCORE",
-                    "TEAM SUPPORT", "BOOSTS", "HAZARDS & VEHICLES", "VERSUS", "QUIRKS",
-                };
-            }
+            get { return LangCache.Of(CategoryNamesEn, CategoryNamesVi, ref s_categoryNames, ref s_categoryNamesCode); }
         }
+
+        private static readonly string[] CategoryNamesVi =
+        {
+            "DI CHUYỂN", "BƯNG & NÉM", "SƠ CHẾ", "NẤU & LỬA", "ĐƠN & ĐIỂM",
+            "HỖ TRỢ ĐỘI", "TĂNG SỨC", "BẪY & XE", "ĐỐI KHÁNG", "TẬT",
+        };
+
+        private static readonly string[] CategoryNamesEn =
+        {
+            // lang-keys
+            "MOVEMENT", "CARRYING & THROWING", "PREP STATIONS", "COOKING & FIRE", "ORDERS & SCORE",
+            "TEAM SUPPORT", "BOOSTS", "HAZARDS & VEHICLES", "VERSUS", "QUIRKS",
+            // lang-keys end
+        };
+
+        private static string[] s_categoryNames;
+        private static string s_categoryNamesCode;
 
         private static readonly int[] CategoryLast = { 20, 36, 47, 58, 71, 78, 89, 94, 100, 112 };
 

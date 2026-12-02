@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx;
+using BepInEx.Bootstrap;
+
+namespace ModUpdater
+{
+    /// <summary>
+    /// The mods of this collection a player can install or remove from Mod Updater's page in MOD
+    /// Settings. The same mods as the Kind = 'Mod' targets of installer\Install.ps1, except Mod
+    /// Updater itself (the installer handles that, the loader and the level pack). Mod Updater
+    /// updates itself, so a mod added in a later release shows up once that update is installed.
+    /// </summary>
+    internal static class Catalog
+    {
+        internal sealed class Mod
+        {
+            internal string Key;            // DLL and folder name under BepInEx\plugins
+            internal string Guid;
+            internal string Name;
+            internal string En;
+            internal string Vi;
+            internal string RequiresGuid;   // a third-party plugin it cannot load without
+            internal string RequiresName;
+        }
+
+        internal static readonly Mod[] Mods =
+        {
+            new Mod { Key = "ChefSkills", Guid = "com.manhl.overcooked2.chefskills", Name = "Chef Skills",
+                En = Lang.En("Trade skill levels each level: 9 skills, raise some by lowering others."),
+                Vi = "Đổi cấp kỹ năng mỗi màn: 9 kỹ năng, tăng cái này thì giảm cái khác." },
+            new Mod { Key = "EmoteSync", Guid = "com.manhl.overcooked2.emotesync", Name = "Emote Sync",
+                En = Lang.En("Arcade MOD (HostTools) emote texts follow each player, synced online."),
+                Vi = "Chữ biểu cảm của Arcade MOD (HostTools) đi theo từng người chơi, đồng bộ khi chơi online." },
+            new Mod { Key = "RelayNet", Guid = "com.manhl.overcooked2.relaynet", Name = "Relay Net",
+                En = Lang.En("Online play over Steam's relay network (everyone in the room needs it). F9 shows ping."),
+                Vi = "Chơi online qua mạng chuyển tiếp của Steam (cả phòng đều cần cài). F9 hiện ping." },
+            new Mod { Key = "GraphicsPlus", Guid = "com.manhl.overcooked2.graphicsplus", Name = "Graphics Plus",
+                En = Lang.En("Sharper image, shadows and lighting. Set it in Settings and in the pause menu."),
+                Vi = "Hình nét hơn, có bóng và ánh sáng. Chỉnh trong Cài đặt và menu Tạm dừng." },
+            new Mod { Key = "RandomLevel", Guid = "com.manhl.overcooked2.randomlevel", Name = "Random Level",
+                En = Lang.En("Random DIY levels. F8 skips, Continue plays the next random level."),
+                Vi = "Chơi ngẫu nhiên các màn DIY. F8 bỏ qua, Tiếp tục chơi màn ngẫu nhiên kế tiếp.",
+                RequiresGuid = "dev.gua.overcooked.diylevel", RequiresName = "OC2DIYLevel" },
+            new Mod { Key = "TiengViet", Guid = "com.manhl.overcooked2.tiengviet", Name = "Tiếng Việt",
+                En = Lang.En("Vietnamese and a language choice for the game and these mods: Settings > Game Settings > LANGUAGE."),
+                Vi = "Tiếng Việt và chọn ngôn ngữ cho game và các mod này: Cài đặt > Trò chơi > NGÔN NGỮ." },
+        };
+
+        internal static Mod Find(string key)
+        {
+            foreach (Mod mod in Mods)
+                if (string.Equals(mod.Key, key, StringComparison.OrdinalIgnoreCase)) return mod;
+            return null;
+        }
+
+        internal static string DllPath(Mod mod)
+        {
+            return Path.Combine(Path.Combine(Paths.PluginPath, mod.Key), mod.Key + ".dll");
+        }
+
+        /// <summary>The DLL is on disk; whether it loaded does not matter.</summary>
+        internal static bool Installed(Mod mod)
+        {
+            try { return File.Exists(DllPath(mod)); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>Not installable here: the third-party plugin it extends is not loaded.</summary>
+        internal static bool Blocked(Mod mod)
+        {
+            return mod.RequiresGuid != null && !Chainloader.PluginInfos.ContainsKey(mod.RequiresGuid);
+        }
+
+        private static readonly Dictionary<string, KeyValuePair<DateTime, string>> versions =
+            new Dictionary<string, KeyValuePair<DateTime, string>>();
+
+        /// <summary>The version on disk: the loaded plugin's when it is the same file, otherwise
+        /// read from the DLL (cached until the file changes). Null when not installed.</summary>
+        internal static string Version(Mod mod)
+        {
+            string path = DllPath(mod);
+            try
+            {
+                if (!File.Exists(path)) return null;
+                DateTime stamp = File.GetLastWriteTimeUtc(path);
+                KeyValuePair<DateTime, string> known;
+                if (versions.TryGetValue(mod.Key, out known) && known.Key == stamp) return known.Value;
+                string version = null;
+                PluginInfo info;
+                if (Chainloader.PluginInfos.TryGetValue(mod.Guid, out info) && info != null &&
+                    string.Equals(Path.GetFullPath(info.Location), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                    version = info.Metadata.Version.ToString();
+                else
+                {
+                    string guid, name;
+                    if (!StagedRelease.ReadPlugin(path, out guid, out name, out version)) version = "?";
+                }
+                versions[mod.Key] = new KeyValuePair<DateTime, string>(stamp, version);
+                return version;
+            }
+            catch (Exception) { return "?"; }
+        }
+    }
+}

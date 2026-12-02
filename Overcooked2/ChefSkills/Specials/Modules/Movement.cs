@@ -367,7 +367,7 @@ namespace ChefSkills.Specials
                     if (message.A > 1.05f)
                     {
                         bool full = message.A >= ChargeMaxPower - 0.01f;
-                        SpecialFx.Text(state.Chef, full ? Lang.T("MAX POWER!", "LỰC TỐI ĐA!") : Lang.T("POWER x", "LỰC x") + message.A.ToString("0.0"),
+                        SpecialFx.Text(state.Chef, full ? Lang.T("MAX POWER!", "LỰC TỐI ĐA!") : Lang.F("POWER x{0}", "LỰC x{0}", message.A.ToString("0.0")),
                             full ? ChargeFullColour : SpecialFx.ColourOf(Special.ChargeDash));
                         SpecialFx.Burst(state.Position, full ? ChargeFullColour : SpecialFx.ColourOf(Special.ChargeDash),
                             0.8f + 0.6f * (message.A - 1f), 0.45f);
@@ -404,7 +404,7 @@ namespace ChefSkills.Specials
                     {
                         data.DozeUntil = now + message.A;
                         SpecialRuntime.AddBuffLocal(state, BuffId.Frozen, message.A, 1f, state);
-                        SpecialFx.Mark(state.Chef, SpecialFx.ColourOf(Special.Sleepy), message.A, "Zzz...", 0f);
+                        SpecialFx.Mark(state.Chef, SpecialFx.ColourOf(Special.Sleepy), message.A, Lang.T("Zzz...", "Zzz..."), 0f);
                         SpecialFx.Burst(state.Position, SpecialFx.ColourOf(Special.Sleepy), 1f, 0.5f);
                     }
                     break;
@@ -465,7 +465,7 @@ namespace ChefSkills.Specials
                 data.Charges = Mathf.Max(0f, data.Charges - 1f);
                 if (chained)
                 {
-                    SpecialFx.TextAll(state.Chef, SpecialFx.NameBoth(Special.DoubleDash, "!", "!"), Special.DoubleDash);
+                    SpecialFx.TextAll(state.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.DoubleDash)), Special.DoubleDash);
                     SpecialFx.BurstAll(state.Position, Special.DoubleDash);
                 }
             }

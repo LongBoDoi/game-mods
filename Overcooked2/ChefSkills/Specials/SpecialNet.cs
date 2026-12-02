@@ -298,11 +298,29 @@ namespace ChefSkills
             byte[] text = string.IsNullOrEmpty(m.Text) ? new byte[0] : System.Text.Encoding.UTF8.GetBytes(m.Text);
             // Too long for both languages: send the English alone rather than cut a letter in half.
             if (text.Length > MaxText && m.Text.IndexOf(Lang.Split) >= 0)
-                text = System.Text.Encoding.UTF8.GetBytes(m.Text.Substring(0, m.Text.IndexOf(Lang.Split)));
+                text = System.Text.Encoding.UTF8.GetBytes(EnglishOf(m.Text));
             int count = Math.Min(text.Length, MaxText);
             buffer[o++] = (byte)count;
             Buffer.BlockCopy(text, 0, buffer, o, count);
             return o + count;
+        }
+
+        /// <summary>The English wording of a Lang.Both or Lang.BothF text, its parts filled in.</summary>
+        internal static string EnglishOf(string text)
+        {
+            int at = text.IndexOf(Lang.Split);
+            if (at < 0) return text;
+            string en = text.Substring(0, at);
+            string[] pieces = text.Substring(at + 1).Split(Lang.PartSplit);
+            if (pieces.Length == 1) return en;
+            var parts = new object[pieces.Length - 1];
+            for (int i = 1; i < pieces.Length; i++)
+            {
+                int pair = pieces[i].IndexOf(Lang.PartPair);
+                parts[i - 1] = pair < 0 ? pieces[i] : pieces[i].Substring(0, pair);
+            }
+            try { return string.Format(en, parts); }
+            catch (FormatException) { return en; }
         }
 
         private static SpecialMessage Decode(byte[] buffer, int length)

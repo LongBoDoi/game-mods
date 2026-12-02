@@ -141,6 +141,8 @@ namespace GraphicsPlus
                     menu.rows.Add(row.GetComponent<Selectable>());
                 }
                 menu.m_BorderSelectables.selectOnUp = menu.rows[0];
+                PreviewPanel.Attach((RectTransform)menu.scroll.transform, MenuRows.RowFont(menu.rows[0]),
+                    delegate { return menu.m_CachedEventSystem != null ? menu.m_CachedEventSystem.currentSelectedGameObject : null; });
 
                 menu.confirm.onClick = new Button.ButtonClickedEvent();
                 menu.confirm.onClick.AddListener(menu.Keep);

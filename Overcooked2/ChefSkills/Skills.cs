@@ -10,6 +10,24 @@ using UnityEngine;
 
 namespace ChefSkills
 {
+    /// <summary>Lists of texts kept as English and Vietnamese arrays, in the language in use.</summary>
+    internal static class LangCache
+    {
+        /// <summary><see cref="Lang.T"/> of each pair, built again only when the language changes.</summary>
+        internal static string[] Of(string[] en, string[] vi, ref string[] cache, ref string cacheCode)
+        {
+            string code = Lang.Code;
+            if (cache == null || cacheCode != code)
+            {
+                var result = new string[en.Length];
+                for (int i = 0; i < en.Length; i++) result[i] = Lang.T(en[i], vi != null && i < vi.Length ? vi[i] : en[i]);
+                cache = result;
+                cacheCode = code;
+            }
+            return cache;
+        }
+    }
+
     /// <summary>
     /// The skills a chef can trade levels between. Each one has a level from -MaxLevel to
     /// +MaxLevel (0 = game default), and a chef's levels always add up to zero: raising one skill
@@ -61,7 +79,9 @@ namespace ChefSkills
         // Skill names in English (also what the log uses) and in Vietnamese.
         private static readonly string[] NamesEn =
         {
+            // lang-keys
             "COOKING", "SLOW BURN", "CHOPPING", "WASHING", "SERVING", "RUNNING", "DASHING", "THROWING", "FIREFIGHTING",
+            // lang-keys end
         };
 
         private static readonly string[] NamesVi =
@@ -72,8 +92,11 @@ namespace ChefSkills
         /// <summary>Skill name on the screen.</summary>
         internal static string[] Names
         {
-            get { return Lang.Vi ? NamesVi : NamesEn; }
+            get { return LangCache.Of(NamesEn, NamesVi, ref s_names, ref s_namesCode); }
         }
+
+        private static string[] s_names;
+        private static string s_namesCode;
 
         /// <summary>
         /// A skill's name followed by <paramref name="suffix"/>, in both languages (Lang.Both), for
@@ -81,14 +104,17 @@ namespace ChefSkills
         /// </summary>
         internal static string NameBoth(Skill skill, string suffix)
         {
-            return Lang.Both(NamesEn[(int)skill] + suffix, NamesVi[(int)skill] + suffix);
+            return Lang.BothF("{0}{1}", "{0}{1}", Lang.Part(NamesEn[(int)skill], NamesVi[(int)skill]), suffix);
         }
 
         /// <summary>The line under a player's skills that explains the highlighted one.</summary>
         internal static string[] Descriptions
         {
-            get { return Lang.Vi ? DescriptionsVi : DescriptionsEn; }
+            get { return LangCache.Of(DescriptionsEn, DescriptionsVi, ref s_descriptions, ref s_descriptionsCode); }
         }
+
+        private static string[] s_descriptions;
+        private static string s_descriptionsCode;
 
         private static readonly string[] DescriptionsVi =
         {
@@ -105,6 +131,7 @@ namespace ChefSkills
 
         private static readonly string[] DescriptionsEn =
         {
+            // lang-keys
             "How fast pots, pans and mixers you fill cook and mix",
             "How long the food you cooked lasts before it burns",
             "How much each of your chops counts",
@@ -114,6 +141,7 @@ namespace ChefSkills
             "How far you dash and how soon it recharges",
             "How far you throw",
             "How fast your extinguisher puts out fire",
+            // lang-keys end
         };
 
         /// <summary>

@@ -153,7 +153,7 @@ namespace ChefSkills
                 PlayerInputLookup.Player player = PlayerOf(state);
                 text.Append(players.IndexOf(player)).Append(SpecialInput.DetailsNameFor(player)).Append('|');
             }
-            text.Append(players.Count).Append(Lang.Vi ? "|vi" : "|en");
+            text.Append(players.Count).Append('|').Append(Lang.Code);
             return text.ToString();
         }
 
@@ -214,7 +214,7 @@ namespace ChefSkills
 
             // Header: whose skills, and the key that closes it.
             string title = Lang.T("YOUR SKILLS", "KỸ NĂNG CỦA BẠN");
-            if (several && state.Provider != null) title = Lang.T("PLAYER ", "NGƯỜI CHƠI ") + ((int)state.Provider.GetID() + 1);
+            if (several && state.Provider != null) title = Lang.F("PLAYER {0}", "NGƯỜI CHƠI {0}", (int)state.Provider.GetID() + 1);
             Text header = MakeText(card, SpecialFx.Font, 17, TextAnchor.UpperLeft, CardWidth - 2f * Pad);
             header.text = title;
             header.color = HeaderColour;
@@ -223,7 +223,7 @@ namespace ChefSkills
             if (keyName != null)
             {
                 Text close = MakeText(card, SpecialFx.Font, 15, TextAnchor.UpperRight, CardWidth - 2f * Pad);
-                close.text = Lang.Vi ? keyName + " ĐỂ ĐÓNG" : keyName + " TO CLOSE";
+                close.text = Lang.F("{0} TO CLOSE", "{0} ĐỂ ĐÓNG", keyName);
                 close.color = TagColour;
                 Place(close.rectTransform, Pad, y + 2f);
             }
@@ -309,10 +309,10 @@ namespace ChefSkills
             bool active = info.Kind == SpecialKind.Active;
             // With two actives the host's tax lengthens it: shown as the cooldown actually used.
             float cooldown = active ? SpecialRuntime.CooldownFor(loadout, info.Id) : 0f;
-            if (active && cooldown > 0f && cooldown < 999f) tag += "  -  " + (Lang.Vi ? "HỒI CHIÊU " + cooldown.ToString("0.#") + " S" : cooldown.ToString("0.#") + " S COOLDOWN");
+            if (active && cooldown > 0f && cooldown < 999f) tag += "  -  " + Lang.F("{0} S COOLDOWN", "HỒI CHIÊU {0} S", cooldown.ToString("0.#"));
             if (active && info.Cooldown >= 999f) tag += "  -  " + Lang.T("ONCE PER LEVEL", "MỖI MÀN MỘT LẦN");
-            if (slot == 3 && info.Refund > 0) tag += "  -  +" + info.Refund + Lang.T(" POINTS", " ĐIỂM");
-            if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.T("LEVEL ", "CẤP ") + info.Level;
+            if (slot == 3 && info.Refund > 0) tag += "  -  " + Lang.F("+{0} POINTS", "+{0} ĐIỂM", info.Refund);
+            if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.F("LEVEL {0}", "CẤP {0}", info.Level);
             if (info.TeamWide) tag += "  -  " + Lang.T("WHOLE TEAM", "CẢ ĐỘI");
             return tag;
         }

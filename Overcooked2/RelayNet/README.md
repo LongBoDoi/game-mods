@@ -34,6 +34,7 @@ The game's whole Steam transport is one class, `SteamOnlineMultiplayerSessionTra
 During online play, an overlay in the top-right corner (**F9** shows or hides it) lists each player:
 
 - `Steam relay 48 ms via sgp · game RTT 60 ms`: on the relay, with the relay's ping and the data centre it goes through
+- `Steam direct 35 ms · game RTT 45 ms`: Steam found a faster direct path (see `DirectConnection` below)
 - `old P2P (relayed) · game RTT 210 ms`: on the old path, which Steam says is going through its old relay
 
 **game RTT** is the round trip the game itself measures (`LatencyMeasure`), which is what you feel. To compare, play a session with `Enabled = false` (old path, still measured), then one with RelayNet on. The log (`BepInEx/LogOutput.log`) also gets a line per player every 30 s.
@@ -47,6 +48,29 @@ During online play, an overlay in the top-right corner (**F9** shows or hides it
 | `Enabled` | `true` | Use the relay. Off: the old path, but the overlay still measures. Takes effect from the next online session |
 | `ShowStats` | `true` | Show the overlay during online play |
 | `StatsKey` | `F9` | Shows or hides the overlay |
+| `DirectConnection` | `false` | Let Steam try a direct path beside the relay and use it when faster. Shows each player's IP address to the other. Both players turn it on. Takes effect from the next online session |
+| `PredictActions` | `false` | When you aren't the host, your own pick-ups and put-downs show at once. Only you need it |
+
+All settings are also on RelayNet's page in **MOD Settings** (OC2ModSettings), in English, Vietnamese or Chinese, following the game's language.
+
+### Direct connection (`DirectConnection`)
+
+Steam Datagram Relay can also try a direct UDP path to the other player (ICE) and switch to it only when it measures faster. Between neighbouring countries that can save 5–20 ms. It saves nothing when the relay route is already the shortest, or when a router blocks direct UDP, and the relay then stays in use as before.
+
+- On: RelayNet sets Steam's `P2P_Transport_ICE_Enable` to private + public addresses when an online session opens. The log says so, with the value Steam reads back.
+- Off (default): RelayNet doesn't touch the setting, so Steam's own default applies (the Steam client's networking setting decides), as in 1.0.
+- The overlay shows `Steam direct` instead of `Steam relay … via sgp` while the direct path is in use.
+- A direct path shows each player's IP address to the other. Only turn it on with people you trust.
+
+### Prediction (`PredictActions`)
+
+The host runs the kitchen, so a client's pick-up or put-down is a request to the host, and the item only moves when the answer comes back one round trip later. With `PredictActions` on, a client shows the result straight away: the item appears in the chef's hand, or on the empty counter in front of them. It's only a picture. The real item stays where the game has it, hidden for that moment, and the host still decides. When the host's answer arrives, the picture goes and the real item shows, in the same frame. If the host refuses (the other player grabbed it first), the item reappears where it really is after about two round trips.
+
+- Predicted: picking up an item lying loose or on a counter, and putting an item on an empty counter that accepts it.
+- Not predicted, so they work as before: crates, plate stacks, bins, putting food onto a plate or into a pan, throws and catches, chopping.
+- The chef's arms move when the host answers, so for a moment the item floats in front of the chef.
+- Only the client needs it. On the host and in local play it does nothing.
+- The overlay counts the predictions the host confirmed and the ones that were undone.
 
 ## Build
 

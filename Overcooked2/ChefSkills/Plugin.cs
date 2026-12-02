@@ -35,7 +35,7 @@ namespace ChefSkills
         private void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind("General", "Enabled", true,
+            Enabled = Config.Bind(Lang.En("General"), "Enabled", true,
                 Lang.T("Turns on the skill screen before each level and the skills' effects.",
                     "Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng của kỹ năng."));
             SkillStats.Bind(Config);

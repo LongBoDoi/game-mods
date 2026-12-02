@@ -158,7 +158,7 @@ namespace RandomLevel
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
             resultsHintStyle.normal.textColor = ResultsInputReady ? Color.white : Color.gray;
             GUI.Label(new Rect(Screen.width / scale - 570, 18, 550, 36),
-                exitKey.Value + Lang.T(" — Main menu", " — Về menu chính"), resultsHintStyle);
+                Lang.F("{0} — Main menu", "{0} — Về menu chính", exitKey.Value), resultsHintStyle);
             GUI.matrix = oldMatrix;
         }
 

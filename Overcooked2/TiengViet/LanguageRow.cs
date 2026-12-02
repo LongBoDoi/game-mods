@@ -145,24 +145,36 @@ namespace TiengViet
         /// <summary>The game's option rows talk to an option; this one is the language setting.</summary>
         private sealed class Choice : INameListOption
         {
-            /// <summary>In the order of <see cref="GameLanguage"/>: English, Tiếng Việt, Default (Steam).</summary>
-            private static readonly string[] Names =
+            /// <summary>The row's choices in order: English, Tiếng Việt, 简体中文, 繁體中文, Default (Steam).</summary>
+            private static readonly GameLanguage[] Order =
             {
-                Plugin.LanguageLabel(GameLanguage.English),
-                Plugin.LanguageLabel(GameLanguage.Vietnamese),
-                Plugin.LanguageLabel(GameLanguage.GameDefault),
+                GameLanguage.English, GameLanguage.Vietnamese, GameLanguage.Chinese,
+                GameLanguage.ChineseTraditional, GameLanguage.GameDefault,
             };
 
             public OptionsData.Categories Category { get { return OptionsData.Categories.System; } }
             public string Label { get { return "Language"; } }
-            public string[] GetNames() { return Names; }
-            public int GetOption() { return Plugin.Language == null ? 0 : (int)Plugin.Language.Value; }
+
+            /// <summary>Named afresh each time: Default (Steam) is worded in the language on screen.</summary>
+            public string[] GetNames()
+            {
+                var names = new string[Order.Length];
+                for (int i = 0; i < Order.Length; i++) names[i] = Plugin.LanguageLabel(Order[i]);
+                return names;
+            }
+
+            public int GetOption()
+            {
+                int index = Plugin.Language == null ? -1 : Array.IndexOf(Order, Plugin.Language.Value);
+                return index < 0 ? 0 : index;
+            }
+
             public void Commit() { }
 
             public void SetOption(int value)
             {
-                value = ((value % Names.Length) + Names.Length) % Names.Length;
-                var language = (GameLanguage)value;
+                value = ((value % Order.Length) + Order.Length) % Order.Length;
+                GameLanguage language = Order[value];
                 if (Plugin.Language.Value != language) Plugin.Language.Value = language;
                 SyncAll();
             }

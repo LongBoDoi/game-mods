@@ -1060,7 +1060,7 @@ namespace ChefSkills
             if (!ok)
             {
                 string reason = state.RefuseReason ?? Lang.Both("NOTHING TO USE IT ON", "KHÔNG CÓ GÌ ĐỂ DÙNG");
-                Plugin.Log.LogInfo("Kỹ năng " + SpecialCatalog.EnglishNameOf(special) + " không dùng được: " + reason.Split(Lang.Split)[0]);
+                Plugin.Log.LogInfo("Kỹ năng " + SpecialCatalog.EnglishNameOf(special) + " không dùng được: " + SpecialNet.EnglishOf(reason));
                 SpecialNet.SendToAll(new SpecialMessage { Topic = SpecialNet.Topic.Denied, Chef = state.Id, I = (int)special, Text = reason });
                 return;
             }

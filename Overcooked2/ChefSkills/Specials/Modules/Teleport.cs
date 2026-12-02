@@ -1522,7 +1522,7 @@ namespace ChefSkills.Specials
             forward = Warp.Flat(forward);
             refusal = Lang.Both("NO TEAMMATE", "KHÔNG CÓ ĐỒNG ĐỘI");
             string cantMove = Lang.Both("TEAMMATE CAN'T MOVE NOW", "ĐỒNG ĐỘI CHƯA ĐI ĐƯỢC");
-            string lonely = SpecialFx.NameBoth(Special.LoneWolf, " IGNORES IT", " PHỚT LỜ");
+            string lonely = Lang.BothF("{0} IGNORES IT", "{0} PHỚT LỜ", SpecialFx.NamePart(Special.LoneWolf));
             // The teammate the player chose, if they did.
             if (chef.HasAimPoint && chef.AimChef != null)
             {
@@ -1575,7 +1575,7 @@ namespace ChefSkills.Specials
             SpecialRuntime.BroadcastBuff(chef, BuffId.Frozen, still, 1f, null);
             SpecialRuntime.BroadcastBuff(mate, BuffId.Frozen, still, 1f, null);
             SpecialFx.BeamAll(chef.RequestPosition, mate.Position, special, WindUpSeconds + 0.1f);
-            SpecialFx.MarkAll(mate.Chef, special, WindUpSeconds + 0.15f, SpecialFx.NameBoth(special, "!", "!"));
+            SpecialFx.MarkAll(mate.Chef, special, WindUpSeconds + 0.15f, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(special)));
             if (special == Special.Swap) SpecialFx.MarkAll(chef.Chef, special, WindUpSeconds + 0.15f, null);
             for (int i = s_transfers.Count - 1; i >= 0; i--)
                 if (s_transfers[i].Caster == chef || s_transfers[i].Mate == mate) s_transfers.RemoveAt(i);
@@ -1827,7 +1827,7 @@ namespace ChefSkills.Specials
             {
                 SpecialFx.BeamAll(guard.Position, back, Special.Lifeguard, 0.6f);
                 SpecialFx.BurstAll(back, Special.Lifeguard);
-                SpecialFx.MarkAll(guard.Chef, Special.Lifeguard, 1.2f, SpecialFx.NameBoth(Special.Lifeguard, "", ""));
+                SpecialFx.MarkAll(guard.Chef, Special.Lifeguard, 1.2f, SpecialFx.NameBoth(Special.Lifeguard));
                 SpecialFx.TextAllAt(back + Vector3.up * 2.1f, Lang.Both("SAVED!", "CỨU KỊP!"), Special.Lifeguard);
             }
             return true;
@@ -2070,7 +2070,7 @@ namespace ChefSkills.Specials
                     {
                         SpecialFx.BeamAll(medic.Position, spot, Special.Medic, 0.6f);
                         SpecialFx.BurstAll(spot, Special.Medic);
-                        SpecialFx.TextAllAt(spot + Vector3.up * 2.1f, SpecialFx.NameBoth(Special.Medic, "!", "!"), Special.Medic);
+                        SpecialFx.TextAllAt(spot + Vector3.up * 2.1f, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Medic)), Special.Medic);
                     }
                     return;
                 }

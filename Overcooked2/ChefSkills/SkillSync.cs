@@ -656,7 +656,7 @@ namespace ChefSkills
         {
             string name = index < names.Count ? names[index] : null;
             if (string.IsNullOrEmpty(name))
-                name = (names.Count > 0 && !string.IsNullOrEmpty(names[0]) ? names[0] : Lang.T("PLAYER", "NGƯỜI CHƠI")) + " " + (index + 1);
+                name = names.Count > 0 && !string.IsNullOrEmpty(names[0]) ? names[0] + " " + (index + 1) : Lang.F("PLAYER {0}", "NGƯỜI CHƠI {0}", index + 1);
             return new RemoteCard
             {
                 Key = machine + ":" + index, Name = name, State = state,

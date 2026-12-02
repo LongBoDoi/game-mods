@@ -631,7 +631,7 @@ namespace ChefSkills
                     foreach (int pick in slot.Specials)
                         if (taken.Contains((Special)pick)) clash = (Special)pick;
                     if (clash != Special.None)
-                        Deny(slot, SpecialCatalog.NameOf(clash) + Lang.T(" IS TAKEN: ONE PER KITCHEN", " ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT"));
+                        Deny(slot, Lang.F("{0} IS TAKEN: ONE PER KITCHEN", "{0} ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT", SpecialCatalog.NameOf(clash)));
                     else if (SpecialCatalog.Enabled && SpecialCatalog.TwoActives(SpecialCatalog.Enforce(slot.Specials)) &&
                              SpecialInput.SwitchNameFor(slot.Player) == null)
                         // Without a switch key the second active could never be used.
@@ -724,8 +724,8 @@ namespace ChefSkills
             string name = SkillStats.Names[(int)skill];
             Special quirk = SpecialCatalog.SkillLock(specials, skill);
             if (quirk != Special.None)
-                return SpecialCatalog.NameOf(quirk) + ": " + name + Lang.T(" STAYS AT 0 OR ABOVE", " KHÔNG HẠ DƯỚI 0 ĐƯỢC");
-            return name + Lang.T(" CAN'T GO BELOW " + floor, " KHÔNG HẠ DƯỚI " + floor + " ĐƯỢC");
+                return Lang.F("{0}: {1} STAYS AT 0 OR ABOVE", "{0}: {1} KHÔNG HẠ DƯỚI 0 ĐƯỢC", SpecialCatalog.NameOf(quirk), name);
+            return Lang.F("{0} CAN'T GO BELOW {1}", "{0} KHÔNG HẠ DƯỚI {1} ĐƯỢC", name, floor);
         }
 
         /// <summary>

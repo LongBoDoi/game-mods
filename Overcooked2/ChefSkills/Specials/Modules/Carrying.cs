@@ -377,7 +377,8 @@ namespace ChefSkills.Specials
                 {
                     var names = new List<string>();
                     for (int i = 0; i < list.Count; i++) names.Add(CleanName(list[i].Item));
-                    status = (kind == Special.Pocket ? Lang.T("Pocket: ", "Túi: ") : Lang.T("Back: ", "Lưng: ")) + string.Join(", ", names.ToArray());
+                    status = kind == Special.Pocket ? Lang.F("Pocket: {0}", "Túi: {0}", string.Join(", ", names.ToArray()))
+                        : Lang.F("Back: {0}", "Lưng: {0}", string.Join(", ", names.ToArray()));
                 }
             }
             if (state.Has(Special.Waiter)) state.SetCount(Special.Waiter, StashOf(state.Id, Special.Waiter).Count > 0 ? 2 : 0);
@@ -1311,7 +1312,7 @@ namespace ChefSkills.Specials
             }
             SpecialFx.BeamAll(state.Position, mate.Position, Special.HandOff, 0.5f);
             SpecialFx.MarkAll(item, Special.HandOff, 0.8f, null);
-            SpecialFx.TextAll(mate.Chef, SpecialFx.NameBoth(Special.HandOff, "", ""), Special.HandOff);
+            SpecialFx.TextAll(mate.Chef, SpecialFx.NameBoth(Special.HandOff), Special.HandOff);
         }
 
         private static void DenyHandOff(ChefState state, string reason)
@@ -1355,7 +1356,7 @@ namespace ChefSkills.Specials
             if (item == null) return;
             if (victim.Has(Special.StickyFingers))
             {
-                SpecialFx.TextAll(victim.Chef, SpecialFx.NameBoth(Special.StickyFingers, "!", "!"), Special.StickyFingers);
+                SpecialFx.TextAll(victim.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.StickyFingers)), Special.StickyFingers);
                 return;
             }
             if (!Transfer(theirs, mine, state)) return;

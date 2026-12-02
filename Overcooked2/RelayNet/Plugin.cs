@@ -10,8 +10,8 @@ using Team17.Online;
 using Team17.Online.Multiplayer.Connection;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 namespace RelayNet
 {
@@ -28,6 +28,10 @@ namespace RelayNet
     ///
     /// An overlay (F9) shows each connection: which path it is on, the relay's ping and data
     /// centre, and the round trip the game itself measures, which is what you feel in play.
+    ///
+    /// Two opt-in settings go further (LATENCY_PROPOSAL.md): DirectConnection lets Steam try a
+    /// direct path beside the relay (see DirectConnection), and PredictActions shows a client's
+    /// own pick-ups and put-downs before the host answers (see Prediction).
     /// </summary>
     [BepInPlugin(Id, "Relay Net", Version)]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
@@ -35,12 +39,14 @@ namespace RelayNet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.relaynet";
-        public const string Version = "1.0.1";
+        public const string Version = "1.1.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<bool> ShowStats;
         internal static ConfigEntry<KeyboardShortcut> StatsKey;
+        internal static ConfigEntry<bool> Direct;
+        internal static ConfigEntry<bool> PredictActions;
 
         private static readonly FieldInfo RemoteUserField = AccessTools.Field(typeof(LatencyMeasure), "m_RemoteUserId");
         private static readonly FieldInfo ReliableField = AccessTools.Field(typeof(LatencyMeasure), "m_bReliable");
@@ -61,6 +67,12 @@ namespace RelayNet
                     "Hiện bảng kết nối (đường đi, ping relay, độ trễ khứ hồi game đo) khi chơi online."));
             StatsKey = Config.Bind("General", "StatsKey", new KeyboardShortcut(KeyCode.F9),
                 Lang.T("Shows or hides the connection overlay.", "Bật/tắt bảng kết nối."));
+            Direct = Config.Bind("General", "DirectConnection", false,
+                Lang.T("Let Steam try a direct connection to the other player beside the relay, and use it when it is faster (can save 5-20 ms with nearby countries). Shows each player's IP address to the other, so it is off by default. Both players should turn it on. Takes effect from the next online session.",
+                    "Cho Steam thử kết nối trực tiếp tới người chơi kia bên cạnh relay, và dùng nó khi nhanh hơn (có thể bớt 5-20 ms với nước gần). Mỗi người sẽ thấy địa chỉ IP của người kia, nên mặc định tắt. Cả hai người nên bật. Có hiệu lực từ phiên online sau."));
+            PredictActions = Config.Bind("General", "PredictActions", false,
+                Lang.T("When you are not the host, show your own pick-ups and put-downs at once instead of after the round trip to the host. Only the picture changes: the host still decides, and an action it refuses snaps back. Only you need it.",
+                    "Khi bạn không phải chủ phòng, hiện ngay việc bạn nhặt và đặt đồ thay vì chờ chủ phòng trả lời. Chỉ hình ảnh thay đổi: chủ phòng vẫn quyết định, việc bị từ chối sẽ trở lại như cũ. Chỉ mình bạn cần bật."));
 
             _harmony = new Harmony(Id);
             try
@@ -74,6 +86,8 @@ namespace RelayNet
                 _harmony.Patch(AccessTools.Method(t, "Update"), postfix: new HarmonyMethod(typeof(Plugin), "AfterUpdate"));
                 _harmony.Patch(AccessTools.Method(t, "OnDataEvent"), prefix: new HarmonyMethod(typeof(Plugin), "BeforeOnDataEvent"));
                 _harmony.Patch(AccessTools.Method(typeof(LatencyMeasure), "OnLatencyReceived"), postfix: new HarmonyMethod(typeof(Plugin), "AfterLatencyReceived"));
+                try { Prediction.Patch(_harmony); }
+                catch (Exception error) { Log.LogWarning("PredictActions không dùng được với bản game này: " + error.Message); }
                 Log.LogInfo("Đã tải RelayNet " + Version + ": chơi online qua mạng relay của Steam.");
             }
             catch (Exception error)
@@ -90,6 +104,7 @@ namespace RelayNet
             try
             {
                 SelfTest.Tick();
+                Prediction.Tick();
                 if (StatsKey.Value.IsDown()) ShowStats.Value = !ShowStats.Value;
             }
             catch (Exception error)
@@ -101,6 +116,7 @@ namespace RelayNet
         private void OnDestroy()
         {
             try { Relay.End(); } catch (Exception) { }
+            try { Prediction.Clear(); } catch (Exception) { }
             if (_harmony != null) _harmony.UnpatchSelf();
         }
 
@@ -110,9 +126,9 @@ namespace RelayNet
         {
             if (_harmony == null || !ShowStats.Value || !Relay.SessionOpen) return;
             _text.Length = 0;
-            _text.Append(Lang.T("RelayNet", "RelayNet"));
-            if (!Relay.RelayOn)
-                _text.Append(Enabled.Value ? Lang.T(" — relay unavailable", " — không dùng được relay") : Lang.T(" — off", " — đang tắt"));
+            if (Relay.RelayOn) _text.Append(Lang.T("RelayNet", "RelayNet"));
+            else _text.Append(Enabled.Value ? Lang.T("RelayNet — relay unavailable", "RelayNet — không dùng được relay")
+                : Lang.T("RelayNet — off", "RelayNet — đang tắt"));
             int rows = 0;
             foreach (Peer p in Relay.Peers)
             {
@@ -121,6 +137,9 @@ namespace RelayNet
                 rows++;
             }
             if (rows == 0) _text.Append('\n').Append(Lang.T("waiting for players…", "đang chờ người chơi…"));
+            if (PredictActions.Value && Prediction.Predicted > 0)
+                _text.Append('\n').Append(Lang.F("predicted: {0} confirmed, {1} undone", "đoán trước: {0} khớp, {1} trả lại",
+                    Prediction.Confirmed, Prediction.Undone));
 
             float scale = Mathf.Max(1f, Screen.height / 1080f);
             if (_style == null)

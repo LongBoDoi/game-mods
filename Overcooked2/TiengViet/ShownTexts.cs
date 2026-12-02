@@ -100,7 +100,7 @@ namespace TiengViet
         /// <summary>The text in the language in use, or the text itself.</summary>
         internal static string Translate(string text)
         {
-            if (string.IsNullOrEmpty(text) || Plugin.Language == null || Plugin.Off) return text;
+            if (string.IsNullOrEmpty(text) || Plugin.OthersOwnWords) return text;
             bool vi = Plugin.Vietnamese;
             Row row;
             if (exact.TryGetValue(text, out row)) return row.For(vi);
@@ -170,7 +170,7 @@ namespace TiengViet
                     string now = text.text;
                     Row row;
                     if (string.IsNullOrEmpty(now) || !anyWording.TryGetValue(now, out row)) continue;
-                    string want = Plugin.Off ? row.Shown : row.For(Plugin.Vietnamese);
+                    string want = Plugin.OthersOwnWords ? row.Shown : row.For(Plugin.Vietnamese);
                     if (want != now) text.text = want;
                 }
                 catch (Exception) { }

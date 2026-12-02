@@ -171,29 +171,60 @@ namespace TiengViet
 
         /// <summary>
         /// MOD Settings reads each setting's name, section and description from its mod. They are
-        /// shown in the language this collection's mods are in (<see cref="Plugin.ModsVietnamese"/>),
-        /// which on Default (Steam) is Steam's: the mods word their settings once, when they load,
-        /// so after a switch this turns a wording into the other language either way.
+        /// shown in the language this collection's mods are in (<see cref="Plugin.ModsCode"/>),
+        /// which on Default (Steam) is the game's: the mods word their settings once, when they
+        /// load, so after a switch each of them is asked to reword its own (<see cref="Reword"/>).
+        /// Other mods' settings get Vietnamese from the Setting rows; in any other language a
+        /// Vietnamese wording goes back to the English, and a Chinese-only one to the English
+        /// unless Chinese is chosen.
         /// </summary>
         private static void SettingNames(object __result)
         {
             if (Plugin.Language == null || __result == null || nameField == null) return;
-            bool vi = Plugin.ModsVietnamese;
-            Translate(__result, nameField, vi);
-            Translate(__result, categoryField, vi);
-            Translate(__result, descriptionField, vi);
+            string code = Plugin.ModsCode;
+            Translate(__result, nameField, code);
+            Translate(__result, categoryField, code);
+            Translate(__result, descriptionField, code);
         }
 
-        private static void Translate(object metadata, FieldInfo field, bool vi)
+        /// <summary>Where each mod of the collection leaves its Lang.Reword (see a mod's Lang.cs).</summary>
+        private const string RewordSlot = "com.manhl.overcooked2.reword";
+
+        /// <summary>A wording of one of this collection's mods in the language <paramref name="code"/>,
+        /// from the mod itself; null when no mod (of a version that can) knows the text.</summary>
+        private static string Reword(string text, string code)
+        {
+            var mods = AppDomain.CurrentDomain.GetData(RewordSlot) as List<Func<string, string, string>>;
+            if (mods == null) return null;
+            foreach (Func<string, string, string> reword in mods)
+            {
+                try
+                {
+                    string result = reword(text, code);
+                    if (result != null) return result;
+                }
+                catch (Exception) { }
+            }
+            return null;
+        }
+
+        private static void Translate(object metadata, FieldInfo field, string code)
         {
             if (field == null) return;
             var shown = field.GetValue(metadata) as string;
             if (string.IsNullOrEmpty(shown)) return;
+            string text = Reword(shown, code);
+            if (text != null)
+            {
+                if (text != shown) field.SetValue(metadata, text);
+                return;
+            }
             if (Plugin.Off && !ownWordings.Contains(shown)) return;
-            string text;
+            bool vi = code == "vi";
             if (!vi)
             {
-                if (settingsEnglish.TryGetValue(shown, out text) || settingsShownEnglish.TryGetValue(shown, out text))
+                if (settingsEnglish.TryGetValue(shown, out text) ||
+                    (!Plugin.OthersOwnWords || Plugin.Off) && settingsShownEnglish.TryGetValue(shown, out text))
                     field.SetValue(metadata, text);
                 return;
             }

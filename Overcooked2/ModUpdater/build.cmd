@@ -31,6 +31,7 @@ echo Building ModUpdater.dll...
   /r:"%MANAGED%\Assembly-CSharp-firstpass.dll" ^
   /r:"%MANAGED%\UnityEngine.dll" ^
   /r:"%MANAGED%\UnityEngine.CoreModule.dll" ^
+  /resource:"%~dp0lang.tsv",ModUpdater.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\Mono.Cecil.dll" ^
   "%~dp0*.cs"

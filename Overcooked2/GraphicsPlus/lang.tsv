@@ -1,0 +1,123 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+Enabled	启用	啟用
+Miniature	微缩	微縮
+Kitchen Lights	厨房灯光	廚房燈光
+Kitchen Light Strength	厨房灯光强度	廚房燈光強度
+Film Look	电影质感	電影質感
+Heat Haze	热浪	熱氣扭曲
+Ink Outlines	墨线描边	墨線描邊
+Rich Materials	丰富材质	豐富材質
+Live Lamps	动态灯光	即時燈具
+Floor Reflections	地面反射	地板反射
+Off	关	關閉
+Light Shafts	光柱	光束
+Render Scale	渲染比例	渲染比例
+Anti-Aliasing	抗锯齿	反鋸齒
+Shadows	阴影	陰影
+Shadow Quality	阴影质量	陰影品質
+Shadow Cascades	阴影级联	陰影層級
+Shadow Distance	阴影距离	陰影距離
+Game	游戏	遊戲預設
+{0} m	{0} 米	{0} 公尺
+Ambient Occlusion	环境光遮蔽	環境光遮蔽
+AO Strength	AO 强度	AO 強度
+AO Spread	AO 范围	AO 擴散
+AO Quality	AO 质量	AO 品質
+Better AO	改进 AO	進階 AO
+Pixel Lights	像素光源	像素光源
+Texture Filtering	纹理过滤	材質過濾
+Detail Distance	细节距离	細節距離
+Full-Res Textures	全分辨率纹理	全解析度材質
+Bloom	泛光	光暈
+Bloom Strength	泛光强度	光暈強度
+Bloom Threshold	泛光阈值	光暈門檻
+Vignette	暗角	暗角
+Saturation	饱和度	飽和度
+Contrast	对比度	對比
+Brightness	亮度	亮度
+On	开	開啟
+Graphics	图形	圖像
+Highest	最高	最高
+Custom	自定义	自訂
+2x zoom	2 倍放大	2 倍放大
+No picture: this makes no visible difference in the game's own kitchens, which load every texture and model at full detail at any Quality.	无预览图：在游戏自带的厨房中看不出区别，因为无论质量设置如何，所有纹理和模型都以完整细节加载。	無預覽圖：在遊戲本身的廚房中看不出差異，因為無論品質為何，所有材質與模型都以完整細節載入。
+No picture for this setting.	此设置没有预览图。	此設定沒有預覽圖。
+Graphics Plus on	Graphics Plus 开启	啟用 Graphics Plus
+Switches every improvement on or off at once, to compare with the game's own look.	一键开启或关闭所有增强效果，方便与游戏原本的画面对比。	一次開啟或關閉所有改進，方便與遊戲原本的畫面比較。
+Quality	质量	品質
+What sets the image, lighting and texture settings below. Game's Quality: a preset for each level of the game's own Quality option (Settings → Game Settings). Highest: the game's top level and the highest settings. Custom: they stay as you set them; changing any of them makes this Custom.	决定下方的画面、光照和纹理设置。游戏质量：对应游戏自身“质量”选项各档位的预设（设定 → 游戏设定）。最高：游戏的最高档位加上最高设置。自定义：保持你的设置；更改其中任何一项都会变为自定义。	決定下方影像、光影與材質設定的方式。遊戲品質：依遊戲本身品質選項（設定 → 遊戲設定）的各等級套用預設。最高：遊戲的最高等級加上最高設定。自訂：維持你設定的值；變更任何一項都會變成自訂。
+Miniature (depth of field)	微缩（景深）	微縮（景深）
+Films the kitchen like a model on a table through a long lens: the kitchen stays sharp, what is in front of it and behind it goes soft. Light keeps more of the surroundings readable; Strong is the full miniature look.	像用长焦镜头拍摄桌上的模型一样拍摄厨房：厨房保持清晰，前景和背景变得柔和模糊。轻度让周围更易看清；强烈则是完整的微缩效果。	像用長焦鏡頭拍攝桌上模型般呈現廚房：廚房保持清晰，前景與背景變得柔和模糊。輕度能讓周圍更容易看清；強烈則是完整的微縮效果。
+Kitchen lights	厨房灯光	廚房燈光
+Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything on fire lights the kitchen around it, flickering, and casts shadows when shadows are on.	火坑和烧烤架会发光，灶台、烤箱和油炸锅在烹饪时亮起，着火的东西会闪烁着照亮周围的厨房，开启阴影时还会投下阴影。	火坑與烤肉架會發光，爐台、烤箱與油炸鍋烹煮時會亮起，著火的東西會以閃爍的火光照亮周圍，開啟陰影時還會投射陰影。
+Kitchen light strength	厨房灯光强度	廚房燈光強度
+How bright the kitchen lights are. 1 = as designed.	厨房灯光的亮度。1 = 原设计亮度。	廚房燈光的亮度。1 = 原始設計。
+Film look	电影质感	電影質感
+Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight glow instead of turning flat white, and colours roll off softly. Uses its own bloom unless Bloom is on.	以高动态范围渲染厨房并像胶片一样冲印（ACES）：明亮的火焰、灯光和阳光会发出光晕而不是变成一片死白，色彩过渡柔和。未开启泛光时使用自带的泛光。	以高動態範圍渲染廚房，並像底片一樣顯影（ACES）：明亮的火焰、燈光與陽光會發光而非變成一片死白，色彩過渡柔和。未開啟光暈時會使用自己的光暈效果。
+Heat haze	热浪	熱氣扭曲
+Hot air shimmers above fires, fire pits and anything cooking.	火焰、火坑和正在烹饪的东西上方热气蒸腾、空气扭曲。	火焰、火坑與烹煮中的食物上方會有熱氣晃動。
+Ink outlines	墨线描边	墨線描邊
+Draws cartoon ink lines around chefs, counters and everything in the kitchen, like a comic. Thin or Bold lines; off by default since it changes the game's art style.	像漫画一样，在厨师、台面和厨房里的一切周围画上卡通墨线。可选细或粗线条；因为会改变游戏的美术风格，默认关闭。	在廚師、檯面與廚房裡的一切周圍畫上卡通墨線，像漫畫一樣。可選細或粗線條；因為會改變遊戲美術風格，預設為關閉。
+Rich materials	丰富材质	豐富材質
+Chefs, customers, food, pans and plates get glossy highlights from the sun, fires and lamps, reflections of the kitchen on smooth and metal surfaces, and a soft rim of light. Drawn on top of the game's own materials, so colours and highlights stay the game's.	厨师、顾客、食物、锅和盘子会获得来自阳光、火焰和灯光的光泽高光，光滑和金属表面会映出厨房，并带有柔和的轮廓光。叠加在游戏自身材质之上，因此颜色和高光保持游戏原样。	廚師、客人、食物、鍋子與盤子會被陽光、火焰與燈光照出光澤高光，光滑與金屬表面會映出廚房，並帶有柔和的輪廓光。疊加在遊戲原有材質上，因此顏色與高光仍是遊戲原本的樣子。
+Live lamps	动态灯光	即時燈具
+The level's lamps and spotlights are baked into its textures, so they don't light anything that moves. With this on they also light chefs, customers, held food, pans and plates as they pass under them.	关卡里的灯和聚光灯是烘焙在纹理中的，不会照亮移动的物体。开启后，它们也会照亮从下方经过的厨师、顾客、手持的食物、锅和盘子。	關卡的燈具與聚光燈是烘焙在材質裡的，不會照亮移動的物體。開啟後，廚師、客人、手上的食物、鍋子與盤子經過燈下時也會被照亮。
+Floor reflections	地面反射	地板反射
+The kitchen floor reflects chefs, counters and pans, like a polished floor. 0 = off.	厨房地面像抛光地板一样映出厨师、台面和锅。0 = 关。	廚房地板會像拋光地板一樣反射廚師、檯面與鍋子。0 = 關閉。
+Light shafts	光柱	光束
+Sunlight in the air: beams through gaps in walls and trees, and shadows with depth. Only in kitchens with a sun. 0 = off.	空气中的阳光：光束穿过墙壁和树木的缝隙，阴影更有层次。仅在有太阳的厨房生效。0 = 关。	空氣中的陽光：穿過牆縫與樹間的光束，以及有層次感的陰影。僅限有太陽的廚房。0 = 關閉。
+Better ambient occlusion	改进环境光遮蔽	進階環境光遮蔽
+Graphics Plus's own ambient occlusion instead of the game's: measured in metres and following the shape of surfaces, so corners and the ground under chefs and pans darken while flat floors stay clean. Uses AO strength and quality; needs Ambient occlusion on.	使用 Graphics Plus 自己的环境光遮蔽代替游戏的：以米为单位并贴合表面形状，让角落以及厨师和锅下方的地面变暗，而平坦地面保持干净。使用“AO 强度”和“AO 质量”；需要开启“环境光遮蔽”。	Graphics Plus 自己的環境光遮蔽，取代遊戲原本的：以公尺計算並貼合表面形狀，讓角落以及廚師與鍋子下方的地面變暗，平坦地板則保持乾淨。使用 AO 強度與 AO 品質；需開啟環境光遮蔽。
+Render scale (supersampling)	渲染比例（超采样）	渲染比例（超取樣）
+Draws the kitchen at this many times your screen resolution, then shrinks it to fit. The biggest single improvement: edges and thin details stop shimmering. 1 = off, 2 = sharpest per cost (4x the pixels, so it needs the most graphics card). The menus and on-screen icons are not affected.	以屏幕分辨率的此倍数绘制厨房，再缩小到屏幕大小。这是效果最显著的一项：边缘和细小细节不再闪烁。1 = 关，2 = 性价比最高的清晰度（像素为 4 倍，对显卡要求最高）。菜单和屏幕图标不受影响。	以螢幕解析度的此倍數繪製廚房，再縮小至畫面大小。這是效果最大的單項改進：邊緣與細節不再閃爍。1 = 關閉，2 = 最划算的清晰度（像素為 4 倍，顯示卡負擔最重）。選單與畫面圖示不受影響。
+Anti-aliasing	抗锯齿	反鋸齒
+How edges are smoothed. MSAA: clean, sharp edges on every object (4x recommended). TAA: smooths everything including textures, slightly soft, can leave faint trails behind fast chefs. FXAA: cheap, slightly blurry; it is what the game uses (Game).	边缘的平滑方式。MSAA：所有物体边缘干净锐利（推荐 4x）。TAA：平滑包括纹理在内的一切，略微柔和，快速移动的厨师身后可能留下淡淡拖影。FXAA：开销小，略有模糊；游戏默认使用这一项（游戏）。	邊緣平滑的方式。MSAA：每個物體都有乾淨銳利的邊緣（建議 4x）。TAA：平滑所有東西（包括材質），稍微偏柔，快速移動的廚師後方可能留下淡淡殘影。FXAA：負擔低，稍微模糊；就是遊戲使用的方式（遊戲預設）。
+Shadows cast by the kitchen's lights. Soft: smooth edges. Hard: crisp edges. Game: whatever the game's Quality setting gives (none on the lower ones).	厨房灯光投下的阴影。柔和：边缘平滑。锐利：边缘清晰。游戏：由游戏的质量设置决定（较低档位没有阴影）。	廚房燈光投射的陰影。柔和：平滑的邊緣。銳利：清晰的邊緣。遊戲預設：依遊戲的品質設定而定（較低品質沒有陰影）。
+Shadow resolution	阴影分辨率	陰影解析度
+Sharpness of shadow edges. Ultra uses an 8192 shadow map for the sun or main light.	阴影边缘的清晰度。极致档为太阳或主光源使用 8192 阴影贴图。	陰影邊緣的清晰度。極致會為太陽或主光源使用 8192 陰影貼圖。
+Shadow cascades	阴影级联	陰影層級
+Splits the sun's shadows into 2 or 4 bands by distance, so the ones near the camera are sharper.	按距离把阳光阴影分成 2 或 4 段，使靠近镜头的阴影更清晰。	依距離把陽光陰影分成 2 或 4 層，讓鏡頭附近的陰影更清晰。
+Shadow distance	阴影距离	陰影距離
+How far from the camera shadows are drawn, in metres. 0 = what each level asks for. Raise it if shadows fade out at the far end of a kitchen; lower is sharper.	绘制阴影的最远距离（米）。0 = 按各关卡的设定。若厨房远端的阴影消失，请调高；调低则更清晰。	從鏡頭起算繪製陰影的距離（公尺）。0 = 依各關卡設定。若廚房遠端的陰影消失就調高；調低則更清晰。
+Ambient occlusion	环境光遮蔽	環境光遮蔽
+Soft contact shadows in corners and under objects, so counters, pots and chefs look grounded instead of floating.	在角落和物体下方添加柔和的接触阴影，让台面、锅和厨师稳稳立在地上，而不是像飘着一样。	在角落與物體下方加上柔和的接觸陰影，讓檯面、鍋子與廚師看起來穩穩站在地上，而不是浮在空中。
+AO strength	AO 强度	AO 強度
+How dark ambient occlusion gets.	环境光遮蔽的深浅程度。	環境光遮蔽的深淺。
+AO spread	AO 范围	AO 擴散
+The game's AO measures this on screen, not in metres. Lower spreads the shading wider and darker, but below about 0.25 it turns grainy; higher keeps it tight to corners.	游戏的 AO 以屏幕为单位而非米。调低会让阴影更宽更暗，但低于约 0.25 会出现颗粒；调高则紧贴角落。	遊戲的 AO 以螢幕而非公尺計算此值。調低會讓陰影更廣更暗，但低於約 0.25 會出現顆粒；調高則集中在角落。
+AO quality	AO 质量	AO 品質
+More samples: smoother ambient occlusion, more work for the graphics card.	采样越多：环境光遮蔽越平滑，显卡负担越重。	取樣更多：環境光遮蔽更平滑，顯示卡負擔也更重。
+Per-pixel lights	逐像素光源	逐像素光源
+How many lights can light each object properly (the rest are approximated). 0 = the game's Quality setting.	每个物体能被多少个光源精确照亮（其余为近似计算）。0 = 按游戏的质量设置。	每個物體可被多少光源正確照亮（其餘以近似計算）。0 = 依遊戲的品質設定。
+Anisotropic filtering	各向异性过滤	各向異性過濾
+Keeps floors and counters seen at an angle sharp instead of blurry.	让斜看的地面和台面保持清晰，不会模糊。	讓斜角看到的地板與檯面保持清晰而不模糊。
+Detail distance (LOD bias)	细节距离（LOD 偏移）	細節距離（LOD 偏移）
+Higher keeps the detailed version of objects further away. 0 = the game's Quality setting.	调高可在更远处保持物体的精细模型。0 = 按游戏的质量设置。	調高可讓更遠的物體保持精細版本。0 = 依遊戲的品質設定。
+Full-resolution textures	全分辨率纹理	全解析度材質
+Always loads textures at full size, whatever the game's Quality setting.	无论游戏质量设置如何，始终加载完整尺寸的纹理。	無論遊戲品質設定為何，一律載入完整尺寸的材質。
+A soft glow around bright things: fire, lamps, white plates. A matter of taste: the game's colours are already bright, so a little goes a long way.	明亮物体周围的柔和光晕：火焰、灯、白盘子。看个人喜好：游戏的色彩已经很鲜亮，稍微加一点就够了。	明亮物體（火焰、燈具、白盤子）周圍的柔和光暈。看個人喜好：遊戲色彩本來就很明亮，一點點就很明顯。
+Bloom strength	泛光强度	光暈強度
+How strong the glow is.	光晕的强度。	光暈的強度。
+Bloom threshold	泛光阈值	光暈門檻
+How bright something must be to glow. Lower: more things glow.	物体要多亮才会发光。越低：发光的东西越多。	物體要多亮才會發光。越低：越多東西發光。
+Keeps the game's darkened screen corners. Off: the whole picture is evenly lit.	保留游戏画面四角的暗角。关：整个画面亮度均匀。	保留遊戲畫面四角的暗角。關閉：整個畫面亮度均勻。
+Colour strength. 1 = the game's own colours.	色彩浓度。1 = 游戏原本的色彩。	色彩濃度。1 = 遊戲原本的色彩。
+1 = the game's own contrast.	1 = 游戏原本的对比度。	1 = 遊戲原本的對比。
+Exposure in stops. 0 = the game's own brightness.	曝光档数。0 = 游戏原本的亮度。	曝光（級數）。0 = 遊戲原本的亮度。
+Hard	锐利	銳利
+Soft	柔和	柔和
+Light	轻度	輕度
+Thin	细	細
+Bold	粗	粗
+Strong	强烈	強烈
+Low	低	低
+Medium	中	中
+High	高	高
+Very high	很高	非常高
+Ultra	极致	極致
+Game's Quality	游戏质量	遊戲品質
+Advanced Graphics	高级图形	進階圖像

@@ -29,6 +29,7 @@
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(ManagedDir)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <EmbeddedResource Include="lang.tsv" LogicalName="ChefSkills.lang.tsv" Condition="Exists('lang.tsv')" />
     <!-- The special icons (drawn by Art/make_icons.py), one 128 px cell per Special value. -->
     <EmbeddedResource Include="Art\SpecialIcons.png" LogicalName="ChefSkills.SpecialIcons.png" Condition="Exists('Art\SpecialIcons.png')" />
   </ItemGroup>

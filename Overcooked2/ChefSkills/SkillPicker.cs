@@ -716,7 +716,7 @@ namespace ChefSkills
                 tile.Root.anchoredPosition = new Vector2(tile.Position.x + TileWidth / 2f + shake, -tile.Position.y - TileHeight / 2f);
 
                 string badge = mine ? Lang.T("CURRENT", "ĐANG CHỌN") : isTaken ? Lang.T("TAKEN", "ĐÃ BỊ LẤY")
-                    : !allowed && SpecialCatalog.OverBudget(loadout, _slot, tile.Special) ? (Lang.Vi ? "CẦN " : "NEEDS ") + SpecialCatalog.LevelOf(tile.Special)
+                    : !allowed && SpecialCatalog.OverBudget(loadout, _slot, tile.Special) ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
                     : !allowed ? Lang.T("CLASH", "KỴ NHAU") : null;
                 tile.BadgeBack.gameObject.SetActive(badge != null);
                 if (badge != null)
@@ -767,15 +767,14 @@ namespace ChefSkills
             else if (special != Special.None && SpecialCatalog.OverBudget(loadout, _slot, special))
             {
                 int left = SpecialCatalog.BudgetLeft(loadout, _slot);
-                status = Lang.Vi
-                    ? "CẦN " + SpecialCatalog.LevelOf(special) + " CẤP, CÒN " + left + " (CẤP BỊ ĐỘNG CỘNG LẠI TỐI ĐA " + SpecialCatalog.PassiveBudget + ")"
-                    : "NEEDS " + SpecialCatalog.LevelOf(special) + " LEVELS, " + left + " LEFT (PASSIVES ADD UP TO " + SpecialCatalog.PassiveBudget + ")";
+                status = Lang.F("NEEDS {0} LEVELS, {1} LEFT (PASSIVES ADD UP TO {2})", "CẦN {0} CẤP, CÒN {1} (CẤP BỊ ĐỘNG CỘNG LẠI TỐI ĐA {2})",
+                    SpecialCatalog.LevelOf(special), left, SpecialCatalog.PassiveBudget);
                 colour = BlockedColour;
             }
             else if (special != Special.None && !SpecialCatalog.Fits(loadout, _slot, special))
             {
                 Special with = SpecialCatalog.ClashWith(loadout, _slot, special);
-                status = with != Special.None ? (Lang.Vi ? "KỴ VỚI " + SpecialCatalog.NameOf(with) + " (LỰA CHỌN KHÁC CỦA BẠN)" : "CAN'T GO WITH " + SpecialCatalog.NameOf(with) + " (YOUR OTHER PICK)") : Lang.T("NOT AVAILABLE HERE", "KHÔNG DÙNG ĐƯỢC Ở ĐÂY");
+                status = with != Special.None ? Lang.F("CAN'T GO WITH {0} (YOUR OTHER PICK)", "KỴ VỚI {0} (LỰA CHỌN KHÁC CỦA BẠN)", SpecialCatalog.NameOf(with)) : Lang.T("NOT AVAILABLE HERE", "KHÔNG DÙNG ĐƯỢC Ở ĐÂY");
                 colour = BlockedColour;
             }
             else
@@ -795,11 +794,12 @@ namespace ChefSkills
             int category = SpecialCatalog.CategoryOf(special);
             string tag = category >= 0 ? SpecialCatalog.CategoryNames[category] : "";
             if (info.Kind == SpecialKind.Active)
-                tag += info.Cooldown >= 999f ? Lang.T("  -  ONCE PER LEVEL", "  -  MỖI MÀN MỘT LẦN") : (Lang.Vi ? "  -  HỒI CHIÊU " + Mathf.RoundToInt(info.Cooldown) + " S" : "  -  " + Mathf.RoundToInt(info.Cooldown) + " S COOLDOWN");
-            if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += Lang.Vi ? "  -  CẤP " + info.Level : "  -  LEVEL " + info.Level;
-            if (info.Kind == SpecialKind.Quirk && info.Refund > 0) tag += Lang.Vi ? "  -  THÊM " + info.Refund + " ĐIỂM" : "  -  FREES " + info.Refund + (info.Refund == 1 ? " POINT" : " POINTS");
-            if (info.TeamWide) tag += Lang.T("  -  WHOLE TEAM, ONE PER KITCHEN", "  -  CẢ ĐỘI, MỖI BẾP MỘT NGƯỜI");
-            if (info.Kind == SpecialKind.Quirk && Solo) tag += Lang.T("  -  SOLO: BOTH CHEFS", "  -  CHƠI MỘT MÌNH: CẢ HAI ĐẦU BẾP");
+                tag += "  -  " + (info.Cooldown >= 999f ? Lang.T("ONCE PER LEVEL", "MỖI MÀN MỘT LẦN") : Lang.F("{0} S COOLDOWN", "HỒI CHIÊU {0} S", Mathf.RoundToInt(info.Cooldown)));
+            if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.F("LEVEL {0}", "CẤP {0}", info.Level);
+            if (info.Kind == SpecialKind.Quirk && info.Refund > 0)
+                tag += "  -  " + (info.Refund == 1 ? Lang.F("FREES {0} POINT", "THÊM {0} ĐIỂM", info.Refund) : Lang.F("FREES {0} POINTS", "THÊM {0} ĐIỂM", info.Refund));
+            if (info.TeamWide) tag += "  -  " + Lang.T("WHOLE TEAM, ONE PER KITCHEN", "CẢ ĐỘI, MỖI BẾP MỘT NGƯỜI");
+            if (info.Kind == SpecialKind.Quirk && Solo) tag += "  -  " + Lang.T("SOLO: BOTH CHEFS", "CHƠI MỘT MÌNH: CẢ HAI ĐẦU BẾP");
             return tag;
         }
 

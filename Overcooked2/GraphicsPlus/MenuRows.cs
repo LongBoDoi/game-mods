@@ -111,6 +111,7 @@ namespace GraphicsPlus
             if (selector == null) throw new MissingMemberException("The Resolution row has no SelectorOption");
             var view = row.AddComponent<RowView>();
             view.Option = selector;
+            view.Choice = option as MenuChoice;
             view.TitleText = title;
             Transform titleObject = row.transform.Find("Title");
             view.Title = titleObject != null ? titleObject.GetComponent<T17Text>() : null;
@@ -140,6 +141,15 @@ namespace GraphicsPlus
             var view = row.gameObject.AddComponent<RowView>();
             view.Option = selector;
             views.Add(view);
+        }
+
+        /// <summary>The font of a row's title, for text of our own next to the rows.</summary>
+        internal static Font RowFont(Component row)
+        {
+            if (row == null) return null;
+            Transform title = row.transform.Find("Title");
+            UnityEngine.UI.Text text = title != null ? title.GetComponent<UnityEngine.UI.Text>() : row.GetComponentInChildren<UnityEngine.UI.Text>(true);
+            return text != null ? text.font : null;
         }
 
         /// <summary>Shows every row's current value (one setting may have changed another's, or
@@ -201,6 +211,8 @@ namespace GraphicsPlus
         internal sealed class RowView : MonoBehaviour
         {
             internal SelectorOption Option;
+            /// <summary>The setting this row shows (none on the game's own Quality row).</summary>
+            internal MenuChoice Choice;
             internal Func<string> TitleText;
             internal T17Text Title;
             private string shown;

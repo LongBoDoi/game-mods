@@ -1,0 +1,28 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+Send online traffic over Steam's relay network (Steam Datagram Relay) to players who also run RelayNet. Takes effect from the next online session.	通过 Steam 中继网络（Steam Datagram Relay）与同样运行 RelayNet 的玩家传输在线数据。从下一个在线战局开始生效。	透過 Steam 中繼網路（Steam Datagram Relay）與同樣使用 RelayNet 的玩家傳送線上資料。從下一場線上戰局開始生效。
+Show the connection overlay (path, relay ping, the game's measured round trip) during online play.	在线游戏时显示连接信息浮层（路径、中继延迟、游戏测得的往返时间）。	線上遊戲時顯示連線資訊（路徑、中繼延遲、遊戲測得的往返時間）。
+Shows or hides the connection overlay.	显示或隐藏连接信息浮层。	顯示或隱藏連線資訊。
+Let Steam try a direct connection to the other player beside the relay, and use it when it is faster (can save 5-20 ms with nearby countries). Shows each player's IP address to the other, so it is off by default. Both players should turn it on. Takes effect from the next online session.	允许 Steam 在中继之外尝试与对方玩家直连，更快时改用直连（与邻近国家的玩家可节省 5-20 ms）。会让双方看到彼此的 IP 地址，因此默认关闭。双方都需开启。从下一个在线战局开始生效。	讓 Steam 在中繼之外嘗試與對方直接連線，較快時就改用直連（與鄰近國家連線可省 5-20 ms）。這會讓雙方看到彼此的 IP 位址，因此預設為關閉。雙方都應開啟。從下一場線上戰局開始生效。
+When you are not the host, show your own pick-ups and put-downs at once instead of after the round trip to the host. Only the picture changes: the host still decides, and an action it refuses snaps back. Only you need it.	你不是主机时，立即显示你自己的捡起和放下动作，而不必等与主机往返之后。只改变画面：仍由主机判定，被主机拒绝的动作会弹回原状。只需你自己开启。	你不是主機時，立刻顯示自己的撿起與放下動作，不必等待與主機的往返。只改變畫面：仍由主機決定，被拒絕的動作會彈回原狀。只需你自己開啟。
+RelayNet	RelayNet	RelayNet
+RelayNet — relay unavailable	RelayNet — 中继不可用	RelayNet — 中繼無法使用
+RelayNet — off	RelayNet — 关	RelayNet — 關閉
+waiting for players…	等待玩家……	等待玩家……
+predicted: {0} confirmed, {1} undone	预测：{0} 已确认，{1} 已撤销	預測：{0} 已確認，{1} 已撤回
+Steam direct {0} ms	Steam 直连 {0} ms	Steam 直連 {0} ms
+Steam direct	Steam 直连	Steam 直連
+Steam relay {0} ms via {1}	Steam 中继 {0} ms，经由 {1}	Steam 中繼 {0} ms，經由 {1}
+Steam relay via {0}	Steam 中继，经由 {0}	Steam 中繼，經由 {0}
+Steam relay {0} ms	Steam 中继 {0} ms	Steam 中繼 {0} ms
+Steam relay	Steam 中继	Steam 中繼
+old P2P	旧版 P2P	舊版 P2P
+old P2P (relayed)	旧版 P2P（中继）	舊版 P2P（中繼）
+old P2P (direct)	旧版 P2P（直连）	舊版 P2P（直連）
+{0}, trying relay…	{0}，正在尝试中继……	{0}，正在嘗試中繼……
+{0}, they don't have RelayNet	{0}，对方没有 RelayNet	{0}，對方沒有 RelayNet
+{0}, relay failed	{0}，中继失败	{0}，中繼失敗
+{0} · game RTT {1} ms	{0} · 游戏 RTT {1} ms	{0} · 遊戲 RTT {1} ms

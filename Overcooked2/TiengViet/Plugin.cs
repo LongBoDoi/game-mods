@@ -9,9 +9,12 @@ using HarmonyLib;
 
 namespace TiengViet
 {
-    /// <summary>English and Vietnamese are set by the mod; GameDefault leaves the game on Steam's
-    /// language and the mod out of the way, as if it were not installed.</summary>
-    internal enum GameLanguage { English, Vietnamese, GameDefault }
+    /// <summary>The languages the row offers: English, Vietnamese, the game's Simplified and
+    /// Traditional Chinese (named as in the game's <c>SupportedLanguages</c>), and GameDefault,
+    /// which leaves the game on Steam's language and the mod out of the way, as if it were not
+    /// installed. The config keeps the name, so the first three keep their places for configs
+    /// written before the others.</summary>
+    internal enum GameLanguage { English, Vietnamese, GameDefault, Chinese, ChineseTraditional }
 
     /// <summary>Title fonts with every Vietnamese letter: the game's own with the letters added
     /// (made on the player's PC), six built into the mod, one from Windows, or the game's own as
@@ -29,8 +32,9 @@ namespace TiengViet
     /// Tiếng Việt: plays Overcooked! 2 and every mod in this collection in Vietnamese.
     ///
     /// The game has no language menu on PC (it follows Steam's language), so this adds one: a
-    /// LANGUAGE / NGÔN NGỮ row at the top of Settings → Game Settings (see <see cref="LanguageRow"/>).
-    /// While Vietnamese is chosen, every text the game looks up by tag comes from the bundled
+    /// LANGUAGE / NGÔN NGỮ row at the top of Settings → Game Settings (see <see cref="LanguageRow"/>),
+    /// with English, Vietnamese, Simplified and Traditional Chinese, and Default (Steam). Chinese
+    /// is the game's own table, chosen without changing Steam. While Vietnamese is chosen, every text the game looks up by tag comes from the bundled
     /// table (vi.tsv, see <see cref="Translations"/>), and the choice is published to the other
     /// mods through <see cref="Slot"/>, which each of them reads through its own Lang class. The
     /// change applies at once: text on screen is redrawn in the new language.
@@ -46,8 +50,12 @@ namespace TiengViet
         public const string Id = "com.manhl.overcooked2.tiengviet";
         public const string Version = "1.2.1";
 
-        /// <summary>The AppDomain slot every mod in the collection reads: "vi" or "en".</summary>
+        /// <summary>The AppDomain slot every mod in the collection reads: a code from <see cref="Codes"/>.</summary>
         internal const string Slot = "com.manhl.overcooked2.language";
+
+        /// <summary>The language codes the mods read (the same list as each mod's Lang.Codes); any
+        /// other language is shown in English.</summary>
+        internal static readonly string[] Codes = { "en", "zh-CN", "zh-TW", "vi" };
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<GameLanguage> Language;
@@ -59,11 +67,62 @@ namespace TiengViet
         /// from the language row, so the player can switch back.</summary>
         internal static bool Off { get { return Language != null && Language.Value == GameLanguage.GameDefault; } }
 
-        /// <summary>The language this collection's mods show: the one chosen, or on Default (Steam)
-        /// Steam's, as they read it themselves when <see cref="Slot"/> is empty.</summary>
-        internal static bool ModsVietnamese { get { return Off ? SteamLanguage.Vietnamese : Vietnamese; } }
+        /// <summary>The game's language for a choice. Vietnamese is English underneath: a text the
+        /// Vietnamese table lacks shows in English.</summary>
+        internal static SupportedLanguages GameLanguageOf(GameLanguage language)
+        {
+            switch (language)
+            {
+                case GameLanguage.Chinese: return SupportedLanguages.Chinese;
+                case GameLanguage.ChineseTraditional: return SupportedLanguages.ChineseTraditional;
+                default: return SupportedLanguages.English;
+            }
+        }
 
-        /// <summary>How each choice reads in the language row and MOD Settings.</summary>
+        /// <summary>The code of the language chosen, or null on Default (Steam).</summary>
+        internal static string Code
+        {
+            get
+            {
+                if (Language == null || Off) return null;
+                return Vietnamese ? "vi" : CodeOf(GameLanguageOf(Language.Value));
+            }
+        }
+
+        /// <summary>The mods' code for a language of the game's: Chinese or English.</summary>
+        internal static string CodeOf(SupportedLanguages language)
+        {
+            switch (language)
+            {
+                case SupportedLanguages.Chinese: return "zh-CN";
+                case SupportedLanguages.ChineseTraditional: return "zh-TW";
+                default: return "en";
+            }
+        }
+
+        /// <summary>The language this collection's mods show: the one chosen, or on Default (Steam)
+        /// the game's (Steam's) when it is Chinese, else English or Vietnamese, as they read it
+        /// themselves when <see cref="Slot"/> is empty.</summary>
+        internal static string ModsCode { get { return Off ? SteamLanguage.ModsCode : Code; } }
+
+        internal static bool ModsVietnamese { get { return ModsCode == "vi"; } }
+
+        /// <summary>The language the game's own text is in: as <see cref="ModsCode"/>, but never
+        /// Vietnamese on Default (Steam), where the game has no Vietnamese.</summary>
+        internal static string GameCode { get { return Off ? SteamLanguage.GameCode : Code; } }
+
+        /// <summary>Other mods' own words stay as those mods wrote them: on Default (Steam), and in
+        /// Chinese, which the few mods worded only in Chinese are written in.</summary>
+        internal static bool OthersOwnWords
+        {
+            get
+            {
+                return Language == null || Off || Language.Value == GameLanguage.Chinese || Language.Value == GameLanguage.ChineseTraditional;
+            }
+        }
+
+        /// <summary>How each choice reads in the language row and MOD Settings: each language in its
+        /// own words, so a player can find theirs whatever is on screen.</summary>
         internal static string LanguageLabel(object value)
         {
             if (!(value is GameLanguage)) return Convert.ToString(value);
@@ -71,7 +130,9 @@ namespace TiengViet
             {
                 case GameLanguage.English: return "English";
                 case GameLanguage.Vietnamese: return "Tiếng Việt";
-                default: return "Default (Steam)";
+                case GameLanguage.Chinese: return "简体中文";
+                case GameLanguage.ChineseTraditional: return "繁體中文";
+                default: return Words.Pick(Words.Default, ModsCode);
             }
         }
 
@@ -81,9 +142,9 @@ namespace TiengViet
         {
             Log = Logger;
             Language = Config.Bind("General", "Language", GameLanguage.GameDefault, new ConfigDescription(
-                "Ngôn ngữ của game và các mod trong bộ này. Đổi được ngay trong game: Cài đặt → Cài đặt trò chơi → NGÔN NGỮ. " +
+                "Ngôn ngữ của game và các mod trong bộ này: tiếng Anh, tiếng Việt, tiếng Trung giản thể hoặc phồn thể. Đổi được ngay trong game: Cài đặt → Cài đặt trò chơi → NGÔN NGỮ. " +
                 "GameDefault (Mặc định) giữ ngôn ngữ Steam của game và tắt mọi thay đổi của mod này, như khi chưa cài.\n" +
-                "Language of the game and of this collection's mods. Also in game: Settings → Game Settings → LANGUAGE. " +
+                "Language of the game and of this collection's mods: English, Vietnamese, Simplified or Traditional Chinese. Also in game: Settings → Game Settings → LANGUAGE. " +
                 "GameDefault keeps the game on its Steam language and turns off everything this mod changes, as if it were not installed.",
                 null, new ConfigurationManagerAttributes { ObjToStr = LanguageLabel, Order = 0 }));
             Titles = Config.Bind("General", "TitleFont", TitleFont.NaughtySquirrel, new ConfigDescription(
@@ -147,8 +208,8 @@ namespace TiengViet
         private static void Publish()
         {
             // Nothing for Default: each mod then shows the language it has without TiengViet,
-            // which is Steam's (see SteamLanguage).
-            AppDomain.CurrentDomain.SetData(Slot, Off ? null : Vietnamese ? "vi" : "en");
+            // which is the game's (Steam's, see SteamLanguage).
+            AppDomain.CurrentDomain.SetData(Slot, Code);
         }
 
         /// <summary>Switches everything on screen to the language just chosen.</summary>

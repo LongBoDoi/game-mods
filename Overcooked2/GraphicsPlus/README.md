@@ -58,6 +58,8 @@ Everything is in the game's own menus, and works with a pad, keyboard or mouse l
 - **Pause menu inside a level**: a **Graphics** button above Quit opens the same **Advanced Graphics** screen, so you can see the result in the kitchen as you change them. **Save** or Back (Esc / B) keeps the changes; **Cancel** puts back what they were when the screen opened.
 - The same settings are on its page in **MOD Settings**, if you have it.
 
+**Previews.** Next to the list, both screens show what the selected setting does: a picture of the same spot in a kitchen with the setting at two values side by side (for example Off and Strong), each labelled, and the setting's description under it. The pictures are screenshots from the game with every other setting at its default. Settings whose change is too small to see at full size (anti-aliasing, render scale, shadow quality and a few more) show a part of the screen enlarged, marked *2x zoom*. Detail Distance and Full-Res Textures have no picture: in the game's own kitchens they make no visible difference (every Quality level already loads full-size textures, and the kitchens have no level-of-detail models).
+
 There are no keyboard shortcuts, and no frame rate counter; Steam's own (Settings → In Game → In-game FPS counter) works.
 
 All changes apply immediately. With GraphicsPlus off, every value goes back to what the game set.
@@ -99,7 +101,7 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 
 ## Updates
 
-**Mod Updater doesn't update GraphicsPlus.** A new version could look different or cost more frame rate, so you decide when to take it. Mod Updater doesn't list GraphicsPlus in its update dialog, doesn't reload it, and the installer's `-Update` (what Mod Updater runs when the game closes) neither adds it nor upgrades it. To install or update it, run `Install.cmd` from a release and pick **GraphicsPlus**, or use `Install.cmd -Only GraphicsPlus`.
+**Mod Updater updates GraphicsPlus like the other mods** once it is installed, and its page in MOD Settings can install or remove it. You can also run `Install.cmd` from a release and pick **GraphicsPlus**, or use `Install.cmd -Only GraphicsPlus`.
 
 ## How it works
 
@@ -172,6 +174,7 @@ On Windows, with the game's Quality setting at its lowest and then its highest:
 9. Quality: step through Super Low … Highest and check Advanced Graphics shows each column of the [Quality](#quality) table; change any row and Quality shows Custom.
 10. Online with a friend who doesn't have it: nothing changes for them.
 11. Watch the frame rate (Steam's FPS counter) in a busy kitchen, with a fire burning, at High and Highest.
+12. Previews: in Advanced Graphics and in Pause → Graphics, move through every row with a pad, the keyboard and the mouse; the picture, its two labels and the description follow the selected row, and stay on the last row when Save or Cancel is selected. Switch the language (TiengViet): labels and descriptions follow. The list still scrolls to the selected row.
 
 ## Build
 
@@ -180,4 +183,4 @@ build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\GraphicsPlus (game closed)
 ```
 
-`build.cmd` embeds the shader bundles from `Bundles\` (committed) into GraphicsPlus.dll; it doesn't need Unity. To change a shader, edit it under `Shaders\Assets\GraphicsPlus` and rebuild the bundles with Unity 2017.4.8f1, the game's own version: `Shaders\build-shaders.cmd` on Windows or `Shaders/build-shaders.sh` on a Mac. Either one builds the bundles for both platforms. [Shaders/README.md](Shaders/README.md) explains how to install that Unity version inside the repo (`.tools\Unity-2017.4.8f1`) on each.
+`build.cmd` embeds the shader bundles from `Bundles\` and the preview pictures from `Previews\` (both committed) into GraphicsPlus.dll; it doesn't need Unity. To change a shader, edit it under `Shaders\Assets\GraphicsPlus` and rebuild the bundles with Unity 2017.4.8f1, the game's own version: `Shaders\build-shaders.cmd` on Windows or `Shaders/build-shaders.sh` on a Mac. Either one builds the bundles for both platforms. [Shaders/README.md](Shaders/README.md) explains how to install that Unity version inside the repo (`.tools\Unity-2017.4.8f1`) on each.
