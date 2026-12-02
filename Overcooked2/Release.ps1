@@ -397,7 +397,8 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
 
         # 4 -------------------------------------------------------------------------------
         Step 4 $total 'Confirm'
-        if ($script:canAsk) { Push-IfAhead $false }
+        # -Yes pushes too: a bump commit made above has to reach GitHub before the tag can.
+        if ($NoAsk) { Push-IfAhead $true } elseif ($script:canAsk) { Push-IfAhead $false }
         if ([int](Invoke-Git rev-list --count '@{u}..HEAD') -gt 0) { Bad 'The branch has unpushed commits; push first so the release tag matches GitHub.'; return 1 }
         $head = Invoke-Git rev-parse HEAD
         Row 'Release' $tag 'White'
