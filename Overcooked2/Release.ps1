@@ -207,7 +207,12 @@ function Push-IfAhead([bool] $NoAsk) {
     $ahead = [int](Invoke-Git rev-list --count '@{u}..HEAD')
     if ($ahead -eq 0) { return }
     if ($NoAsk -or (Ask-YesNo "Push $ahead commit(s) to origin/$(Invoke-Git rev-parse --abbrev-ref HEAD)?")) {
-        Invoke-Git push origin (Invoke-Git rev-parse --abbrev-ref HEAD) 2>&1 | Out-Null
+        # git push writes its normal progress to stderr; under 'Stop', Windows PowerShell turns that
+        # into an error even when the push worked, so judge it by the exit code instead.
+        $branch = Invoke-Git rev-parse --abbrev-ref HEAD
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $msg = & git.exe -C $repo push origin $branch 2>&1 | Out-String } finally { $ErrorActionPreference = $eap }
+        if ($LASTEXITCODE -ne 0) { throw "git push failed: $($msg.Trim())" }
         Ok 'Pushed'
     } else { Warn "$ahead commit(s) not pushed yet." }
 }
