@@ -10,7 +10,9 @@ namespace GraphicsPlus
     /// The preview beside the settings list (Advanced Graphics and the pause menu's Graphics
     /// screen): for the selected row, a picture of the same spot in the game with the setting at
     /// two values side by side, each labelled with its value, and the setting's description
-    /// under it. The list shrinks to the left half of the screen to make room.
+    /// under it. The list shrinks to the left half of the screen to make room. With a mouse, the
+    /// preview follows the row under the pointer; a pad or keyboard move goes back to the
+    /// selected row.
     ///
     /// The pictures are screenshots from the game itself (every other setting at its default),
     /// kept in the DLL as GraphicsPlus.preview.&lt;config key&gt;.jpg: the left and right halves
@@ -67,17 +69,25 @@ namespace GraphicsPlus
         private static readonly Color Tag = new Color(0f, 0f, 0f, 0.55f);
 
         private Func<GameObject> selected;
+        private RectTransform list;
+        private RectTransform view;
+        private GameObject lastSelected;
+        private Vector3 lastMouse;
+        private RectTransform hovered;
         private RawImage picture;
         private Text left, right, zoom, note, description;
         private GameObject leftTag, rightTag, zoomTag;
         private Texture2D texture;
         private MenuChoice shown;
         private string shownLanguage;
+        private bool shownAvailable;
+        private bool benchShown;
+        private float benchRefresh;
 
         /// <summary>Makes room beside <paramref name="scroll"/> (the screen's list, a child of
         /// its body) and puts the preview there. <paramref name="selected"/> gives the screen's
-        /// selected object.</summary>
-        internal static void Attach(RectTransform scroll, Font font, Func<GameObject> selected)
+        /// selected object; <paramref name="list"/> is the list the rows are children of.</summary>
+        internal static void Attach(RectTransform scroll, RectTransform list, Font font, Func<GameObject> selected)
         {
             var body = scroll.parent as RectTransform;
             if (body == null || font == null) return;
@@ -95,6 +105,9 @@ namespace GraphicsPlus
 
             PreviewPanel panel = root.AddComponent<PreviewPanel>();
             panel.selected = selected;
+            panel.list = list;
+            T17ScrollView scrollView = scroll.GetComponent<T17ScrollView>();
+            panel.view = scrollView != null && scrollView.m_ViewPort != null ? scrollView.m_ViewPort : scroll;
 
             GameObject pictureObject = NewUi("Picture", rect);
             Place((RectTransform)pictureObject.transform, new Vector2(0f, 59f), new Vector2(810f, 228f));
@@ -121,14 +134,32 @@ namespace GraphicsPlus
             try
             {
                 GameObject at = selected != null ? selected() : null;
-                MenuRows.RowView view = at != null ? at.GetComponent<MenuRows.RowView>() : null;
-                MenuChoice choice = view != null ? view.Choice : null;
+                // A pad or keyboard move wins over the pointer until the mouse moves again.
+                if (at != lastSelected)
+                {
+                    lastSelected = at;
+                    hovered = null;
+                }
+                // Only a real move of the pointer (a few pixels) counts as a hover, so a cursor
+                // resting over the list doesn't take over from the pad.
+                Vector3 mouse = Input.mousePosition;
+                if ((mouse - lastMouse).sqrMagnitude > 4f)
+                {
+                    lastMouse = mouse;
+                    hovered = RowUnder(mouse);
+                }
+                RectTransform holder = hovered != null ? hovered : ListFollow.RowOf(at, list);
+                if (holder != null && holder.GetComponent<BenchmarkRow.Marker>() != null) { ShowBenchmark(); return; }
+                MenuRows.RowView row = holder != null ? holder.GetComponent<MenuRows.RowView>() : null;
+                MenuChoice choice = row != null ? row.Choice : null;
                 // On Save, Cancel or nothing, the last row stays in view.
                 if (choice == null) return;
                 string language = Lang.Code;
-                if (choice == shown && language == shownLanguage) return;
+                bool available = choice.Available;
+                if (choice == shown && language == shownLanguage && available == shownAvailable) return;
                 Show(choice);
                 shownLanguage = language;
+                shownAvailable = available;
             }
             catch (Exception error)
             {
@@ -137,7 +168,32 @@ namespace GraphicsPlus
             }
         }
 
-        private void OnEnable() { shown = null; }
+        private void OnEnable()
+        {
+            shown = null;
+            hovered = null;
+            lastSelected = null;
+            lastMouse = Input.mousePosition;   // a pointer resting over a row is not a hover until it moves
+        }
+
+        /// <summary>The settings row under the pointer, if it is over the visible part of the list.</summary>
+        private RectTransform RowUnder(Vector3 mouse)
+        {
+            if (list == null || view == null) return null;
+            Canvas canvas = list.GetComponentInParent<Canvas>();
+            if (canvas == null) return null;
+            canvas = canvas.rootCanvas;
+            Camera eye = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(view, mouse, eye)) return null;
+            for (int i = 0; i < list.childCount; i++)
+            {
+                var child = list.GetChild(i) as RectTransform;
+                if (child == null || !child.gameObject.activeInHierarchy) continue;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(child, mouse, eye)) continue;
+                return child;
+            }
+            return null;
+        }
 
         private void OnDisable() { Clear(); }
 
@@ -146,8 +202,11 @@ namespace GraphicsPlus
         private void Show(MenuChoice choice)
         {
             shown = choice;
+            benchShown = false;
             string key = choice.Entry.Definition.Key;
             description.text = Description(choice);
+            if (!choice.Available)
+                description.text += "\n" + Lang.F("Turn on {0} to use this.", "Bật {0} để dùng mục này.", choice.Parent.Title);
 
             Texture2D next = Load(key);
             if (texture != null) Destroy(texture);
@@ -176,8 +235,30 @@ namespace GraphicsPlus
             }
         }
 
+        /// <summary>The benchmark row: no picture, its explanation in the picture's place.</summary>
+        private void ShowBenchmark()
+        {
+            string language = Lang.Code;
+            if (benchShown && language == shownLanguage)
+            {
+                if (Time.unscaledTime > benchRefresh) { note.text = BenchmarkRow.Description; benchRefresh = Time.unscaledTime + 0.5f; }
+                return;
+            }
+            Clear();
+            benchShown = true;
+            shownLanguage = language;
+            picture.color = new Color(0f, 0f, 0f, 0.25f);
+            leftTag.SetActive(false);
+            rightTag.SetActive(false);
+            zoomTag.SetActive(false);
+            note.gameObject.SetActive(true);
+            note.text = BenchmarkRow.Description;
+            description.text = "";
+        }
+
         private void Clear()
         {
+            benchShown = false;
             if (texture != null) Destroy(texture);
             texture = null;
             shown = null;

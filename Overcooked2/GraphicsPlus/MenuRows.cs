@@ -162,6 +162,7 @@ namespace GraphicsPlus
                 try
                 {
                     view.Retitle();
+                    view.Grey();
                     if (view.Option != null && view.Option.isActiveAndEnabled) view.Option.SyncUIWithOption();
                 }
                 catch (Exception) { }
@@ -216,20 +217,42 @@ namespace GraphicsPlus
             internal Func<string> TitleText;
             internal T17Text Title;
             private string shown;
+            private bool indented;
+            private CanvasGroup group;
+
+            /// <summary>How far a child row's title sits right of its parent's.</summary>
+            private const float Indent = 36f;
 
             internal void Retitle()
             {
                 if (Title == null || TitleText == null) return;
+                if (Choice != null && Choice.Parent != null && !indented)
+                {
+                    RectTransform rect = Title.rectTransform;
+                    rect.offsetMin = new Vector2(rect.offsetMin.x + Indent, rect.offsetMin.y);
+                    indented = true;
+                }
                 string text = TitleText();
+                if (Choice != null && Choice.Parent != null) text = "– " + text;
                 if (text == shown) return;
                 Title.SetNonLocalizedText(text);
                 shown = text;
+            }
+
+            /// <summary>A child row is drawn faded while its parent setting is off.</summary>
+            internal void Grey()
+            {
+                if (Choice == null || Choice.Parent == null) return;
+                if (group == null) group = gameObject.GetComponent<CanvasGroup>();
+                if (group == null) group = gameObject.AddComponent<CanvasGroup>();
+                group.alpha = Choice.Available ? 1f : 0.4f;
             }
 
             private void OnEnable()
             {
                 shown = null;
                 Retitle();
+                Grey();
                 if (Option != null) Option.SyncUIWithOption();
             }
         }

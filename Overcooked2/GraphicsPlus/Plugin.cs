@@ -28,6 +28,7 @@ namespace GraphicsPlus
     /// </summary>
     [BepInPlugin(Id, "Graphics Plus", Version)]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("com.manhl.overcooked2.chefskills", BepInDependency.DependencyFlags.SoftDependency)]   // the benchmark skips its skill screen
     [BepInProcess("Overcooked2.exe")]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -74,6 +75,15 @@ namespace GraphicsPlus
             catch (Exception error)
             {
                 Log.LogError("Graphics Plus can't follow the game's Quality option: " + error);
+            }
+            try
+            {
+                BenchmarkRun.RecoverIfNeeded(Config);
+                BenchmarkRun.Patch(harmony);
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus benchmark: " + error);
             }
             SceneManager.sceneLoaded += SceneLoaded;
             Running = true;

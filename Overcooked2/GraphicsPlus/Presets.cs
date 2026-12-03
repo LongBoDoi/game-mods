@@ -31,7 +31,13 @@ namespace GraphicsPlus
         /// Super Low is the game's own look; High is every setting's default.</summary>
         private static object[][] table;
 
-        private const int HighestRow = 4;
+        internal const int HighestRow = 4;
+
+        /// <summary>The settings the presets set, in table order (for the benchmark).</summary>
+        internal static ConfigEntryBase[] Covered { get { return covered; } }
+
+        /// <summary>Every covered setting's value in preset <paramref name="row"/>: 0 Super Low … 4 Highest.</summary>
+        internal static object[] Row(int row) { return table[row]; }
 
         private static void Build()
         {

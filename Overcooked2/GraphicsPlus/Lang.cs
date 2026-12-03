@@ -53,9 +53,11 @@ namespace GraphicsPlus
         /// <summary>The wording in use: English, Vietnamese, or the table's for the English.</summary>
         internal static string T(string en, string vi)
         {
+            // Kept in every language, so Reword can turn a setting worded in English when the mod
+            // loaded into Vietnamese after a switch.
+            if (vi != null && en != null && vi != en && !viByEn.ContainsKey(en)) viByEn[en] = vi;
             string code = Code;
             if (code == "en") return en;
-            if (vi != null && en != null && vi != en && !viByEn.ContainsKey(en)) viByEn[en] = vi;
             if (code == "vi") return vi;
             return Find(en, code) ?? en;
         }
@@ -63,6 +65,15 @@ namespace GraphicsPlus
         /// <summary>Marks an English text kept in a data table (shown later through <see cref="T"/>),
         /// so tools\langtable.py lists it. Returns it unchanged.</summary>
         internal static string En(string en) { return en; }
+
+        /// <summary>A config section's name: always the English, so the config file never changes
+        /// with the language, with the Vietnamese kept for <see cref="Reword"/>, which MOD Settings
+        /// shows it through (the Chinese comes from lang.tsv). Returns <paramref name="en"/>.</summary>
+        internal static string Key(string en, string vi)
+        {
+            if (vi != null && en != null && vi != en && !viByEn.ContainsKey(en)) viByEn[en] = vi;
+            return en;
+        }
 
         /// <summary><see cref="T"/> of a template with <c>{0}</c>-style parts, filled in. Put the
         /// whole sentence in the template, so each language can order its parts.</summary>

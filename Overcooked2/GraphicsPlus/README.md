@@ -60,6 +60,21 @@ Everything is in the game's own menus, and works with a pad, keyboard or mouse l
 
 **Previews.** Next to the list, both screens show what the selected setting does: a picture of the same spot in a kitchen with the setting at two values side by side (for example Off and Strong), each labelled, and the setting's description under it. The pictures are screenshots from the game with every other setting at its default. Settings whose change is too small to see at full size (anti-aliasing, render scale, shadow quality and a few more) show a part of the screen enlarged, marked *2x zoom*. Detail Distance and Full-Res Textures have no picture: in the game's own kitchens they make no visible difference (every Quality level already loads full-size textures, and the kitchens have no level-of-detail models).
 
+**Moving through the list.** Up and down move one row; the list scrolls just far enough to keep the selected row in view, as the game's own lists do, in both screens. With a mouse, the preview shows the row under the pointer; a pad or keyboard move goes back to the selected row.
+
+**Settings that belong to another** are indented under it with a dash, and greyed out while it's off: the shadow settings under Shadows, AO Strength, AO Quality, AO Spread and Better AO under Ambient Occlusion, Kitchen Light Strength under Kitchen Lights, Bloom Strength and Bloom Threshold under Bloom. A greyed row can still be selected, and its preview says which setting to turn on, but its value can't be changed.
+
+## Benchmark
+
+The orange **▶ RUN BENCHMARK** bar at the top of Advanced Graphics (main menu only) finds the best settings your computer holds at 60 fps. It is a button, not a setting: pressing it asks once, then the game plays two demo kitchens on its own for 2 to 3 minutes.
+
+- **Real play.** Two chefs are played by a script through the game's own controls: they take fish from the crates, chop it, plate it and serve it, while a fire burns on a counter and the hobs are on. Every run plays the same way. The round's timer is held, and ChefSkills' skill screen (if installed) is skipped.
+- **Highest first.** It starts at the Highest preset and lowers one setting at a time, the most expensive for the least visible difference first, passing through High, Medium, Low and Super Low on the way. Each test settles for a second, then measures for four. A test passes when the frame rate averages at least 97 % of 60 (or of the monitor's refresh rate, if that is lower) and 95 % of frames take no longer than 1 / 51 s. The first kitchen finds the highest passing step (presets first, then a binary search between two presets); the second checks it and steps down if needed.
+- **Measured as the game.** The chefs' script does its looking around while each kitchen loads: where every counter, board, crate and hatch is, and the route to each. During the frames that are measured it only reads those lists and searches nothing; the only memory it takes is the strip's text when a number on it changes. Its code is compiled while the kitchen loads, so no first-time compile lands in a measured frame. Its own time is measured on every one of those frames and written to the log with each test's result (`own work … µs/frame`, split into the chefs, the strip and the Back check).
+- **On screen** a strip at the top left shows the kitchen, the setting being tested, the frame rate and a progress bar. The bar estimates from the most tests the search may still need, so it never goes back; when the search finishes early it jumps ahead. Back or Esc stops the run and changes nothing.
+- **The result** comes back to the main menu as a dialog: the recommended settings, the frame rate in each kitchen, and what was lowered. **Apply** sets it: a result that matches a preset becomes that preset (the game's own Quality option is saved too), anything else becomes Custom. The look-only settings (Ink Outlines, colour, bloom, vignette, Kitchen Light Strength) keep your own values. **Keep my settings** leaves everything as it was.
+- It can't run online, with other players in the game, or with unsaved Game Settings changes; the bar is greyed and its preview says why. If the game closes during a run, your settings are put back the next time it starts.
+
 There are no keyboard shortcuts, and no frame rate counter; Steam's own (Settings → In Game → In-game FPS counter) works.
 
 All changes apply immediately. With GraphicsPlus off, every value goes back to what the game set.
@@ -97,7 +112,7 @@ Roughly from cheapest to most expensive: texture filtering and detail distance (
 
 Measured on a Mac with an M2 Pro (the game runs there through Rosetta and OpenGL), in a busy mine kitchen: Super Low to High all hold the game's 75 FPS; Highest runs at about 45, mostly from Render scale 2 with MSAA 8x.
 
-If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off), then MSAA. On a recent graphics card, try Render scale 2. MSAA and supersampling multiply, so 2× with MSAA 8x is very heavy.
+The **Benchmark** (above) finds the right settings for your computer on its own. By hand: if the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off), then MSAA. On a recent graphics card, try Render scale 2. MSAA and supersampling multiply, so 2× with MSAA 8x is very heavy.
 
 ## Updates
 
@@ -116,48 +131,54 @@ If the frame rate drops, lower **Render scale** first (1.25, or 1 to turn it off
 - **Rich Materials.** Every moving object drawn with one of Team17's opaque materials (`Overcooked_2/…`, one material, not lightmapped) gets a second material, the Rich Overlay shader, drawn additively on top with the same texture coordinates. It reads the object's own `_Roughness`/`_Metallic` (or the packed `_SAORRoughnessGMetallicBAO` map) and adds GGX highlights for the sun and every real-time light, reflections and a rim; characters (`OC2_Character_*`) get less gloss and more rim. The reflections come from GraphicsPlus's own cubemap of the kitchen (a hidden camera at a chef's head height in the middle of the kitchen, filmed one face per frame when the kitchen is found and every 20 seconds after), so the level's own materials keep the reflections they had. The overlays are taken off again when the setting or the mod is switched off.
 - **Live Lamps.** Every point and spot light the level baked gets a real-time twin with the same colour, strength, range and cone. Its culling mask keeps only the layers of things that move (Players, Beings, Attachments, HeldAttachments, AttachedBackpack, PlayersRespawn and the plates' layer 19), and it follows the lamp if the level dims or switches it.
 - **Better AO, Floor Reflections, Light Shafts.** Drawn on the opaque scene (`ImageEffectOpaque`), before smoke, fire and the game's colour grading. Each pixel's position is rebuilt from the depth texture and the camera's corner rays. Better AO takes 8, 12 or 16 samples in a half-metre hemisphere at half resolution, then blurs them without crossing edges, and replaces the game's AO. Floor Reflections apply only to level pixels at the kitchen floor's height (where its stations stand) inside the kitchen, and march the mirrored view ray across the depth of the picture, so only what is on screen can be reflected. Light Shafts render the kitchen from the sun each frame with a depth-only replacement shader (1024², orthographic, around the kitchen), then march 40 steps of air per pixel at half resolution through that view.
+- **Benchmark.** The demo kitchens (`s_sushi_1_1`, `s_sushi_1_4`) are loaded the way a lobby starts a level (`ServerMessenger.LoadLevel`, Party mode) and left the way Quit does. Each chef gets a scripted controller in place of a pad (`PlayerControls.SetControlSchemeData` with buttons and sticks of its own), so picking up, chopping and serving go through the game's code. Routes come from a 0.4 m grid of where a chef fits, built from the kitchen's colliders: while the kitchen loads, a distance field to every station is worked out (Dijkstra), and a chef steps to the neighbouring cell nearest its goal. Items on stations are read from the station (`InspectItem`) or the board, with a small physics query as the last resort. A chef that makes no progress for 2 seconds dashes, then is moved on. The steps tested are the [Quality](#quality) table's columns with the settings in between; frames slower than 4× the median are left out of the average when they are rare (a texture loading once), and counted when they repeat (stutter). The settings are saved to `BepInEx/config/graphicsplus-benchmark.restore` before the run and put back from it after a crash.
 - **Lights.** Lights the level gave hard shadows get soft ones. With *Ultra* shadow resolution, shadow-casting directional lights get an 8192 shadow map. Lights the level made shadowless stay that way.
 
 ## Settings
 
 `BepInEx\config\com.manhl.overcooked2.graphicsplus.cfg`. Every setting can also be changed in the game's menus and in MOD Settings. In the menus a number steps through a short list of useful values; a value typed into the file that is not on the list shows as the nearest one.
 
+The Advanced Graphics screen, the pause menu's Graphics screen and MOD Settings all list them in
+the order below: the switch and preset, then what the preset sets (image, textures, lighting:
+shadows, ambient occlusion, then lights), then the looks laid over it (cinematic, then colour and
+glow).
+
 | Setting | Default | |
 |---|---|---|
 | `General.Enabled` | `true` | Master switch |
 | `General.Quality` | `FollowGame` | `FollowGame` (the game's Quality level), `Highest`, `Custom`; see [Quality](#quality). Every default below is the High preset |
-| `Cinematic.Miniature` | `Light` | `Off`, `Light`, `Strong` |
-| `Cinematic.KitchenLights` | `true` | |
-| `Cinematic.KitchenLightStrength` | `1` | 0.25–2 |
-| `Cinematic.FilmLook` | `true` | |
-| `Cinematic.HeatHaze` | `true` | |
-| `Cinematic.Outlines` | `Off` | `Off`, `Thin`, `Bold` |
-| `Lighting.RichMaterials` | `true` | |
-| `Lighting.LiveLamps` | `true` | |
-| `Lighting.FloorReflections` | `0.35` | 0–1; 0 = off |
-| `Lighting.LightShafts` | `0.5` | 0–2; 0 = off |
-| `Lighting.BetterAO` | `true` | needs `Lighting.AmbientOcclusion` |
 | `Image.RenderScale` | `1.5` | 1–3; 1 = no supersampling |
 | `Image.AntiAliasing` | `Msaa4x` | `Game`, `Off`, `Fxaa`, `Msaa2x`, `Msaa4x`, `Msaa8x`, `Taa` |
+| `Textures.FullResTextures` | `true` | |
+| `Textures.Anisotropic` | `X16` | `Game`, `Off`, `X2`, `X4`, `X8`, `X16` |
+| `Textures.LodBias` | `2` | 0 = the game's Quality setting |
 | `Lighting.Shadows` | `Soft` | `Game`, `Off`, `Hard`, `Soft` |
 | `Lighting.ShadowResolution` | `VeryHigh` | `Game`, `Low`, `Medium`, `High`, `VeryHigh`, `Ultra` (8192 for the main light) |
 | `Lighting.ShadowCascades` | `Two` | `Game`, `One`, `Two`, `Four` |
 | `Lighting.ShadowDistance` | `0` | metres; 0 = what each level asks for |
 | `Lighting.AmbientOcclusion` | `true` | |
+| `Lighting.BetterAO` | `true` | needs `Lighting.AmbientOcclusion` |
 | `Lighting.AOIntensity` | `1.25` | 0–3 |
-| `Lighting.AORadius` | `0.35` | 0.1–1. The game's AO measures this on screen, not in metres. Lower spreads it wider but turns grainy below about 0.25 |
 | `Lighting.AOQuality` | `Medium` | `Low`, `Medium`, `High` samples |
+| `Lighting.AORadius` | `0.35` | 0.1–1. The game's AO measures this on screen, not in metres. Lower spreads it wider but turns grainy below about 0.25 |
 | `Lighting.PixelLights` | `8` | 0 = the game's Quality setting |
-| `Textures.Anisotropic` | `X16` | `Game`, `Off`, `X2`, `X4`, `X8`, `X16` |
-| `Textures.LodBias` | `2` | 0 = the game's Quality setting |
-| `Textures.FullResTextures` | `true` | |
+| `Lighting.LiveLamps` | `true` | |
+| `Lighting.RichMaterials` | `true` | |
+| `Lighting.FloorReflections` | `0.35` | 0–1; 0 = off |
+| `Lighting.LightShafts` | `0.5` | 0–2; 0 = off |
+| `Cinematic.Miniature` | `Light` | `Off`, `Light`, `Strong` |
+| `Cinematic.FilmLook` | `true` | |
+| `Cinematic.KitchenLights` | `true` | |
+| `Cinematic.KitchenLightStrength` | `1` | 0.25–2 |
+| `Cinematic.HeatHaze` | `true` | |
+| `Cinematic.Outlines` | `Off` | `Off`, `Thin`, `Bold` |
+| `Effects.Brightness` | `0` | exposure in stops |
+| `Effects.Contrast` | `1` | |
+| `Effects.Saturation` | `1` | 1 = the game's colours |
 | `Effects.Bloom` | `false` | |
 | `Effects.BloomIntensity` | `0.3` | |
 | `Effects.BloomThreshold` | `0.95` | |
 | `Effects.Vignette` | `true` | false removes the darkened corners |
-| `Effects.Saturation` | `1` | 1 = the game's colours |
-| `Effects.Contrast` | `1` | |
-| `Effects.Brightness` | `0` | exposure in stops |
 
 ## Test checklist
 
@@ -174,7 +195,9 @@ On Windows, with the game's Quality setting at its lowest and then its highest:
 9. Quality: step through Super Low … Highest and check Advanced Graphics shows each column of the [Quality](#quality) table; change any row and Quality shows Custom.
 10. Online with a friend who doesn't have it: nothing changes for them.
 11. Watch the frame rate (Steam's FPS counter) in a busy kitchen, with a fire burning, at High and Highest.
-12. Previews: in Advanced Graphics and in Pause → Graphics, move through every row with a pad, the keyboard and the mouse; the picture, its two labels and the description follow the selected row, and stay on the last row when Save or Cancel is selected. Switch the language (TiengViet): labels and descriptions follow. The list still scrolls to the selected row.
+12. Previews: in Advanced Graphics and in Pause → Graphics, move through every row with a pad, the keyboard and the mouse; the picture, its two labels and the description follow the selected row, and stay on the last row when Save or Cancel is selected. Switch the language (TiengViet): labels and descriptions follow. The list scrolls to keep the selected row in view, down to Vignette and back up, and with the mouse the preview follows the row under the pointer.
+13. Child rows: turn Ambient Occlusion off; AO Strength, AO Quality, AO Spread and Better AO grey out and can't be changed, and their preview says to turn Ambient Occlusion on. Same for Shadows, Kitchen Lights and Bloom.
+14. Benchmark: from the main menu, press RUN BENCHMARK and Start. Both kitchens play with chefs serving, the strip at the top shows the tests and its progress bar fills, and the result dialog appears on the main menu. Apply, then open Advanced Graphics: the values match. Run again and press Back during a kitchen: the main menu comes back and nothing changed. Run again and choose Keep my settings: nothing changed.
 
 ## Build
 

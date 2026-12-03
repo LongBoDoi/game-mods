@@ -77,7 +77,7 @@ echo Building GraphicsPlus.dll...
   /resource:"%~dp0Previews\ShadowResolution.jpg",GraphicsPlus.preview.ShadowResolution.jpg ^
   /resource:"%~dp0Previews\Shadows.jpg",GraphicsPlus.preview.Shadows.jpg ^
   /resource:"%~dp0Previews\Vignette.jpg",GraphicsPlus.preview.Vignette.jpg ^
-  "%~dp0*.cs"
+  "%~dp0*.cs" "%~dp0Benchmark\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

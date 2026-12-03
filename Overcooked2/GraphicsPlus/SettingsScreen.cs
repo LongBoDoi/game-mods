@@ -48,7 +48,7 @@ namespace GraphicsPlus
                 return;
             }
 
-            AdvancedMenu screen = AdvancedMenu.Create(menu, resolution);
+            AdvancedMenu screen = AdvancedMenu.Create(menu, resolution, adjuster);
 
             // The game's Quality row gets Highest and Custom (see Presets).
             Transform qualityRow = content.Find("Quality");
@@ -101,7 +101,7 @@ namespace GraphicsPlus
         /// <summary>Copies <paramref name="options"/> (Game Settings) next to it and turns the copy
         /// into this screen, with rows copied from <paramref name="resolution"/>. Nothing of the
         /// copy wakes before it is set up.</summary>
-        internal static AdvancedMenu Create(FrontendOptionsMenu options, Transform resolution)
+        internal static AdvancedMenu Create(FrontendOptionsMenu options, Transform resolution, Transform buttonRow)
         {
             var holder = new GameObject(MenuRows.Prefix + "Build");
             holder.SetActive(false);
@@ -133,6 +133,12 @@ namespace GraphicsPlus
                 if (console != null) DestroyImmediate(console.gameObject);
                 RectTransform list = menu.scroll.m_ContentParent;
                 for (int i = list.childCount - 1; i >= 0; i--) DestroyImmediate(list.GetChild(i).gameObject);
+                GameObject bench = BenchmarkRow.Build(buttonRow, holder.transform, MenuRows.RowFont(resolution));
+                if (bench != null)
+                {
+                    bench.transform.SetParent(list, false);
+                    menu.rows.Add(bench.GetComponent<Selectable>());
+                }
                 foreach (MenuChoice choice in MenuChoice.All)
                 {
                     MenuChoice each = choice;
@@ -141,8 +147,9 @@ namespace GraphicsPlus
                     menu.rows.Add(row.GetComponent<Selectable>());
                 }
                 menu.m_BorderSelectables.selectOnUp = menu.rows[0];
-                PreviewPanel.Attach((RectTransform)menu.scroll.transform, MenuRows.RowFont(menu.rows[0]),
-                    delegate { return menu.m_CachedEventSystem != null ? menu.m_CachedEventSystem.currentSelectedGameObject : null; });
+                Func<GameObject> selected = delegate { return menu.m_CachedEventSystem != null ? menu.m_CachedEventSystem.currentSelectedGameObject : null; };
+                PreviewPanel.Attach((RectTransform)menu.scroll.transform, list, MenuRows.RowFont(menu.rows[0]), selected);
+                ListFollow.Attach(menu.scroll, list, selected);
 
                 menu.confirm.onClick = new Button.ButtonClickedEvent();
                 menu.confirm.onClick.AddListener(menu.Keep);
