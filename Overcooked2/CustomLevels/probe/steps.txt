@@ -1,0 +1,5 @@
+1|ENGAGE:One|
+40|LOAD:s_orbitgalley_1|
+30|STATE;INVENTORY|
+10|STATE|final
+1|QUIT|

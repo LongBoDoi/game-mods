@@ -1,0 +1,6 @@
+venv/
+probe-backup/
+shots/
+last-log.txt
+probe/LevelProbe.dll
+probe/last-run.txt

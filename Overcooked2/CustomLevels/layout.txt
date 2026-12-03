@@ -1,0 +1,17 @@
+# Orbit Galley — 19 x 11 tiles (1.2 m). Row 0 = back (north). One char per tile.
+# .=floor  (space)=void  C=counter  B=chopping board  H=hob+pot  P=hob+pan  F=fryer+basket
+# M=mixer+bowl  O=oven  S/s=sink (2 tiles)  X/x=serving hatch (2 tiles)  R=plate return  T=bin
+# E=counter+extinguisher  Q=counter+clean plates  >/<=conveyor east/west  @=teleporter  1-4=chef spawn
+# crates: a flour b egg c chocolate d honey e dough f pepperoni g cheese h tomato
+#         i lettuce j cucumber k fish l potato m bun n meat o rice p seaweed q nuggets
+abcdefgh   CmnopqCC
+C......3   .....4.C
+C.MMOO.>>>>>.HHPP.C
+B.......   C......C
+B.QCCE.<<<<<.FFPB.C
+C.......   C......B
+i..1..       ..2..C
+j.....       .....R
+k.Ss.@       @.CC.X
+l.....       .....x
+CBBCTC       CCTCEC

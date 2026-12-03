@@ -1,0 +1,58 @@
+"""Collect LevelInfoSO.dependencies: every bundleName reachable from the SOs a level references."""
+import json
+import os
+
+_IDX = None
+
+
+def index():
+    global _IDX
+    if _IDX is None:
+        _IDX = json.load(open(os.path.join(os.path.dirname(__file__), "..", "so_index.json")))
+        for cab in _IDX.values():
+            cab["mb"] = {int(k): v for k, v in cab["mb"].items()}
+    return _IDX
+
+
+def bundles_for(roots):
+    """roots: iterable of (cab_lower, pathID). Returns (bundle names, unresolved roots)."""
+    idx = index()
+    seen, out, missing = set(), set(), []
+    stack = list(roots)
+    while stack:
+        cab, pid = stack.pop()
+        if (cab, pid) in seen:
+            continue
+        seen.add((cab, pid))
+        c = idx.get(cab)
+        if c is None:
+            missing.append((cab, pid))
+            continue
+        e = c["mb"].get(pid)
+        if e is None:
+            continue  # non-MonoBehaviour asset (material, texture...) lives in the common bundle itself
+        if e.get("bundleName"):
+            out.add(e["bundleName"])
+        for fid, rp in e.get("refs", []):
+            if fid == 0:
+                stack.append((cab, rp))
+            elif fid - 1 < len(c["externals"]):
+                stack.append((c["externals"][fid - 1], rp))
+    return out, missing
+
+
+def scene_roots(bundle):
+    """All external PPtrs used by a scene bundle (lvgen.engine.Bundle), as (cab, pathID)."""
+    from lvgen.engine import _ptrs
+    roots = set()
+    ext = [e.path.split("/")[-1].lower() for e in bundle.scene.externals]
+    for pid, o in bundle.objs.items():
+        if o.type.name not in ("MonoBehaviour",):
+            continue
+        t = bundle.tt(pid)
+
+        def f(p):
+            if p["m_FileID"] and p["m_PathID"]:
+                roots.add((ext[p["m_FileID"] - 1], p["m_PathID"]))
+        _ptrs({k: v for k, v in t.items() if k != "m_Script"}, f)
+    return roots
