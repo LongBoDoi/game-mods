@@ -800,7 +800,7 @@ namespace ChefSkills.Specials
         }
 
         /// <summary>
-        /// Catcher's Mitt rebound (once REBOUND): a throw nobody caught (the mitt chef's own too), landing near a mitt chef
+        /// Catcher's Mitt rebound: a throw nobody caught (the mitt chef's own too), landing near a mitt chef
         /// or dropping into a pit there, goes onto a counter.
         /// </summary>
         private static void Landed(Flight flight)
@@ -835,7 +835,7 @@ namespace ChefSkills.Specials
             SpecialFx.TextAll(flight.Item, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.CatchersMitt)), Special.CatchersMitt);
         }
 
-        // --- Catcher's Mitt magnet (once MAGNET) ---------------------------------------------------
+        // --- Catcher's Mitt magnet ---------------------------------------------------------------
 
         private static void UpdateMagnets(float dt)
         {

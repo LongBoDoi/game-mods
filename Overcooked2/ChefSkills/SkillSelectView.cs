@@ -44,6 +44,9 @@ namespace ChefSkills
             /// <summary>Local cards: the key or button that switches between two actives.</summary>
             public string SwitchKeyName;
             public bool CapturingSwitch;
+            /// <summary>Local cards: the key or button that uses the second active directly, and whether it is being set.</summary>
+            public string Skill2KeyName;
+            public bool CapturingSkill2;
             /// <summary>Local cards: waiting for the player to press their new skill key.</summary>
             public bool Capturing;
             /// <summary>The key being set is the details key.</summary>
@@ -106,9 +109,11 @@ namespace ChefSkills
             get { return SpecialCatalog.Enabled ? SkillStats.Count + 1 : -1; }
         }
 
-        /// <summary>The rows of the SETTINGS panel, in order.</summary>
-        internal const int KeySetting = 0, SwitchSetting = 1, DetailsSetting = 2, BarSetting = 3, SizeSetting = 4, SpotSetting = 5;
-        internal const int SettingCount = 6;
+        /// <summary>The rows of the SETTINGS panel, in order: the keys in the order they are used
+        /// (skill, skill 2, switch, info, as in MOD Settings), then the skill bar.</summary>
+        internal const int KeySetting = 0, Skill2Setting = 1, SwitchSetting = 2, DetailsSetting = 3,
+            BarSetting = 4, SizeSetting = 5, SpotSetting = 6;
+        internal const int SettingCount = 7;
 
         private static string[] SettingNames
         {
@@ -116,7 +121,8 @@ namespace ChefSkills
             {
                 return new[]
                 {
-                    Lang.T("SKILL KEY", "PHÍM KỸ NĂNG"), Lang.T("SWITCH KEY", "PHÍM ĐỔI"), Lang.T("INFO KEY", "PHÍM XEM"),
+                    Lang.T("SKILL KEY", "PHÍM KỸ NĂNG"), Lang.T("SKILL 2 KEY", "PHÍM KỸ NĂNG 2"),
+                    Lang.T("SWITCH KEY", "PHÍM ĐỔI"), Lang.T("INFO KEY", "PHÍM XEM"),
                     Lang.T("DISPLAY", "HIỂN THỊ"), Lang.T("BAR SIZE", "CỠ THANH"), Lang.T("BAR POSITION", "VỊ TRÍ THANH"),
                 };
             }
@@ -780,33 +786,10 @@ namespace ChefSkills
             RectTransform hint = Child("Hint", card.Root, new Vector2(0f, HintY), new Vector2(340f, 52f));
             card.HintGroup = hint.gameObject.AddComponent<CanvasGroup>();
             HorizontalLayoutGroup row = MakeRow(hint, 18f);
-            if (info.IsLocal)
-            {
-                RectTransform pick = Child("Pick", row.transform);
-                MakeRow(pick, 8f);
-                pick.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-                AddIcon(pick, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISelectNotStart, info.Player), 38f,
-                    SpecialInput.IsKeyboard(info.Player) ? "SPACE" : "A", _art);
-                card.PickText = AddLabel(pick, _art.Header, 26, NeutralColour, "");
-                card.PickPart = pick.gameObject;
-                card.PickPart.SetActive(false);
-            }
             RectTransform lockPart = Child("LockIn", row.transform);
             MakeRow(lockPart, 8f);
             card.LockGroup = lockPart.gameObject.AddComponent<CanvasGroup>();
-            if (info.IsLocal) AddLockInIcon(lockPart, info.Player);
             card.HintText = AddLabel(lockPart, _art.Header, 30, NeutralColour, "");
-            if (info.IsLocal)
-            {
-                // While the SETTINGS panel is open, BACK closes it (locking in waits until then).
-                RectTransform closePart = Child("Close", row.transform);
-                MakeRow(closePart, 8f);
-                AddIcon(closePart, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UICancel, info.Player), 38f,
-                    SpecialInput.IsKeyboard(info.Player) ? "ESC" : "B", _art);
-                AddLabel(closePart, _art.Header, 26, NeutralColour, Lang.T("CLOSE", "ĐÓNG"));
-                card.ClosePart = closePart.gameObject;
-                card.ClosePart.SetActive(false);
-            }
             card.Hint = hint.gameObject;
             return card;
         }
@@ -989,8 +972,8 @@ namespace ChefSkills
                         "Chưa có kỹ năng đặc biệt. SELECT để chọn kỹ năng chủ động, bị động và tật");
             }
             if (selected == SettingsRow)
-                return Lang.F("Skill key {0}, switch key {1}, info key {2}. SELECT to change",
-                    "Phím kỹ năng {0}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName);
+                return Lang.F("Skill key {0}, skill 2 key {3}, switch key {1}, info key {2}. SELECT to change",
+                    "Phím kỹ năng {0}, phím kỹ năng 2 {3}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName, info.Skill2KeyName);
             return "";
         }
 
@@ -1012,6 +995,13 @@ namespace ChefSkills
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : Lang.T("With two actives, the key or button that switches which one your SKILL KEY uses. SELECT to change it",
                             "Có hai kỹ năng chủ động: phím hoặc nút đổi kỹ năng mà PHÍM KỸ NĂNG dùng. SELECT để đổi");
+                case Skill2Setting:
+                    return info.Capturing
+                        ? (info.Keyboard
+                            ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
+                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
+                        : Lang.T("With two actives, the key or button that uses your second active directly, without switching. SELECT to change it",
+                            "Có hai kỹ năng chủ động: phím hoặc nút dùng thẳng kỹ năng thứ hai, không cần đổi. SELECT để đổi");
                 case DetailsSetting:
                     string detailsKey = info.DetailsKeyName;
                     return info.Capturing
@@ -1060,9 +1050,6 @@ namespace ChefSkills
             HorizontalLayoutGroup row = MakeRow(items, 8f);
 
             // The directions aren't listed: moving with them is a given.
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player), 42f, "SELECT", _art);
-            AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("PICK", "CHỌN"));
-            Spacer(row.transform, 18f);
             AddLockInIcon(row.transform, player);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("LOCK IN", "CHỐT"));
             Spacer(row.transform, 18f);
@@ -1072,7 +1059,7 @@ namespace ChefSkills
             AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIChangeMode, player), 42f, "TAB", _art);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("HIDE", "ẨN"));
             Spacer(row.transform, 18f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISkip, player), 42f, "SKIP", _art);
+            AddIcon(row.transform, SpecialInput.IsKeyboard(player) ? null : GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISkip, player), 42f, SpecialInput.IsKeyboard(player) ? "ESC" : "SKIP", _art);
             Text skip = AddLabel(row.transform, _art.Header, 28, TitleColour, skipLabel);
 
             // Shown instead of everything else while the screen is hidden to look at the kitchen.
@@ -1452,18 +1439,20 @@ namespace ChefSkills
             float scale = Mathf.LerpUnclamped(0.92f, 1f, EaseOutBack(age));
             card.SettingsPanel.localScale = new Vector3(scale, scale, 1f);
 
-            bool capturingSkill = info.Capturing && !info.CapturingDetails && !info.CapturingSwitch;
+            bool capturingSkill = info.Capturing && !info.CapturingDetails && !info.CapturingSwitch && !info.CapturingSkill2;
             bool capturingSwitch = info.Capturing && info.CapturingSwitch;
+            bool capturingSkill2 = info.Capturing && info.CapturingSkill2;
             bool capturingDetails = info.Capturing && info.CapturingDetails;
             string[] values =
             {
                 capturingSkill ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.KeyName,
                 capturingSwitch ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.SwitchKeyName,
                 capturingDetails ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.DetailsKeyName,
+                capturingSkill2 ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.Skill2KeyName,
                 info.BarMode, info.BarSize,
                 info.Placing ? Lang.T("MOVING...", "ĐANG DI CHUYỂN...") : info.BarSpot,
             };
-            bool[] waiting = { capturingSkill, capturingSwitch, capturingDetails, false, false, info.Placing };
+            bool[] waiting = { capturingSkill, capturingSwitch, capturingDetails, capturingSkill2, false, false, info.Placing };
             for (int s = 0; s < card.Settings.Length && s < values.Length; s++)
             {
                 SettingRow setting = card.Settings[s];
@@ -1539,6 +1528,8 @@ namespace ChefSkills
                 switch (info.Setting)
                 {
                     case KeySetting:
+                    case Skill2Setting:
+                    case SwitchSetting:
                     case DetailsSetting:
                         return info.Capturing ? Lang.T("WAITING...", "ĐANG CHỜ...") : Lang.T("SET KEY", "ĐỔI PHÍM");
                     case BarSetting:
@@ -1601,7 +1592,7 @@ namespace ChefSkills
         {
             switch (state)
             {
-                case SkillSync.CardState.Choosing: return local ? Lang.T("LOCK IN", "CHỐT") : Lang.T("CHOOSING...", "ĐANG CHỌN...");
+                case SkillSync.CardState.Choosing: return local ? "" : Lang.T("CHOOSING...", "ĐANG CHỌN...");
                 case SkillSync.CardState.Loading: return Lang.T("LOADING...", "ĐANG TẢI...");
                 case SkillSync.CardState.NoMod: return Lang.T("NO MOD", "CHƯA CÀI MOD");
                 default: return "";

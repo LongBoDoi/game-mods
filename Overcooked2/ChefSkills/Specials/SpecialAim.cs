@@ -118,6 +118,8 @@ namespace ChefSkills
         internal sealed class Session
         {
             public Special Special;
+            /// <summary>Opened with the SKILL 2 KEY, so that key (not SKILL) is the one held.</summary>
+            public bool Second;
             public List<AimTarget> Targets;
             public int Selected;
             public float Started;

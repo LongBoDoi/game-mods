@@ -111,6 +111,7 @@ namespace ChefSkills
         internal float LockoutUntil;
         internal bool EmoteWasDown;
         internal bool SwitchWasDown;
+        internal bool Skill2WasDown;
         internal float PendingUntil;
 
         /// <summary>
@@ -883,7 +884,8 @@ namespace ChefSkills
         /// <summary>
         /// A local player's keys: SWITCH changes which active the SKILL KEY uses; a SKILL press
         /// uses it, or, for one with targets, starts choosing one (used when the key is let go;
-        /// see <see cref="SpecialAim"/>).
+        /// see <see cref="SpecialAim"/>). The SKILL 2 KEY always uses the second active, whichever
+        /// one is selected, and leaves the selection alone.
         /// </summary>
         private static void ReadActivation(ChefState state)
         {
@@ -893,6 +895,9 @@ namespace ChefSkills
             bool switchDown = SpecialInput.IsSwitchDown(state);
             bool switched = switchDown && !state.SwitchWasDown;
             state.SwitchWasDown = switchDown;
+            bool down2 = SpecialInput.IsSkill2Down(state);
+            bool pressed2 = down2 && !state.Skill2WasDown;
+            state.Skill2WasDown = down2;
             if (switched && SpecialCatalog.TwoActives(state.Loadout) && CanUseNow(state))
             {
                 // Switching is free and instant; while aiming it cancels the aim (nothing was used).
@@ -903,13 +908,20 @@ namespace ChefSkills
             }
             if (state.Aim != null)
             {
-                SpecialAim.Hold(state, down);
+                SpecialAim.Hold(state, state.Aim.Second ? down2 : down);
                 return;
             }
-            Special active = state.SelectedActive;
-            if (!pressed || active == Special.None) return;
+            if (pressed) TryUse(state, state.SelectedSlot, false);
+            else if (pressed2) TryUse(state, 1, true);
+        }
+
+        /// <summary>A key for the active in <paramref name="slot"/> was pressed: use it, or start choosing its target.</summary>
+        private static void TryUse(ChefState state, int slot, bool second)
+        {
+            Special active = state.ActiveAt(slot);
+            if (active == Special.None) return;
             if (!CanUseNow(state)) return;
-            ActiveTimer timing = state.Timing[state.SelectedSlot];
+            ActiveTimer timing = state.Timing[slot];
             if (s_now < timing.CooldownUntil || s_now < state.PendingUntil || s_now < state.LockoutUntil)
             {
                 SpecialHud.Deny(state, s_now < state.PendingUntil || (s_now < state.LockoutUntil && s_now >= timing.CooldownUntil)
@@ -918,7 +930,10 @@ namespace ChefSkills
             }
             ActiveHandler handler;
             if (s_actives.TryGetValue(active, out handler) && handler.Targets != null && SpecialAim.Begin(state, active, handler.Targets))
+            {
+                state.Aim.Second = second;
                 return;
+            }
             Fire(state, active, null);
         }
 

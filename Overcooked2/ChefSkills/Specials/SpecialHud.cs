@@ -499,6 +499,9 @@ namespace ChefSkills
             // Over a chef the bar is small: just the icons, the timers and what a press did.
             bar.Key.transform.parent.gameObject.SetActive(hasActive && onScreen);
             string switchKey = two && onScreen ? SpecialInput.SwitchNameFor(PlayerOf(state)) : null;
+            // The SKILL 2 key always uses slot 1 (active 2): its name goes under whichever button holds that slot.
+            string skill2Key = two && onScreen ? SpecialInput.Skill2NameFor(PlayerOf(state)) : null;
+            if (skill2Key != null && 1 - mainSlot == 1) switchKey = switchKey != null ? switchKey + "/" + skill2Key : skill2Key;
             bar.SwitchBack.gameObject.SetActive(switchKey != null);
             if (switchKey != null) bar.SwitchKey.text = switchKey;
             float smallX = 0f;
@@ -507,7 +510,7 @@ namespace ChefSkills
                 smallX = ActiveSize + 16f + (two ? SecondGap + SecondSize : 0f);
                 DrawActive(state, bar, bar.Active, mainSlot, true, now, real);
                 if (two) DrawActive(state, bar, bar.Second, 1 - mainSlot, false, now, real);
-                bar.Key.text = SpecialInput.NameFor(PlayerOf(state));
+                bar.Key.text = SpecialInput.NameFor(PlayerOf(state)) + (skill2Key != null && mainSlot == 1 ? "/" + skill2Key : "");
 
                 // Over the button, centred: what a press does now. (Why a press was refused floats
                 // up over the chef instead, see Deny.)
@@ -522,7 +525,7 @@ namespace ChefSkills
             else bar.Reason.gameObject.SetActive(false);
 
             // Which key opens the details panel, next to the small icons.
-            string detailsKey = onScreen ? SpecialInput.DetailsNameFor(PlayerOf(state)) : null;
+            string detailsKey = null; // the on-screen bar no longer shows the info-key hint
             bar.DetailsHint.gameObject.SetActive(detailsKey != null);
             if (detailsKey != null)
             {
@@ -625,21 +628,17 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// Over a chef, only what matters right now is drawn, packed together, so the stations
-        /// around the chef stay in view: the active while it is ready, running or waiting for a
-        /// second press (or just refused), and a passive or quirk only while it shows a timer or a
-        /// count. While the active recharges nothing of it shows; a ring under the chef says when
-        /// it is ready again. With nothing to show the bar disappears.
+        /// Over a chef: everything is always drawn, small and packed together from the left: the
+        /// actives with their cooldown sweeps and timers, then the passives and quirk with their
+        /// timers or counts. A ring under the chef still says when an active is ready again.
         /// </summary>
         private static void Compact(ChefState state, Bar bar, float now, float real)
         {
             float x = 0f, width = 0f;
             int mainSlot = state.SelectedSlot;
             bool hasActive = state.ActiveAt(mainSlot) != Special.None;
-            ActiveTimer timing = state.Timing[mainSlot];
-            float denied;
-            bool refused = s_deniedAt.TryGetValue(state, out denied) && real - denied < FlashSeconds;
-            bool showActive = hasActive && (now >= timing.CooldownUntil || now < timing.ActiveUntil || now < state.PendingUntil || refused);
+            // Always drawn (with its cooldown sweep while it recharges), never only while ready.
+            bool showActive = hasActive;
             bar.Active.Root.gameObject.SetActive(showActive);
             bar.SwitchBack.gameObject.SetActive(false);
             if (!showActive) bar.Reason.gameObject.SetActive(false);
@@ -648,9 +647,9 @@ namespace ChefSkills
                 width = ActiveSize;
                 x = ActiveSize + 16f;
             }
-            // The other active only while its effect runs (so a running Time Out still shows).
+            // The other active too, beside it.
             int otherSlot = 1 - mainSlot;
-            bool showOther = state.ActiveAt(otherSlot) != Special.None && now < state.Timing[otherSlot].ActiveUntil;
+            bool showOther = state.ActiveAt(otherSlot) != Special.None;
             bar.Second.Root.gameObject.SetActive(showOther);
             if (showOther)
             {
@@ -663,11 +662,7 @@ namespace ChefSkills
                 Icon icon = bar.Small[row];
                 var special = (Special)state.Loadout[SmallSlots[row]];
                 if (special == Special.None) continue;
-                Vector2 timer;
-                bool timed = state.Timers.TryGetValue(special, out timer) && timer.x > now;
-                bool show = timed || CountText(state, special) != "";
-                icon.Root.gameObject.SetActive(show);
-                if (!show) continue;
+                icon.Root.gameObject.SetActive(true);
                 // Small icons sit level with the middle of the active button.
                 icon.Root.anchoredPosition = new Vector2(x + SmallSize * 0.5f, ActiveSize * 0.5f + 30f);
                 width = x + SmallSize;

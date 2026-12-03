@@ -8,7 +8,9 @@ namespace ChefSkills
 {
     /// <summary>
     /// Every special skill and quirk. The number is the one in SPECIAL_SKILLS.md and is what goes
-    /// over the network, so never renumber an entry (add new ones at the end).
+    /// over the network and saved as the last pick, so never renumber an entry (add new ones at the
+    /// end). 25, 35 and 91-93 belonged to specials that were merged into others and removed; a
+    /// saved pick of one is dropped when it is read.
     /// </summary>
     public enum Special
     {
@@ -18,9 +20,9 @@ namespace ChefSkills
         SureFooted = 8, Immovable = 9, Ghost = 10, Recall = 11, Swap = 12, Summon = 13, QuickRespawn = 14,
         SafetyNet = 15, ConveyorRider = 16, BigChef = 17, TinyChef = 18, Hover = 19, Grapple = 20,
         // 2. Carrying and throwing
-        PackMule = 21, Pocket = 22, Waiter = 23, LongArms = 24, Magnet = 25, Telekinesis = 26, BulkBuyer = 27,
+        PackMule = 21, Pocket = 22, Waiter = 23, LongArms = 24, Telekinesis = 26, BulkBuyer = 27,
         CatchersMitt = 28, StickyFingers = 29, StrongArm = 30, HomingThrow = 31, Lob = 32, AssemblyLine = 33,
-        Juggler = 34, Rebound = 35, HandOff = 36,
+        Juggler = 34, HandOff = 36,
         // 3. Prep stations
         Multitask = 37, EchoKnife = 38, PowerChop = 39, LuckyKnife = 40, PrepCook = 41, DashChop = 42,
         WashBurst = 43, Dishwasher = 44, Butler = 45, PlateConjurer = 46, SparePan = 47,
@@ -37,7 +39,7 @@ namespace ChefSkills
         Frenzy = 79, Overdrive = 80, SecondWind = 81, Adrenaline = 82, Zen = 83, CoffeeRun = 84, GlassCannon = 85,
         SlowStarter = 86, UnderPressure = 87, LuckyCharm = 88, HotStreak = 89,
         // 8. Level hazards and vehicles
-        PortalPro = 90, Cannoneer = 91, Driver = 92, Weatherproof = 93, Lifeguard = 94,
+        PortalPro = 90, Lifeguard = 94,
         // 9. Versus / party
         Shove = 95, Pickpocket = 96, GreaseTrail = 97, SneezeBomb = 98, Hex = 99, DecoyOrder = 100,
         // 10. Quirks
@@ -91,11 +93,6 @@ namespace ChefSkills
         public bool Versus;
         /// <summary>Picks in the same group exclude each other (0 = no group).</summary>
         public int Group;
-        /// <summary>
-        /// Retired (merged into another special): never offered, and dropped from any loadout, so
-        /// a last-picked build can't bring it back. Its number stays reserved.
-        /// </summary>
-        public bool Hidden;
     }
 
     /// <summary>
@@ -247,7 +244,6 @@ namespace ChefSkills
             A(Special.Pocket, "POCKET", "Pocket up to 2 ingredients, hidden; SKILL KEY stores or takes the last out", 0.5f, group: Carry);
             P(Special.Waiter, "WAITER", "Put a dish onto another dish to carry both; hand one in and the other goes in too if it's ordered", level: 2);
             P(Special.LongArms, "LONG ARMS", "Pick up, put down, chop and wash one tile further away", level: 2);
-            P(Special.Magnet, "MAGNET", "Loose items on the floor within 6 m slide to you (none by another chef)", hidden: true);
             A(Special.Telekinesis, "TELEKINESIS", "Pull the item you face, up to 6 m away (through walls, or from a crate), into your hands", 8f);
             P(Special.BulkBuyer, "BULK BUYER", "Taking from a crate also gives a spare, on an empty board if it can be chopped (8 s)", level: 1);
             P(Special.CatchersMitt, "CATCHER'S MITT", "Catch from any side and further away; uncaught throws near you hop onto a counter, loose items within 6 m slide to you", level: 1);
@@ -257,7 +253,6 @@ namespace ChefSkills
             P(Special.Lob, "LOB", "Throws arc high over counters and chefs, and go 30% further", level: 1, group: ThrowPath);
             P(Special.AssemblyLine, "ASSEMBLY LINE", "Take from a crate, then face a free teammate within 2.5 s: it flies to them", level: 1);
             P(Special.Juggler, "JUGGLER", "Re-throw within 2 s of a catch (or of taking from a crate) for a 50% longer throw", level: 1);
-            P(Special.Rebound, "REBOUND", "Uncaught throws (yours too) landing within 4.5 m of you hop onto a free counter", hidden: true);
             P(Special.HandOff, "HAND-OFF", "PICK UP facing a teammate within 3 m gives them what you hold", level: 1);
 
             // 3. Prep stations
@@ -324,10 +319,7 @@ namespace ChefSkills
             P(Special.HotStreak, "HOT STREAK", "Team orders in a row without a miss: +3% speed each (up to 15%); at 8, +1 to every skill but RUNNING and DASHING", level: 3);
 
             // 8. Level hazards and vehicles
-            P(Special.PortalPro, "TRANSIT PRO", "After a teleporter, cannon or steered platform: run 40% faster, free dashes for 4 s; no cannon fuse, steer 50% faster", level: 1);
-            P(Special.Cannoneer, "CANNONEER", "Cannons fire you the moment the button is pressed, without the fuse", hidden: true);
-            P(Special.Driver, "DRIVER", "Platforms and carts you steer move 50% faster", hidden: true);
-            P(Special.Weatherproof, "WEATHERPROOF", "Wind and moving floors only push you the way you face", hidden: true);
+            P(Special.PortalPro, "TRANSIT PRO", "After a teleporter, cannon or steered platform: run 40% faster, free dashes for 4 s; in a cannon, USE fires you yourself; steer 50% faster", level: 1);
             P(Special.Lifeguard, "LIFEGUARD", "Teammates who fall within 7 m of you are put back instead", level: 2);
 
             // 9. Versus / party
@@ -386,7 +378,6 @@ namespace ChefSkills
             Vi(Special.Pocket, "TÚI ÁO", "Giấu tới 2 nguyên liệu vào túi; PHÍM KỸ NĂNG cất vào hoặc lấy món cuối ra");
             Vi(Special.Waiter, "BỒI BÀN", "Đặt món lên món khác để bưng cả hai; giao một món thì món kia cũng được giao nếu có người gọi");
             Vi(Special.LongArms, "TAY DÀI", "Nhặt, đặt, thái và rửa xa thêm một ô");
-            Vi(Special.Magnet, "NAM CHÂM", "Đồ rơi trên sàn trong vòng 6 m trượt về phía bạn (trừ đồ cạnh đầu bếp khác)");
             Vi(Special.Telekinesis, "NIỆM LỰC", "Kéo món đồ bạn đang nhìn, xa tới 6 m (xuyên tường, hoặc từ thùng), vào tay bạn");
             Vi(Special.BulkBuyer, "MUA SỈ", "Lấy đồ từ thùng thì có thêm một phần, lên thớt trống nếu thái được (8 s)");
             Vi(Special.CatchersMitt, "GĂNG BẮT BÓNG", "Bắt được đồ từ mọi phía và ở xa hơn; đồ ném rơi gần bạn nảy lên quầy, đồ rơi trong 6 m trượt về phía bạn");
@@ -396,7 +387,6 @@ namespace ChefSkills
             Vi(Special.Lob, "NÉM BỔNG", "Đồ ném bay vòng cao qua quầy và đầu bếp, và xa hơn 30%");
             Vi(Special.AssemblyLine, "DÂY CHUYỀN", "Lấy đồ từ thùng rồi nhìn đồng đội đang rảnh tay trong 2.5 s: đồ sẽ bay tới họ");
             Vi(Special.Juggler, "TUNG HỨNG", "Ném lại trong 2 s sau khi bắt (hoặc lấy từ thùng) để ném xa hơn 50%");
-            Vi(Special.Rebound, "NẢY LẠI", "Đồ ném không ai bắt (cả đồ bạn ném) rơi trong 4.5 m quanh bạn sẽ nảy lên quầy trống");
             Vi(Special.HandOff, "TRAO TAY", "NHẶT khi nhìn đồng đội trong vòng 3 m để đưa họ đồ bạn đang cầm");
 
             // 3. Prep stations
@@ -463,10 +453,7 @@ namespace ChefSkills
             Vi(Special.HotStreak, "ĐANG NÓNG TAY", "Đội giao liên tiếp không lỡ: +3% tốc độ mỗi đơn (tối đa 15%); tới 8, mọi kỹ năng +1 trừ CHẠY và LƯỚT");
 
             // 8. Level hazards and vehicles
-            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Sau cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; pháo không chờ ngòi, lái nhanh hơn 50%");
-            Vi(Special.Cannoneer, "PHÁO THỦ", "Pháo bắn bạn đi ngay khi bấm nút, không phải chờ ngòi");
-            Vi(Special.Driver, "TÀI XẾ", "Bệ và xe bạn lái chạy nhanh hơn 50%");
-            Vi(Special.Weatherproof, "CHỊU GIÓ", "Gió và sàn di chuyển chỉ đẩy bạn theo hướng bạn nhìn");
+            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Sau cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; ngồi trong pháo, bấm DÙNG để tự bắn; lái nhanh hơn 50%");
             Vi(Special.Lifeguard, "CỨU HỘ", "Đồng đội rơi trong vòng 7 m quanh bạn được đưa trở lại ngay");
 
             // 9. Versus / party
@@ -509,14 +496,14 @@ namespace ChefSkills
         }
 
         private static void P(Special id, string name, string description, int level = 0, int group = 0,
-            bool teamWide = false, bool versus = false, bool hidden = false)
+            bool teamWide = false, bool versus = false)
         {
-            // A passive that can be picked must take part of the budget; only retired ones have none.
-            if (!hidden && (level < 1 || level > PassiveBudget))
+            // Every passive takes part of the budget.
+            if (level < 1 || level > PassiveBudget)
                 throw new ArgumentOutOfRangeException("level", id + " needs a level from 1 to " + PassiveBudget);
             Add(new SpecialInfo { Id = id, NameEn = name, NameVi = name, DescriptionEn = description,
                 DescriptionVi = description, Kind = SpecialKind.Passive, Level = level,
-                Group = group, TeamWide = teamWide, Versus = versus, Hidden = hidden });
+                Group = group, TeamWide = teamWide, Versus = versus });
         }
 
         private static void Q(Special id, string name, string description, int refund, int group)
@@ -534,15 +521,18 @@ namespace ChefSkills
 
         internal static void Bind(ConfigFile config)
         {
-            _enabled = config.Bind(Lang.En("Specials"), "Enabled", true,
-                Lang.T("Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.",
-                    "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng."));
-            _versus = config.Bind(Lang.En("Specials"), "VersusSpecials", false,
-                Lang.T("Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.",
-                    "Cho phép các kỹ năng đặc biệt phá đối thủ (Xô đẩy, Móc túi, Vệt dầu, Bom hắt xì, Nguyền rủa, Đơn giả). Dùng cài đặt của chủ phòng."));
-            _secondActiveCooldown = config.Bind(Lang.En("Specials"), "SecondActiveCooldown", 1.25f,
-                Lang.T("A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.",
-                    "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Túi áo, Thồ hàng hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng."));
+            _enabled = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "Enabled", true,
+                new ConfigDescription(Lang.T("Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.",
+                    "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Special skills on", "Bật kỹ năng đặc biệt"), Order = 0, CategoryOrder = 30 }));
+            _versus = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "VersusSpecials", false,
+                new ConfigDescription(Lang.T("Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.",
+                    "Cho phép các kỹ năng đặc biệt phá đối thủ (Xô đẩy, Móc túi, Vệt dầu, Bom hắt xì, Nguyền rủa, Đơn giả). Dùng cài đặt của chủ phòng."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Specials that hinder opponents", "Kỹ năng đặc biệt phá đối thủ"), Order = -1, CategoryOrder = 30 }));
+            _secondActiveCooldown = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "SecondActiveCooldown", 1.25f,
+                new ConfigDescription(Lang.T("A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.",
+                    "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Túi áo, Thồ hàng hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Cooldown with two actives", "Hồi chiêu khi có hai kỹ năng chủ động"), Order = -2, CategoryOrder = 30 }));
         }
 
         /// <summary>
@@ -697,7 +687,7 @@ namespace ChefSkills
         {
             if (candidate == Special.None) return true;
             SpecialInfo info = Info(candidate);
-            if (info == null || info.Kind != KindFor(slot) || info.Hidden) return false;
+            if (info == null || info.Kind != KindFor(slot)) return false;
             if (info.Versus && !VersusAllowed) return false;
             if (OverBudget(loadout, slot, candidate)) return false;
             for (int i = 0; i < SlotCount; i++)
@@ -791,7 +781,7 @@ namespace ChefSkills
             SpecialKind kind = KindFor(slot);
             foreach (SpecialInfo info in Ordered)
             {
-                if (info.Kind != kind || info.Hidden || (info.Versus && !VersusAllowed)) continue;
+                if (info.Kind != kind || (info.Versus && !VersusAllowed)) continue;
                 // A fake order for the rival team does nothing without one.
                 if (info.Id == Special.DecoyOrder && !CompetitiveLevel) continue;
                 list.Add(info.Id);

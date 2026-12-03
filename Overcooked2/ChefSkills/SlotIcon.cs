@@ -7,7 +7,7 @@ namespace ChefSkills
     /// A special pick drawn in its slot's own style, the same on the skill card and along the top
     /// of the picker, so the kinds tell apart at a glance: an active is the biggest, a disc with a
     /// gold ring and a soft gold glow; a passive is a smaller disc with a green ring and its level
-    /// as up to three bars under it; the quirk is a rounded square with a red frame, and a red tag
+    /// as a gem tag on the ring's bottom edge (see <see cref="LevelBadge"/>); the quirk is a rounded square with a red frame, and a red tag
     /// with the points it frees. The fill is the pick's category colour. An empty slot keeps its
     /// shape and border, faded, with a "+".
     /// </summary>
@@ -24,10 +24,8 @@ namespace ChefSkills
         private readonly Image _glow, _fill, _picture, _border;
         private readonly Text _glyph, _refund;
         private readonly GameObject _refundTag;
-        // Passive slots: the pick's level, as bars under the icon (null on other slots).
-        private readonly Image[] _levelPips;
-        private static readonly Color LevelPipColour = new Color(0.55f, 1f, 0.5f, 1f);
-        private static readonly Color LevelPipEmpty = new Color(0.05f, 0.08f, 0.14f, 0.7f);
+        // Passive slots: the pick's level, as a gem tag on the ring (null on other slots).
+        private readonly LevelBadge _level;
         private int _shown = -1;
 
         /// <summary>The colour that marks a slot's kind: gold active, green passive, red quirk.</summary>
@@ -104,16 +102,9 @@ namespace ChefSkills
             }
             if (kind == SpecialKind.Passive)
             {
-                // The pick's level: small bars side by side just under the ring, lit up to it.
-                _levelPips = new Image[SpecialCatalog.PassiveBudget];
-                const float pipWidth = 7f, pipGap = 3f;
-                float first = -(_levelPips.Length - 1) * (pipWidth + pipGap) / 2f;
-                for (int k = 0; k < _levelPips.Length; k++)
-                {
-                    _levelPips[k] = AddImage(Child("Level" + k, Root,
-                        new Vector2(first + k * (pipWidth + pipGap), -size / 2f - 8f), new Vector2(pipWidth, 4f)), null);
-                    _levelPips[k].color = LevelPipEmpty;
-                }
+                // The pick's level: a gem tag sitting on the bottom of the ring, like a medal's clasp.
+                float gem = Mathf.Clamp(size * 0.21f, 7f, 11f);
+                _level = new LevelBadge(Root, new Vector2(0f, -size / 2f - 1f), gem);
             }
             Show(Special.None, true);
         }
@@ -132,12 +123,7 @@ namespace ChefSkills
             if (empty) _glyph.text = "+";
             _border.color = WithAlpha(colour, empty ? 0.5f : 1f);
             if (_glow != null) _glow.color = WithAlpha(colour, empty ? 0.12f : 0.45f);
-            if (_levelPips != null)
-            {
-                int level = SpecialCatalog.LevelOf(pick);
-                for (int k = 0; k < _levelPips.Length; k++)
-                    _levelPips[k].color = level > k ? LevelPipColour : LevelPipEmpty;
-            }
+            if (_level != null) _level.Show(SpecialCatalog.LevelOf(pick));
             if (_refundTag != null)
             {
                 bool refund = !empty && info.Kind == SpecialKind.Quirk && info.Refund > 0;

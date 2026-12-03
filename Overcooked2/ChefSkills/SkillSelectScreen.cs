@@ -167,7 +167,10 @@ namespace ChefSkills
             float progress = 0f;
             foreach (Slot slot in slots)
             {
-                if (!slot.Skip.IsDown())
+                // Keyboard: the Skip key may not exist, so holding Esc (the keyboard's Back) skips too;
+                // a tap of it still only undoes a lock-in, as B does on a pad.
+                bool down = slot.Skip.IsDown() || (slot.Capture == null && SpecialInput.IsKeyboard(slot.Player) && Input.GetKey(KeyCode.Escape));
+                if (!down)
                 {
                     slot.SkipArmed = true;
                     slot.SkipHeld = 0f;
@@ -476,6 +479,8 @@ namespace ChefSkills
                     Specials = slot.Specials, KeyName = SpecialInput.NameFor(slot.Player),
                     SwitchKeyName = SpecialInput.SwitchNameFor(slot.Player) ?? Lang.T("NONE", "KHÔNG CÓ"),
                     CapturingSwitch = slot.Capture != null && slot.Capture.Target == CaptureTarget.Switch,
+                    Skill2KeyName = SpecialInput.Skill2NameFor(slot.Player) ?? Lang.T("NONE", "KHÔNG CÓ"),
+                    CapturingSkill2 = slot.Capture != null && slot.Capture.Second,
                     DetailsKeyName = SpecialInput.DetailsNameFor(slot.Player) ?? Lang.T("NONE", "KHÔNG CÓ"),
                     BarMode = SkillBarSettings.Name(SkillBarSettings.Get(slot.Rank)), Keyboard = SpecialInput.IsKeyboard(slot.Player),
                     BarSize = SkillBarSettings.SizePercent(slot.Rank) + "%", BarSizePercent = SkillBarSettings.SizePercent(slot.Rank), BarSpot = SkillBarSettings.PositionName(slot.Rank), Placing = slot.Placing,
@@ -607,14 +612,14 @@ namespace ChefSkills
             if (slot.Picker != null)
             {
                 // The special picker is open: every press goes to it. It stays open after a pick,
-                // so the other slots can be changed too, until the player closes it.
+                // so the group's other picks (and the other groups) can be made too, until the
+                // player closes it. A pick changes slot.Specials in place.
                 Special picked = Special.None;
-                SpecialSlot pickedSlot = SpecialSlot.Active;
                 SkillPicker.Outcome outcome;
                 try
                 {
                     outcome = slot.Picker.HandleInput(slot.Up, slot.Down, slot.Left, slot.Right,
-                        slot.Select, slot.Cancel, slot.Specials, taken, out pickedSlot, out picked);
+                        slot.Select, slot.Cancel, slot.Specials, taken, out picked);
                 }
                 catch (Exception error)
                 {
@@ -632,7 +637,6 @@ namespace ChefSkills
                         PlaySound(GameOneShotAudioTag.UIBack);
                         break;
                     case SkillPicker.Outcome.Picked:
-                        slot.Specials[(int)pickedSlot] = (int)picked;
                         KeepAboveFloors(slot);
                         PlaySound(picked == Special.None ? GameOneShotAudioTag.UIBack : GameOneShotAudioTag.UISelect);
                         break;
@@ -965,8 +969,10 @@ namespace ChefSkills
                 case SkillSelectView.KeySetting:
                 case SkillSelectView.SwitchSetting:
                 case SkillSelectView.DetailsSetting:
+                case SkillSelectView.Skill2Setting:
                     CaptureTarget what = slot.Setting == SkillSelectView.DetailsSetting ? CaptureTarget.Details
-                        : slot.Setting == SkillSelectView.SwitchSetting ? CaptureTarget.Switch : CaptureTarget.Skill;
+                        : slot.Setting == SkillSelectView.SwitchSetting ? CaptureTarget.Switch
+                        : slot.Setting == SkillSelectView.Skill2Setting ? CaptureTarget.Skill2 : CaptureTarget.Skill;
                     slot.Capture = new SpecialInput.Capture(slot.Player, what);
                     PlaySound(GameOneShotAudioTag.UISelect);
                     break;

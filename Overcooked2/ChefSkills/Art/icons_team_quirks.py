@@ -249,33 +249,6 @@ def portal_pro(ic):
     arrow(ic, [(58, 64), (100, 64)], 10, WHITE, head=26)
 
 
-def cannoneer(ic):
-    barrel(ic, 54, 72, 32, 14, -40, BLACK)
-    ic.circle(46, 92, 18, WOOD, shine=True)
-    ic.dot(46, 92, 5, DARKWOOD)
-    cloud(ic, 84, 52, 0.55, (230, 230, 236, 255))
-    chef_hat(ic, 96, 38, 0.72)
-
-
-def driver(ic):
-    spokes = u(ic.m_line([(64, 64), (26, 56)], 10), ic.m_line([(64, 64), (102, 56)], 10), ic.m_line([(64, 64), (64, 102)], 10))
-    ic.paint(spokes, STEEL)
-    ic.arc(64, 64, 41, 0, 360, 13, BLACK)
-    ic.circle(64, 64, 14, RED, shine=True)
-
-
-def weatherproof(ic):
-    ic.line([(64, 56), (64, 96)], 6, DARKSTEEL)
-    ic.arc(56, 96, 8, 0, 180, 6, DARKSTEEL)
-    canopy = inter(ic.m_ellipse(12, 18, 116, 102), ic.m_rect(0, 0, 128, 60))
-    bumps = u(*[ic.m_circle(x, 60, 13.5) for x in (25, 51, 77, 103)])
-    ic.paint(cut(canopy, bumps), RED, shine=True)
-    for x in (38, 64, 90):
-        ic.detail([(64, 22), (x, 52)], 2.5)
-    drop(ic, 22, 96, 0.75)
-    drop(ic, 104, 96, 0.75)
-
-
 def lifeguard(ic):
     ic.arc(64, 64, 34, 0, 360, 22, WHITE, shine=True)
     for start in (25, 115, 205, 295):
@@ -463,7 +436,7 @@ ICONS = {
     72: rally_cry, 73: inspiring, 74: medic, 75: bodyguard, 76: battery, 77: buddy_system, 78: quartermaster,
     79: frenzy, 80: overdrive, 81: second_wind, 82: adrenaline, 83: zen, 84: coffee_run, 85: glass_cannon,
     86: slow_starter, 87: under_pressure, 88: lucky_charm, 89: hot_streak,
-    90: portal_pro, 91: cannoneer, 92: driver, 93: weatherproof, 94: lifeguard,
+    90: portal_pro, 94: lifeguard,
     95: shove, 96: pickpocket, 97: grease_trail, 98: sneeze_bomb, 99: hex_, 100: decoy_order,
     101: heavy_boots, 102: clumsy, 103: weak_arm, 104: butterfingers, 105: pyrophobe, 106: germaphobe,
     107: vegetarian, 108: sleepy, 109: fragile, 110: show_off, 111: tunnel_vision, 112: lone_wolf,

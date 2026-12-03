@@ -246,7 +246,6 @@ def pocket(ic):
     ic.detail([(40, 80), (88, 80)], 2.5, GREY)
 
 
-
 def waiter(ic):
     plate(ic, 64, 96, 1.4)
     plate(ic, 64, 70, 1.25)
@@ -261,18 +260,6 @@ def long_arms(ic):
         ic.detail([(x, 78 - (x - 14) * 0.33), (x + 4, 92 - (x - 14) * 0.33)], 2.5, GREY)
     glove(ic, 96, 56, 1.1, WHITE, angle=70)
     speed_lines(ic, 116, 30, 0.6, n=2, length=14)
-
-
-def magnet(ic):
-    ic.arc(64, 54, 30, 180, 360, 20, RED)
-    ic.rect(24, 52, 44, 92, RED, shine=True)
-    ic.rect(84, 52, 104, 92, RED)
-    ic.rect(24, 84, 44, 104, STEEL)
-    ic.rect(84, 84, 104, 104, STEEL)
-    tomato(ic, 64, 100, 10)
-    ic.arc(64, 96, 24, 200, 250, 3.5, YELLOW, line=1.5)
-    ic.arc(64, 96, 24, 290, 340, 3.5, YELLOW, line=1.5)
-
 
 
 def telekinesis(ic):
@@ -326,7 +313,6 @@ def strong_arm(ic):
         ic.line([(52, y), (60, y + 4)], 4, WHITE, line=2)
 
 
-
 def homing_throw(ic):
     ic.circle(92, 42, 24, WHITE, shine=True)
     ic.circle(92, 42, 16, RED, outline=False)
@@ -356,15 +342,6 @@ def juggler(ic):
     hand(ic, 64, 100, 0.65, WHITE)
 
 
-def rebound(ic):
-    # A thrown tomato bounces off the floor up onto a counter.
-    ic.rect(8, 100, 70, 112, DARKSTEEL, r=4)
-    counter(ic, 78, 72, 118, 112)
-    arrow(ic, [(14, 24), (24, 52), (34, 80), (40, 96), (48, 80), (58, 64), (70, 56), (82, 54)], 7, WHITE, head=22)
-    tomato(ic, 100, 58, 11)
-
-
-
 def hand_off(ic):
     plate(ic, 64, 48, 1.0)
     ic.ellipse(50, 38, 78, 52, ORANGE, shine=True)
@@ -376,7 +353,7 @@ ICONS = {
     1: vault, 2: blink, 3: sprinter, 4: double_dash, 5: charge_dash, 6: momentum, 7: slipstream,
     8: sure_footed, 9: immovable, 10: ghost, 11: recall, 12: swap, 13: summon, 14: quick_respawn,
     15: safety_net, 16: conveyor_rider, 17: big_chef, 18: tiny_chef, 19: hover, 20: grapple,
-    21: pack_mule, 22: pocket, 23: waiter, 24: long_arms, 25: magnet, 26: telekinesis, 27: bulk_buyer,
+    21: pack_mule, 22: pocket, 23: waiter, 24: long_arms, 26: telekinesis, 27: bulk_buyer,
     28: catchers_mitt, 29: sticky_fingers, 30: strong_arm, 31: homing_throw, 32: lob, 33: assembly_line,
-    34: juggler, 35: rebound, 36: hand_off,
+    34: juggler, 36: hand_off,
 }

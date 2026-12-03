@@ -1974,14 +1974,23 @@ namespace ChefSkills.Specials
             // Made under an inactive parent: no Awake/Start runs on the copy.
             template = Object.Instantiate(pan, s_templateHolder.transform);
             template.name = pan.name;
-            Sanitise(template);
+            if (!Sanitise(template))
+            {
+                Object.DestroyImmediate(template);
+                return null;
+            }
             NetworkUtils.RegisterSpawnablePrefab(pan, template);
             s_templates[key] = template;
             return template;
         }
 
-        /// <summary>Strips what the game added to the live pan at runtime, so the copy starts fresh.</summary>
-        private static void Sanitise(GameObject template)
+        /// <summary>
+        /// Strips what the game added to the live pan at runtime, so the copy starts fresh. False
+        /// when a network component stays: the spawn would not replace it, so the copy would keep a
+        /// dead one (no food goes in, the stove can't cook it) and every machine's messages for the
+        /// copy would go to the wrong component.
+        /// </summary>
+        private static bool Sanitise(GameObject template)
         {
             // Clients wrap the pan's meshes in a "... MeshLerper" child (ClientPhysicalAttachment);
             // unwrap it, the copy's own client side makes a new one.
@@ -2000,6 +2009,22 @@ namespace ChefSkills.Specials
                 if (child == null || child == template.transform) continue;
                 if (child.name.EndsWith("(Clone)")) Object.DestroyImmediate(child.gameObject);
             }
+            // IngredientContentGUI requires an IOrderDefinition, and on the host the pan's only ones
+            // are network components (ServerCookableContainer, ServerMixableContainer): Unity won't
+            // remove the last of them. A stand-in that passes every call on to the real one frees them.
+            foreach (Transform node in template.GetComponentsInChildren<Transform>(true))
+            {
+                GameObject obj = node.gameObject;
+                if (obj.GetComponent<SpareOrderDefinition>() != null) continue;
+                bool networked = false, plain = false;
+                foreach (Component component in obj.GetComponents<Component>())
+                {
+                    if (!(component is IOrderDefinition)) continue;
+                    if (component is Synchroniser) networked = true;
+                    else plain = true;
+                }
+                if (networked && !plain) obj.AddComponent<SpareOrderDefinition>();
+            }
             // Network components added by the entity registry: the spawn adds fresh ones.
             for (int pass = 0; pass < 3; pass++)
             {
@@ -2015,6 +2040,13 @@ namespace ChefSkills.Specials
                 }
                 if (!left) break;
             }
+            foreach (Component component in template.GetComponentsInChildren<Component>(true))
+            {
+                if (component == null || !(component is Synchroniser || component is SpawnableEntityCollection)) continue;
+                Plugin.Log.LogWarning("SPARE PAN: không gỡ được " + component.GetType().Name + " khỏi bản sao của " + template.name);
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -2029,8 +2061,7 @@ namespace ChefSkills.Specials
             // (Not gated on the level state: this client may still be on the skill screen.)
             if (spawner == null || (spawner.GetComponent<CookingHandler>() == null && spawner.GetComponent<MixingHandler>() == null)) return;
             if (spawner.GetComponent<SpawnableEntityCollection>() != null) return;
-            EnsureTemplate(spawner);
-            Plugin.Log.LogInfo("SPARE PAN: tạo mẫu chảo " + spawner.name + " trên máy này");
+            if (EnsureTemplate(spawner) != null) Plugin.Log.LogInfo("SPARE PAN: tạo mẫu chảo " + spawner.name + " trên máy này");
         }
 
         /// <summary>
@@ -2079,6 +2110,52 @@ namespace ChefSkills.Specials
                 SpecialFx.BurstAll(at, Special.SparePan);
             }
             s_spentSpares.Clear();
+        }
+    }
+
+    /// <summary>
+    /// SPARE PAN: on a copy's template, stands in for the host's network IOrderDefinition
+    /// (ServerCookableContainer, ServerMixableContainer) so it can be removed (see Sanitise). On
+    /// the copy it comes before the fresh one the spawn adds, so it passes every call on to it.
+    /// </summary>
+    internal sealed class SpareOrderDefinition : MonoBehaviour, IOrderDefinition
+    {
+        private IOrderDefinition m_real;
+
+        private IOrderDefinition Real
+        {
+            get
+            {
+                if (m_real != null && (Object)(m_real as Object) != null) return m_real;
+                m_real = null;
+                foreach (Component component in GetComponents<Component>())
+                {
+                    if (component is SpareOrderDefinition) continue;
+                    IOrderDefinition definition = component as IOrderDefinition;
+                    if (definition == null) continue;
+                    m_real = definition;
+                    break;
+                }
+                return m_real;
+            }
+        }
+
+        public AssembledDefinitionNode GetOrderComposition()
+        {
+            IOrderDefinition real = Real;
+            return real != null ? real.GetOrderComposition() : AssembledDefinitionNode.NullNode;
+        }
+
+        public void RegisterOrderCompositionChangedCallback(OrderCompositionChangedCallback _callback)
+        {
+            IOrderDefinition real = Real;
+            if (real != null) real.RegisterOrderCompositionChangedCallback(_callback);
+        }
+
+        public void UnregisterOrderCompositionChangedCallback(OrderCompositionChangedCallback _callback)
+        {
+            IOrderDefinition real = Real;
+            if (real != null) real.UnregisterOrderCompositionChangedCallback(_callback);
         }
     }
 

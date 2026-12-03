@@ -852,8 +852,7 @@ namespace ChefSkills.Specials
 
     /// <summary>
     /// Specials that move chefs around: Vault, Blink, Recall, Swap, Summon, Grapple (actives),
-    /// Quick Respawn, Safety Net, Hover, Medic, Transit Pro (Special.PortalPro, which also does
-    /// what the retired Cannoneer and Driver did), Lifeguard, Sticky Fingers' respawn time
+    /// Quick Respawn, Safety Net, Hover, Medic, Transit Pro (Special.PortalPro), Lifeguard, Sticky Fingers' respawn time
     /// (passives) and Fragile (quirk).
     /// </summary>
     internal sealed class TeleportSpecials : ISpecialModule
@@ -2222,8 +2221,8 @@ namespace ChefSkills.Specials
 
         // --- Transit Pro (host: portals, cannons and vehicles are all run by the host) ----------
         // Out of a teleporter, out of a cannon flight, or off a platform or cart it steered: a
-        // burst of speed with dashes that don't recharge. It also does what Cannoneer (no fuse)
-        // and Driver (steering 50% faster) did, now that those two are retired.
+        // burst of speed with dashes that don't recharge. In a cannon, USE fires the chef without
+        // anyone pressing the button; platforms and carts the chef steers move 50% faster.
 
         /// <summary>Host: the Transit Pro chef steering with these controls, or null.</summary>
         internal static ChefState DriverOf(PlayerControls.ControlSchemeData scheme)
@@ -2481,61 +2480,173 @@ namespace ChefSkills.Specials
         }
     }
 
-    /// <summary>Transit Pro: cannons the host fires early, whose late launch trigger is then ignored.</summary>
+    /// <summary>
+    /// Transit Pro (host): USE presses for chefs sitting in a cannon. Each time a chef gets in, the
+    /// game makes a new session object; its state lives here until the level ends.
+    /// </summary>
     internal static class CannonState
     {
-        internal static readonly Dictionary<int, float> Swallow = new Dictionary<int, float>();
-        internal static bool Firing;
+        internal sealed class Seat
+        {
+            public bool WasDown = true;   // a button held while climbing in must be let go first
+            public bool Hinted;
+        }
+
+        // A remote press is kept this long for the cannon to read, even if its release came with it.
+        internal const float LatchSeconds = 0.5f;
+
+        internal static readonly Dictionary<object, Seat> Seats = new Dictionary<object, Seat>();
+        // Host: a remote chef's USE button -> when a press of it arrived.
+        internal static readonly Dictionary<NetworkLogicalButton, float> Presses = new Dictionary<NetworkLogicalButton, float>();
 
         internal static void Clear()
         {
-            Swallow.Clear();
-            Firing = false;
+            Seats.Clear();
+            Presses.Clear();
+        }
+
+        /// <summary>A press of this button arrived from the player's machine and nothing used it yet.</summary>
+        internal static bool TakePress(ILogicalButton button)
+        {
+            var network = button as NetworkLogicalButton;
+            float at;
+            if (network == null || !Presses.TryGetValue(network, out at)) return false;
+            Presses.Remove(network);
+            return Time.unscaledTime - at <= LatchSeconds;
         }
     }
 
     /// <summary>
-    /// Transit Pro (host; was Cannoneer): when the button is pressed with a Transit Pro chef
-    /// loaded and the cannon ready, it fires at once instead of after the fuse.
+    /// Host: a USE press from another machine is remembered (for Transit Pro in a cannon), so a
+    /// quick tap whose press and release arrive in the same frame still counts. The button itself
+    /// is left as the game has it.
     /// </summary>
-    [HarmonyPatch(typeof(ServerCannon), "ButtonInteractCallback")]
-    internal static class CannonFirePatch
+    [HarmonyPatch(typeof(ServerInputReceiver), "InputServerMessageReceived")]
+    internal static class CannonUseLatchPatch
+    {
+        private static readonly FieldInfo ButtonField = AccessTools.Field(typeof(ServerInputReceiver), "m_WorkstationNetworkButton");
+        private static readonly FieldInfo DownField = AccessTools.Field(typeof(NetworkLogicalButton), "m_IsDown");
+
+        private static bool Prepare()
+        {
+            return ButtonField != null && DownField != null;
+        }
+
+        private static void Prefix(ServerInputReceiver __instance, out bool __state)
+        {
+            __state = true;
+            if (!SpecialRuntime.InLevel || CannonState.Seats.Count == 0) return;
+            var button = ButtonField.GetValue(__instance) as NetworkLogicalButton;
+            if (button != null) __state = (bool)DownField.GetValue(button);
+        }
+
+        private static void Postfix(ServerInputReceiver __instance, bool __state)
+        {
+            try
+            {
+                if (__state) return;
+                var button = ButtonField.GetValue(__instance) as NetworkLogicalButton;
+                if (button != null && (bool)DownField.GetValue(button)) CannonState.Presses[button] = Time.unscaledTime;
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("TransitPro.CannonUseLatch", error);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Transit Pro (host): a Transit Pro chef sitting in a cannon fires it with USE (the chop
+    /// button), so nobody else has to press the cannon's button. The game ignores USE in a cannon;
+    /// DASH still climbs out. Presses are read from the button's state (not the game's press
+    /// events, which something else may claim), plus <see cref="CannonUseLatchPatch"/> for remote
+    /// taps; a button held while climbing in, or pressed before the cannon is ready, never fires
+    /// it. The launch goes out to every machine with the game's own cannon message, as if the
+    /// cannon's button had been pressed.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class CannonSelfFirePatch
     {
         private static readonly FieldInfo LoadedField = AccessTools.Field(typeof(ServerCannon), "m_loadedObject");
         private static readonly FieldInfo FlyingField = AccessTools.Field(typeof(ServerCannon), "m_flying");
         private static readonly FieldInfo ReadyField = AccessTools.Field(typeof(ServerCannon), "m_readyToLaunch");
         private static readonly FieldInfo CannonField = AccessTools.Field(typeof(ServerCannon), "m_cannon");
+        private static MethodBase s_target;
+        private static FieldInfo s_sessionCannon;
+        private static FieldInfo s_sessionAvatar;
 
-        private static void Postfix(ServerCannon __instance)
+        private static bool Prepare()
+        {
+            if (s_target == null)
+            {
+                Type session = AccessTools.Inner(typeof(ServerCannonSessionInteractable), "UserSession");
+                if (session != null)
+                {
+                    s_sessionCannon = AccessTools.Field(session, "m_cannon");
+                    s_sessionAvatar = AccessTools.Field(session, "m_avatar");
+                    s_target = AccessTools.Method(session, "Update");
+                }
+            }
+            return s_target != null && s_sessionCannon != null && s_sessionAvatar != null &&
+                LoadedField != null && FlyingField != null && ReadyField != null && CannonField != null;
+        }
+
+        private static MethodBase TargetMethod()
+        {
+            return s_target;
+        }
+
+        private static void Postfix(object __instance)
         {
             try
             {
                 if (!SpecialRuntime.InLevel || !SpecialRuntime.AnyHas(Special.PortalPro)) return;
-                if (LoadedField == null || FlyingField == null || ReadyField == null || CannonField == null) return;
-                GameObject loaded = LoadedField.GetValue(__instance) as GameObject;
-                if (loaded == null || !SpecialRuntime.Has(loaded, Special.PortalPro)) return;
-                if ((bool)FlyingField.GetValue(__instance) || !(bool)ReadyField.GetValue(__instance)) return;
-                Cannon cannon = CannonField.GetValue(__instance) as Cannon;
+                ServerCannon server = s_sessionCannon.GetValue(__instance) as ServerCannon;
+                GameObject avatar = s_sessionAvatar.GetValue(__instance) as GameObject;
+                if (server == null || avatar == null) return;
+                ChefState chef = SpecialRuntime.StateOf(avatar);
+                if (chef == null || !chef.Has(Special.PortalPro)) return;
+                // Still in it (DASH may have just let the chef out) and not already on the way.
+                if (!ReferenceEquals(LoadedField.GetValue(server), avatar) || (bool)FlyingField.GetValue(server))
+                {
+                    CannonState.Seats.Remove(__instance);
+                    return;
+                }
+                PlayerControls controls = avatar.GetComponent<PlayerControls>();
+                PlayerControls.ControlSchemeData scheme = controls != null ? controls.ControlScheme : null;
+                ILogicalButton use = scheme != null ? scheme.m_worksurfaceUseButton : null;
+                if (use == null) return;
+
+                CannonState.Seat seat;
+                if (!CannonState.Seats.TryGetValue(__instance, out seat))
+                {
+                    seat = new CannonState.Seat();
+                    CannonState.Seats[__instance] = seat;
+                    CannonState.TakePress(use);   // a press from before climbing in
+                }
+                bool down = use.IsDown();
+                bool pressed = CannonState.TakePress(use) || (down && !seat.WasDown);
+                seat.WasDown = down;
+                if (!(bool)ReadyField.GetValue(server)) return;   // too early: the press is dropped
+                if (!seat.Hinted)
+                {
+                    seat.Hinted = true;
+                    SpecialFx.TextAll(avatar, Lang.Both("USE: FIRE", "DÙNG: BẮN"), Special.PortalPro);
+                }
+                if (!pressed) return;
+                Cannon cannon = CannonField.GetValue(server) as Cannon;
                 if (cannon == null || string.IsNullOrEmpty(cannon.m_launchTrigger)) return;
-                CannonState.Firing = true;
-                try
+                server.OnTrigger(cannon.m_launchTrigger);
+                if ((bool)FlyingField.GetValue(server))
                 {
-                    __instance.OnTrigger(cannon.m_launchTrigger);
-                }
-                finally
-                {
-                    CannonState.Firing = false;
-                }
-                if ((bool)FlyingField.GetValue(__instance))
-                {
-                    CannonState.Swallow[__instance.GetInstanceID()] = SpecialRuntime.Now + 4f;
-                    SpecialFx.BurstAll(__instance.transform.position, Special.PortalPro);
-                    SpecialFx.TextAllAt(__instance.transform.position + Vector3.up * 2.2f, Lang.Both("FIRE!", "BẮN!"), Special.PortalPro);
+                    CannonState.Seats.Remove(__instance);
+                    SpecialFx.BurstAll(server.transform.position, Special.PortalPro);
+                    SpecialFx.TextAllAt(server.transform.position + Vector3.up * 2.2f, Lang.Both("FIRE!", "BẮN!"), Special.PortalPro);
                 }
             }
             catch (Exception error)
             {
-                SpecialRuntime.Fail("TransitPro.ButtonInteractCallback", error);
+                SpecialRuntime.Fail("TransitPro.CannonSelfFire", error);
             }
         }
     }
@@ -2566,35 +2677,8 @@ namespace ChefSkills.Specials
         }
     }
 
-    /// <summary>Transit Pro (host): the fuse's own launch trigger, arriving later, is dropped once.</summary>
-    [HarmonyPatch(typeof(ServerCannon), "OnTrigger")]
-    internal static class CannonTriggerPatch
-    {
-        private static readonly FieldInfo CannonField = AccessTools.Field(typeof(ServerCannon), "m_cannon");
-
-        private static bool Prefix(ServerCannon __instance, string _trigger)
-        {
-            try
-            {
-                if (!SpecialRuntime.InLevel || CannonState.Firing || CannonState.Swallow.Count == 0 || CannonField == null) return true;
-                int key = __instance.GetInstanceID();
-                float until;
-                if (!CannonState.Swallow.TryGetValue(key, out until)) return true;
-                Cannon cannon = CannonField.GetValue(__instance) as Cannon;
-                if (cannon == null || _trigger != cannon.m_launchTrigger) return true;
-                CannonState.Swallow.Remove(key);
-                return SpecialRuntime.Now > until;
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("TransitPro.OnTrigger", error);
-                return true;
-            }
-        }
-    }
-
     /// <summary>
-    /// Transit Pro (host; was Driver): carts and platforms steered by a Transit Pro chef move 50%
+    /// Transit Pro (host): carts and platforms steered by a Transit Pro chef move 50%
     /// faster, and are remembered as moved, for the burst when the chef lets go of them.
     /// </summary>
     [HarmonyPatch(typeof(ServerPilotMovement), "Update_Movement")]

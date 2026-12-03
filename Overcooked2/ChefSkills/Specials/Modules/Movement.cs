@@ -10,8 +10,7 @@ namespace ChefSkills.Specials
     /// <summary>
     /// Movement specials: Sprinter, Double Dash, Charge Dash, Momentum, Slipstream, Sure-Footed,
     /// Immovable, Ghost, Conveyor Rider, Big Chef, Tiny Chef, Overdrive, and the quirks Heavy
-    /// Boots, Clumsy and Sleepy. (Weatherproof is retired: Sure-Footed took its walkway rule,
-    /// Immovable and Conveyor Rider took the wind.)
+    /// Boots, Clumsy and Sleepy.
     ///
     /// Who decides what (movement is simulated on the host and on the chef's own machine, which
     /// must agree, or the player's chef is pulled back to where the host has it):

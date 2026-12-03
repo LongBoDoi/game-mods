@@ -34,21 +34,21 @@ namespace ChefSkills
             for (int i = 0; i < Players; i++)
             {
                 int player = i + 1;
-                s_modes[i] = config.Bind(Lang.En("Display"), "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
+                s_modes[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
                     Lang.Setting("Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, " +
                         "showing only what is ready or running) or Hidden. Also the skill screen's DISPLAY row.",
                         "Nơi người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến) thấy thanh kỹ năng của mình trong màn chơi: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
                         "chỉ hiện những gì sẵn sàng hoặc đang chạy) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
                     null,
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar: player {0}", "Thanh kỹ năng: người chơi {0}", player),
-                        ObjToStr = FormatMode, Order = -10 - 3 * i }));
-                s_sizes[i] = config.Bind(Lang.En("Display"), "SkillBarSizePlayer" + (i + 1), 100, new ConfigDescription(
+                        ObjToStr = FormatMode, Order = -10 - 3 * i, CategoryOrder = 10 }));
+                s_sizes[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarSizePlayer" + (i + 1), 100, new ConfigDescription(
                     Lang.Setting("How big player {0} on this PC (counted in player order, online too)'s skill bar is drawn, in percent (on screen and over the head). Also the skill screen's BAR SIZE row.",
                         "Cỡ thanh kỹ năng của người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến), tính bằng phần trăm (trên màn hình và trên đầu). Cũng đặt được ở dòng CỠ THANH của màn chọn kỹ năng.", player),
                     new AcceptableValueRange<int>(MinSize, MaxSize),
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar size: player {0}", "Cỡ thanh kỹ năng: người chơi {0}", player),
-                        Order = -11 - 3 * i }));
-                s_positions[i] = config.Bind(Lang.En("Display"), "SkillBarPositionPlayer" + (i + 1), "Auto", new ConfigDescription(
+                        Order = -11 - 3 * i, CategoryOrder = 10 }));
+                s_positions[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarPositionPlayer" + (i + 1), "Auto", new ConfigDescription(
                     Lang.Setting("Where player {0} on this PC (counted in player order, online too)'s on-screen skill bar sits: Auto (along the bottom, next to the other players') or x,y " +
                         "(the bar's bottom centre, as fractions of the screen from the bottom-left, e.g. 0.15,0.05). " +
                         "Easiest set on the skill screen's BAR POSITION row.",
@@ -57,7 +57,7 @@ namespace ChefSkills
                         "Dễ nhất là đặt ở dòng VỊ TRÍ THANH của màn chọn kỹ năng.", player),
                     null,
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar position: player {0}", "Vị trí thanh kỹ năng: người chơi {0}", player),
-                        Order = -12 - 3 * i }));
+                        Order = -12 - 3 * i, CategoryOrder = 10 }));
             }
         }
 
