@@ -8,7 +8,7 @@ How it was made: one designer per group proposed several candidates. An adversar
 
 | # | Active | Group | Cooldown | What it does | Tier |
 |---|---|---|---|---|---|
-| 113 | **DROP-OFF** | Carrying | 10 s | Put what you hold onto the station you face, up to 6 m away (over counters, not through walls) | B |
+| 113 | **SWEEP** | Carrying | 15 s | Holding a plate, pot or bowl: up to 3 ingredients on counters within 2.5 m that it can take jump into it | B |
 | 114 | **SIMMER** | Cooking | 30 s | Pots and pans cooking within 3.5 m of you can't go past done for the next 10 s | B |
 | 115 | **SWEET TALK** | Orders | 30 s | The order closest to running out (under 40% of its time) gets back 20% of its time, once per order | B |
 | 116 | **SKIP THE LINE** | Orders | 30 s | For 12 s, your next dish handed in out of order keeps the tip streak (one per kitchen) | B |
@@ -51,33 +51,65 @@ Hazards stays at 2. That group only has 2 passives, and its actives can only be 
 
 Each one is listed with its player text (for the `SPECIAL_SKILLS.md` table), how it works, why the numbers are what they are, and what to watch.
 
-### 2.1 DROP-OFF (113, carrying)
+### 2.1 SWEEP (113, carrying)
 
-**Player text:** Put what you hold onto (or into) the station you face, or the one you choose: a counter, board, cooker, pot, plate, mixer, sink, bin or the pass, up to 6 m away. It works exactly as if you had walked over and pressed PUT DOWN. A pot on a cooker cooks. Food pours onto a plate (the pot stays in your hands). Dirty plates go in the sink. A dish on the pass is handed in as yours. It reaches over counters, not through walls, and in versus not onto a station a rival chef is nearer to than you. One reach active per chef (Telekinesis, Drop-Off, Air Mail). Not with Weak Arm.
+SWEEP replaces DROP-OFF, the first carrying pick, which wasn't practical in real play: you had to stop and aim, and it saved about 2 s per use. SWEEP is one press with no aiming, and it saves several pick-ups at once in something every round has: putting the parts of a dish together.
+
+**Player text:** Hold a plate, pot, pan or mixing bowl and press: up to 3 ingredients lying on counters, boards or the floor within 2.5 m of you that it can take jump into it, nearest first, as if you had put each one in by hand. It takes only what the plate or pot would take anyway (chopped food for a salad, the parts of a burger, rice and fish for sushi...). Never from a crate, from another chef's hands, from inside another pot or plate, or through a wall. In versus, not food a rival chef is nearer to than you.
 
 | Cooldown | Duration | One per kitchen | Group | Aim |
 |---|---|---|---|---|
-| 10 s | - | no | **Reach** (new, 9) | yes |
+| 15 s | - | no | - | no |
 
-**Catalog line:** "Put what you hold onto the station you face, up to 6 m away (over counters, not through walls)"
+**Catalog line:** "Food on counters within 2.5 m that the plate, pot or bowl you hold can take jumps into it (up to 3)"
 
-**Refusals:** HANDS EMPTY, HANDS BUSY, RESPAWNING, NOWHERE TO PUT IT (no station within 6 m, in line of sight, that accepts what you hold; in versus, none that you are nearer to than a rival).
+**Refusals:** RESPAWNING, HANDS BUSY, HOLD A PLATE, POT OR BOWL (hands empty, or what you hold takes no ingredients), NOTHING TO SWEEP (nothing within 2.5 m that it can take).
 
-**How it works** (`Carrying.cs`, about 130 lines):
-- Host `Execute` starts with Telekinesis's guards (no `ServerCarrier`, `m_bRespawning`, `Busy`), then HANDS EMPTY.
-- `FindPlace` copies `FindPull`: `OverlapSphere` at origin + forward × 3, radius 3.4. The target is `PlacementObjectOf(collider)` (`Carrying.cs:1152`); children of the held item are skipped.
-- A target is rejected if:
-  - it is more than 6 m away flat (6.6 m for an aimed point);
-  - `Warp.SolidRay(origin + up × 1.6, dir, dist − 0.7, Warp.SolidMask)` is blocked;
-  - in versus, a rival chef is flat-nearer to it.
-- A target is accepted only if `GetControllingPlacementHandler_Server(target).CanHandlePlacement(carrier, FlatForward(chef.forward), new PlacementContext(PlacementContext.Source.Player))` is true.
-- The move itself is `PlayerControlsHelper.PlaceHeldItem_Server(state.Controls, target)`, the same call `WaiterDeliverSecond` (`Carrying.cs:781`) already makes from mod code. **Never call it with a null target**: a null handler drops the item. It succeeds when the handler accepts. FX: `BeamAll` and `BurstAll`.
-- The existing `PlacementPatch`, `CookingPlacementPatch` and `WaiterPatch` apply unchanged. A hand-in goes through `AdjustDelivery` with the caster as placer, so the caps, Charmer, Clutch, Bounty and Show-Off all work as for a hand-in by hand.
-- `Targets` (owner's machine) is `TelekinesisTargets`, plus a new 8-line `ClientPlacementObjectOf` that checks `GetControllingPlacementHandler_Client(...).CanHandlePlacement(...)`. It returns an empty list when your hands are empty.
+**How it works** (`Carrying.cs`, about 70 lines, no new patch, no new topic). It reuses Strong Arm's fake hands (`TossCarrier`, `Carrying.cs:1167`), which already pass an item into a station's placement handler as if a chef put it there:
+- Host `Execute`, with Telekinesis's guards first (no `ServerCarrier`, `m_bRespawning`, `Busy`).
+- `held = carrier.InspectCarriedItem()`. It must have a `ServerIngredientContainer`, and `into = PlayerControlsHelper.GetControllingPlacementHandler_Server(held)` must not be null. Otherwise: HOLD A PLATE, POT OR BOWL.
+- Candidates come from `Physics.OverlapSphere(origin, 2.9 m)` through `PickupObjectOf` / `PickupItemOf` (as `FindPull` does). Keep an item only if:
+  - it is an ingredient (`IngredientPropertiesComponent`, no `ServerIngredientContainer`, no `ServerPlate`);
+  - it is within 2.5 m flat, and `Warp.SolidRay` to it is clear;
+  - its pickup handler (`GetControllingPickupHandler_Server`) is a counter, board or loose item, never a crate (`ServerPickupItemSpawner`, `ServerBackpackDispenser`) or a plate stack;
+  - it isn't raw meat for a Vegetarian, or (in versus) nearer a rival chef.
+- Nearest first, at most 3. For each item:
+  1. **Check without moving it:** `into.CanHandlePlacement(new TossCarrier(item, chef), FlatForward(chef.forward), new PlacementContext(PlacementContext.Source.Player))`. Skip it if false. This asks the held container itself, so it only takes what the game would take: the plate's `ServerPreparationContainer.CanAddOrderContents`, or the pot's or bowl's `ServerPlacementContainer.CanCombine`.
+  2. **Lift it:** `pickup.HandlePickup(hands, dir)` with an empty `TossCarrier`. `ServerAttachStation.HandlePickup` hands over to the item's own `ServerCarryableItem.HandlePickup`, which only does `Detach()` and `carrier.CarryItem(item)`, so the fake hands are accepted.
+  3. **Put it in**, with `LevelState.CurrentPlacer = chef`: `into.HandlePlacement(hands, dir, ctx)`. A plate adds the contents and calls `DestroyCarriedItem()`; a pot or bowl transfers through the ingredient's `IContainerTransferBehaviour`.
+  4. Then `PlacementPatch.Credit` and `CookingPlacementPatch.Credit(chef, item, held)`, so pot ownership (Sizzle Master, Cold Hands, the COOKING skill) is the sweeper's. FX: `BeamAll` from the item to the chef.
+  5. **If it wasn't taken** (`hands.InspectCarriedItem() == item`): put it back on the station it came from through that station's placement handler. If even that refuses, leave it as a loose item where it was. Never leave it in the fake hands.
+- Count 0: NOTHING TO SWEEP. Otherwise `TextAll` "SWEEP ×N" over the chef.
+- Re-check `CanHandlePlacement` before each item, because a pot fills up as it goes.
+- The game replicates the container's contents and the destroyed items, so clients need nothing.
 
-**Balance:** it saves one walk out and back (~1.9 s, more to the pass or to a cooker that then starts sooner). At ~4.5 real uses a minute that is ~8.5 s/min alone and ~7 s/min paired (12.5 s taxed): between Telekinesis and Power Chop. Telekinesis + Drop-Off (or + Air Mail) would be a 12-14 m relay you can run without moving, over or through dividers, worth ~18 s/min (A tier). The Reach group closes that. Expected tier: B (B+ beside Pocket, Pack Mule or Waiter on wide plate-heavy kitchens, C+ for chop or wash roles).
+**Balance:** without it, each part of a dish costs a pick-up, a turn or step, and a put-down, often with the plate put down and picked up again around them. That is ~1-1.5 s per item. One sweep of 2-3 items saves ~3 s, and the 3-item cap holds the best case to ~4 s.
+- On assembly levels (burgers, burritos, salads, sushi, pots filled from boards) a plater uses it ~2.5 times a minute: ~7.5 s/min alone and ~6.5 s/min paired (18.75 s taxed). That is level with Telekinesis (~7.7) and under Power Chop (~10).
+- It refuses unless you hold a container with fitting food around you, so washers and pure choppers gain nothing. On one-ingredient soups, filled straight from the board, it saves ~1 s.
 
-**Watch:** a remote chef's facing can lag on the host, which gives a rare `OnFailedToPlace` with the cooldown spent. If playtests show it, rotate the chef toward the target first. Tall stations can block the 1.6 m ray. If more than 40% of chefs take it: 12 s.
+The cap of 3 is the main guard. With 4-5 items per sweep, a 4-part burrito would be ~5 s per use and ~15 s/min (A tier).
+
+Expected tier: B (B+ for the plater on assembly-heavy levels, C+ on soup levels).
+
+**Interactions:**
+- **Caps:** none touched. Food goes in as a hand placement, so the ×4 cook cap and pot ownership work as usual.
+- **Pairs:**
+  - + Plate Conjurer: conjure a plate, then sweep a dish onto it. Two presses on two cooldowns (30 + 15 s): good, not broken.
+  - + Power Chop or Helping Hand: finish the chopping, then sweep it: fine.
+  - + Bullseye: both fill pots, from different places (throws vs counters around you): fine.
+  - + Pocket or Pack Mule: no interaction (stashes are not swept).
+- **Passives:** Prep Cook and Bulk Buyer spares, and Catcher's Mitt misses that hop onto counters, can all be swept: small, fine synergy.
+- **Battery:** charges it as normal; refund at most 6.5 s.
+- **Solo:** shared cooldown; your other chef's food on the counters counts.
+- **Versus:** the rival-nearer guard.
+- **Lone Wolf:** not relevant.
+- **Quirks:** no clashes; it is not a throw (Weak Arm), a catch (Butterfingers) or a dash (Clumsy).
+- **Makes nothing obsolete:** Waiter carries two finished dishes, Long Arms reaches always, Telekinesis pulls into empty hands from 6 m.
+
+**Watch:**
+- **The main code risk:** pots and bowls take an item through fake hands. `ServerPlacementContainer.CanHandlePlacement` has one branch only for a player carrier (`isinst ServerPlayerAttachmentCarrier`). Plates don't care what kind of carrier it is. Strong Arm proves the fake hands only for containers landing on stations, not ingredients going into a pot. If pots or bowls refuse in testing: ship SWEEP for plates only, then fix the pots.
+- A teammate's food on a shared counter can be swept onto your plate. That is the same as picking it up by hand, but faster. If it annoys players, skip items a teammate put down in the last 2 s.
+- If more than 40% of chefs take it (it can become the 2-player plater's default second pick): 20 s.
 
 ### 2.2 SIMMER (114, cooking)
 
@@ -197,7 +229,7 @@ Expected tier: B (B+ for struggling or 1-2 player teams, B- for expert teams).
 
 ### 2.6 AIR MAIL (118, team)
 
-**Player text:** Hold to choose a teammate within 8 m (a tap takes the one you face, else the nearest who can take it): what you hold (an ingredient, plate, dish, pot or pan) flies into their empty hands, even through walls. Only what is in your hands, not a Pocket, Pack Mule or Waiter stash. Refused if your hands are empty or busy, if no teammate within 8 m has free hands, if they are a Lone Wolf, and raw meat to a Vegetarian. One reach active per chef (Telekinesis, Drop-Off, Air Mail).
+**Player text:** Hold to choose a teammate within 8 m (a tap takes the one you face, else the nearest who can take it): what you hold (an ingredient, plate, dish, pot or pan) flies into their empty hands, even through walls. Only what is in your hands, not a Pocket, Pack Mule or Waiter stash. Refused if your hands are empty or busy, if no teammate within 8 m has free hands, if they are a Lone Wolf, and raw meat to a Vegetarian. Not with Telekinesis.
 
 | Cooldown | Duration | One per kitchen | Group | Aim |
 |---|---|---|---|---|
@@ -220,7 +252,7 @@ Expected tier: B (B+ for struggling or 1-2 player teams, B- for expert teams).
 - FX as in `OnHandOffRequest` (`:1313-1315`) with `Special.AirMail`. `Targets = MateTargets` filtered to 8 m.
 - The game replicates the carry. No patch, no topic.
 
-**Balance:** it replaces one handover: put down, the teammate walks 2-4 m and picks up. That is ~2-3 s, or 3-5 s for a pot or dish that can't be thrown without Strong Arm. ~2.5-3 s per 15 s is ~8-9 s/min, the same rate as Telekinesis. The 8 m cap keeps split-kitchen levels from S. Telekinesis + Air Mail would be the same stand-still 14 m relay through walls as Telekinesis + Drop-Off, so it joins the **Reach** group. Expected tier: B (A- on split kitchens within 8 m, C+ on open ones).
+**Balance:** it replaces one handover: put down, the teammate walks 2-4 m and picks up. That is ~2-3 s, or 3-5 s for a pot or dish that can't be thrown without Strong Arm. ~2.5-3 s per 15 s is ~8-9 s/min, the same rate as Telekinesis. The 8 m cap keeps split-kitchen levels from S. Telekinesis + Air Mail would be a 14 m relay through walls that you can run without moving (pull from across the kitchen, send on): ~18 s/min, A tier. So both go in the new **Reach** group. Expected tier: B (A- on split kitchens within 8 m, C+ on open ones).
 
 **Interactions:** Weak Arm doesn't stop the sender (as with Hand-Off). Butterfingers doesn't stop the receiver (it isn't a catch). In solo, sending to your own parked chef is allowed. It makes nothing obsolete: Hand-Off (unlimited at 3 m), Strong Arm (unlimited 8 m tosses, line of sight), Homing Throw and Assembly Line keep their jobs.
 
@@ -364,9 +396,9 @@ Overlapping windows never catch twice: one catch per fall, Rope checked first. S
 
 | Rule | Members | Why |
 |---|---|---|
-| **New group Reach = 9** (max 1 per chef) | Telekinesis, Drop-Off, Air Mail | Any two make a 12-14 m relay you can run without moving, over counters or through walls (~18 s/min, A). Telekinesis's `A()` gets `group: Reach`. `Fits` (`Catalog.cs:700`) already refuses two specials in the same non-zero group |
+| **New group Reach = 9** (max 1 per chef) | Telekinesis, Air Mail | Together they make a 14 m relay you can run without moving, through walls (~18 s/min, A). Telekinesis's `A()` gets `group: Reach`. `Fits` (`Catalog.cs:700`) already refuses two specials in the same non-zero group. Sweep stays out: it only reaches 2.5 m and only into the container you hold |
 | **KitchenActive** (existing) grows | Reroll, Time Out, Rally Cry, **Skip the Line, Safety Rope, Belt Rush** | One per kitchen, team cooldown through `ShareCooldown`. A chef can still hold only one of the six. 2-player teams get at most two kitchen actives, which is the intended choice |
-| **Weak Arm** clash row (`Catalog.cs:132`) | append **Drop-Off**, **Bullseye** | Both are throwing at range in spirit; same reason as Strong Arm |
+| **Weak Arm** clash row (`Catalog.cs:132`) | append **Bullseye** | It is a throwing active; same reason as Strong Arm |
 | **Fragile** clash row (`Catalog.cs:137`) | becomes `{ Fragile, SafetyNet, SafetyRope }` | Buying back the drawback with your own pick, as with Safety Net |
 | Host-side limit (not a picker rule) | Helping Hand | A chef can receive a charge at most once per 18 s (`ChefState.Get/Set(HelpedKey)`) |
 
@@ -381,16 +413,18 @@ Pairs checked and fine:
 - **Time Out + Sweet Talk**: bounded.
 - **Focus + Power Chop**: ~+35% board output, under Echo Knife's +60%.
 - **Pocket or Pack Mule + Bullseye**: 3 or 2 items per window, bounded.
+- **Plate Conjurer + Sweep**: a plated dish from nothing in two presses, on two cooldowns (30 + 15 s), bounded by the 3-item cap.
+- **Sweep + Bullseye**: both fill pots, Sweep from the counters around you and Bullseye from throws; separate cooldowns.
 
 None of the new actives stacks a shared number with another.
 
-`SPECIAL_SKILLS.md`'s "only one of each" list gets: **reach** (Telekinesis, Drop-Off, Air Mail). The one-per-kitchen list gets Skip the Line, Safety Rope and Belt Rush.
+`SPECIAL_SKILLS.md`'s "only one of each" list gets: **reach** (Telekinesis, Air Mail). The one-per-kitchen list gets Skip the Line, Safety Rope and Belt Rush.
 
 ## 4. Shared code changes
 
-1. **Enum** (`Catalog.cs`): append `DropOff = 113, Simmer = 114, SweetTalk = 115, SkipTheLine = 116, HelpingHand = 117, AirMail = 118, Escort = 119, Focus = 120, Bullseye = 121, SafetyRope = 122, BeltRush = 123`. Never reuse 25, 35 or 91-93: an old saved last pick of a retired number would silently turn into a new active. Buff ids follow `special × 100 + n`: Escort 11901, Bullseye 12101, Safety Rope 12201. Escort also uses Bodyguard's 7501.
+1. **Enum** (`Catalog.cs`): append `Sweep = 113, Simmer = 114, SweetTalk = 115, SkipTheLine = 116, HelpingHand = 117, AirMail = 118, Escort = 119, Focus = 120, Bullseye = 121, SafetyRope = 122, BeltRush = 123`. Never reuse 25, 35 or 91-93: an old saved last pick of a retired number would silently turn into a new active. Buff ids follow `special × 100 + n`: Escort 11901, Bullseye 12101, Safety Rope 12201. Escort also uses Bodyguard's 7501.
 2. **Category for ids above 112.** Today `CategoryOf` (`Catalog.cs:749-758`, `CategoryLast`), `SpecialFx.ColourOf` (`SpecialFx.cs:88-101`), the icon script's `GROUPS` (`Art/make_icons.py:26-28`) and `SkillPicker.FirstOf`'s `n <= 112` loop (`SkillPicker.cs:1279`) all work from number ranges. So ids from 113 up would show as grey quirks.
-   - Add a small override checked first: DropOff → 1 (carrying), Simmer → 3 (cooking), SweetTalk and SkipTheLine → 4 (orders), HelpingHand, AirMail and Escort → 5 (team), Focus and Bullseye → 6 (buffs), SafetyRope and BeltRush → 7 (hazards).
+   - Add a small override checked first: Sweep → 1 (carrying), Simmer → 3 (cooking), SweetTalk and SkipTheLine → 4 (orders), HelpingHand, AirMail and Escort → 5 (team), Focus and Bullseye → 6 (buffs), SafetyRope and BeltRush → 7 (hazards).
    - Make `ColourOf` index a colour array by `CategoryOf`, so there is only one map.
    - Loop `FirstOf` to the highest enum value.
    - Give `make_icons.py` the same override for its preview colours.
@@ -422,7 +456,8 @@ None of the new actives stacks a shared number with another.
 | Change | From | To | Why |
 |---|---|---|---|
 | Enum numbers | the hazards critic reused 91 and 92 | all 11 appended at 113-123 | A saved pick of a retired number is dropped on read today; reusing it would turn an old pick into a new active |
-| Reach group | the carrying critic grouped Telekinesis + Drop-Off only | Telekinesis, Drop-Off, Air Mail | Telekinesis + Air Mail is the same stand-still relay through walls |
+| Carrying pick | DROP-OFF (put what you hold on a station up to 6 m away, 10 s) | **SWEEP** | Not practical in real play: you had to stop and aim, and it saved ~2 s per use. Sweep is one press with no aiming, and it saves several pick-ups at once while putting a dish together |
+| Reach group | the carrying critic grouped Telekinesis + Drop-Off only | Telekinesis, Air Mail | Telekinesis + Air Mail is a 14 m relay through walls you can run without moving |
 | GUARDIAN | name | **ESCORT** | Bodyguard / Lifeguard / Guardian: three "-guard" names in one group |
 | Escort and Safety Rope fall catch | not covered | sampling gate added, one catch path with a fixed order | Without it the catch silently fails in most kitchens, and two windows could double-catch or spend Safety Net |
 | Helping Hand | 15 s, no limit per target | **18 s**, and a chef can receive a charge once per 18 s | 3 holders feeding one chopper would take chopping out of the level; never wasted, so at 15 s it risked being everyone's second pick |
@@ -437,7 +472,7 @@ Things checked and found not to be problems:
 ## 6. Order of work
 
 1. Framework: enum, category override + one colour map, `FirstOf`, the Reach group and clash rows, version bumps, the `PickTeammate` overload, `BuffId.WorkSpeed` / `WorkFactor`. Build; nothing changes in play yet.
-2. Actives that reuse the most (smallest first): Skip the Line, Simmer, Focus, Helping Hand, Air Mail, Escort + Safety Rope (together, because they share the `TryCatchFall` change), Sweet Talk, Drop-Off, Bullseye, Belt Rush. About 625 lines in all.
+2. Actives that reuse the most (smallest first): Skip the Line, Simmer, Focus, Helping Hand, Air Mail, Escort + Safety Rope (together, because they share the `TryCatchFall` change), Sweet Talk, Sweep, Bullseye, Belt Rush. About 565 lines in all.
 3. Text, for each active:
    - the English `A()` line and Vietnamese `Vi()` line;
    - its refusal strings in `Lang.T`;
@@ -451,12 +486,13 @@ Things checked and found not to be problems:
 
 | Check | Fallback if it fails |
 |---|---|
-| More than 40% of chefs take Drop-Off / Sweet Talk / Helping Hand | 12 s / +15% / 20 s |
+| More than 40% of chefs take Sweep / Sweet Talk / Helping Hand | 20 s / +15% / 20 s |
 | Rescue's pick rate drops once Simmer exists | Rescue 25 s, don't nerf Simmer |
 | Escort never picked even on raft and ice levels | 15 s duration |
 | Bullseye throws from 8 m (flat and Lob) land in a pot on a cooker and on a counter | Tighten to 6 m, or aim higher above the pot |
 | Belt Rush: items arrive in step on a client; belts on DLC levels are `ServerConveyorStation` | Patch `GetConveySpeed` instead of writing the field |
-| Drop-Off with a lagging remote chef: how often `OnFailedToPlace` happens | Turn the chef toward the target before placing |
+| Sweep into a held pot or mixing bowl (fake hands through `ServerPlacementContainer`), not only a plate | Ship Sweep for plates only, then fix the pot path |
+| Sweep takes a teammate's food off a shared counter, and players find it annoying | Skip items a teammate put down in the last 2 s |
 | Skip the Line: how often a real team hands in out of order | If it is rarely used, 25 s |
 | Safety Rope and Escort catch falls on a kitchen with no Safety Net / Lifeguard / Quick Respawn picked | The sampling gate (section 4, item 7) is missing |
 | Two actives: none of the new ones shows up as most chefs' second pick | The fallback for that active above |
