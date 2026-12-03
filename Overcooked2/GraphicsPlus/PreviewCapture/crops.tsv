@@ -1,0 +1,32 @@
+# key	screenshots (steps.txt SHOT name)	zoom	centre (x,y of the screen, or auto: where the values differ most)
+Enabled	Enabled	1	auto
+FilmLook	FilmLook	1.5	auto
+KitchenLights	KitchenLights	1.5	auto
+KitchenLightStrength	KitchenLightStrength	1.5	auto
+HeatHaze	HeatHaze	4	0.47,0.49
+RichMaterials	RichMaterials	3	auto
+Miniature	Miniature	1.5	auto
+LiveLamps	LiveLamps	2.5	auto
+Bloom	Bloom	2	auto
+BloomIntensity	BloomIntensity	1.5	auto
+BloomThreshold	BloomThreshold	1.5	auto
+Shadows	Shadows	2	auto
+ShadowResolution	ShadowResolution	4	auto
+# ShadowCascades: no picture, every value gave the same picture (PreviewPanel says so)
+ShadowDistance	ShadowDistance	1	auto
+LightShafts	LightShafts	1.25	auto
+AntiAliasing	AntiAliasing	5	auto
+RenderScale	RenderScale	5	0.30,0.50
+# Anisotropic: no picture, nothing changes with the camera looking almost straight down (PreviewPanel says so)
+AmbientOcclusion	AmbientOcclusion	2	auto
+BetterAO	BetterAO	2	auto
+AOIntensity	AOIntensity	2	auto
+AOQuality	AOQuality	3	auto
+AORadius	AORadius	2	auto
+PixelLights	PixelLights	2.5	auto
+FloorReflections	FloorReflections	2	auto
+Outlines	Outlines	2	auto
+Brightness	Brightness	1	auto
+Contrast	Contrast	1	auto
+Saturation	Saturation	1	auto
+Vignette	Vignette	1	auto

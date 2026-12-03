@@ -8,65 +8,40 @@ namespace GraphicsPlus
 {
     /// <summary>
     /// The preview beside the settings list (Advanced Graphics and the pause menu's Graphics
-    /// screen): for the selected row, a picture of the same spot in the game with the setting at
-    /// two values side by side, each labelled with its value, and the setting's description
-    /// under it. The list shrinks to the left half of the screen to make room. With a mouse, the
-    /// preview follows the row under the pointer; a pad or keyboard move goes back to the
-    /// selected row.
+    /// screen): for the selected row, a picture of the game with that setting at the value the row
+    /// is on, and the setting's description under it. Stepping the value swaps the picture in
+    /// place, so what the setting changes stands out. A strip under the picture names the value
+    /// (and marks the default), shows where it is among the row's values, and says how far the
+    /// picture is zoomed in. The list shrinks to the left half of the screen to make room. With a
+    /// mouse, the preview follows the row under the pointer; a pad or keyboard move goes back to
+    /// the selected row.
     ///
-    /// The pictures are screenshots from the game itself (every other setting at its default),
-    /// kept in the DLL as GraphicsPlus.preview.&lt;config key&gt;.jpg: the left and right halves
-    /// are 640x360 each. Settings whose change is too small to see at full size are shown
-    /// enlarged, marked "2x zoom". Only the picture on screen is kept in memory.
+    /// The pictures are screenshots from the game itself (PreviewCapture\ takes them and makes
+    /// them), kept in the DLL as GraphicsPlus.preview.&lt;config key&gt;.&lt;value index&gt;.jpg, one
+    /// for each value of the row (MenuChoice.Values), every other setting at its default unless
+    /// one would hide this one. Each is cropped to where the setting makes its difference; how
+    /// far, by key, is in GraphicsPlus.preview.zoom.tsv. The pictures of the row on screen are
+    /// kept in memory while it stays there, so stepping through them is instant.
     /// </summary>
     internal sealed class PreviewPanel : MonoBehaviour
     {
-        /// <summary>The values in the left and right halves of each picture, by config key.</summary>
-        private static readonly Dictionary<string, object[]> Sides = new Dictionary<string, object[]>
-        {
-            { "Enabled", new object[] { false, true } },
-            { "Miniature", new object[] { MiniatureMode.Off, MiniatureMode.Strong } },
-            { "KitchenLights", new object[] { false, true } },
-            { "KitchenLightStrength", new object[] { 0.25f, 2f } },
-            { "FilmLook", new object[] { false, true } },
-            { "HeatHaze", new object[] { false, true } },
-            { "Outlines", new object[] { OutlineMode.Off, OutlineMode.Bold } },
-            { "RichMaterials", new object[] { false, true } },
-            { "LiveLamps", new object[] { false, true } },
-            { "FloorReflections", new object[] { 0f, 1f } },
-            { "LightShafts", new object[] { 0f, 1.5f } },
-            { "RenderScale", new object[] { 1f, 2f } },
-            { "AntiAliasing", new object[] { AntiAliasingMode.Off, AntiAliasingMode.Msaa8x } },
-            { "Shadows", new object[] { ShadowMode.Off, ShadowMode.Soft } },
-            { "ShadowResolution", new object[] { ShadowRes.Low, ShadowRes.Ultra } },
-            { "ShadowCascades", new object[] { ShadowCascadeMode.One, ShadowCascadeMode.Four } },
-            { "ShadowDistance", new object[] { 10f, 60f } },
-            { "AmbientOcclusion", new object[] { false, true } },
-            { "AOIntensity", new object[] { 0.25f, 3f } },
-            { "AORadius", new object[] { 1f, 0.15f } },
-            { "AOQuality", new object[] { AoQuality.Low, AoQuality.High } },
-            { "BetterAO", new object[] { false, true } },
-            { "PixelLights", new object[] { 2, 16 } },
-            { "Anisotropic", new object[] { AnisoMode.Off, AnisoMode.X16 } },
-            { "Bloom", new object[] { false, true } },
-            { "BloomIntensity", new object[] { 0.1f, 2f } },
-            { "BloomThreshold", new object[] { 1.5f, 0.5f } },
-            { "Vignette", new object[] { false, true } },
-            { "Saturation", new object[] { 0.5f, 1.5f } },
-            { "Contrast", new object[] { 0.8f, 1.3f } },
-            { "Brightness", new object[] { -0.5f, 0.5f } },
-        };
-
-        /// <summary>Pictures that show a small part of the screen enlarged twice.</summary>
-        private static readonly HashSet<string> Zoomed = new HashSet<string>
-        {
-            "RenderScale", "AntiAliasing", "Anisotropic", "ShadowResolution", "ShadowCascades",
-            "AOQuality", "RichMaterials", "LiveLamps", "PixelLights",
-        };
-
         private static readonly Color Panel = new Color(0.20f, 0.33f, 0.48f, 1f);
         private static readonly Color Ink = new Color(0.953f, 0.918f, 0.929f, 1f);
-        private static readonly Color Tag = new Color(0f, 0f, 0f, 0.55f);
+        private static readonly Color Strip = new Color(0f, 0f, 0f, 0.62f);
+        private static readonly Color DotOff = new Color(0.953f, 0.918f, 0.929f, 0.3f);
+        private static readonly Color DotDefault = new Color(0.98f, 0.78f, 0.35f, 0.75f);
+
+        // Layout, in the menu's units. The panel keeps to the space right of the list, between
+        // the screen's title and its Save/Cancel buttons (in both screens): the 16:9 picture on
+        // the left with the strip along its bottom edge, the description in a column on the right.
+        private const float Width = 830f, Pad = 10f, Gap = 14f;
+        private const float PictureH = 326f, PictureW = PictureH * 16f / 9f;
+        private const float Height = PictureH + 2f * Pad;
+        private const float TextW = Width - 2f * Pad - PictureW - Gap;
+        private const float StripH = 36f;
+        private const float Dot = 10f, DotGap = 4f;
+
+        private static Dictionary<string, float> zooms;
 
         private Func<GameObject> selected;
         private RectTransform list;
@@ -75,10 +50,13 @@ namespace GraphicsPlus
         private Vector3 lastMouse;
         private RectTransform hovered;
         private RawImage picture;
-        private Text left, right, zoom, note, description;
-        private GameObject leftTag, rightTag, zoomTag;
-        private Texture2D texture;
+        private Text value, zoom, note, description;
+        private GameObject strip;
+        private RectTransform dots;
+        private readonly List<Image> dotImages = new List<Image>();
+        private readonly Dictionary<int, Texture2D> cache = new Dictionary<int, Texture2D>();
         private MenuChoice shown;
+        private int shownIndex = -1;
         private string shownLanguage;
         private bool shownAvailable;
         private bool benchShown;
@@ -98,7 +76,7 @@ namespace GraphicsPlus
 
             GameObject root = NewUi("GraphicsPlus.Preview", body);
             var rect = (RectTransform)root.transform;
-            Place(rect, new Vector2(450f, 18f), new Vector2(830f, 370f));
+            Place(rect, new Vector2(450f, 18f), new Vector2(Width, Height));
             Image back = root.AddComponent<Image>();
             back.color = Panel;
             back.raycastTarget = false;
@@ -110,22 +88,45 @@ namespace GraphicsPlus
             panel.view = scrollView != null && scrollView.m_ViewPort != null ? scrollView.m_ViewPort : scroll;
 
             GameObject pictureObject = NewUi("Picture", rect);
-            Place((RectTransform)pictureObject.transform, new Vector2(0f, 59f), new Vector2(810f, 228f));
+            var pictureRect = (RectTransform)pictureObject.transform;
+            Place(pictureRect, new Vector2(-Width / 2f + Pad + PictureW / 2f, 0f), new Vector2(PictureW, PictureH));
             panel.picture = pictureObject.AddComponent<RawImage>();
             panel.picture.raycastTarget = false;
 
-            panel.note = NewText("Note", (RectTransform)pictureObject.transform, font, 26, TextAnchor.MiddleCenter);
-            Place((RectTransform)panel.note.transform, Vector2.zero, new Vector2(700f, 200f));
+            panel.note = NewText("Note", pictureRect, font, 24, TextAnchor.MiddleCenter);
+            Place((RectTransform)panel.note.transform, Vector2.zero, new Vector2(PictureW - 60f, PictureH - 40f));
+            panel.note.resizeTextForBestFit = true;
+            panel.note.resizeTextMinSize = 14;
+            panel.note.resizeTextMaxSize = 24;
 
-            panel.leftTag = NewTag("Left", (RectTransform)pictureObject.transform, font, new Vector2(-202.5f, 96f), out panel.left);
-            panel.rightTag = NewTag("Right", (RectTransform)pictureObject.transform, font, new Vector2(202.5f, 96f), out panel.right);
-            panel.zoomTag = NewTag("Zoom", (RectTransform)pictureObject.transform, font, new Vector2(0f, -96f), out panel.zoom);
+            // The strip along the picture's bottom edge: zoom on the left, the value in the middle,
+            // a dot per value on the right.
+            panel.strip = NewUi("Strip", pictureRect);
+            var stripRect = (RectTransform)panel.strip.transform;
+            Place(stripRect, new Vector2(0f, -PictureH / 2f + StripH / 2f), new Vector2(PictureW, StripH));
+            Image stripBack = panel.strip.AddComponent<Image>();
+            stripBack.color = Strip;
+            stripBack.raycastTarget = false;
+            const float side = 150f;
+            panel.value = NewText("Value", stripRect, font, 24, TextAnchor.MiddleCenter);
+            Place((RectTransform)panel.value.transform, Vector2.zero, new Vector2(PictureW - 2f * side - 16f, StripH - 4f));
+            panel.value.resizeTextForBestFit = true;
+            panel.value.resizeTextMinSize = 13;
+            panel.value.resizeTextMaxSize = 24;
+            panel.zoom = NewText("Zoom", stripRect, font, 18, TextAnchor.MiddleLeft);
+            Place((RectTransform)panel.zoom.transform, new Vector2(-PictureW / 2f + 10f + side / 2f, 0f), new Vector2(side, StripH - 4f));
+            panel.zoom.resizeTextForBestFit = true;
+            panel.zoom.resizeTextMinSize = 11;
+            panel.zoom.resizeTextMaxSize = 18;
+            panel.dots = (RectTransform)NewUi("Steps", stripRect).transform;
+            Place(panel.dots, new Vector2(PictureW / 2f - 10f - side / 2f, 0f), new Vector2(side, Dot));
 
-            panel.description = NewText("Description", rect, font, 24, TextAnchor.UpperLeft);
-            Place((RectTransform)panel.description.transform, new Vector2(0f, -122f), new Vector2(800f, 116f));
+            panel.description = NewText("Description", rect, font, 22, TextAnchor.UpperLeft);
+            Place((RectTransform)panel.description.transform,
+                new Vector2(Width / 2f - Pad - TextW / 2f, 0f), new Vector2(TextW, PictureH));
             panel.description.resizeTextForBestFit = true;
-            panel.description.resizeTextMinSize = 15;
-            panel.description.resizeTextMaxSize = 24;
+            panel.description.resizeTextMinSize = 13;
+            panel.description.resizeTextMaxSize = 22;
             panel.Clear();
         }
 
@@ -156,8 +157,9 @@ namespace GraphicsPlus
                 if (choice == null) return;
                 string language = Lang.Code;
                 bool available = choice.Available;
-                if (choice == shown && language == shownLanguage && available == shownAvailable) return;
-                Show(choice);
+                int index = choice.GetOption();
+                if (choice == shown && index == shownIndex && language == shownLanguage && available == shownAvailable) return;
+                Show(choice, index);
                 shownLanguage = language;
                 shownAvailable = available;
             }
@@ -199,39 +201,74 @@ namespace GraphicsPlus
 
         private void OnDestroy() { Clear(); }
 
-        private void Show(MenuChoice choice)
+        private void Show(MenuChoice choice, int index)
         {
+            if (choice != shown) Forget();
             shown = choice;
+            shownIndex = index;
             benchShown = false;
             string key = choice.Entry.Definition.Key;
             description.text = Description(choice);
             if (!choice.Available)
                 description.text += "\n" + Lang.F("Turn on {0} to use this.", "Bật {0} để dùng mục này.", choice.Parent.Title);
 
-            Texture2D next = Load(key);
-            if (texture != null) Destroy(texture);
-            texture = next;
-            object[] sides;
-            bool hasPicture = texture != null && Sides.TryGetValue(key, out sides);
+            Texture2D texture;
+            if (!cache.TryGetValue(index, out texture))
+            {
+                texture = Load(key + "." + index);
+                cache[index] = texture;
+            }
+            bool hasPicture = texture != null;
             picture.texture = texture;
             picture.color = hasPicture ? Color.white : new Color(0f, 0f, 0f, 0.25f);
-            leftTag.SetActive(hasPicture);
-            rightTag.SetActive(hasPicture);
-            zoomTag.SetActive(hasPicture && Zoomed.Contains(key));
             note.gameObject.SetActive(!hasPicture);
+            strip.SetActive(hasPicture);
             if (hasPicture)
             {
-                sides = Sides[key];
-                left.text = choice.Display(sides[0]);
-                right.text = choice.Display(sides[1]);
-                zoom.text = Lang.T("2x zoom", "Phóng to 2 lần");
+                object[] values = choice.Values;
+                string label = choice.Display(values[index]);
+                if (Equals(values[index], choice.Entry.DefaultValue)) label += "  (" + Lang.T("default", "mặc định") + ")";
+                value.text = label;
+                float times = Zoom(key);
+                zoom.text = times > 1.05f ? Lang.F("{0}x zoom", "Phóng to {0} lần", times.ToString("0.#")) : "";
+                ShowSteps(values, index, choice.Entry.DefaultValue);
             }
             else
             {
                 note.text = key == "LodBias" || key == "FullResTextures"
                     ? Lang.T("No picture: this makes no visible difference in the game's own kitchens, which load every texture and model at full detail at any Quality.",
                              "Không có ảnh: tùy chọn này không tạo khác biệt nhìn thấy được trong các bếp của game, vốn đã tải mọi kết cấu và mô hình ở mức chi tiết đầy đủ ở mọi mức Chất lượng.")
+                    : key == "Anisotropic"
+                    ? Lang.T("No picture: the camera looks almost straight down on the kitchens, so floors and counters are never seen at the steep angle where this sharpens them.",
+                             "Không có ảnh: máy quay nhìn gần như thẳng xuống bếp, nên sàn và mặt quầy không bao giờ bị nhìn nghiêng đủ để tùy chọn này làm chúng nét hơn.")
+                    : key == "ShadowCascades"
+                    ? Lang.T("No picture: in the sunny kitchens tried, even with shadows drawn 150 m out, every value gave exactly the same picture.",
+                             "Không có ảnh: ở các bếp có nắng đã thử, kể cả khi bóng được vẽ xa 150 m, mọi giá trị đều cho cùng một hình.")
                     : Lang.T("No picture for this setting.", "Không có ảnh cho cài đặt này.");
+            }
+        }
+
+        /// <summary>A dot per value, right-aligned: the one shown lit, the default tinted.</summary>
+        private void ShowSteps(object[] values, int index, object byDefault)
+        {
+            while (dotImages.Count < values.Length)
+            {
+                Image made = NewUi("Dot", dots).AddComponent<Image>();
+                made.raycastTarget = false;
+                dotImages.Add(made);
+            }
+            float width = values.Length * Dot + (values.Length - 1) * DotGap;
+            float right = dots.sizeDelta.x / 2f;
+            for (int i = 0; i < dotImages.Count; i++)
+            {
+                Image dot = dotImages[i];
+                bool used = i < values.Length;
+                dot.gameObject.SetActive(used);
+                if (!used) continue;
+                bool current = i == index;
+                float size = current ? Dot + 4f : Dot;
+                Place(dot.rectTransform, new Vector2(right - width + i * (Dot + DotGap) + Dot / 2f, 0f), new Vector2(size, size));
+                dot.color = current ? Ink : Equals(values[i], byDefault) ? DotDefault : DotOff;
             }
         }
 
@@ -248,20 +285,26 @@ namespace GraphicsPlus
             benchShown = true;
             shownLanguage = language;
             picture.color = new Color(0f, 0f, 0f, 0.25f);
-            leftTag.SetActive(false);
-            rightTag.SetActive(false);
-            zoomTag.SetActive(false);
+            strip.SetActive(false);
             note.gameObject.SetActive(true);
             note.text = BenchmarkRow.Description;
             description.text = "";
         }
 
+        /// <summary>Lets go of the pictures of the row that was shown.</summary>
+        private void Forget()
+        {
+            foreach (Texture2D texture in cache.Values)
+                if (texture != null) Destroy(texture);
+            cache.Clear();
+        }
+
         private void Clear()
         {
             benchShown = false;
-            if (texture != null) Destroy(texture);
-            texture = null;
+            Forget();
             shown = null;
+            shownIndex = -1;
             if (picture != null) picture.texture = null;
         }
 
@@ -272,10 +315,37 @@ namespace GraphicsPlus
             return "";
         }
 
-        /// <summary>The picture for <paramref name="key"/>, or null when there is none.</summary>
-        private static Texture2D Load(string key)
+        /// <summary>How many times the pictures of <paramref name="key"/> are enlarged.</summary>
+        private static float Zoom(string key)
         {
-            using (Stream stream = typeof(PreviewPanel).Assembly.GetManifestResourceStream("GraphicsPlus.preview." + key + ".jpg"))
+            if (zooms == null)
+            {
+                zooms = new Dictionary<string, float>();
+                using (Stream stream = typeof(PreviewPanel).Assembly.GetManifestResourceStream("GraphicsPlus.preview.zoom.tsv"))
+                {
+                    if (stream != null)
+                        using (var reader = new StreamReader(stream))
+                        {
+                            string line;
+                            while ((line = reader.ReadLine()) != null)
+                            {
+                                string[] cells = line.Split('\t');
+                                float times;
+                                if (cells.Length >= 2 && float.TryParse(cells[1], System.Globalization.NumberStyles.Float,
+                                        System.Globalization.CultureInfo.InvariantCulture, out times))
+                                    zooms[cells[0]] = times;
+                            }
+                        }
+                }
+            }
+            float found;
+            return zooms.TryGetValue(key, out found) ? found : 1f;
+        }
+
+        /// <summary>The picture called <paramref name="name"/>, or null when there is none.</summary>
+        private static Texture2D Load(string name)
+        {
+            using (Stream stream = typeof(PreviewPanel).Assembly.GetManifestResourceStream("GraphicsPlus.preview." + name + ".jpg"))
             {
                 if (stream == null) return null;
                 var data = new byte[stream.Length];
@@ -288,7 +358,7 @@ namespace GraphicsPlus
                 }
                 var loaded = new Texture2D(2, 2, TextureFormat.RGB24, false)
                 {
-                    name = "GraphicsPlus preview " + key,
+                    name = "GraphicsPlus preview " + name,
                     hideFlags = HideFlags.HideAndDontSave,
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
@@ -328,22 +398,6 @@ namespace GraphicsPlus
             text.verticalOverflow = VerticalWrapMode.Truncate;
             text.raycastTarget = false;
             return text;
-        }
-
-        /// <summary>A label on a dark strip over the picture.</summary>
-        private static GameObject NewTag(string name, RectTransform parent, Font font, Vector2 position, out Text text)
-        {
-            GameObject strip = NewUi(name, parent);
-            Place((RectTransform)strip.transform, position, new Vector2(240f, 36f));
-            Image back = strip.AddComponent<Image>();
-            back.color = Tag;
-            back.raycastTarget = false;
-            text = NewText("Text", (RectTransform)strip.transform, font, 24, TextAnchor.MiddleCenter);
-            Place((RectTransform)text.transform, Vector2.zero, new Vector2(232f, 34f));
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 14;
-            text.resizeTextMaxSize = 24;
-            return strip;
         }
     }
 }

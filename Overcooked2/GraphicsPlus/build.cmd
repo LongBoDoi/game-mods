@@ -5,7 +5,7 @@ rem straight into the installed game: <game>\BepInEx\plugins\GraphicsPlus. Close
 rem The game is found through Steam; set GAME_DIR before running to point at another copy.
 rem Release.ps1 sets OC2_BUILD_OUT to collect the files in a temporary folder instead.
 setlocal
-call "%~dp0..\find-game.cmd" || exit /b 1
+if not defined GAME_DIR for /f "usebackq delims=" %%G in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\find-game.ps1"`) do set "GAME_DIR=%%G"
 set "MANAGED=%GAME_DIR%\Overcooked2_Data\Managed"
 set "CORE=%GAME_DIR%\BepInEx\core"
 set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
@@ -20,6 +20,11 @@ if not exist "%CORE%\BepInEx.dll" (
     exit /b 1
 )
 if not exist "%OUT%" mkdir "%OUT%"
+
+rem Every preview picture in Previews\ (one per value of each setting) and their zoom table,
+rem embedded as GraphicsPlus.preview.<file name>.
+type nul > "%OUT%\previews.rsp"
+for %%F in ("%~dp0Previews\*.jpg" "%~dp0Previews\*.tsv") do echo /resource:"%%~fF",GraphicsPlus.preview.%%~nxF>> "%OUT%\previews.rsp"
 
 echo Building GraphicsPlus.dll...
 "%CSC%" /nologo /noconfig /nostdlib+ /target:library /optimize+ /langversion:5 ^
@@ -46,37 +51,7 @@ echo Building GraphicsPlus.dll...
   /r:"%CORE%\0Harmony.dll" ^
   /resource:"%~dp0Bundles\mac\graphicsplus-shaders",GraphicsPlus.shaders.mac ^
   /resource:"%~dp0Bundles\windows\graphicsplus-shaders",GraphicsPlus.shaders.windows ^
-  /resource:"%~dp0Previews\AOIntensity.jpg",GraphicsPlus.preview.AOIntensity.jpg ^
-  /resource:"%~dp0Previews\AOQuality.jpg",GraphicsPlus.preview.AOQuality.jpg ^
-  /resource:"%~dp0Previews\AORadius.jpg",GraphicsPlus.preview.AORadius.jpg ^
-  /resource:"%~dp0Previews\AmbientOcclusion.jpg",GraphicsPlus.preview.AmbientOcclusion.jpg ^
-  /resource:"%~dp0Previews\Anisotropic.jpg",GraphicsPlus.preview.Anisotropic.jpg ^
-  /resource:"%~dp0Previews\AntiAliasing.jpg",GraphicsPlus.preview.AntiAliasing.jpg ^
-  /resource:"%~dp0Previews\BetterAO.jpg",GraphicsPlus.preview.BetterAO.jpg ^
-  /resource:"%~dp0Previews\Bloom.jpg",GraphicsPlus.preview.Bloom.jpg ^
-  /resource:"%~dp0Previews\BloomIntensity.jpg",GraphicsPlus.preview.BloomIntensity.jpg ^
-  /resource:"%~dp0Previews\BloomThreshold.jpg",GraphicsPlus.preview.BloomThreshold.jpg ^
-  /resource:"%~dp0Previews\Brightness.jpg",GraphicsPlus.preview.Brightness.jpg ^
-  /resource:"%~dp0Previews\Contrast.jpg",GraphicsPlus.preview.Contrast.jpg ^
-  /resource:"%~dp0Previews\Enabled.jpg",GraphicsPlus.preview.Enabled.jpg ^
-  /resource:"%~dp0Previews\FilmLook.jpg",GraphicsPlus.preview.FilmLook.jpg ^
-  /resource:"%~dp0Previews\FloorReflections.jpg",GraphicsPlus.preview.FloorReflections.jpg ^
-  /resource:"%~dp0Previews\HeatHaze.jpg",GraphicsPlus.preview.HeatHaze.jpg ^
-  /resource:"%~dp0Previews\KitchenLightStrength.jpg",GraphicsPlus.preview.KitchenLightStrength.jpg ^
-  /resource:"%~dp0Previews\KitchenLights.jpg",GraphicsPlus.preview.KitchenLights.jpg ^
-  /resource:"%~dp0Previews\LightShafts.jpg",GraphicsPlus.preview.LightShafts.jpg ^
-  /resource:"%~dp0Previews\LiveLamps.jpg",GraphicsPlus.preview.LiveLamps.jpg ^
-  /resource:"%~dp0Previews\Miniature.jpg",GraphicsPlus.preview.Miniature.jpg ^
-  /resource:"%~dp0Previews\Outlines.jpg",GraphicsPlus.preview.Outlines.jpg ^
-  /resource:"%~dp0Previews\PixelLights.jpg",GraphicsPlus.preview.PixelLights.jpg ^
-  /resource:"%~dp0Previews\RenderScale.jpg",GraphicsPlus.preview.RenderScale.jpg ^
-  /resource:"%~dp0Previews\RichMaterials.jpg",GraphicsPlus.preview.RichMaterials.jpg ^
-  /resource:"%~dp0Previews\Saturation.jpg",GraphicsPlus.preview.Saturation.jpg ^
-  /resource:"%~dp0Previews\ShadowCascades.jpg",GraphicsPlus.preview.ShadowCascades.jpg ^
-  /resource:"%~dp0Previews\ShadowDistance.jpg",GraphicsPlus.preview.ShadowDistance.jpg ^
-  /resource:"%~dp0Previews\ShadowResolution.jpg",GraphicsPlus.preview.ShadowResolution.jpg ^
-  /resource:"%~dp0Previews\Shadows.jpg",GraphicsPlus.preview.Shadows.jpg ^
-  /resource:"%~dp0Previews\Vignette.jpg",GraphicsPlus.preview.Vignette.jpg ^
+  @"%OUT%\previews.rsp" ^
   "%~dp0*.cs" "%~dp0Benchmark\*.cs"
 if errorlevel 1 (
     echo.

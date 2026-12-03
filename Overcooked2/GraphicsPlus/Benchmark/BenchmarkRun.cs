@@ -91,8 +91,8 @@ namespace GraphicsPlus
                 return;
             }
             Dialogs.Ask(Lang.T("Run benchmark?", "Chạy đo hiệu năng?"),
-                Lang.T("The game plays two demo kitchens for 2 to 3 minutes, then comes back here. Back stops it with nothing changed.",
-                       "Game sẽ chơi thử hai nhà bếp trong 2 đến 3 phút rồi quay lại đây. Nhấn Quay lại để dừng, không thay đổi gì."),
+                Lang.T("The game plays two demo kitchens for 2 to 3 minutes with your other mods paused, then comes back here. Back stops it with nothing changed.",
+                       "Game sẽ chơi thử hai nhà bếp trong 2 đến 3 phút, tạm tắt các mod khác, rồi quay lại đây. Nhấn Quay lại để dừng, không thay đổi gì."),
                 Lang.T("Start", "Bắt đầu"), "", Lang.T("Cancel", "Hủy"),
                 delegate { Begin(font); }, null, null);
         }
@@ -140,14 +140,22 @@ namespace GraphicsPlus
                 testEnds = 0f;
                 pieceEnds = Time.realtimeSinceStartup + loadSeconds;
                 if (overlay != null) overlay.Status = cancelled ? Lang.T("Stopping…", "Đang dừng…") : Lang.T("Back to the menu…", "Đang về menu…");
+                // The other mods come back once the kitchen is gone and before the menu is built,
+                // so they see a plain return to the menu.
+                string leaving = SceneManager.GetActiveScene().name;
+                UnityEngine.Events.UnityAction<Scene> gone = delegate(Scene s) { if (s.name == leaving) OtherMods.Resume(); };
+                SceneManager.sceneUnloaded += gone;
                 ServerGameSetup.Mode = GameMode.OnlineKitchen;
                 LoadLevel("StartScreen", GameState.MainMenu, GameState.NotSet);
                 float until = Time.realtimeSinceStartup + LoadTimeout;
                 while (SceneManager.GetActiveScene().name != "StartScreen" && Time.realtimeSinceStartup < until) yield return null;
+                SceneManager.sceneUnloaded -= gone;
+                OtherMods.Resume();
                 until = Time.realtimeSinceStartup + 20f;
                 while (Dialogs.Busy && Time.realtimeSinceStartup < until) yield return null;
                 yield return new WaitForSecondsRealtime(1.5f);
             }
+            OtherMods.Resume();
             if (overlay != null) Destroy(overlay.gameObject);
             // Back pressed on the way back to the menu: still "nothing changes".
             if (cancelled) Restore();
@@ -163,6 +171,8 @@ namespace GraphicsPlus
         private IEnumerator Body(Action<int> done)
         {
             Snapshot();
+            // The kitchens play as the game ships them: no other mod's skills, rules or screens.
+            OtherMods.Pause();
             target = FrameMeter.Target(Screen.currentResolution.refreshRate);
             int top = Mathf.Max(0, QualitySettings.names.Length - 1);
             ladder = Ladder.Build(top);
@@ -362,6 +372,7 @@ namespace GraphicsPlus
             foreach (CookingStation hob in UnityEngine.Object.FindObjectsOfType<CookingStation>())
                 try { hob.SetCookerOn(true); } catch (Exception) { }
             RejoinPrompts(true);
+            OtherMods.SwitchOff();   // anything another mod brought up with the kitchen
             OwnTime.Precompile(typeof(ChefBrain), typeof(KitchenIndex), typeof(KitchenMap), typeof(ScriptedPad),
                 typeof(BenchOverlay), typeof(OwnTime), typeof(FrameMeter), typeof(Search), typeof(BenchmarkRun),
                 // and the game's own code the chefs and the fire call directly
@@ -524,6 +535,13 @@ namespace GraphicsPlus
         private ILogicalButton backButton;
         private float backLookup;
 
+        /// <summary>However the run ends, the other mods come back.</summary>
+        private void OnDestroy()
+        {
+            OtherMods.Resume();
+            if (running == this) running = null;
+        }
+
         /// <summary>Stops the run; everything goes back.</summary>
         internal static void Cancel()
         {
@@ -642,6 +660,7 @@ namespace GraphicsPlus
 
         private void Finish()
         {
+            OtherMods.Resume();
             savedVSync = -1;
             DeleteRestoreFile();
             running = null;
@@ -738,7 +757,8 @@ namespace GraphicsPlus
 
         /// <summary>ChefSkills' skill-select screen (if installed) waits at the start of every
         /// level for players to pick; during the benchmark the level starts with the game's own
-        /// intro instead.</summary>
+        /// intro instead. <see cref="OtherMods"/> already takes ChefSkills off for the run; this
+        /// stays in case its patches could not be lifted.</summary>
         private static bool BeforeSkillScreen(IEnumerator original, ref IEnumerator __result)
         {
             if (!Active) return true;

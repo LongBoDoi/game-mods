@@ -1,0 +1,90 @@
+# The screenshots for every preview picture (capture.ps1 runs this; Capture.cs explains the commands).
+# The kitchen is held still (time, animations, particles) for the shots of a kitchen.
+# Each SHOT takes one picture per value of that menu row, with everything else at its default,
+# except where a SET first isolates the setting (an effect that would hide it turned off) or turns
+# its parent on.
+
+# Night campsite: fires, lanterns, chefs in firelight.
+LOAD s_campsite_2_3
+FIRE 1
+COOK 2
+BASE
+SHOT Enabled
+COOK 1
+SHOT FilmLook
+SHOT KitchenLights
+SHOT KitchenLightStrength
+SHOT HeatHaze
+SHOT Miniature
+
+# Neon fair at night: bright lights for the glow.
+LOAD s_Night_1_4
+FIRE 1
+COOK 2
+BASE
+SHOT Bloom
+SET Bloom=true
+SHOT BloomIntensity
+SHOT BloomThreshold
+
+# Sunny beach: palm and parasol shadows, sunbeams, long thin edges.
+LOAD s_beach_1_1
+COOK 2
+BASE
+SET Miniature=Off
+SHOT Shadows
+SET Shadows=Hard
+SHOT ShadowResolution
+# No Shadow cascades picture: here and in s_resort_1_3, even with shadows to 150 m at Low
+# resolution, every value gave the same picture.
+SHOT ShadowDistance
+BASE
+SHOT LightShafts
+SET Miniature=Off
+SET RenderScale=1
+SHOT AntiAliasing
+SET AntiAliasing=Off
+SHOT RenderScale
+# No Texture filtering picture: with the camera looking almost straight down, nothing changes.
+
+# Bright fair by day: contact shadows, outlines, colour.
+LOAD s_Day_1_1
+COOK 2
+BASE
+SHOT AmbientOcclusion
+SHOT BetterAO
+SHOT AOIntensity
+SHOT AOQuality
+SET BetterAO=false
+SHOT AORadius
+BASE
+SHOT Outlines
+SHOT Brightness
+SHOT Contrast
+SHOT Saturation
+SHOT Vignette
+
+# Wizard school: polished tiles.
+LOAD s_wizard_3_1
+FIRE 1
+COOK 2
+BASE
+SHOT FloorReflections
+
+# Treehouse at dusk: lanterns everywhere.
+LOAD s_treehouse_1_3
+FIRE 1
+COOK 2
+BASE
+SHOT LiveLamps
+SHOT PixelLights
+
+# Sunny resort: gloss on customers, drinks and metal. Rich Materials films the kitchen for its
+# reflections a few seconds after it starts: more time before each picture.
+LOAD s_resort_1_3
+COOK 2
+BASE
+SETTLE 3
+SHOT RichMaterials
+SETTLE 0
+QUIT

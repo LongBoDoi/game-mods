@@ -44,8 +44,11 @@ Graphics	图形	圖像
 Highest	最高	最高
 Custom	自定义	自訂
 Turn on {0} to use this.	开启 {0} 后才能使用此项。	開啟 {0} 後才能使用此項。
-2x zoom	2 倍放大	2 倍放大
+default	默认	預設
+{0}x zoom	{0} 倍放大	{0} 倍放大
 No picture: this makes no visible difference in the game's own kitchens, which load every texture and model at full detail at any Quality.	无预览图：在游戏自带的厨房中看不出区别，因为无论质量设置如何，所有纹理和模型都以完整细节加载。	無預覽圖：在遊戲本身的廚房中看不出差異，因為無論品質為何，所有材質與模型都以完整細節載入。
+No picture: the camera looks almost straight down on the kitchens, so floors and counters are never seen at the steep angle where this sharpens them.	无预览图：镜头几乎垂直俯视厨房，地面和台面从不会以此项能使其变清晰的倾斜角度出现。	無預覽圖：鏡頭幾乎垂直俯視廚房，地面與檯面從不會以此項能使其變清晰的傾斜角度出現。
+No picture: in the sunny kitchens tried, even with shadows drawn 150 m out, every value gave exactly the same picture.	无预览图：在试过的有阳光的厨房中，即使阴影绘制到 150 米远，每个值得到的画面都完全相同。	無預覽圖：在試過的有陽光的廚房中，即使陰影繪製到 150 公尺遠，每個值得到的畫面都完全相同。
 No picture for this setting.	此设置没有预览图。	此設定沒有預覽圖。
 General	常规	一般
 Graphics Plus on	Graphics Plus 开启	啟用 Graphics Plus
@@ -140,7 +143,7 @@ Save or cancel your Game Settings changes first.	请先保存或取消游戏设�
 Benchmark	性能测试	效能測試
 OK	确定	確定
 Run benchmark?	运行性能测试？	執行效能測試？
-The game plays two demo kitchens for 2 to 3 minutes, then comes back here. Back stops it with nothing changed.	游戏会试玩两个演示厨房 2 到 3 分钟，然后回到这里。按返回可停止，不做任何更改。	遊戲會試玩兩個示範廚房 2 到 3 分鐘，然後回到這裡。按返回可停止，不做任何變更。
+The game plays two demo kitchens for 2 to 3 minutes with your other mods paused, then comes back here. Back stops it with nothing changed.	游戏会暂停你的其他模组，试玩两个演示厨房 2 到 3 分钟，然后回到这里。按返回可停止，不做任何更改。	遊戲會暫停你的其他模組，試玩兩個示範廚房 2 到 3 分鐘，然後回到這裡。按返回可停止，不做任何變更。
 Start	开始	開始
 Cancel	取消	取消
 Stopping…	正在停止…	正在停止…
