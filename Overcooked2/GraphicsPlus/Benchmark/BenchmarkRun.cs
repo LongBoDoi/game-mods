@@ -569,12 +569,12 @@ namespace GraphicsPlus
                 : second != null ? Lang.F("{0} fps in the second kitchen.", "{0} fps ở bếp thứ hai.", second)
                 : first != null ? Lang.F("{0} fps in the first kitchen.", "{0} fps ở bếp thứ nhất.", first)
                 : "";
-            string message = Lang.F("Recommended: {0}.", "Đề xuất: {0}.", name) + " " + fps;
+            string message = Lang.F("Recommended: {0}.", "Đề xuất: {0}.", name) + (fps != "" ? Punctuation.Space + fps : "");
             // The game's dialog shrinks long text: the first few changes, then a count.
             if (lowered.Count > 0)
             {
                 const int Listed = 4;
-                string list = string.Join(", ", lowered.GetRange(0, Math.Min(Listed, lowered.Count)).ToArray());
+                string list = string.Join(Punctuation.Comma, lowered.GetRange(0, Math.Min(Listed, lowered.Count)).ToArray());
                 if (lowered.Count > Listed) list = Lang.F("{0} and {1} more", "{0} và {1} mục khác", list, lowered.Count - Listed);
                 message += "\n" + Lang.F("Lowered: {0}", "Đã hạ: {0}", list);
             }

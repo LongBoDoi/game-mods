@@ -25,7 +25,7 @@ namespace GraphicsPlus
                 if (Milestone >= 0) return Ladder.PresetName(Milestone);
                 MenuChoice row = Changed != null ? MenuChoice.Of(Changed) : null;
                 if (row != null)
-                    return Lang.F("{0}: {1}", "{0}: {1}", row.Title, row.Display(Values[Array.IndexOf(Presets.Covered, Changed)]));
+                    return row.Title + Punctuation.Colon + row.Display(Values[Array.IndexOf(Presets.Covered, Changed)]);
                 return Lang.F("Game Quality: {0}", "Chất lượng game: {0}", Ladder.PresetName(GameLevel));
             }
         }
