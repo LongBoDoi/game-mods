@@ -82,7 +82,7 @@ namespace TiengViet
         /// version's letters are unchanged, otherwise made again.</summary>
         private static byte[] FontFile()
         {
-            string folder = Path.Combine(Application.streamingAssetsPath, "Windows");
+            string folder = BundleFolder();
             string cacheDir = Path.Combine(BepInEx.Paths.CachePath, "TiengViet");
             string cached = Path.Combine(cacheDir, "title-vi.otf"), keyFile = cached + ".key";
 
@@ -116,6 +116,34 @@ namespace TiengViet
             return built;
         }
 
+        /// <summary>
+        /// The folder of the game's asset bundles, named after the platform the game was built
+        /// for: StreamingAssets\Windows on Windows, StreamingAssets/OSX in the Mac game (and Linux
+        /// on Linux). Any other folder there holding the font bundle is taken too, so a renamed
+        /// platform folder doesn't lose the font.
+        /// </summary>
+        private static string BundleFolder()
+        {
+            string root = Application.streamingAssetsPath;
+            string named;
+            switch (Application.platform)
+            {
+                case RuntimePlatform.OSXPlayer: named = "OSX"; break;
+                case RuntimePlatform.LinuxPlayer: named = "Linux"; break;
+                default: named = "Windows"; break;
+            }
+            string folder = Path.Combine(root, named);
+            if (File.Exists(Path.Combine(folder, "bundle22"))) return folder;
+            try
+            {
+                if (Directory.Exists(root))
+                    foreach (string other in Directory.GetDirectories(root))
+                        if (File.Exists(Path.Combine(other, "bundle22"))) return other;
+            }
+            catch (Exception) { }
+            return folder;
+        }
+
         private static string Key(string source)
         {
             var info = new FileInfo(source);
@@ -139,7 +167,7 @@ namespace TiengViet
                     catch (Exception) { }
                     if (found != null) { source = file; return found; }
                 }
-            throw new FileNotFoundException("no " + Family + " in the game's bundles");
+            throw new FileNotFoundException("no " + Family + " in the game's bundles in " + folder);
         }
 
         internal static int IndexOf(byte[] data, byte[] what, int start, int end)

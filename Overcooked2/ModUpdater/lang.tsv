@@ -14,6 +14,7 @@ Version {0} installs when the game restarts	版本 {0} 将在游戏重启时安�
 Check when the game starts	游戏启动时检查	遊戲啟動時檢查
 Ask GitHub for a new version each time the game starts. When there is one, a dialog on the main menu asks whether to update.	每次游戏启动时向 GitHub 查询新版本。有新版本时，主菜单会弹出对话框询问是否更新。	每次遊戲啟動時向 GitHub 檢查新版本。有新版本時，主選單會跳出對話框詢問是否更新。
 Status	状态	狀態
+General	常规	一般
 Update status. View only.	更新状态。仅供查看。	更新狀態。僅供檢視。
 Mods	模组	模組
 Install and Uninstall take effect when the game restarts.	安装和卸载在游戏重启后生效。	安裝與解除安裝會在遊戲重新啟動後生效。

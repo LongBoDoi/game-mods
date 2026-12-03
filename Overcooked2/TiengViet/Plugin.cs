@@ -12,9 +12,9 @@ namespace TiengViet
     /// <summary>The languages the row offers: English, Vietnamese, the game's Simplified and
     /// Traditional Chinese (named as in the game's <c>SupportedLanguages</c>), and GameDefault,
     /// which leaves the game on Steam's language and the mod out of the way, as if it were not
-    /// installed. The config keeps the name, so the first three keep their places for configs
-    /// written before the others.</summary>
-    internal enum GameLanguage { English, Vietnamese, GameDefault, Chinese, ChineseTraditional }
+    /// installed. In the order the language row and MOD Settings list them (the default last);
+    /// the config keeps the name, never the number, so the order can change.</summary>
+    internal enum GameLanguage { English, Vietnamese, Chinese, ChineseTraditional, GameDefault }
 
     /// <summary>Title fonts with every Vietnamese letter: the game's own with the letters added
     /// (made on the player's PC), six built into the mod, one from Windows, or the game's own as
@@ -24,6 +24,7 @@ namespace TiengViet
     /// <summary>Read by name by MOD Settings and the Configuration Manager.</summary>
     internal sealed class ConfigurationManagerAttributes
     {
+        public string DispName;
         public Func<object, string> ObjToStr;
         public int? Order;
     }
@@ -141,20 +142,15 @@ namespace TiengViet
         private void Awake()
         {
             Log = Logger;
+            // MOD Settings shows these in the language the mods are in (Words.Reword); the config
+            // file keeps both Vietnamese and English.
             Language = Config.Bind("General", "Language", GameLanguage.GameDefault, new ConfigDescription(
-                "Ngôn ngữ của game và các mod trong bộ này: tiếng Anh, tiếng Việt, tiếng Trung giản thể hoặc phồn thể. Đổi được ngay trong game: Cài đặt → Cài đặt trò chơi → NGÔN NGỮ. " +
-                "GameDefault (Mặc định) giữ ngôn ngữ Steam của game và tắt mọi thay đổi của mod này, như khi chưa cài.\n" +
-                "Language of the game and of this collection's mods: English, Vietnamese, Simplified or Traditional Chinese. Also in game: Settings → Game Settings → LANGUAGE. " +
-                "GameDefault keeps the game on its Steam language and turns off everything this mod changes, as if it were not installed.",
-                null, new ConfigurationManagerAttributes { ObjToStr = LanguageLabel, Order = 0 }));
+                Words.Filed(Words.LanguageAbout), null,
+                new ConfigurationManagerAttributes { DispName = Words.LanguageName[0], ObjToStr = LanguageLabel, Order = 0 }));
             Titles = Config.Bind("General", "TitleFont", TitleFont.NaughtySquirrel, new ConfigDescription(
-                "Phông cho tiêu đề và nút của game khi chơi tiếng Việt, vì phông gốc thiếu các chữ như ạ, ả, ơ, ư. " +
-                "NaughtySquirrel là chính phông của game, được mod thêm các chữ đó ngay trên máy bạn; " +
-                "sáu phông sau có sẵn trong mod, Segoe UI lấy từ Windows; đổi là thấy ngay.\n" +
-                "Font for the game's titles and buttons in Vietnamese, since the game's own lacks letters such as ạ, ả, ơ, ư. " +
-                "NaughtySquirrel is the game's own font with those letters added by the mod on your PC; " +
-                "the next six come with the mod, Segoe UI is Windows'; changes show at once.",
-                null, new ConfigurationManagerAttributes { ObjToStr = HeaderFont.Label, Order = -1 }));
+                Words.Filed(Words.TitleFontAbout), null,
+                new ConfigurationManagerAttributes { DispName = Words.TitleFontName[0], ObjToStr = HeaderFont.Label, Order = -1 }));
+            Words.Register();
 
             Publish();
             Translations.Load();

@@ -3,4 +3,6 @@
 # form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
 # are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
 en	zh-CN	zh-TW
+General	常规	一般
 Each player uses their own emote text and text style (Arcade MOD / HostTools), synced for the whole room.	每名玩家使用自己的表情文字和文字样式（Arcade MOD / HostTools），并同步给整个房间。	每位玩家使用自己的表情文字與文字樣式（Arcade MOD / HostTools），並同步給整個房間。
+Emote Sync on	启用 Emote Sync	啟用 Emote Sync

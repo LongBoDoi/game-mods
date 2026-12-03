@@ -91,7 +91,8 @@ font can make a one-line label clip; such a label is shrunk to fit its box like 
 Naughty Squirrel (StudioTypo) is a commercial font, so the mod does not carry it, changed or not.
 Instead, `VietGlyphs.cs` adds the missing letters on your PC, from the copy inside your game, the
 first time a title needs one. It reads the font out of the game's font bundle
-(`StreamingAssets\Windows\bundle22`) and adds 94 letters made from the font's own parts:
+(`StreamingAssets\Windows\bundle22`, or `StreamingAssets/OSX/bundle22` in the Mac game) and adds
+94 letters made from the font's own parts:
 
 - **The font's own accents**: grave, acute, tilde, the hat of â/ê/ô and the breve of ă, cut
   from the letters that already have them (à, á, ã, â, ă…), and set where the font sets them.
@@ -166,14 +167,19 @@ python -I Overcooked2\tools\langtable.py import <Mod> zh-CN zh-CN.tsv
 ```
 
 The tool finds a text by the English literal at `Lang.T`, `Lang.F`, `Lang.Both`, `Lang.BothF`,
-`Lang.Part` or `Lang.En` (which only marks English kept in a data table), or anywhere between a
-`// lang-keys` and a `// lang-keys end` comment.
+`Lang.Part`, `Lang.Key` or `Lang.En` (which only marks English kept in a data table), or
+anywhere between a `// lang-keys` and a `// lang-keys end` comment.
 
 A mod's settings are worded once, when it loads, so write each setting's name and description
-as `Lang.T("English", "Tiếng Việt")`. MOD Settings then shows them in the new language after a
+as `Lang.T("English", "Tiếng Việt")`: the description as the `ConfigDescription`'s text, the name
+as the `DispName` of a `ConfigurationManagerAttributes` tag (a setting without one is shown by its
+raw key, such as `DirectConnection`, in every language). The section stays English in the config
+file whatever the language, so write it as `Lang.Key("General", "Chung")`, which returns the
+English and keeps the Vietnamese. MOD Settings then shows all three in the new language after a
 switch: TiengViet asks each mod of the collection to reword its own (`Lang.Reword`, which every
-mod leaves in the AppDomain slot `com.manhl.overcooked2.reword`). The `OwnSetting` rows in
-`mods.tsv` (below) do the same between English and Vietnamese for older versions of the mods.
+mod leaves in the AppDomain slot `com.manhl.overcooked2.reword`), and TiengViet's own two
+settings the same way. The `OwnSetting` rows in `mods.tsv` (below) do the same between English
+and Vietnamese for older versions of the mods.
 
 ## The translation table
 

@@ -188,7 +188,7 @@ namespace TiengViet
         }
 
         /// <summary>Where each mod of the collection leaves its Lang.Reword (see a mod's Lang.cs).</summary>
-        private const string RewordSlot = "com.manhl.overcooked2.reword";
+        internal const string RewordSlot = "com.manhl.overcooked2.reword";
 
         /// <summary>A wording of one of this collection's mods in the language <paramref name="code"/>,
         /// from the mod itself; null when no mod (of a version that can) knows the text.</summary>

@@ -41,9 +41,10 @@ namespace EmoteSync
         private void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind("General", "Enabled", true,
-                Lang.T("Each player uses their own emote text and text style (Arcade MOD / HostTools), synced for the whole room.",
-                    "Mỗi người chơi dùng chữ và kiểu chữ biểu cảm của riêng mình (Arcade MOD / HostTools), đồng bộ cho cả phòng."));
+            Enabled = Config.Bind(Lang.Key("General", "Chung"), "Enabled", true,
+                new ConfigDescription(Lang.T("Each player uses their own emote text and text style (Arcade MOD / HostTools), synced for the whole room.",
+                    "Mỗi người chơi dùng chữ và kiểu chữ biểu cảm của riêng mình (Arcade MOD / HostTools), đồng bộ cho cả phòng."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Emote Sync on", "Bật Emote Sync"), Order = 0 }));
 
             if (!HostTools.Init())
             {
@@ -168,5 +169,13 @@ namespace EmoteSync
                 EmoteView.LogOnce("sound", error);
             }
         }
+    }
+
+    /// <summary>Read by name by MOD Settings and the Configuration Manager: the name a setting is
+    /// shown by (TiengViet rewords it after a language switch), and its place in the list.</summary>
+    internal sealed class ConfigurationManagerAttributes
+    {
+        public string DispName;
+        public int? Order;
     }
 }

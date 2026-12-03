@@ -2,7 +2,7 @@
 
 The mods show English, Vietnamese, Simplified Chinese and Traditional Chinese; any other
 language shows English. Each mod words its text in code as Lang.T("English", "Tiếng Việt")
-(also Lang.F, Lang.Setting, Lang.Both, Lang.BothF and Lang.Part, whose first argument is the
+(also Lang.F, Lang.Setting, Lang.Both, Lang.BothF, Lang.Part and Lang.Key, whose first argument is the
 English, and Lang.En("English"), which only marks an English text kept for later). The Chinese
 comes from the mod's lang.tsv: a first row naming each column's language code, then one row per English
 text. Cells are in C# escape form (\\n is a line break, \\t a tab, \\\\ a backslash).
@@ -30,7 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODES = ["en", "zh-CN", "zh-TW"]
 NAMES = {"zh-CN": "Simplified Chinese", "zh-TW": "Traditional Chinese"}
-CALLS = ("T", "F", "Setting", "Both", "BothF", "Part", "En")
+CALLS = ("T", "F", "Setting", "Both", "BothF", "Part", "En", "Key")
 
 
 def mods():

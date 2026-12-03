@@ -59,20 +59,28 @@ namespace RelayNet
         private void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind("General", "Enabled", true,
+            // MOD Settings shows each setting by its DispName, and TiengViet asks Lang.Reword for
+            // it after a language switch; without one it would show the raw key (DirectConnection).
+            string general = Lang.Key("General", "Chung");
+            Enabled = Config.Bind(general, "Enabled", true, Describe(
+                Lang.T("RelayNet on", "Bật RelayNet"),
                 Lang.T("Send online traffic over Steam's relay network (Steam Datagram Relay) to players who also run RelayNet. Takes effect from the next online session.",
-                    "Gửi dữ liệu online qua mạng relay của Steam (Steam Datagram Relay) với người chơi cũng có RelayNet. Có hiệu lực từ phiên online sau."));
-            ShowStats = Config.Bind("General", "ShowStats", true,
+                    "Gửi dữ liệu online qua mạng relay của Steam (Steam Datagram Relay) với người chơi cũng có RelayNet. Có hiệu lực từ phiên online sau."), 0));
+            ShowStats = Config.Bind(general, "ShowStats", true, Describe(
+                Lang.T("Show connection overlay", "Hiện bảng kết nối"),
                 Lang.T("Show the connection overlay (path, relay ping, the game's measured round trip) during online play.",
-                    "Hiện bảng kết nối (đường đi, ping relay, độ trễ khứ hồi game đo) khi chơi online."));
-            StatsKey = Config.Bind("General", "StatsKey", new KeyboardShortcut(KeyCode.F9),
-                Lang.T("Shows or hides the connection overlay.", "Bật/tắt bảng kết nối."));
-            Direct = Config.Bind("General", "DirectConnection", false,
+                    "Hiện bảng kết nối (đường đi, ping relay, độ trễ khứ hồi game đo) khi chơi online."), -3));
+            StatsKey = Config.Bind(general, "StatsKey", new KeyboardShortcut(KeyCode.F9), Describe(
+                Lang.T("Connection overlay key", "Phím bật/tắt bảng kết nối"),
+                Lang.T("Shows or hides the connection overlay.", "Bật/tắt bảng kết nối."), -4));
+            Direct = Config.Bind(general, "DirectConnection", false, Describe(
+                Lang.T("Direct connection", "Kết nối trực tiếp"),
                 Lang.T("Let Steam try a direct connection to the other player beside the relay, and use it when it is faster (can save 5-20 ms with nearby countries). Shows each player's IP address to the other, so it is off by default. Both players should turn it on. Takes effect from the next online session.",
-                    "Cho Steam thử kết nối trực tiếp tới người chơi kia bên cạnh relay, và dùng nó khi nhanh hơn (có thể bớt 5-20 ms với nước gần). Mỗi người sẽ thấy địa chỉ IP của người kia, nên mặc định tắt. Cả hai người nên bật. Có hiệu lực từ phiên online sau."));
-            PredictActions = Config.Bind("General", "PredictActions", false,
+                    "Cho Steam thử kết nối trực tiếp tới người chơi kia bên cạnh relay, và dùng nó khi nhanh hơn (có thể bớt 5-20 ms với nước gần). Mỗi người sẽ thấy địa chỉ IP của người kia, nên mặc định tắt. Cả hai người nên bật. Có hiệu lực từ phiên online sau."), -1));
+            PredictActions = Config.Bind(general, "PredictActions", false, Describe(
+                Lang.T("Predict my actions", "Đoán trước thao tác của tôi"),
                 Lang.T("When you are not the host, show your own pick-ups and put-downs at once instead of after the round trip to the host. Only the picture changes: the host still decides, and an action it refuses snaps back. Only you need it.",
-                    "Khi bạn không phải chủ phòng, hiện ngay việc bạn nhặt và đặt đồ thay vì chờ chủ phòng trả lời. Chỉ hình ảnh thay đổi: chủ phòng vẫn quyết định, việc bị từ chối sẽ trở lại như cũ. Chỉ mình bạn cần bật."));
+                    "Khi bạn không phải chủ phòng, hiện ngay việc bạn nhặt và đặt đồ thay vì chờ chủ phòng trả lời. Chỉ hình ảnh thay đổi: chủ phòng vẫn quyết định, việc bị từ chối sẽ trở lại như cũ. Chỉ mình bạn cần bật."), -2));
 
             _harmony = new Harmony(Id);
             try
@@ -96,6 +104,11 @@ namespace RelayNet
                 _harmony = null;
                 Log.LogError("Không thể bật RelayNet: " + error);
             }
+        }
+
+        private static ConfigDescription Describe(string name, string description, int order)
+        {
+            return new ConfigDescription(description, null, new ConfigurationManagerAttributes { DispName = name, Order = order });
         }
 
         private void Update()
@@ -234,5 +247,13 @@ namespace RelayNet
             }
             catch (Exception) { }
         }
+    }
+
+    /// <summary>Read by name by MOD Settings and the Configuration Manager: the name a setting is
+    /// shown by, and its place in the list.</summary>
+    internal sealed class ConfigurationManagerAttributes
+    {
+        public string DispName;
+        public int? Order;
     }
 }

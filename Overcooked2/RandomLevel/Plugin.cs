@@ -39,12 +39,14 @@ namespace RandomLevel
         private void Awake()
         {
             Log = Logger;
-            exitKey = Config.Bind("General", "ExitResultsKey", new KeyboardShortcut(KeyCode.F7),
-                Lang.T("Return to the main menu from the results screen during random play.",
-                    "Về menu chính từ bảng kết quả khi đang chơi ngẫu nhiên."));
-            skipKey = Config.Bind("General", "SkipKey", new KeyboardShortcut(KeyCode.F8),
-                Lang.T("Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.",
-                    "Bỏ qua màn đang chơi để tải ngay một màn ngẫu nhiên khác. Chỉ chủ phòng; cần ít nhất 2 màn hợp lệ."));
+            exitKey = Config.Bind(Lang.Key("General", "Chung"), "ExitResultsKey", new KeyboardShortcut(KeyCode.F7),
+                new ConfigDescription(Lang.T("Return to the main menu from the results screen during random play.",
+                    "Về menu chính từ bảng kết quả khi đang chơi ngẫu nhiên."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Main menu key (results screen)", "Phím về menu chính (bảng kết quả)"), Order = -1 }));
+            skipKey = Config.Bind(Lang.Key("General", "Chung"), "SkipKey", new KeyboardShortcut(KeyCode.F8),
+                new ConfigDescription(Lang.T("Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.",
+                    "Bỏ qua màn đang chơi để tải ngay một màn ngẫu nhiên khác. Chỉ chủ phòng; cần ít nhất 2 màn hợp lệ."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Skip level key", "Phím bỏ qua màn"), Order = 0 }));
             harmony = new Harmony(Id);
             try
             {
@@ -168,5 +170,13 @@ namespace RandomLevel
             if (harmony != null) harmony.UnpatchSelf();
             Reset();
         }
+    }
+
+    /// <summary>Read by name by MOD Settings and the Configuration Manager: the name a setting is
+    /// shown by (TiengViet rewords it after a language switch), and its place in the list.</summary>
+    internal sealed class ConfigurationManagerAttributes
+    {
+        public string DispName;
+        public int? Order;
     }
 }

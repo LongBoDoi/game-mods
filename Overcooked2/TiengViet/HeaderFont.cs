@@ -228,7 +228,7 @@ namespace TiengViet
             if (!(value is TitleFont)) return Convert.ToString(value);
             switch ((TitleFont)value)
             {
-                case TitleFont.NaughtySquirrel: return Plugin.Vietnamese ? "Phông của game, thêm chữ tiếng Việt" : "Game's font, with Vietnamese letters";
+                case TitleFont.NaughtySquirrel: return Words.Pick(Words.GameFontAdded, Plugin.ModsCode);
                 case TitleFont.Coiny: return "Coiny";
                 case TitleFont.Grandstander: return "Grandstander Black";
                 case TitleFont.Baloo2: return "Baloo 2 ExtraBold";
@@ -236,7 +236,7 @@ namespace TiengViet
                 case TitleFont.PaytoneOne: return "Paytone One";
                 case TitleFont.FiraSans: return "Fira Sans ExtraBold";
                 case TitleFont.SegoeUI: return "Segoe UI Bold (Windows)";
-                default: return Plugin.Vietnamese ? "Phông gốc của game (thiếu chữ tiếng Việt)" : "Game's own font (no Vietnamese letters)";
+                default: return Words.Pick(Words.GameFontAsIs, Plugin.ModsCode);
             }
         }
 

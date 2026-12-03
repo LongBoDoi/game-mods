@@ -63,8 +63,11 @@ namespace ModUpdater
         private void Awake()
         {
             Log = Logger;
-            for (int i = 0; i < Catalog.Mods.Length; i++)
-                modNames[Catalog.Mods[i].Key] = new ConfigurationManagerAttributes
+            // The mods are listed by name, A to Z, whatever order the catalog keeps them in.
+            var byName = new List<Catalog.Mod>(Catalog.Mods);
+            byName.Sort(delegate (Catalog.Mod a, Catalog.Mod b) { return StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name); });
+            for (int i = 0; i < byName.Count; i++)
+                modNames[byName[i].Key] = new ConfigurationManagerAttributes
                 {
                     Order = 100 - i, ReadOnly = true, HideDefaultButton = true, CategoryOrder = -1,
                 };
@@ -247,6 +250,7 @@ namespace ModUpdater
                 "Ask GitHub for a new version each time the game starts. When there is one, a dialog on the main menu asks whether to update.",
                 "Hỏi GitHub xem có bản mới mỗi lần mở game. Nếu có, một hộp thoại ở menu chính sẽ hỏi bạn có muốn cập nhật không.");
             statusNames.DispName = Lang.T("Status", "Trạng thái");
+            checkNames.Category = statusNames.Category = Lang.T("General", "Chung");
             statusNames.Description = Lang.T("Update status. View only.", "Tình trạng cập nhật. Chỉ để xem.");
             foreach (Catalog.Mod mod in Catalog.Mods)
             {
