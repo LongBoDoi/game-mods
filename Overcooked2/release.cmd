@@ -10,5 +10,5 @@ rem   release.cmd -Yes           don't ask before publishing
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Release.ps1" %*
 set "RC=%errorlevel%"
 rem Started by double-click (not from a terminal)? Keep the window open.
-echo %cmdcmdline% | "%SystemRoot%System32ind.exe" /i "%~nx0" >nul && if "%~1"=="" pause
+echo %cmdcmdline% | "%SystemRoot%\System32\find.exe" /i "%~nx0" >nul && if "%~1"=="" pause
 exit /b %RC%
