@@ -4,6 +4,7 @@
 # are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
 en	zh-CN	zh-TW
 Trade skill levels each level: 9 skills, raise some by lowering others.	每关调配技能等级：共 9 项技能，降低一些来提升另一些。	每關交換技能等級：共 9 種技能，降低一些來提升其他。
+Pick your starting spot in each kitchen, trading places with the others. Everyone in the room needs it.	在每个厨房选择开局站位，可与他人换位。房间里所有人都需要安装。	在每個廚房選擇開局站位，可與其他人換位。房間裡所有人都需要安裝。
 Arcade MOD (HostTools) emote texts follow each player, synced online.	Arcade MOD（HostTools）的表情文字跟随每名玩家，在线同步。	Arcade MOD（HostTools）的表情文字跟隨每位玩家，並在線上同步。
 Online play over Steam's relay network (everyone in the room needs it). F9 shows ping.	通过 Steam 中继网络在线游戏（房间内所有人都需要安装）。F9 显示延迟。	透過 Steam 中繼網路進行線上遊戲（房間內所有人都需要安裝）。F9 顯示延遲。
 Sharper image, shadows and lighting. Set it in Settings and in the pause menu.	更清晰的画面、阴影和光照。可在设定和暂停菜单中调整。	更清晰的畫面、陰影與光影。可在設定與暫停選單中調整。

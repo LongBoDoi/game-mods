@@ -2,6 +2,7 @@
 rem Double-click and it stays open: pick what to install, it does it, then asks again with the
 rem list refreshed. Choose Q to close.
 rem   ChefSkills       trade skill levels each level, plus special skills
+rem   SlotPicker       pick your starting spot in each kitchen
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
 rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
 rem   ModUpdater       asks to update when a new release is out

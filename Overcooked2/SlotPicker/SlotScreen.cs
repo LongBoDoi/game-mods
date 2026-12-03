@@ -1,0 +1,909 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using Team17.Online;
+using UnityEngine;
+
+namespace SlotPicker
+{
+    /// <summary>
+    /// The CHOOSE YOUR SPOT step of the level intro. Every player gets a card; this PC's players move
+    /// their chef with LEFT / RIGHT to the previous or next spot (the chef moves in the kitchen at once,
+    /// trading places with whoever stood there unless that player has confirmed), confirm with the
+    /// game's select button and unlock with Back. A player alone with two chefs switches which one
+    /// moves with the game's chef-switch button. The level starts once every player has confirmed, or
+    /// when someone holds the game's Skip button (everyone back on their lobby spot; online only the
+    /// host's skip ends it for everyone). Online, the host decides (see <see cref="SlotSync"/>).
+    /// </summary>
+    internal static class SlotScreen
+    {
+        /// <summary>Where the chosen spots are left for other mods (ChefSkills): chef entity ID → spot number.</summary>
+        internal const string SlotsKey = "com.manhl.overcooked2.slots";
+
+        private const float ArtWaitSeconds = 5f;
+        private const float ArtPollSeconds = 0.25f;
+        private const float ReadyHoldSeconds = 0.5f;
+        private const float SkipHoldSeconds = 1f;
+        // A guest whose host never opens this level's round gives up after this long, on the lobby spots.
+        private const float HostWaitSeconds = 30f;
+        // How long a guest's move waits for the host's answer before the next press starts from the host's spot again.
+        private const float PendingSeconds = 1.5f;
+
+        /// <summary>One chef a player plays (a player alone has two), and where it stands.</summary>
+        private sealed class Seat
+        {
+            public uint Chef;
+            public int Lobby;
+            public int Spot;
+            public int Applied;
+            public int Team;
+            public Card Owner;
+            // A guest's own seats: the spot last asked of the host, and how many times it asked.
+            public int Want;
+            public int Counter;
+            public int Pending;
+            public float PendingAt;
+            // Host: the last request of another PC's seat that has been dealt with.
+            public int Handled;
+            // Guests: the host's word on this seat (for other PCs' cards).
+            public SlotSync.SeatState Told = SlotSync.SeatState.Loading;
+        }
+
+        /// <summary>One player's card.</summary>
+        private sealed class Card
+        {
+            public string Key;
+            public string Name;
+            public bool Local;
+            public int Rank;
+            public PlayerInputLookup.Player Player;
+            public ChefColourData Colour;
+            public ulong Machine;
+            public readonly List<Seat> Seats = new List<Seat>();
+            public int Active;
+            public bool Ready;
+            // A guest who held Skip: back on their lobby spots, confirmed, waiting for the others.
+            public bool Waiting;
+            public SlotSync.SeatState Shown = SlotSync.SeatState.Choosing;
+            public float PunchAt = -10f;
+            public float DeniedAt = -10f;
+            public ILogicalButton Left, Right, Select, Cancel, Skip, Hide, Switch;
+            public bool SwitchWasDown = true;
+            public bool SkipArmed;
+            public float SkipHeld;
+        }
+
+        private static SlotView _view;
+        private static SlotSync _sync;
+        private static bool _open;
+
+        // When the screen's loop last ran: if the level is torn down while it is open, it stops
+        // counting as open within a second, so it can't keep the pause menu blocked.
+        private static float _tick = -10f;
+
+        // The picks of the last level played (restarting the same level starts from them).
+        private static string s_memoryScene;
+        private static string s_memoryPlayers;
+        private static Dictionary<int, int> s_memory;
+
+        internal static bool IsOpen
+        {
+            get { return _open && Time.unscaledTime - _tick < 1f; }
+        }
+
+        /// <summary>Runs the spot screen, then whatever comes next (ChefSkills' screen, then Ready... Go!).</summary>
+        internal static IEnumerator Wrap(IEnumerator original)
+        {
+            // Never leave the last load's chef IDs for other mods to read.
+            SetShared(null);
+
+            if (Plugin.Enabled.Value)
+            {
+                // The kitchen stays frozen while players choose, under a pause key of its own.
+                TimeManager time = GameUtils.RequestManager<TimeManager>();
+                object pauseKey = new object();
+                if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, true, pauseKey);
+
+                IEnumerator screen = Run();
+                while (true)
+                {
+                    bool more;
+                    _tick = Time.unscaledTime;
+                    try
+                    {
+                        more = screen.MoveNext();
+                    }
+                    catch (Exception error)
+                    {
+                        Plugin.Log.LogError("Màn chọn chỗ đứng bị lỗi, bắt đầu màn với chỗ hiện tại: " + error);
+                        Close();
+                        more = false;
+                    }
+                    if (!more) break;
+                    yield return screen.Current;
+                }
+
+                // Let the next step take its own pause before releasing ours, so the kitchen never
+                // runs for a frame in between.
+                bool hasMore;
+                try
+                {
+                    hasMore = original.MoveNext();
+                }
+                finally
+                {
+                    if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, false, pauseKey);
+                }
+                if (!hasMore) yield break;
+                yield return original.Current;
+            }
+
+            while (original.MoveNext())
+                yield return original.Current;
+        }
+
+        private static IEnumerator Run()
+        {
+            if (Spots.All.Count == 0)
+            {
+                Plugin.Log.LogWarning("Không có chỗ đứng nào được ghi lại cho màn này; bỏ qua màn chọn chỗ.");
+                yield break;
+            }
+            Spots.TakeRespawns();
+
+            List<Card> cards = BuildCards();
+            List<Seat> seats = SeatsOf(cards);
+            _lineUp = LineUp(cards);
+            if (seats.Count == 0)
+            {
+                Plugin.Log.LogWarning("Không tìm thấy đầu bếp nào của người chơi; bỏ qua màn chọn chỗ.");
+                yield break;
+            }
+            if (!AnyChoice(seats))
+            {
+                Plugin.Log.LogInfo("Màn này không có chỗ nào khác để chọn; giữ chỗ trong phòng chờ.");
+                SetShared(Assignment(seats));
+                yield break;
+            }
+
+            // Online, everyone needs the mod, or everyone plays from their lobby spot.
+            List<string> missing = SlotSync.PlayersWithoutMod();
+            if (missing.Count > 0)
+            {
+                Plugin.Log.LogInfo("Không phải ai trong phòng cũng cài Slot Picker (thiếu: " +
+                    string.Join(", ", missing.ToArray()) + "); mọi người giữ chỗ trong phòng chờ.");
+                SlotSync.IgnoreLevel(Assignment(seats));
+                SetShared(Assignment(seats));
+                yield break;
+            }
+
+            List<Card> locals = cards.FindAll(delegate(Card c) { return c.Local; });
+            if (locals.Count == 0)
+            {
+                Plugin.Log.LogWarning("Không có người chơi nào trên máy này; bỏ qua màn chọn chỗ.");
+                yield break;
+            }
+
+            // From here the kitchen behind can't be used (no pause menu, no emote wheel).
+            _open = true;
+
+            // Offline and on the host, a restart of the same level starts from the last picks.
+            if (!SlotSync.IsGuest()) RestorePicks(cards, seats);
+            ApplyMoves(seats);
+            _sync = SlotSync.Begin(Assignment(seats), Told(cards));
+
+            // The dialog art comes from the in-game menu scene, which the kitchen loads additively;
+            // give it a moment. The view still works (plainer) without it.
+            GameArt art = GameArt.Load();
+            float waited = 0f, sinceLoad = 0f;
+            while (!art.HasDialogArt && waited < ArtWaitSeconds)
+            {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+                sinceLoad += Time.unscaledDeltaTime;
+                if (sinceLoad >= ArtPollSeconds)
+                {
+                    art = GameArt.Load();
+                    sinceLoad = 0f;
+                }
+            }
+            if (!art.HasDialogArt)
+                Plugin.Log.LogWarning("Chưa tải được hình giao diện của game; dùng màn chọn chỗ đơn giản.");
+
+            bool anySolo = locals.Exists(delegate(Card c) { return c.Seats.Count > 1; });
+            _view = SlotView.Build(art, locals[0].Player, anySolo,
+                _sync != null && _sync.IsHost
+                    ? Lang.T("HOLD: LOBBY SPOTS FOR ALL", "GIỮ: CẢ PHÒNG VỀ CHỖ BAN ĐẦU")
+                    : Lang.T("HOLD: LOBBY SPOTS", "GIỮ: VỀ CHỖ BAN ĐẦU"));
+
+            foreach (Card card in locals) SetUpInput(card);
+            Plugin.Log.LogInfo(string.Format("Mở màn chọn chỗ: {0} người chơi, {1} chỗ{2}.", cards.Count, Spots.All.Count,
+                _sync == null ? "" : _sync.IsHost ? " (chủ phòng)" : " (chờ chủ phòng)"));
+
+            float openedAt = Time.unscaledTime;
+            while (true)
+            {
+                if (!_view.IsAlive) break;
+
+                float skip = SkipProgress(locals);
+                _view.ShowSkipProgress(skip);
+                if (skip >= 1f)
+                {
+                    foreach (Card card in locals) card.SkipArmed = false;
+                    if (_sync == null || _sync.IsHost)
+                    {
+                        ToLobby(seats);
+                        if (_sync != null) _sync.WriteState(SlotSync.Phase.Skip, Assignment(seats), null);
+                        Plugin.Log.LogInfo(_sync != null ? "Chủ phòng đã bỏ qua màn chọn chỗ cho cả phòng." : "Đã bỏ qua màn chọn chỗ.");
+                        Finish(seats, true);
+                        yield break;
+                    }
+                    // A guest's skip is their own: their chefs go back to their lobby spots, confirmed.
+                    GuestSkip(locals);
+                    PlaySound(GameOneShotAudioTag.UISelect);
+                }
+
+                bool waitingForHost = _sync != null && _sync.WaitingForHost;
+                if (HandleHide(locals) || waitingForHost)
+                    foreach (Card card in locals) ClaimAll(card);
+                else
+                    foreach (Card card in locals) HandleInput(card, seats);
+
+                bool everyoneReady = false;
+                if (_sync == null)
+                {
+                    ApplyMoves(seats);
+                    everyoneReady = cards.TrueForAll(delegate(Card c) { return c.Ready; });
+                }
+                else if (_sync.IsHost)
+                {
+                    bool missingMod;
+                    HostStep(cards, seats, out missingMod, out everyoneReady);
+                    if (missingMod)
+                    {
+                        ToLobby(seats);
+                        _sync.WriteState(SlotSync.Phase.Skip, Assignment(seats), null);
+                        Plugin.Log.LogInfo("Có người chơi không cài Slot Picker; mọi người giữ chỗ trong phòng chờ.");
+                        Finish(seats, true);
+                        yield break;
+                    }
+                    ApplyMoves(seats);
+                    _sync.WriteState(everyoneReady ? SlotSync.Phase.Go : SlotSync.Phase.Picking, Assignment(seats), Told(cards));
+                }
+                else
+                {
+                    SlotSync.State state = _sync.Exchange(Requests(locals));
+                    if (_sync.SessionEnded)
+                    {
+                        Plugin.Log.LogInfo("Phiên chơi trực tuyến đã kết thúc; đóng màn chọn chỗ.");
+                        Finish(seats, false);
+                        yield break;
+                    }
+                    if (state != null)
+                    {
+                        FollowHost(state, cards, seats);
+                        ApplyMoves(seats);
+                        if (state.Phase == SlotSync.Phase.Skip)
+                        {
+                            Plugin.Log.LogInfo("Chủ phòng đã bỏ qua màn chọn chỗ.");
+                            Finish(seats, true);
+                            yield break;
+                        }
+                        everyoneReady = state.Phase == SlotSync.Phase.Go;
+                    }
+                    else if (_sync.WaitingForHost && Time.unscaledTime - openedAt > HostWaitSeconds)
+                    {
+                        Plugin.Log.LogWarning("Chủ phòng chưa mở màn chọn chỗ; giữ chỗ trong phòng chờ.");
+                        ToLobby(seats);
+                        Finish(seats, true);
+                        yield break;
+                    }
+                }
+
+                Render(cards, seats, everyoneReady, _sync != null && _sync.WaitingForHost);
+
+                if (everyoneReady)
+                {
+                    // Keep drawing briefly so everyone sees the last READY! land.
+                    float hold = 0f;
+                    while (hold < ReadyHoldSeconds && _view.IsAlive)
+                    {
+                        yield return null;
+                        hold += Time.unscaledDeltaTime;
+                        Render(cards, seats, true, false);
+                    }
+                    Finish(seats, false);
+                    yield break;
+                }
+                yield return null;
+            }
+            Close();
+        }
+
+        // --- players and seats ------------------------------------------------------------------
+
+        /// <summary>
+        /// A card for every player in the game (this PC's first, in player order, then the others),
+        /// each with the chefs they play and the spot each chef was placed on (its lobby spot).
+        /// </summary>
+        private static List<Card> BuildCards()
+        {
+            var locals = new List<Card>();
+            var others = new List<Card>();
+            FastList<User> users = ClientUserSystem.m_Users;
+            if (users == null) return locals;
+            for (int i = 0; i < users.Count; i++)
+            {
+                User user = users._items[i];
+                if (user == null) continue;
+                var chefs = new List<uint>();
+                foreach (uint id in new[] { user.EntityID, user.Entity2ID })
+                    if (id != 0 && !chefs.Contains(id) && Spots.ByEntity(id) != null && Spots.Chef(id) != null) chefs.Add(id);
+                if (chefs.Count == 0) continue;
+
+                var card = new Card { Local = user.IsLocal, Machine = SlotSync.SteamIdOf(user) };
+                GameObject first = Spots.Chef(chefs[0]);
+                if (card.Local)
+                {
+                    PlayerIDProvider provider = first.GetComponent<PlayerIDProvider>();
+                    card.Rank = locals.Count;
+                    card.Player = provider != null ? provider.GetID() : (PlayerInputLookup.Player)card.Rank;
+                    card.Name = PlayerNames.Local(chefs, card.Rank);
+                    card.Key = "L" + (int)card.Player;
+                    locals.Add(card);
+                }
+                else
+                {
+                    card.Name = string.IsNullOrEmpty(user.DisplayName) ? Lang.F("PLAYER {0}", "NGƯỜI CHƠI {0}", i + 1) : user.DisplayName.Trim();
+                    card.Key = "R" + i;
+                    others.Add(card);
+                }
+                card.Colour = ColourOf(first, user);
+                foreach (uint chef in chefs)
+                {
+                    Spot spot = Spots.ByEntity(chef);
+                    card.Seats.Add(new Seat
+                    {
+                        Chef = chef, Lobby = spot.Number, Spot = spot.Number, Applied = spot.Number, Team = spot.Team, Owner = card
+                    });
+                }
+                card.Seats.Sort(delegate(Seat a, Seat b) { return a.Lobby.CompareTo(b.Lobby); });
+            }
+            locals.AddRange(others);
+            return locals;
+        }
+
+        private static List<Seat> SeatsOf(List<Card> cards)
+        {
+            var seats = new List<Seat>();
+            foreach (Card card in cards) seats.AddRange(card.Seats);
+            return seats;
+        }
+
+        private static ChefColourData ColourOf(GameObject chef, User user)
+        {
+            try
+            {
+                ChefMeshReplacer replacer = chef.GetComponent<ChefMeshReplacer>();
+                if (replacer == null) replacer = chef.GetComponentInChildren<ChefMeshReplacer>(true);
+                GameSession.SelectedChefData data = replacer != null ? replacer.GetChefData() : null;
+                if (data != null && data.Colour != null) return data.Colour;
+                AvatarDirectoryData directory = GameUtils.GetAvatarDirectoryData();
+                if (directory != null && directory.Colours != null && user.Colour < directory.Colours.Length)
+                    return directory.Colours[user.Colour];
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không đọc được màu đầu bếp: " + error.Message);
+            }
+            return null;
+        }
+
+        /// <summary>Is there anywhere else to go? Some seat's team has another spot.</summary>
+        private static bool AnyChoice(List<Seat> seats)
+        {
+            foreach (Seat seat in seats)
+                if (TeamSpots(seat.Team).Count > 1) return true;
+            return false;
+        }
+
+        /// <summary>The spots a seat of this team may use, in spot order.</summary>
+        private static List<Spot> TeamSpots(int team)
+        {
+            return Spots.All.FindAll(delegate(Spot s) { return s.Team == team; });
+        }
+
+        private static Dictionary<uint, int> Assignment(List<Seat> seats)
+        {
+            var assignment = new Dictionary<uint, int>();
+            foreach (Seat seat in seats) assignment[seat.Chef] = seat.Spot;
+            return assignment;
+        }
+
+        private static void ToLobby(List<Seat> seats)
+        {
+            foreach (Seat seat in seats) seat.Spot = seat.Lobby;
+        }
+
+        // --- the trade rule ---------------------------------------------------------------------
+
+        /// <summary>A seat that can't be moved by <paramref name="mover"/>: its player has confirmed (their own other chef can always trade).</summary>
+        private static bool Locked(Seat seat, Seat mover)
+        {
+            return seat.Owner != mover.Owner && seat.Owner.Ready;
+        }
+
+        private static Seat HolderOf(List<Seat> seats, int spot)
+        {
+            foreach (Seat seat in seats)
+                if (seat.Spot == spot) return seat;
+            return null;
+        }
+
+        /// <summary>
+        /// Puts a seat on a spot of its team, trading with whoever stands there (rule A) unless that
+        /// player has confirmed. False when nothing changed.
+        /// </summary>
+        private static bool TryMove(List<Seat> seats, Seat seat, int target)
+        {
+            Spot spot = Spots.ByNumber(target);
+            if (spot == null || spot.Team != seat.Team || seat.Spot == target) return false;
+            Seat holder = HolderOf(seats, target);
+            if (holder != null)
+            {
+                if (Locked(holder, seat)) return false;
+                holder.Spot = seat.Spot;
+            }
+            seat.Spot = target;
+            return true;
+        }
+
+        /// <summary>The previous or next spot of the seat's team from <paramref name="from"/>, skipping spots held by confirmed players (0: none).</summary>
+        private static int NextSpot(List<Seat> seats, Seat seat, int from, int direction)
+        {
+            List<Spot> team = TeamSpots(seat.Team);
+            int count = team.Count;
+            int at = team.FindIndex(delegate(Spot s) { return s.Number == from; });
+            if (at < 0 || count < 2) return 0;
+            for (int step = 1; step < count; step++)
+            {
+                Spot spot = team[((at + direction * step) % count + count) % count];
+                Seat holder = HolderOf(seats, spot.Number);
+                if (holder != null && holder != seat && Locked(holder, seat)) continue;
+                return spot.Number;
+            }
+            return 0;
+        }
+
+        /// <summary>Moves every chef whose spot changed since it was last moved.</summary>
+        private static void ApplyMoves(List<Seat> seats)
+        {
+            foreach (Seat seat in seats)
+            {
+                if (seat.Spot == seat.Applied) continue;
+                try
+                {
+                    Spots.Move(Spots.Chef(seat.Chef), Spots.ByNumber(seat.Spot));
+                }
+                catch (Exception error)
+                {
+                    Plugin.Log.LogError("Không di chuyển được đầu bếp " + seat.Chef + " tới chỗ " + seat.Spot + ": " + error);
+                }
+                seat.Applied = seat.Spot;
+            }
+        }
+
+        // --- restarting the same level ----------------------------------------------------------
+
+        /// <summary>The players and their lobby spots: the last picks only apply to the same line-up.</summary>
+        private static string LineUp(List<Card> cards)
+        {
+            var text = new StringBuilder();
+            foreach (Card card in cards)
+            {
+                text.Append(card.Local ? 'L' : 'R').Append(card.Name).Append('@');
+                foreach (Seat seat in card.Seats) text.Append(seat.Lobby).Append('.');
+                text.Append('/');
+            }
+            return text.ToString();
+        }
+
+        private static void RestorePicks(List<Card> cards, List<Seat> seats)
+        {
+            if (s_memory == null || s_memoryScene != Spots.Scene || s_memoryPlayers != LineUp(cards)) return;
+            var used = new HashSet<int>();
+            foreach (Seat seat in seats)
+            {
+                int spot;
+                if (!s_memory.TryGetValue(seat.Lobby, out spot)) spot = seat.Lobby;
+                Spot target = Spots.ByNumber(spot);
+                if (target == null || target.Team != seat.Team || !used.Add(spot))
+                {
+                    // Not a valid line-up any more: start from the lobby spots.
+                    ToLobby(seats);
+                    return;
+                }
+                seat.Spot = spot;
+            }
+            Plugin.Log.LogInfo("Chơi lại màn này: mọi người bắt đầu ở chỗ đã chọn lần trước.");
+        }
+
+        private static void RememberPicks(List<Seat> seats, bool skipped)
+        {
+            if (_sync != null && !_sync.IsHost) return;
+            s_memoryScene = Spots.Scene;
+            s_memoryPlayers = _lineUp;
+            s_memory = new Dictionary<int, int>();
+            if (skipped) return;
+            foreach (Seat seat in seats) s_memory[seat.Lobby] = seat.Spot;
+        }
+
+        private static string _lineUp;
+
+        // --- online -----------------------------------------------------------------------------
+
+        /// <summary>What every seat is doing, as the host tells everyone.</summary>
+        private static Dictionary<uint, SlotSync.SeatState> Told(List<Card> cards)
+        {
+            var told = new Dictionary<uint, SlotSync.SeatState>();
+            foreach (Card card in cards)
+            {
+                SlotSync.SeatState state = card.Local ? (card.Ready ? SlotSync.SeatState.Ready : SlotSync.SeatState.Choosing) : card.Shown;
+                foreach (Seat seat in card.Seats) told[seat.Chef] = state;
+            }
+            return told;
+        }
+
+        /// <summary>A guest's seats as written for the host.</summary>
+        private static List<SlotSync.Request> Requests(List<Card> locals)
+        {
+            var requests = new List<SlotSync.Request>();
+            foreach (Card card in locals)
+                foreach (Seat seat in card.Seats)
+                    requests.Add(new SlotSync.Request { Chef = seat.Chef, Ready = card.Ready, Want = seat.Want, Counter = seat.Counter });
+            return requests;
+        }
+
+        /// <summary>
+        /// Host: reads every other PC's requests and applies them in order, then works out who is
+        /// ready. A PC in the lobby without the mod ends the screen for everyone.
+        /// </summary>
+        private static void HostStep(List<Card> cards, List<Seat> seats, out bool missingMod, out bool everyoneReady)
+        {
+            missingMod = false;
+            var members = new Dictionary<ulong, SlotSync.Member>();
+            foreach (SlotSync.Member member in _sync.ReadMembers())
+            {
+                if (!member.HasMod)
+                {
+                    missingMod = true;
+                    continue;
+                }
+                members[member.Id.m_SteamID] = member;
+            }
+            foreach (Card card in cards)
+            {
+                if (card.Local) continue;
+                SlotSync.Member member;
+                if (!members.TryGetValue(card.Machine, out member) || member.Round != _sync.Round)
+                {
+                    // Still loading the level (or its screen hasn't opened yet).
+                    card.Ready = false;
+                    card.Shown = SlotSync.SeatState.Loading;
+                    continue;
+                }
+                bool ready = true;
+                foreach (Seat seat in card.Seats)
+                {
+                    int index = member.Requests.FindIndex(delegate(SlotSync.Request r) { return r.Chef == seat.Chef; });
+                    if (index < 0)
+                    {
+                        ready = false;
+                        continue;
+                    }
+                    SlotSync.Request request = member.Requests[index];
+                    if (request.Counter > seat.Handled)
+                    {
+                        seat.Handled = request.Counter;
+                        if (request.Want > 0) TryMove(seats, seat, request.Want);
+                    }
+                    ready &= request.Ready;
+                }
+                card.Ready = ready;
+                card.Shown = ready ? SlotSync.SeatState.Ready : SlotSync.SeatState.Choosing;
+            }
+            everyoneReady = !missingMod && cards.TrueForAll(delegate(Card c) { return c.Ready; });
+        }
+
+        /// <summary>Guest: every chef goes where the host says.</summary>
+        private static void FollowHost(SlotSync.State state, List<Card> cards, List<Seat> seats)
+        {
+            foreach (Seat seat in seats)
+            {
+                int spot;
+                if (state.Spots.TryGetValue(seat.Chef, out spot) && Spots.ByNumber(spot) != null) seat.Spot = spot;
+                SlotSync.SeatState told;
+                if (state.Seats.TryGetValue(seat.Chef, out told)) seat.Told = told;
+                if (seat.Pending != 0 && (seat.Spot == seat.Pending || Time.unscaledTime - seat.PendingAt > PendingSeconds)) seat.Pending = 0;
+            }
+            foreach (Card card in cards)
+            {
+                if (card.Local || card.Seats.Count == 0) continue;
+                card.Shown = card.Seats[0].Told;
+                card.Ready = card.Shown == SlotSync.SeatState.Ready;
+            }
+        }
+
+        /// <summary>
+        /// A guest held Skip: their own call. Each of their chefs asks for its lobby spot back (a
+        /// confirmed player there keeps it, and so this chef keeps its current spot) and they confirm.
+        /// </summary>
+        private static void GuestSkip(List<Card> locals)
+        {
+            foreach (Card card in locals)
+            {
+                foreach (Seat seat in card.Seats)
+                {
+                    seat.Want = seat.Lobby;
+                    seat.Counter++;
+                    seat.Pending = seat.Lobby;
+                    seat.PendingAt = Time.unscaledTime;
+                }
+                card.Ready = true;
+                card.Waiting = true;
+            }
+            Plugin.Log.LogInfo("Đã về chỗ ban đầu và chốt; chờ những người khác.");
+        }
+
+        // --- input ------------------------------------------------------------------------------
+
+        private static void SetUpInput(Card card)
+        {
+            PlayerInputLookup.Player player = card.Player;
+            card.Left = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UILeft, player);
+            card.Right = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIRight, player);
+            card.Select = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player);
+            card.Cancel = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, player);
+            card.Skip = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISkip, player);
+            card.Hide = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIChangeMode, player);
+            card.Switch = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player);
+            card.Active = 0;
+            // Ignore presses left over from the loading screen.
+            ClaimAll(card);
+        }
+
+        /// <summary>
+        /// How far (0..1) the longest current hold of the Skip button is. A hold only counts once the
+        /// button has been seen released, so one held through the loading screen doesn't skip.
+        /// </summary>
+        private static float SkipProgress(List<Card> locals)
+        {
+            float progress = 0f;
+            foreach (Card card in locals)
+            {
+                if (card.Skip == null) continue;
+                if (!card.Skip.IsDown())
+                {
+                    card.SkipArmed = true;
+                    card.SkipHeld = 0f;
+                    continue;
+                }
+                if (!card.SkipArmed) continue;
+                card.SkipHeld += Time.unscaledDeltaTime;
+                progress = Mathf.Max(progress, card.SkipHeld / SkipHoldSeconds);
+            }
+            return progress;
+        }
+
+        /// <summary>
+        /// HIDE (the game's change-mode button, or Tab) hides the panel to look at the kitchen and
+        /// shows it again; SELECT or BACK also bring it back. True while it is hidden.
+        /// </summary>
+        private static bool HandleHide(List<Card> locals)
+        {
+            bool toggle = Input.GetKeyDown(KeyCode.Tab);
+            foreach (Card card in locals)
+                if (card.Hide != null && card.Hide.JustPressed()) toggle = true;
+            if (_view.Hidden)
+                foreach (Card card in locals)
+                    if (card.Select.JustPressed() || card.Cancel.JustPressed())
+                    {
+                        _view.SetHidden(false);
+                        PlaySound(GameOneShotAudioTag.UIHighlight);
+                        return false;
+                    }
+            if (toggle)
+            {
+                _view.SetHidden(!_view.Hidden);
+                PlaySound(GameOneShotAudioTag.UIHighlight);
+            }
+            return _view.Hidden;
+        }
+
+        private static void HandleInput(Card card, List<Seat> seats)
+        {
+            // The chef-switch button: the game ignores it while the kitchen is frozen, so it is read
+            // here by its own up/down edge (not as a press the game might take first).
+            bool switchDown = card.Switch != null && card.Switch.IsDown();
+            bool switched = switchDown && !card.SwitchWasDown;
+            card.SwitchWasDown = switchDown;
+            if (switched && card.Seats.Count > 1 && !card.Ready)
+            {
+                card.Active = (card.Active + 1) % card.Seats.Count;
+                card.PunchAt = Time.unscaledTime;
+                PlaySound(GameOneShotAudioTag.UIHighlight);
+            }
+
+            if (card.Select.JustPressed() && !card.Ready)
+            {
+                card.Ready = true;
+                card.Waiting = false;
+                PlaySound(GameOneShotAudioTag.UISelect);
+            }
+            if (card.Cancel.JustPressed() && card.Ready)
+            {
+                card.Ready = false;
+                card.Waiting = false;
+                PlaySound(GameOneShotAudioTag.UIBack);
+            }
+
+            bool left = card.Left.JustPressed();
+            bool right = card.Right.JustPressed();
+            if (card.Ready || left == right) return;
+            int direction = right ? 1 : -1;
+            Seat seat = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
+            bool guest = _sync != null && !_sync.IsHost;
+            int from = guest && seat.Pending != 0 ? seat.Pending : seat.Spot;
+            int target = NextSpot(seats, seat, from, direction);
+            if (target == 0)
+            {
+                card.DeniedAt = Time.unscaledTime;
+                PlaySound(GameOneShotAudioTag.UIBack);
+                return;
+            }
+            if (guest)
+            {
+                // The host moves it (and everyone sees the move together).
+                seat.Want = target;
+                seat.Counter++;
+                seat.Pending = target;
+                seat.PendingAt = Time.unscaledTime;
+            }
+            else TryMove(seats, seat, target);
+            card.PunchAt = Time.unscaledTime;
+            PlaySound(GameOneShotAudioTag.UIHighlight);
+        }
+
+        /// <summary>Throws away this player's pending presses (they meant nothing just now).</summary>
+        private static void ClaimAll(Card card)
+        {
+            Discard(card.Left);
+            Discard(card.Right);
+            Discard(card.Select);
+            Discard(card.Cancel);
+            Discard(card.Hide);
+            if (card.Switch != null) card.SwitchWasDown = card.Switch.IsDown();
+        }
+
+        /// <summary>
+        /// Throws away a pending press by reading it (a bare ClaimPressEvent would swallow the next
+        /// real press too).
+        /// </summary>
+        private static void Discard(ILogicalButton button)
+        {
+            if (button != null) button.JustPressed();
+        }
+
+        private static void PlaySound(GameOneShotAudioTag tag)
+        {
+            try
+            {
+                GameUtils.TriggerAudio(tag, LayerMask.NameToLayer("UI"));
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không phát được âm thanh UI: " + error.Message);
+            }
+        }
+
+        // --- drawing ----------------------------------------------------------------------------
+
+        private static void Render(List<Card> cards, List<Seat> seats, bool everyoneReady, bool waitingForHost)
+        {
+            if (_view == null) return;
+            var infos = new List<SlotView.CardInfo>();
+            int counted = 0, ready = 0;
+            foreach (Card card in cards)
+            {
+                SlotView.CardState state;
+                if (card.Local) state = card.Ready ? (card.Waiting ? SlotView.CardState.Waiting : SlotView.CardState.Ready) : SlotView.CardState.Choosing;
+                else
+                    switch (card.Shown)
+                    {
+                        case SlotSync.SeatState.Ready: state = SlotView.CardState.Ready; break;
+                        case SlotSync.SeatState.Loading: state = SlotView.CardState.Loading; break;
+                        case SlotSync.SeatState.NoMod: state = SlotView.CardState.NoMod; break;
+                        default: state = SlotView.CardState.Choosing; break;
+                    }
+                if (state != SlotView.CardState.NoMod) counted++;
+                if (card.Ready) ready++;
+
+                Seat active = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
+                string other = null;
+                if (card.Seats.Count > 1)
+                {
+                    Seat second = card.Seats[(card.Active + 1) % card.Seats.Count];
+                    other = Lang.F("CHEF {0}: SPOT {1}", "ĐẦU BẾP {0}: CHỖ {1}", card.Seats.IndexOf(second) + 1, second.Spot);
+                }
+                infos.Add(new SlotView.CardInfo
+                {
+                    Key = card.Key, Title = card.Name, IsLocal = card.Local, Player = card.Player, Colour = card.Colour,
+                    Spot = active.Pending != 0 ? active.Pending : active.Spot, Pending = active.Pending != 0,
+                    Chef = card.Seats.Count > 1 ? card.Seats.IndexOf(active) + 1 : 0, Other = other,
+                    State = state, PunchAt = card.PunchAt, DeniedAt = card.DeniedAt,
+                });
+            }
+
+            var markers = new List<SlotView.MarkerInfo>();
+            foreach (Spot spot in Spots.All)
+            {
+                Seat holder = HolderOf(seats, spot.Number);
+                var marker = new SlotView.MarkerInfo { Number = spot.Number, World = spot.WorldPosition, Team = spot.Team };
+                if (holder != null)
+                {
+                    Card owner = holder.Owner;
+                    marker.Label = owner.Seats.Count > 1 ? owner.Name + " " + (owner.Seats.IndexOf(holder) + 1) : owner.Name;
+                    marker.Colour = owner.Colour;
+                    marker.Active = owner.Local && !owner.Ready && owner.Seats.IndexOf(holder) == owner.Active;
+                    marker.Ready = owner.Ready;
+                }
+                markers.Add(marker);
+            }
+
+            string tag = waitingForHost
+                ? Lang.T("WAITING FOR HOST...", "ĐANG CHỜ CHỦ PHÒNG...")
+                : Lang.F("{0}/{1} READY", "{0}/{1} SẴN SÀNG", ready, counted);
+            _view.Render(infos, markers, tag, everyoneReady);
+        }
+
+        // --- closing ----------------------------------------------------------------------------
+
+        /// <summary>The spots are final: the chefs stand on them, other mods are told, the picks are kept for a restart.</summary>
+        private static void Finish(List<Seat> seats, bool skipped)
+        {
+            ApplyMoves(seats);
+            Dictionary<uint, int> assignment = Assignment(seats);
+            SetShared(assignment);
+            RememberPicks(seats, skipped);
+            var text = new StringBuilder();
+            foreach (Seat seat in seats)
+            {
+                if (text.Length > 0) text.Append(", ");
+                text.Append(seat.Owner.Name).Append(": ").Append(seat.Lobby).Append("->").Append(seat.Spot);
+            }
+            Plugin.Log.LogInfo("Chỗ đứng: " + text);
+            Close();
+        }
+
+        private static void SetShared(Dictionary<uint, int> assignment)
+        {
+            try
+            {
+                AppDomain.CurrentDomain.SetData(SlotsKey, assignment);
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không ghi được chỗ đứng cho mod khác: " + error.Message);
+            }
+        }
+
+        private static void Close()
+        {
+            _sync = null;
+            if (_view != null) _view.Close();
+            _view = null;
+            _open = false;
+        }
+    }
+}

@@ -701,7 +701,7 @@ Setting		Load the selected LevelInfo asset when its address is unambiguous; fall
 Setting		Build missing catalog files by reading scalar metadata without native info assets. Unsupported bundles fall back to the native scanner. Restart after changing this option.	Tạo các tệp danh mục còn thiếu bằng cách đọc siêu dữ liệu, không cần tệp info gốc. Gói không hỗ trợ sẽ dùng trình quét gốc. Khởi động lại game sau khi đổi.
 Setting		Restore legacy backed-up original bundles on startup. New successful conversions retain no originals. Restoration takes precedence over optimization. Restart after changing this option.	Khôi phục các gói gốc đã sao lưu theo cách cũ khi khởi động. Các lần chuyển đổi mới thành công không giữ bản gốc. Khôi phục được ưu tiên hơn tối ưu. Khởi động lại game sau khi đổi.
 Setting		Estimated conversion memory budget (16-2048 MiB). File size, decoder dictionaries and bounded HC buffers determine reservations. Queueing waits for released reservations; CPU workers remain capped at the logical processor count. This is not a process memory limit. Restart after changing this option.	Ngân sách bộ nhớ ước tính cho việc chuyển đổi (16-2048 MiB). Kích thước tệp, từ điển giải nén và bộ đệm HC có giới hạn quyết định phần giữ chỗ. Hàng đợi chờ đến khi phần giữ chỗ được trả lại; số luồng CPU không vượt quá số bộ xử lý logic. Đây không phải giới hạn bộ nhớ của tiến trình. Khởi động lại game sau khi đổi.
-# This collection's mods (GraphicsPlus, EmoteSync, RandomLevel, RelayNet, ModUpdater): their settings are worded with Lang.T, so each pair here matches the code exactly.
+# This collection's mods (GraphicsPlus, EmoteSync, RandomLevel, RelayNet, ModUpdater, SlotPicker): their settings are worded with Lang.T, so each pair here matches the code exactly.
 OwnSetting		Graphics Plus on	Bật Graphics Plus
 OwnSetting		Switches every improvement on or off at once, to compare with the game's own look.	Bật hoặc tắt mọi cải thiện cùng lúc, để so với hình gốc của game.
 OwnSetting		Render scale (supersampling)	Độ phân giải dựng (siêu lấy mẫu)
@@ -766,6 +766,8 @@ OwnSetting		ExitResultsKey	Phím về menu chính từ bảng kết quả
 OwnSetting		SkipKey	Phím bỏ qua màn
 OwnSetting		ShowStats	Hiện bảng kết nối
 OwnSetting		StatsKey	Phím bật/tắt bảng kết nối
+# SlotPicker settings, worded with Lang.T: each pair matches the code exactly.
+OwnSetting		Shows the spot screen before each level.	Hiện màn chọn chỗ đứng trước mỗi màn.
 # ChefSkills settings, worded with Lang.T: each pair matches the code exactly.
 OwnSetting		Turns on the skill screen before each level and the skills' effects.	Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng của kỹ năng.
 OwnSetting		Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.	Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng.

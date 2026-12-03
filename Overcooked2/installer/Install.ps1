@@ -75,6 +75,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'ChefSkills'; Kind = 'Mod'
         Blurb = 'trade skill levels each level: 9 skills, raise some by lowering others'
         Id = 'com.manhl.overcooked2.chefskills'; LegacyId = $null; Files = @(); Requires = $null }
+    [pscustomobject]@{ Key = 'SlotPicker'; Kind = 'Mod'
+        Blurb = 'pick your starting spot in each kitchen; everyone online needs it'
+        Id = 'com.manhl.overcooked2.slotpicker'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'EmoteSync'; Kind = 'Mod'
         Blurb = 'Arcade MOD (HostTools) emote texts follow each player, synced online'
         Id = 'com.manhl.overcooked2.emotesync'; LegacyId = $null; Files = @(); Requires = $null }

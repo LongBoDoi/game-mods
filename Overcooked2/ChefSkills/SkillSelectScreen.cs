@@ -449,10 +449,23 @@ namespace ChefSkills
             return a == null || b == null || a.Value == b.Value;
         }
 
-        /// <summary>This machine's cards first, then everyone else's in the session's order.</summary>
+        /// <summary>
+        /// Where the Slot Picker mod leaves the spots players chose for this level: chef entity ID →
+        /// spot number (1..4). Empty without it (or before its screen has closed).
+        /// </summary>
+        private const string SlotsKey = "com.manhl.overcooked2.slots";
+
+        /// <summary>
+        /// This machine's cards first, then everyone else's in the session's order; or, when Slot
+        /// Picker has said where everyone stands, every card in spot order.
+        /// </summary>
         private static List<SkillSelectView.CardInfo> Cards(List<Slot> slots, List<SkillSync.RemoteCard> remote)
         {
             var cards = new List<SkillSelectView.CardInfo>();
+            var chefs = new List<uint[]>();
+            foreach (Slot slot in slots) chefs.Add(slot.Chefs);
+            if (remote != null)
+                foreach (SkillSync.RemoteCard card in remote) chefs.Add(card.Chefs);
             foreach (Slot slot in slots)
                 cards.Add(new SkillSelectView.CardInfo
                 {
@@ -478,7 +491,43 @@ namespace ChefSkills
                         FreePoints = SkillStats.FreePoints(card.Levels, card.Specials), DeniedAt = -10f,
                         State = card.State, Specials = card.Specials
                     });
+            SortBySpot(cards, chefs);
             return cards;
+        }
+
+        /// <summary>
+        /// Orders the cards by the lowest spot among each card's chefs, when Slot Picker has published
+        /// the spots. A card whose chefs aren't known yet keeps its place after the others.
+        /// </summary>
+        private static void SortBySpot(List<SkillSelectView.CardInfo> cards, List<uint[]> chefs)
+        {
+            Dictionary<uint, int> spots;
+            try
+            {
+                spots = AppDomain.CurrentDomain.GetData(SlotsKey) as Dictionary<uint, int>;
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            if (spots == null || spots.Count == 0 || chefs.Count != cards.Count) return;
+            var lowest = new int[cards.Count];
+            var order = new List<int>();
+            for (int i = 0; i < cards.Count; i++)
+            {
+                lowest[i] = int.MaxValue;
+                if (chefs[i] != null)
+                    foreach (uint chef in chefs[i])
+                    {
+                        int spot;
+                        if (spots.TryGetValue(chef, out spot) && spot < lowest[i]) lowest[i] = spot;
+                    }
+                order.Add(i);
+            }
+            order.Sort(delegate(int a, int b) { return lowest[a] != lowest[b] ? lowest[a].CompareTo(lowest[b]) : a.CompareTo(b); });
+            List<SkillSelectView.CardInfo> sorted = order.ConvertAll(delegate(int i) { return cards[i]; });
+            cards.Clear();
+            cards.AddRange(sorted);
         }
 
         /// <summary>
