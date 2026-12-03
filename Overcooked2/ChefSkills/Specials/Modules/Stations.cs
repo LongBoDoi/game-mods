@@ -126,7 +126,10 @@ namespace ChefSkills.Specials
             public bool HasPosition;
             public float Still;
             public float LastWork = -100f;
+            // ZEN's charge, or one a teammate's HELPING HAND gave (the same charge either way).
             public bool ZenCharged;
+            // HELPING HAND: when this chef was last given a charge (once per 18 s each).
+            public float HelpedAt = -100f;
             public int HexServer, HexClient;
             // HEX: seconds of washing still swallowed, on the host's sinks and on this machine's bars.
             public float HexWashServer, HexWashClient;
@@ -232,6 +235,7 @@ namespace ChefSkills.Specials
             SpecialRuntime.RegisterActive(Special.PlateConjurer, new ActiveHandler { Execute = PlateConjurer });
             SpecialRuntime.RegisterActive(Special.SparePan, new ActiveHandler { Execute = SparePan, Targets = PanTargets });
             SpecialRuntime.RegisterActive(Special.Hex, new ActiveHandler { Execute = Hex, Targets = HexTargets });
+            SpecialRuntime.RegisterActive(Special.HelpingHand, new ActiveHandler { Execute = HelpingHand, Targets = TeleportSpecials.MateTargets });
 
             SpecialNet.Register(TopicMultitask, OnStrokes);
             SpecialNet.Register(TopicEcho, OnStrokes);
@@ -352,7 +356,8 @@ namespace ChefSkills.Specials
 
             bool multitask = SpecialRuntime.AnyHas(Special.Multitask);
             bool dash = SpecialRuntime.AnyHas(Special.DashChop);
-            bool zen = SpecialRuntime.AnyHas(Special.Zen);
+            // A HELPING HAND charge works like ZEN's, so the same host work runs for it.
+            bool zen = SpecialRuntime.AnyHas(Special.Zen) || SpecialRuntime.AnyHas(Special.HelpingHand);
             bool charm = SpecialRuntime.AnyHas(Special.LuckyCharm);
             if ((multitask || dash || zen || charm) && Now >= s_nextScan)
             {
@@ -381,7 +386,8 @@ namespace ChefSkills.Specials
                 if (!chef.Local) continue;
                 Mine mine = Of(chef);
                 // One chip each (SetStatus does nothing when a chip is unchanged).
-                chef.SetStatus("Stations.Zen", chef.Has(Special.Zen) && mine.ZenCharged ? Lang.F("{0} READY", "{0} SẴN SÀNG", SpecialCatalog.NameOf(Special.Zen)) : null, Special.Zen);
+                Special charge = ChargeOf(chef);
+                chef.SetStatus("Stations.Zen", mine.ZenCharged ? Lang.F("{0} READY", "{0} SẴN SÀNG", SpecialCatalog.NameOf(charge)) : null, charge);
                 chef.SetStatus("Stations.Hex", HexLeft(mine) > 0 ? Lang.F("HEXED x{0}", "BỊ NGUYỀN x{0}", mine.HexClient) : null, Special.Hex);
                 chef.SetStatus("Stations.Tunnel", chef.Has(Special.TunnelVision) && mine.TunnelMode != 0 ? TunnelText(mine.TunnelMode) : null,
                     Special.TunnelVision);
@@ -400,8 +406,8 @@ namespace ChefSkills.Specials
                 ChefState chef = chefs[i];
                 if (chef.Chef == null) continue;
                 Mine mine = Of(chef);
-                if (mine.ZenCharged && chef.Has(Special.Zen))
-                    SpecialFx.Mark(chef.Chef, ColourOf(Special.Zen), 0.45f, null, 0.8f);
+                if (mine.ZenCharged)
+                    SpecialFx.Mark(chef.Chef, ColourOf(ChargeOf(chef)), 0.45f, null, 0.8f);
                 if (HexLeft(mine) > 0)
                     SpecialFx.Mark(chef.Chef, ColourOf(Special.Hex), 0.45f, Lang.T("HEXED", "BỊ NGUYỀN"), 0.65f);
                 if (!chef.Has(Special.Inspiring)) continue;
@@ -746,14 +752,15 @@ namespace ChefSkills.Specials
                 }
                 mine.HexServer = 0;
             }
-            if (mine.ZenCharged && chef.Has(Special.Zen))
+            if (mine.ZenCharged)
             {
+                Special charge = ChargeOf(chef);
                 SetZen(chef, false);
                 LevelState.SkipChop(interacter.gameObject);
                 if (Finish(board, item, chef))
                 {
-                    SpecialFx.BurstAll(board.transform.position, Special.Zen);
-                    SpecialFx.TextAll(board.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Zen)), Special.Zen);
+                    SpecialFx.BurstAll(board.transform.position, charge);
+                    SpecialFx.TextAll(board.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(charge)), charge);
                 }
                 return false;
             }
@@ -1052,8 +1059,14 @@ namespace ChefSkills.Specials
             for (int i = 0; i < chefs.Count; i++)
             {
                 ChefState chef = chefs[i];
-                if (chef.Chef == null || !chef.Has(Special.Zen)) continue;
+                if (chef.Chef == null) continue;
                 Mine mine = Of(chef);
+                if (!chef.Has(Special.Zen))
+                {
+                    // A HELPING HAND charge: only kept in step for a machine that came in late.
+                    if (resend && mine.ZenCharged) SetZen(chef, true);
+                    continue;
+                }
                 Vector3 position = chef.Position;
                 Vector3 moved = position - mine.LastPosition;
                 moved.y = 0f;
@@ -1075,6 +1088,38 @@ namespace ChefSkills.Specials
         }
 
         private static float s_nextZenResend;
+
+        /// <summary>Whose name and colour a chef's charge shows: ZEN's if they have it, else HELPING HAND's.</summary>
+        private static Special ChargeOf(ChefState chef)
+        {
+            return chef.Has(Special.Zen) ? Special.Zen : Special.HelpingHand;
+        }
+
+        // --- Helping Hand ------------------------------------------------------------------------
+
+        private const float HelpingHandEvery = 18f;
+
+        /// <summary>
+        /// Host: the chosen teammate gets a ZEN charge (their next chop or wash finishes at once).
+        /// The charge is the host's and goes to every machine like ZEN's (TopicZen).
+        /// </summary>
+        private static bool HelpingHand(ChefState state)
+        {
+            string refusal;
+            ChefState mate = TeleportSpecials.PickTeammate(state, state.RequestPosition, state.RequestForward, other =>
+            {
+                Mine theirs = Of(other);
+                if (theirs.ZenCharged) return Lang.Both("ALREADY CHARGED", "ĐÃ SẴN SÀNG RỒI");
+                if (Now < theirs.HelpedAt + HelpingHandEvery) return Lang.Both("HELPED TOO RECENTLY", "VỪA ĐƯỢC GIÚP XONG");
+                return null;
+            }, out refusal);
+            if (mate == null) return state.Refuse(refusal);
+            Of(mate).HelpedAt = Now;
+            SetZen(mate, true);
+            SpecialFx.BeamAll(state.Position, mate.Position, Special.HelpingHand, 0.6f);
+            SpecialFx.TextAll(mate.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.HelpingHand)), Special.HelpingHand);
+            return true;
+        }
 
         private static void SetZen(ChefState chef, bool charged)
         {
@@ -1131,18 +1176,19 @@ namespace ChefSkills.Specials
                 if (chef.Has(Special.Multitask)) TouchJob(mine, sink);
                 // A dozing or hexed chef isn't really washing (see StationsWashPatch).
                 if (MovementSpecials.Dozing(chef) || HexWashing(mine, true)) continue;
-                if (mine.ZenCharged && chef.Has(Special.Zen)) zen = chef;
+                if (mine.ZenCharged) zen = chef;
                 if (chef.Has(Special.LuckyCharm)) lucky = true;
             }
             if (zen != null)
             {
                 // Over the plate time: the sink's own update finishes this plate next frame (and
                 // WashPatch sees the timer go down, so it leaves it alone).
+                Special charge = ChargeOf(zen);
                 SetZen(zen, false);
                 SinkTimer.SetValue(sink, config.m_cleanPlateTime + 0.01f);
                 s_scrub.Remove(sink);
-                SpecialFx.BurstAll(sink.transform.position, Special.Zen);
-                SpecialFx.TextAll(sink.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Zen)), Special.Zen);
+                SpecialFx.BurstAll(sink.transform.position, charge);
+                SpecialFx.TextAll(sink.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(charge)), charge);
                 return;
             }
             if (!lucky) return;
@@ -1318,7 +1364,7 @@ namespace ChefSkills.Specials
                     // Same delay, but it comes back on the drying rack: a clean plate.
                     s_entryStation.SetValue(entry, rack);
                     s_clean.Add(new CleanPlate { Entry = entry, Controller = controller, Rack = rack, GiveUpAt = Now + 120f });
-                    SpecialFx.TextAll(chef.Chef, Lang.Both("CLEAN PLATE", "ĐĨA SẠCH"), Special.Dishwasher);
+                    SpecialFx.TextAll(chef.Chef, Lang.Both("RETURNS CLEAN", "VỀ SẠCH"), Special.Dishwasher);
                     return;
                 }
             }
@@ -1364,7 +1410,7 @@ namespace ChefSkills.Specials
                     // The game's own "plates added" path: the sink's count, cosmetics and clients.
                     SinkAddPlates.Invoke(plate.Sink, new object[] { 1 });
                     SpecialFx.BurstAll(plate.Sink.transform.position, Special.Butler);
-                    SpecialFx.TextAll(plate.Sink.gameObject, Lang.Both("+1 PLATE", "+1 ĐĨA"), Special.Butler);
+                    SpecialFx.TextAll(plate.Sink.gameObject, Lang.Both("+1 TO WASH", "+1 CẦN RỬA"), Special.Butler);
                     continue;
                 }
                 // The sink is gone: give the plate back to the normal return.
@@ -1799,7 +1845,7 @@ namespace ChefSkills.Specials
                 best = sink;
                 bestDistance = distance;
             }
-            if (best == null) return state.Refuse(full ? Lang.Both("DRYING RACK BLOCKED", "GIÁ PHƠI BỊ CHẶN") : Lang.Both("NO DIRTY PLATES IN FRONT", "KHÔNG CÓ ĐĨA BẨN TRƯỚC MẶT"));
+            if (best == null) return state.Refuse(full ? Lang.Both("DRYING RACK BLOCKED", "GIÁ PHƠI BỊ CHẶN") : Lang.Both("NOTHING TO WASH IN FRONT", "KHÔNG CÓ GÌ ĐỂ RỬA TRƯỚC MẶT"));
             int plates = (int)SinkPlates.GetValue(best);
             ServerPlateReturnStation bestRack = SinkRack != null ? SinkRack.GetValue(best) as ServerPlateReturnStation : null;
             // The game's own "wash the whole stack" (clean plates onto the rack, clients told).
@@ -1827,7 +1873,13 @@ namespace ChefSkills.Specials
             // A plate can only be spawned where the game spawns clean plates (a stack on a clean
             // return station or drying rack, registered on every machine); add one to the nearest
             // such stack and pick it up from there, exactly like a chef taking the top plate.
+            // Every kind of servingware (plate, glass, cup, mug, tray) is a Plate with its own
+            // plating step and its own racks: take the kind the team's oldest orders are served
+            // on first, so a kitchen with plates and glasses conjures what is needed, then the
+            // nearest rack.
+            List<PlatingStepData> wanted = WantedServingware(state);
             ServerPlateReturnStation best = null;
+            int bestRank = int.MaxValue;
             float bestDistance = float.MaxValue;
             foreach (ServerPlateReturnStation rack in Object.FindObjectsOfType<ServerPlateReturnStation>())
             {
@@ -1837,14 +1889,17 @@ namespace ChefSkills.Specials
                 ServerPlateStackBase existing = RackStack.GetValue(rack) as ServerPlateStackBase;
                 // A plate with food on top would be lifted instead of the new one.
                 if (existing != null && TopHasContents(existing)) continue;
+                int rank = wanted.IndexOf(rack.GetPlatingStep());
+                if (rank < 0) rank = wanted.Count;
                 float distance = (rack.transform.position - state.Position).sqrMagnitude;
-                if (distance < bestDistance)
+                if (rank < bestRank || (rank == bestRank && distance < bestDistance))
                 {
                     best = rack;
+                    bestRank = rank;
                     bestDistance = distance;
                 }
             }
-            if (best == null) return state.Refuse(Lang.Both("NO FREE CLEAN PLATE RACK", "HẾT CHỖ ĐỂ ĐĨA SẠCH"));
+            if (best == null) return state.Refuse(Lang.Both("NO FREE CLEAN RACK", "HẾT CHỖ ĐỂ ĐỒ SẠCH"));
             best.ReturnPlate();
             ServerCleanPlateStack stack = RackStack.GetValue(best) as ServerCleanPlateStack;
             SpecialFx.BurstAll(best.transform.position, Special.PlateConjurer);
@@ -1852,7 +1907,7 @@ namespace ChefSkills.Specials
             {
                 // The plate is on the rack at least.
                 MarkConjured(TopOf(RackStack.GetValue(best) as ServerPlateStackBase));
-                SpecialFx.TextAll(best.gameObject, Lang.Both("+1 PLATE", "+1 ĐĨA"), Special.PlateConjurer);
+                SpecialFx.TextAll(best.gameObject, Lang.Both("+1 CLEAN", "+1 ĐỒ SẠCH"), Special.PlateConjurer);
                 return true;
             }
             Vector3 forward = state.Forward;
@@ -1862,6 +1917,36 @@ namespace ChefSkills.Specials
             MarkConjured(held != null && held.GetComponent<ServerPlate>() != null ? held : top);
             SpecialFx.BeamAll(best.transform.position, state.Position, Special.PlateConjurer, 0.5f);
             return true;
+        }
+
+        /// <summary>
+        /// Host: the servingware (plating steps) the chef's team's live orders are served on,
+        /// oldest order first, each kind once. Decoy orders don't count. Empty when unknown.
+        /// </summary>
+        private static List<PlatingStepData> WantedServingware(ChefState state)
+        {
+            var wanted = new List<PlatingStepData>();
+            try
+            {
+                if (!OrdersModule.ServerFlowReady()) return wanted;
+                TeamID team = OrdersModule.TeamOf(state);
+                List<OrderController.ServerOrderData> orders = OrdersModule.ServerOrders(OrdersModule.ServerController(team));
+                if (orders == null) return wanted;
+                int t = OrdersModule.Idx(team);
+                for (int i = 0; i < orders.Count; i++)
+                {
+                    OrderController.ServerOrderData order = orders[i];
+                    if (order == null || order.RecipeListEntry == null || order.RecipeListEntry.m_order == null) continue;
+                    if (OrdersModule.IsDecoy(t, order.ID.m_id)) continue;
+                    PlatingStepData plating = order.RecipeListEntry.m_order.m_platingStep;
+                    if (plating != null && !wanted.Contains(plating)) wanted.Add(plating);
+                }
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("PlateConjurer.Wanted", error);
+            }
+            return wanted;
         }
 
         private static GameObject TopOf(ServerPlateStackBase stack)

@@ -26,9 +26,14 @@ NAMES = {}
 GROUPS = [(20, (77, 209, 255)), (36, (255, 158, 51)), (47, (115, 235, 97)), (58, (255, 92, 51)),
           (71, (255, 214, 56)), (78, (255, 117, 194)), (89, (189, 133, 255)), (94, (71, 255, 204)),
           (100, (255, 61, 77)), (112, (184, 189, 204))]
+# Specials added after the quirks (113+) belong to earlier groups: value -> the GROUPS entry it takes.
+GROUP_OF = {113: 36, 114: 58, 115: 71, 116: 71, 117: 78, 118: 78, 119: 78, 120: 89, 121: 89,
+            122: 94, 123: 94}
 
 
 def group_colour(n):
+    if n in GROUP_OF:
+        return dict(GROUPS)[GROUP_OF[n]]
     for last, colour in GROUPS:
         if n <= last:
             return colour

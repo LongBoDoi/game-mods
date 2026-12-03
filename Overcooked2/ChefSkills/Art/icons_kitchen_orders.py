@@ -336,6 +336,19 @@ def slow_spread(ic):
     snail(ic, 80, 90, 0.95)
 
 
+def simmer(ic):
+    # A pot on a low flame, and a stopwatch on pause: it holds at done.
+    for x in (36, 56, 76):
+        flame(ic, x, 96, 0.42)
+    pot(ic, 56, 72, 1.25)
+    for x in (44, 62):
+        wavy(ic, x, 20, 42, 3, 4)
+    ic.rect(94, 6, 106, 16, DARKSTEEL, r=3)
+    ic.circle(100, 38, 22, WHITE, shine=True)
+    ic.rect(89, 28, 97, 48, BLUE, r=3, line=2.5)
+    ic.rect(103, 28, 111, 48, BLUE, r=3, line=2.5)
+
+
 # --- 5. orders and score ----------------------------------------------------------------------
 
 def charmer(ic):
@@ -444,6 +457,26 @@ def golden_hour(ic):
     ic.poly([(64, 70), (80, 98), (48, 98)], GOLD, outline=False)
 
 
+def sweet_talk(ic):
+    # A speech bubble with a heart, over an order's timer bar filling back up.
+    ic.paint(union(ic.m_rect(12, 10, 84, 62, 16), ic.m_poly([(26, 56), (22, 78), (46, 58)])), WHITE, shine=True)
+    heart(ic, 48, 36, 1.15, PINK)
+    ic.rect(10, 84, 118, 110, WHITE, r=9)
+    ic.rect(16, 90, 92, 104, GREEN, r=5, outline=False)
+    arrow(ic, [(72, 97), (96, 97)], 5, WHITE, head=14)
+    plus(ic, 104, 44, 26, GREEN)
+
+
+def skip_the_line(ic):
+    # A row of order tickets; the one at the back jumps over the line to the front.
+    for x0, top in ((88, (190, 196, 210, 255)), (49, (190, 196, 210, 255)), (10, GOLD)):
+        ic.rect(x0, 70, x0 + 30, 112, WHITE, r=5, shine=True)
+        ic.rect(x0 + 4, 74, x0 + 26, 84, top, r=2, outline=False)
+        for i, k in enumerate((0.8, 0.55)):
+            ic.detail([(x0 + 6, 92 + i * 9), (x0 + 6 + 18 * k, 92 + i * 9)], 3, (190, 196, 210, 255))
+    curved_arrow(ic, 64, 74, 44, 345, 205, 8, YELLOW, head=22)
+
+
 ICONS = {
     37: multitask, 38: echo_knife, 39: power_chop, 40: lucky_knife, 41: prep_cook, 42: dash_chop,
     43: wash_burst, 44: dishwasher, 45: butler, 46: plate_conjurer, 47: spare_pan,
@@ -452,4 +485,5 @@ ICONS = {
     59: charmer, 60: maitre_d, 61: clutch, 62: combo_keeper, 63: second_chance, 64: gambler,
     65: fresh_delivery, 66: reroll, 67: time_out, 68: close_enough, 69: fortune_teller,
     70: bounty_hunter, 71: golden_hour,
+    114: simmer, 115: sweet_talk, 116: skip_the_line,
 }

@@ -86,7 +86,8 @@ namespace ChefSkills
         // (no MaxLevel, PercentPerLevel or MinLevel settings); the host publishes only its special
         // switches. 11: no cap on freed points, and new Running, Dashing and Throwing numbers.
         // 12: Transit Pro fires its own cannon with USE; retired specials removed from the catalog.
-        private const string Version = "12";
+        // 13: eleven new actives (113-123) and the Reach group (SpecialNet protocol 6).
+        private const string Version = "13";
         private const float TickSeconds = 0.5f;
         private const int LevelLimit = 5;
 

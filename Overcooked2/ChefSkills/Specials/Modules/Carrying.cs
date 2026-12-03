@@ -43,6 +43,12 @@ namespace ChefSkills.Specials
         private const float TelekinesisArc = 30f;
         private const float TelekinesisWideArc = 60f;
         private const float HandOffRange = 3f;
+        // AIR MAIL: how far the teammate may be (plus slack for the host's lagging view).
+        private const float AirMailRange = 8f;
+        private const float AirMailSlack = 1.2f;
+        // SWEEP: food within this of the chef jumps into the held container, at most this many.
+        private const float SweepReach = 2.5f;
+        private const int SweepMost = 3;
         private const float HandOffArc = 30f;
         private const float PickpocketRange = 3f;
         private const float TossCatchRadius = 1.8f;
@@ -115,6 +121,11 @@ namespace ChefSkills.Specials
             SpecialRuntime.RegisterActive(Special.PackMule, swap);
             SpecialRuntime.RegisterActive(Special.Pocket, swap);
             SpecialRuntime.RegisterActive(Special.Telekinesis, new ActiveHandler { Execute = ExecuteTelekinesis, Targets = TelekinesisTargets });
+            SpecialRuntime.RegisterActive(Special.AirMail, new ActiveHandler
+            {
+                Execute = ExecuteAirMail, Targets = state => TeleportSpecials.MateTargetsWithin(state, AirMailRange)
+            });
+            SpecialRuntime.RegisterActive(Special.Sweep, new ActiveHandler { Execute = ExecuteSweep });
 
             SpecialNet.Register(TopicStash, OnStashMessage);
             SpecialNet.Register(TopicToss, OnTossRequest);
@@ -962,6 +973,156 @@ namespace ChefSkills.Specials
                 if (transform.GetComponent<IHandlePickup>() != null) return transform.gameObject;
             }
             return null;
+        }
+
+        // --- AIR MAIL ------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Host: what the chef holds goes into the empty hands of the chosen teammate up to 8 m
+        /// away, walls or not (HAND-OFF's own move, so every machine sees it as the game's carry).
+        /// </summary>
+        private static bool ExecuteAirMail(ChefState state)
+        {
+            ServerPlayerAttachmentCarrier mine = ServerCarrier(state);
+            if (mine == null || state.Controls == null) return state.Refuse(Lang.Both("NOT READY", "CHƯA SẴN SÀNG"));
+            if (Respawning(state)) return state.Refuse(Lang.Both("RESPAWNING", "ĐANG HỒI SINH"));
+            if (Busy(state)) return state.Refuse(Lang.Both("HANDS BUSY", "TAY ĐANG BẬN"));
+            GameObject item = mine.InspectCarriedItem();
+            if (item == null) return state.Refuse(Lang.Both("NOTHING TO SEND", "KHÔNG CÓ GÌ ĐỂ GỬI"));
+            // Measured from where the player saw their own chef (the host's view of it lags).
+            Vector3 from = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;
+            string refusal;
+            ChefState mate = TeleportSpecials.PickTeammate(state, from, state.RequestForward, other =>
+            {
+                Vector3 offset = other.Position - from;
+                offset.y = 0f;
+                if (offset.magnitude > AirMailRange + AirMailSlack) return Lang.Both("TOO FAR", "QUÁ XA");
+                if (Busy(other)) return Lang.Both("TEAMMATE BUSY", "ĐỒNG ĐỘI ĐANG BẬN");
+                ServerPlayerAttachmentCarrier hands = ServerCarrier(other);
+                if (hands == null) return Lang.Both("CAN'T SEND THAT", "KHÔNG GỬI ĐƯỢC");
+                if (hands.InspectCarriedItem() != null) return Lang.Both("TEAMMATE'S HANDS FULL", "TAY ĐỒNG ĐỘI ĐANG CẦM ĐỒ");
+                return null;
+            }, out refusal);
+            if (mate == null) return state.Refuse(refusal);
+            // (Transfer itself tells a Vegetarian teammate why they got nothing.)
+            if (!Transfer(mine, ServerCarrier(mate), mate)) return state.Refuse(Lang.Both("CAN'T SEND THAT", "KHÔNG GỬI ĐƯỢC"));
+            SpecialFx.BeamAll(state.Position, mate.Position, Special.AirMail, 0.6f);
+            SpecialFx.MarkAll(item, Special.AirMail, 0.8f, null);
+            SpecialFx.TextAll(mate.Chef, SpecialFx.NameBoth(Special.AirMail), Special.AirMail);
+            return true;
+        }
+
+        // --- SWEEP ---------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Host: up to 3 pieces of food on counters (or the floor) within 2.5 m, in plain sight,
+        /// that the plate, pot or bowl in the chef's hands can take, jump into it: the game's own
+        /// pickup and placement, so every machine sees the result through the game's sync.
+        /// </summary>
+        private static bool ExecuteSweep(ChefState state)
+        {
+            ServerPlayerAttachmentCarrier carrier = ServerCarrier(state);
+            if (carrier == null || state.Controls == null) return state.Refuse(Lang.Both("NOT READY", "CHƯA SẴN SÀNG"));
+            if (Respawning(state)) return state.Refuse(Lang.Both("RESPAWNING", "ĐANG HỒI SINH"));
+            if (Busy(state)) return state.Refuse(Lang.Both("HANDS BUSY", "TAY ĐANG BẬN"));
+            GameObject held = carrier.InspectCarriedItem();
+            IHandlePlacement container = held != null ? PlayerControlsHelper.GetControllingPlacementHandler_Server(held) : null;
+            if (container == null || held.GetComponent<ServerIngredientContainer>() == null)
+                return state.Refuse(Lang.Both("HOLD A PLATE, POT OR BOWL", "HÃY CẦM ĐĨA, NỒI HAY BÁT"));
+
+            Warp.InitMasks();
+            Vector3 origin = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;
+            Vector3 chest = origin + Vector3.up * 1.2f;
+            bool vegetarian = state.Has(Special.Vegetarian);
+            var context = new PlacementContext(PlacementContext.Source.Player);
+            var seen = new HashSet<int>();
+            var found = new List<KeyValuePair<float, GameObject>>();
+            foreach (Collider collider in Physics.OverlapSphere(origin, SweepReach + 0.4f, ~0, QueryTriggerInteraction.Collide))
+            {
+                if (collider == null || !collider.enabled) continue;
+                GameObject source = PickupObjectOf(collider.transform);
+                if (source == null || !seen.Add(source.GetInstanceID())) continue;
+                // Crates and plate stacks make new things; only food already out counts.
+                if (source.GetComponent<ServerPickupItemSpawner>() != null || source.GetComponent<ServerBackpackDispenser>() != null) continue;
+                GameObject food = PickupItemOf(source);
+                if (food == null || food == held || !IsIngredient(food) || !food.activeInHierarchy) continue;
+                if (food.GetComponent<ServerPlateStackBase>() != null || food.GetComponentInParent<PlayerControls>() != null) continue;
+                Vector3 offset = food.transform.position - origin;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance > SweepReach) continue;
+                if (vegetarian && IsRawMeat(food)) continue;
+                if (OrdersModule.Versus && RivalNearer(state, food.transform.position, distance)) continue;
+                // In plain sight: nothing solid between the chef's chest and the food.
+                Vector3 toFood = food.transform.position + Vector3.up * 0.15f - chest;
+                if (toFood.magnitude > 0.5f && Warp.SolidRay(chest, toFood.normalized, toFood.magnitude - 0.45f, Warp.SolidMask)) continue;
+                if (!container.CanHandlePlacement(new TossCarrier(food, state.Chef), FlatForward(offset), context)) continue;
+                found.Add(new KeyValuePair<float, GameObject>(distance, source));
+            }
+            if (found.Count == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "KHÔNG CÓ GÌ HỢP Ở GẦN"));
+            found.Sort((a, b) => a.Key.CompareTo(b.Key));
+
+            int taken = 0;
+            for (int i = 0; i < found.Count && taken < SweepMost; i++)
+            {
+                GameObject source = found[i].Value;
+                if (source == null || carrier.InspectCarriedItem() != held) break;
+                GameObject food = PickupItemOf(source);
+                if (food == null) continue;
+                Vector3 at = food.transform.position;
+                Vector2 direction = FlatForward(at - origin);
+                var hands = new TossCarrier(food, state.Chef);
+                // Asked again: the last piece may have filled it.
+                if (!container.CanHandlePlacement(hands, direction, context)) continue;
+                IHandlePickup pickup = PlayerControlsHelper.GetControllingPickupHandler_Server(source);
+                if (pickup == null || !pickup.CanHandlePickup(hands)) continue;
+                hands = new TossCarrier(null, state.Chef);
+                pickup.HandlePickup(hands, direction);
+                if (hands.InspectCarriedItem() != food) continue;
+
+                GameObject placer = LevelState.CurrentPlacer;
+                LevelState.CurrentPlacer = state.Chef;
+                try
+                {
+                    container.HandlePlacement(hands, direction, context);
+                }
+                finally
+                {
+                    LevelState.CurrentPlacer = placer;
+                }
+                if (hands.InspectCarriedItem() == food)
+                {
+                    // Not taken after all: back where it was.
+                    IHandlePlacement back = PlayerControlsHelper.GetControllingPlacementHandler_Server(source);
+                    if (source != food && back != null && back.CanHandlePlacement(hands, direction, context))
+                        back.HandlePlacement(hands, direction, context);
+                    continue;
+                }
+                PlacementPatch.Credit(state.Chef, food, held);
+                CookingPlacementPatch.Credit(state.Chef, food, held);
+                SpecialFx.BeamAll(at, state.Position + Vector3.up * 0.8f, Special.Sweep, 0.4f);
+                SpecialFx.BurstAll(at, Special.Sweep);
+                taken++;
+            }
+            if (taken == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "KHÔNG CÓ GÌ HỢP Ở GẦN"));
+            SpecialFx.MarkAll(held, Special.Sweep, 0.8f, null);
+            SpecialFx.TextAll(state.Chef, Lang.BothF("{0} x{1}", "{0} x{1}", SpecialFx.NamePart(Special.Sweep), taken.ToString()), Special.Sweep);
+            return true;
+        }
+
+        /// <summary>Versus: a chef of the other team is nearer this spot than the sweeper (it is theirs to take).</summary>
+        private static bool RivalNearer(ChefState state, Vector3 at, float distance)
+        {
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+            {
+                ChefState other = chefs[i];
+                if (other.Chef == null || other.Team == state.Team) continue;
+                Vector3 offset = other.Position - at;
+                offset.y = 0f;
+                if (offset.magnitude < distance) return true;
+            }
+            return false;
         }
 
         // --- STRONG ARM ---------------------------------------------------------------------------

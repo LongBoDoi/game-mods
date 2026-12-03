@@ -39,6 +39,9 @@ namespace ChefSkills.Specials
         internal const int GlassCannonBuff = 8501;
         internal const int SlowRampBuff = 8601;
         internal const int SlowReadyBuff = 8602;
+        // ESCORT's fall cover (its knock and slip cover is Bodyguard's GuardedBuff) and SAFETY ROPE's.
+        internal const int EscortBuff = 11901;
+        internal const int RopeBuff = 12201;
 
         private const ushort BatteryTopic = (ushort)((int)Special.Battery * 10);
         private const ushort BatteryChargeTopic = (ushort)((int)Special.Battery * 10 + 1);
@@ -60,6 +63,11 @@ namespace ChefSkills.Specials
         private const int SlowStarterBonus = 1;
         private const float SneezeRange = 4f;
         private const float SneezeSeconds = 2f;
+        private const float EscortSeconds = 12f;
+        private const float FocusSeconds = 6f;
+        // FOCUS: chopping and washing x(1 + this).
+        private const float FocusStrength = 1f;
+        private const float FocusReach = 2.5f;
         // Battery (with two actives, PASSIVE_LEVELS_PROPOSAL 6.4): a charge takes off at most half
         // the target slot's cooldown, and at most 65% of the trigger's own (taxed) cooldown, itself
         // counted up to 10 s; one charge per holder every 10 s.
@@ -100,6 +108,9 @@ namespace ChefSkills.Specials
         private static readonly Color CrackedColour = new Color(0.62f, 0.8f, 0.95f);
         private static readonly Color SlowColour = new Color(0.55f, 0.58f, 0.66f);
         private static readonly Color SneezeColour = SpecialFx.ColourOf(Special.SneezeBomb);
+        private static readonly Color EscortColour = SpecialFx.ColourOf(Special.Escort);
+        private static readonly Color RopeColour = SpecialFx.ColourOf(Special.SafetyRope);
+        private static readonly Color FocusColour = Color.Lerp(SpecialFx.ColourOf(Special.Focus), Color.white, 0.25f);
 
         // Bodyguard: some chef is guarded on this machine (cheap early-out for the patches).
         internal static bool AnyGuarded;
@@ -153,6 +164,14 @@ namespace ChefSkills.Specials
             {
                 Execute = SneezeExecute, OnActivated = SneezeActivated, Duration = SneezeSeconds
             });
+            SpecialRuntime.RegisterActive(Special.Escort, new ActiveHandler
+            {
+                Execute = EscortExecute, Targets = TeleportSpecials.MateTargets, Duration = EscortSeconds
+            });
+            SpecialRuntime.RegisterActive(Special.Focus, new ActiveHandler
+            {
+                Execute = FocusExecute, OnActivated = FocusActivated, Duration = FocusSeconds
+            });
             SpecialRuntime.LevelBonusProviders.Add(LevelBonus);
             SpecialRuntime.RunSpeedModifiers.Add(RunModifier);
             SpecialRuntime.DashCooldownModifiers.Add(DashCooldownModifier);
@@ -190,6 +209,9 @@ namespace ChefSkills.Specials
             s_nextRing = 0f;
             s_roundElapsed = 0f;
             s_lastTimerValue = -1f;
+            s_boards = null;
+            s_sinks = null;
+            s_stationsAt = -100f;
         }
 
         // --- helpers ----------------------------------------------------------------------------
@@ -310,6 +332,63 @@ namespace ChefSkills.Specials
         {
             // One buff: +2 while more than FrenzyCrash seconds are left, -1 after (see LevelBonus).
             SpecialRuntime.AddBuffLocal(state, FrenzyBuff, FrenzyHigh + FrenzyCrash, 1f, state);
+        }
+
+        // --- Escort (host decides, the buffs go to every machine) ---------------------------------
+
+        /// <summary>
+        /// Host: the chosen teammate gets Bodyguard's own guard buff for 12 s (no knocks or slips,
+        /// blocked on every machine by the same patches) and the fall cover TeleportSpecials reads.
+        /// </summary>
+        private static bool EscortExecute(ChefState state)
+        {
+            string refusal;
+            ChefState mate = TeleportSpecials.PickTeammate(state, state.RequestPosition, state.RequestForward, null, out refusal);
+            if (mate == null) return state.Refuse(refusal);
+            SpecialRuntime.BroadcastBuff(mate, GuardedBuff, EscortSeconds, 1f, state);
+            SpecialRuntime.BroadcastBuff(mate, EscortBuff, EscortSeconds, 1f, state);
+            SpecialFx.BeamAll(state.Position, mate.Position, Special.Escort, 0.6f);
+            SpecialFx.MarkAll(mate.Chef, Special.Escort, 1.2f, null);
+            SpecialFx.TextAll(mate.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Escort)), Special.Escort);
+            return true;
+        }
+
+        // --- Focus --------------------------------------------------------------------------------
+
+        private static ServerWorkstation[] s_boards;
+        private static ServerWashingStation[] s_sinks;
+        private static float s_stationsAt = -100f;
+
+        /// <summary>Host: only next to a board or sink (it would do nothing anywhere else).</summary>
+        private static bool FocusExecute(ChefState state)
+        {
+            if (Respawning(state)) return state.Refuse(Lang.Both("RESPAWNING", "ĐANG HỒI SINH"));
+            float now = SpecialRuntime.Now;
+            if (s_boards == null || s_sinks == null || now - s_stationsAt > 5f)
+            {
+                s_boards = Object.FindObjectsOfType<ServerWorkstation>();
+                s_sinks = Object.FindObjectsOfType<ServerWashingStation>();
+                s_stationsAt = now;
+            }
+            Vector3 at = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;
+            float reach = FocusReach * FocusReach;
+            bool near = false;
+            for (int i = 0; i < s_boards.Length && !near; i++)
+                near = s_boards[i] != null && s_boards[i].isActiveAndEnabled && FlatSqrDistance(s_boards[i].transform.position, at) <= reach;
+            for (int i = 0; i < s_sinks.Length && !near; i++)
+                near = s_sinks[i] != null && s_sinks[i].isActiveAndEnabled && FlatSqrDistance(s_sinks[i].transform.position, at) <= reach;
+            if (!near) return state.Refuse(Lang.Both("NO BOARD OR SINK NEAR", "KHÔNG CÓ THỚT HAY BỒN RỬA GẦN ĐÂY"));
+            return true;
+        }
+
+        /// <summary>
+        /// Every machine, on the host's confirmation: the work-speed buff. Chopping and washing run
+        /// on every machine (the bars) and on the host (the real progress), and all of them read it
+        /// through Skills.Multiplier, so they stay in step.
+        /// </summary>
+        private static void FocusActivated(ChefState state)
+        {
+            SpecialRuntime.AddBuffLocal(state, BuffId.WorkSpeed, FocusSeconds, FocusStrength, state);
         }
 
         // --- Sneeze Bomb ------------------------------------------------------------------------
@@ -843,6 +922,9 @@ namespace ChefSkills.Specials
                 bool adrenaline = SpecialRuntime.HasBuff(chef, AdrenalineBuff);
                 bool cracked = chef.Has(Special.GlassCannon) && SpecialRuntime.HasBuff(chef, GlassCannonBuff);
                 bool slow = chef.Has(Special.SlowStarter) && !SpecialRuntime.HasBuff(chef, SlowReadyBuff);
+                bool escorted = SpecialRuntime.HasBuff(chef, EscortBuff);
+                bool roped = SpecialRuntime.HasBuff(chef, RopeBuff);
+                bool focus = SpecialRuntime.HasBuff(chef, BuffId.WorkSpeed);
 
                 // Words as each one starts (or ends, for the bad ones).
                 int flags = (rally ? FlagRally : 0) | (adrenaline ? FlagAdrenaline : 0) | (wind ? FlagWind : 0) |
@@ -876,6 +958,9 @@ namespace ChefSkills.Specials
                     if (adrenaline) SpecialFx.Mark(go, AdrenalineColour, RingSeconds, null, 1f);
                     if (wind) SpecialFx.Mark(go, SecondWindColour, RingSeconds, null, 1.1f);
                     if (slow) SpecialFx.Mark(go, SlowColour, RingSeconds, null, 0.42f);
+                    if (escorted) SpecialFx.Mark(go, EscortColour, RingSeconds, null, 0.56f);
+                    if (roped) SpecialFx.Mark(go, RopeColour, RingSeconds, null, 1.2f);
+                    if (focus) SpecialFx.Mark(go, FocusColour, RingSeconds, null, 0.68f);
                 }
 
                 if (chef.Local) UpdateHud(chef, now, frenzyLeft);
@@ -934,7 +1019,14 @@ namespace ChefSkills.Specials
             chef.SetStatus("Buddy", SpecialRuntime.HasBuff(chef, BuddyBuff) ? Lang.F("BUDDY +{0}% SPEED", "CẠ CỨNG +{0}% TỐC ĐỘ", buddy) : null, Special.BuddySystem);
             int rally = Mathf.RoundToInt(RallyStrength * 100f);
             chef.SetStatus("Rally", FromTeammate(chef, RallyBuff) ? Lang.F("{0} +{1}% SPEED", "{0} +{1}% TỐC ĐỘ", SpecialCatalog.NameOf(Special.RallyCry), rally) : null, Special.RallyCry);
-            chef.SetStatus("Guarded", FromTeammate(chef, GuardedBuff) ? Lang.T("GUARDED: NO KNOCKBACK", "ĐƯỢC BẢO VỆ: KHÔNG BỊ ĐẨY") : null, Special.Bodyguard);
+            bool escorted = FromTeammate(chef, EscortBuff);
+            chef.SetStatus("Guarded", !escorted && FromTeammate(chef, GuardedBuff) ? Lang.T("GUARDED: NO KNOCKBACK", "ĐƯỢC BẢO VỆ: KHÔNG BỊ ĐẨY") : null, Special.Bodyguard);
+            chef.SetStatus("Escort", escorted ? Lang.F("{0}: NO KNOCKS, FALLS PUT BACK ({1}s)", "{0}: KHÔNG BỊ ĐẨY, RƠI ĐƯỢC ĐƯA VỀ ({1}s)",
+                SpecialCatalog.NameOf(Special.Escort), Mathf.CeilToInt(BuffUntil(chef, EscortBuff) - now)) : null, Special.Escort);
+            chef.SetStatus("Rope", SpecialRuntime.HasBuff(chef, RopeBuff) ? Lang.F("{0}: FALLS PUT BACK ({1}s)", "{0}: RƠI ĐƯỢC ĐƯA VỀ ({1}s)",
+                SpecialCatalog.NameOf(Special.SafetyRope), Mathf.CeilToInt(BuffUntil(chef, RopeBuff) - now)) : null, Special.SafetyRope);
+            chef.SetStatus("Focus", SpecialRuntime.HasBuff(chef, BuffId.WorkSpeed) ? Lang.F("{0}: CHOP & WASH x2 ({1}s)", "{0}: THÁI & RỬA x2 ({1}s)",
+                SpecialCatalog.NameOf(Special.Focus), Mathf.CeilToInt(BuffUntil(chef, BuffId.WorkSpeed) - now)) : null, Special.Focus);
 
             if (!chef.HasActive(Special.Frenzy))
             {

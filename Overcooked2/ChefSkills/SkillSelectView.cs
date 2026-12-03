@@ -334,7 +334,8 @@ namespace ChefSkills
         private static readonly Color ShadowColour = new Color(0.08f, 0.14f, 0.22f, 0.65f);
         private static readonly Color EmptyPipColour = new Color(0.05f, 0.08f, 0.14f, 0.45f);
         private static readonly Color ButtonColour = new Color(0.1f, 0.15f, 0.24f, 0.85f);
-        private static readonly Color PanelBackColour = new Color(0.07f, 0.1f, 0.16f, 0.97f);
+        // Opaque: the card's rows and buttons under it showed through even at 0.97.
+        private static readonly Color PanelBackColour = new Color(0.07f, 0.1f, 0.16f, 1f);
         private static readonly Color PillColour = new Color(0.17f, 0.25f, 0.38f, 1f);
         private static readonly Color PillSelectedColour = new Color(0.26f, 0.38f, 0.56f, 1f);
         private static readonly Color SettingNameColour = new Color(0.66f, 0.72f, 0.82f, 1f);
@@ -1443,16 +1444,22 @@ namespace ChefSkills
             bool capturingSwitch = info.Capturing && info.CapturingSwitch;
             bool capturingSkill2 = info.Capturing && info.CapturingSkill2;
             bool capturingDetails = info.Capturing && info.CapturingDetails;
-            string[] values =
-            {
-                capturingSkill ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.KeyName,
-                capturingSwitch ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.SwitchKeyName,
-                capturingDetails ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.DetailsKeyName,
-                capturingSkill2 ? Lang.T("PRESS A KEY...", "BẤM PHÍM...") : info.Skill2KeyName,
-                info.BarMode, info.BarSize,
-                info.Placing ? Lang.T("MOVING...", "ĐANG DI CHUYỂN...") : info.BarSpot,
-            };
-            bool[] waiting = { capturingSkill, capturingSwitch, capturingDetails, capturingSkill2, false, false, info.Placing };
+            // Indexed by the rows' own constants, so the values can't drift from the names' order.
+            string pressKey = Lang.T("PRESS A KEY...", "BẤM PHÍM...");
+            var values = new string[SettingCount];
+            var waiting = new bool[SettingCount];
+            values[KeySetting] = capturingSkill ? pressKey : info.KeyName;
+            values[Skill2Setting] = capturingSkill2 ? pressKey : info.Skill2KeyName;
+            values[SwitchSetting] = capturingSwitch ? pressKey : info.SwitchKeyName;
+            values[DetailsSetting] = capturingDetails ? pressKey : info.DetailsKeyName;
+            values[BarSetting] = info.BarMode;
+            values[SizeSetting] = info.BarSize;
+            values[SpotSetting] = info.Placing ? Lang.T("MOVING...", "ĐANG DI CHUYỂN...") : info.BarSpot;
+            waiting[KeySetting] = capturingSkill;
+            waiting[Skill2Setting] = capturingSkill2;
+            waiting[SwitchSetting] = capturingSwitch;
+            waiting[DetailsSetting] = capturingDetails;
+            waiting[SpotSetting] = info.Placing;
             for (int s = 0; s < card.Settings.Length && s < values.Length; s++)
             {
                 SettingRow setting = card.Settings[s];

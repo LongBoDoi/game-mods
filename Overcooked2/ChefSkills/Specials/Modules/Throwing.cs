@@ -45,6 +45,9 @@ namespace ChefSkills.Specials
         private const float LobVelocity = 1.14f;       // ~1.3x the range (range grows with speed squared)
         private const float HomingRange = 10f;         // times THROWING
         private const float HomingArc = 30f;
+        private const float BullseyeSeconds = 10f;
+        private const float BullseyeRange = 8f;        // times THROWING
+        private const float BullseyeOver = 0.3f;       // aimed this far over the pot's middle
         private const float StrongArmRange = 8f;       // a toss aimed at a teammate
         private const float AssemblyRange = 10f;       // times THROWING
         private const float AssemblyArc = 45f;
@@ -86,6 +89,8 @@ namespace ChefSkills.Specials
             public float MaxHorizontal;
             /// <summary>A STRONG ARM toss (no throwable part: it flies until it settles or is caught).</summary>
             public bool Toss;
+            /// <summary>BULLSEYE: the pot, pan or bowl it flies into (steered all the way).</summary>
+            public ServerIngredientCatcher Pot;
         }
 
         private sealed class Armed
@@ -106,6 +111,8 @@ namespace ChefSkills.Specials
 
         private static ServerAttachStation[] s_stations;
         private static float s_stationsAt = -100f;
+        private static ServerIngredientCatcher[] s_catchers;
+        private static float s_catchersAt = -100f;
         private static ServerPhysicalAttachment[] s_loose;
         private static float s_looseAt = -100f;
         private static float s_tile;
@@ -137,6 +144,8 @@ namespace ChefSkills.Specials
             SpecialNet.Register(TopicJuggler, OnTimerMessage);
             SpecialNet.Register(TopicAssembly, OnTimerMessage);
             SpecialNet.Register(TopicShove, OnShoveRequest);
+            // The throws themselves read the slot's running time, which every machine has.
+            SpecialRuntime.RegisterActive(Special.Bullseye, new ActiveHandler { Execute = BullseyeExecute, Duration = BullseyeSeconds });
         }
 
         private static void Reset()
@@ -149,6 +158,8 @@ namespace ChefSkills.Specials
             s_magnetMarked.Clear();
             s_stations = null;
             s_stationsAt = -100f;
+            s_catchers = null;
+            s_catchersAt = -100f;
             s_loose = null;
             s_looseAt = -100f;
             s_tile = 0f;
@@ -629,12 +640,25 @@ namespace ChefSkills.Specials
                 }
             }
 
+            // BULLSEYE (while it runs): food thrown toward a pot, pan or bowl that can take it flies into it.
+            ServerIngredientCatcher pot = null;
+            if (target == null && throwable != null && state.RunningUntil(Special.Bullseye) > SpecialRuntime.Now)
+                pot = BullseyePot(state, item, origin, new Vector3(velocity.x, 0f, velocity.z));
+
             if (target != null)
             {
                 velocity = AimAt(origin, velocity, target.Position + Vector3.up * CatchHeight, lob);
                 changed = true;
                 mark = aim;
                 SpecialFx.BeamAll(state.Position, target.Position, aim, 0.5f);
+            }
+            else if (pot != null)
+            {
+                Vector3 point = pot.transform.position + Vector3.up * BullseyeOver;
+                velocity = AimAt(origin, velocity, point, lob);
+                changed = true;
+                mark = Special.Bullseye;
+                SpecialFx.BeamAll(state.Position, point, Special.Bullseye, 0.4f);
             }
             else if (lob)
             {
@@ -668,7 +692,7 @@ namespace ChefSkills.Specials
                 Item = item, Throwable = throwable, Attachment = attachment, Thrower = state, Target = target,
                 Mark = mark, Aimed = aimed, Started = SpecialRuntime.Now, LaunchHeight = origin.y,
                 MaxHorizontal = Mathf.Max(2.2f * flat, 8f),
-                Toss = throwable == null
+                Toss = throwable == null, Pot = pot
             };
             if (mark != Special.None) SpecialFx.MarkAll(item, mark, FlightMarkSeconds, null);
         }
@@ -740,12 +764,12 @@ namespace ChefSkills.Specials
                 bool flying = flight.Toss ? TossFlying(flight, now) : flight.Throwable.IsFlying();
                 // CATCHER'S MITT rebound: a throw (not flying to a teammate) dropping well under where it was
                 // thrown from is going into a pit: it counts as landed while it still can be saved.
-                if (flying && flight.Target == null && flight.Item.activeInHierarchy &&
+                if (flying && flight.Target == null && flight.Pot == null && flight.Item.activeInHierarchy &&
                     flight.Item.transform.position.y < flight.LaunchHeight - ReboundFall && SpecialRuntime.AnyHas(Special.CatchersMitt))
                     flying = false;
                 if (flying)
                 {
-                    if (flight.Target != null) Steer(flight, dt);
+                    if (flight.Target != null || flight.Pot != null) Steer(flight, dt);
                     if (flight.Mark != Special.None) SpecialFx.MarkAll(flight.Item, flight.Mark, FlightMarkSeconds, null);
                     continue;
                 }
@@ -773,16 +797,30 @@ namespace ChefSkills.Specials
         private static void Steer(Flight flight, float dt)
         {
             ChefState target = flight.Target;
-            if (target.Chef == null || (target.Controls != null && target.Controls.m_bRespawning))
+            Vector3 point;
+            if (target != null)
             {
-                flight.Target = null;
-                return;
+                if (target.Chef == null || (target.Controls != null && target.Controls.m_bRespawning))
+                {
+                    flight.Target = null;
+                    return;
+                }
+                point = target.Position + Vector3.up * CatchHeight;
+            }
+            else
+            {
+                // BULLSEYE: the pot, wherever it is now (someone may be carrying it).
+                if (flight.Pot == null || !flight.Pot.isActiveAndEnabled)
+                {
+                    flight.Pot = null;
+                    return;
+                }
+                point = flight.Pot.transform.position + Vector3.up * BullseyeOver;
             }
             RigidbodyMotion motion = flight.Attachment != null ? flight.Attachment.AccessMotion() : null;
             if (motion == null) return;
             Vector3 position = motion.GetPosition();
             Vector3 velocity = motion.GetVelocity();
-            Vector3 point = target.Position + Vector3.up * CatchHeight;
             Vector3 flat = point - position;
             flat.y = 0f;
             float distance = flat.magnitude;
@@ -1066,6 +1104,87 @@ namespace ChefSkills.Specials
                 bestAngle = angle;
             }
             return best;
+        }
+
+        // --- BULLSEYE ------------------------------------------------------------------------------
+
+        /// <summary>Host: every pot, pan and bowl that catches thrown food (refreshed every 2 s).</summary>
+        private static ServerIngredientCatcher[] Catchers()
+        {
+            if (s_catchers == null || SpecialRuntime.Now - s_catchersAt > 2f)
+            {
+                s_catchers = UnityEngine.Object.FindObjectsOfType<ServerIngredientCatcher>();
+                s_catchersAt = SpecialRuntime.Now;
+            }
+            return s_catchers;
+        }
+
+        /// <summary>Host: only where there is something to throw into.</summary>
+        private static bool BullseyeExecute(ChefState state)
+        {
+            s_catchers = null;
+            ServerIngredientCatcher[] catchers = Catchers();
+            for (int i = 0; i < catchers.Length; i++)
+                if (catchers[i] != null && catchers[i].isActiveAndEnabled) return true;
+            return state.Refuse(Lang.Both("NO POTS HERE", "Ở ĐÂY KHÔNG CÓ NỒI"));
+        }
+
+        /// <summary>
+        /// Host: the pot, pan or bowl a throw is heading for (within 30 degrees, 8 m x THROWING)
+        /// that would take the food now, the nearest to the line first. Versus: not one a rival
+        /// holds or stands nearest to.
+        /// </summary>
+        private static ServerIngredientCatcher BullseyePot(ChefState state, GameObject item, Vector3 origin, Vector3 heading)
+        {
+            if (heading.sqrMagnitude < 0.01f) return null;
+            ICatchable catchable = item.GetComponent(typeof(ICatchable)) as ICatchable;
+            if (catchable == null) return null;
+            float range = BullseyeRange * ThrowReach(state);
+            ServerIngredientCatcher[] catchers = Catchers();
+            ServerIngredientCatcher best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < catchers.Length; i++)
+            {
+                ServerIngredientCatcher pot = catchers[i];
+                if (pot == null || !pot.isActiveAndEnabled || pot.gameObject == item) continue;
+                Vector3 offset = pot.transform.position - origin;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance < 0.5f || distance > range) continue;
+                float angle = Vector3.Angle(heading, offset);
+                if (angle > HomingArc) continue;
+                if (OrdersModule.Versus && RivalsPot(state, pot)) continue;
+                if (!pot.CanHandleCatch(catchable, new Vector2(heading.x, heading.z).normalized)) continue;
+                float score = distance + angle * 0.08f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = pot;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Versus: a rival holds this pot, or a rival is the chef nearest to it.</summary>
+        private static bool RivalsPot(ChefState thrower, ServerIngredientCatcher pot)
+        {
+            PlayerControls carrying = pot.GetComponentInParent<PlayerControls>();
+            ChefState holder = carrying != null ? SpecialRuntime.StateOf(carrying.gameObject) : null;
+            if (holder != null) return !SameSideInVersus(thrower, holder);
+            ChefState nearest = null;
+            float best = float.MaxValue;
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+            {
+                if (chefs[i].Chef == null) continue;
+                float distance = FlatDistance(chefs[i].Position, pot.transform.position);
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = chefs[i];
+                }
+            }
+            return nearest != null && !SameSideInVersus(thrower, nearest);
         }
 
         /// <summary>How far this chef's aimed throws reach, as a share of the base range (THROWING).</summary>

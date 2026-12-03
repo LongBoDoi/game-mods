@@ -87,18 +87,16 @@ namespace ChefSkills
         /// <summary>The colour of a special's group (rings, bursts, its icon).</summary>
         internal static Color ColourOf(Special special)
         {
-            int n = (int)special;
-            if (n <= 20) return Movement;
-            if (n <= 36) return Carrying;
-            if (n <= 47) return Stations;
-            if (n <= 58) return Cooking;
-            if (n <= 71) return Orders;
-            if (n <= 78) return Team;
-            if (n <= 89) return Buffs;
-            if (n <= 94) return Hazards;
-            if (n <= 100) return Versus;
-            return Quirks;
+            // One map: by the category the catalog puts it in (index into CategoryNames).
+            int category = SpecialCatalog.CategoryOf(special);
+            if (category < 0) return Movement; // None (as before)
+            return category < GroupColours.Length ? GroupColours[category] : Quirks;
         }
+
+        private static readonly Color[] GroupColours =
+        {
+            Movement, Carrying, Stations, Cooking, Orders, Team, Buffs, Hazards, Versus, Quirks,
+        };
 
         // --- icons -------------------------------------------------------------------------------
 

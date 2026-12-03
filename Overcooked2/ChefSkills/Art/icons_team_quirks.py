@@ -147,6 +147,51 @@ def quartermaster(ic):
     ic.paint(u(ic.m_rect(86, 18, 99, 60, 3), ic.m_rect(72, 32, 113, 46, 3)), GREEN, line=2.5)
 
 
+def helping_hand(ic):
+    # A teammate's glove over a board and knife, sparkling: the chop is done at once.
+    board(ic, 64, 100, 1.3)
+    knife(ic, 70, 98, 0.95, angle=75)
+    hand(ic, 50, 52, 1.2, LIGHTBLUE)
+    sparkle(ic, 96, 30, 13, YELLOW)
+    sparkle(ic, 102, 66, 8, WHITE)
+
+
+def wing(ic, x, y, s, flip=False):
+    """A little feathered wing attached at (x, y), spreading up and out."""
+    k = -1 if flip else 1
+    pts = [(0, 0), (k * 10, -16), (k * 26, -22), (k * 30, -16), (k * 22, -10), (k * 28, -6),
+           (k * 18, 0), (k * 22, 4), (k * 8, 6)]
+    ic.poly([(x + px * s, y + py * s) for px, py in pts], WHITE, shine=True)
+
+
+def air_mail(ic):
+    # A winged parcel flying over a brick wall.
+    brick = (214, 110, 80, 255)
+    ic.rect(46, 72, 82, 118, brick, r=3, shine=True)
+    for y in (84, 96, 108):
+        ic.detail([(48, y), (80, y)], 2.5, DARKRED)
+    for x, y0 in ((64, 72), (56, 84), (72, 84), (64, 96), (56, 108), (72, 108)):
+        ic.detail([(x, y0 + 1), (x, y0 + 11)], 2.5, DARKRED)
+    for a0 in (150, 174, 198):
+        ic.paint(ic.m_arc(64, 96, 46, a0, a0 + 9, 6), WHITE, line=2)
+    curved_arrow(ic, 64, 96, 46, 328, 362, 6, WHITE, head=18)
+    wing(ic, 42, 44, 0.95, flip=True)
+    wing(ic, 86, 44, 0.95)
+    kraft = (222, 176, 112, 255)
+    ic.rect(40, 26, 88, 62, kraft, r=4, shine=True)
+    ic.detail([(64, 28), (64, 60)], 4, DARKWOOD)
+    ic.detail([(42, 44), (86, 44)], 4, DARKWOOD)
+
+
+def escort(ic):
+    # A teammate with a golden shield in front of them, knocks bouncing off it.
+    chef(ic, 40, 46, 0.95, body=LIGHTBLUE)
+    shield(ic, 86, 72, 1.2, GOLD)
+    ic.paint(ic.m_poly([(86, 44), (112, 44), (112, 72), (102, 91), (86, 103)]), YELLOW, outline=False)
+    for (a, b) in [((112, 30), (120, 22)), ((116, 52), (126, 50))]:
+        ic.line([a, b], 4.5, WHITE, line=2)
+
+
 # --- 7. Temporary buffs ---------------------------------------------------------------------
 
 def frenzy(ic):
@@ -240,6 +285,25 @@ def hot_streak(ic):
     arrow(ic, [(98, 104), (98, 44)], 11, GREEN, head=28)
 
 
+def focus(ic):
+    # Fast-forward over a knife and a soap bubble: chopping and washing at double speed.
+    ic.paint(u(ic.m_poly([(14, 16), (60, 42), (14, 68)]), ic.m_poly([(58, 16), (104, 42), (58, 68)])), YELLOW, shine=True)
+    knife(ic, 40, 92, 0.85, angle=-45)
+    ic.circle(92, 94, 18, (196, 234, 255, 255), line=2.5)
+    ic.dot(85, 87, 4.5, WHITE)
+    ic.circle(112, 72, 8, (196, 234, 255, 255), line=2.5)
+
+
+def bullseye(ic):
+    # A target with a pot in the bull, a tomato curving in.
+    ic.circle(68, 72, 46, RED, shine=True)
+    ic.circle(68, 72, 35, WHITE, outline=False)
+    ic.circle(68, 72, 24, RED, outline=False)
+    pot(ic, 68, 70, 0.55)
+    arrow(ic, [(30, 32), (44, 30), (56, 42)], 6, WHITE, head=16)
+    tomato(ic, 22, 28, 14)
+
+
 # --- 8. Level hazards and vehicles ----------------------------------------------------------
 
 def portal_pro(ic):
@@ -254,6 +318,30 @@ def lifeguard(ic):
     for start in (25, 115, 205, 295):
         ic.paint(ic.m_arc(64, 64, 34, start, start + 40, 20), RED, outline=False)
     ic.detail([(64 + 22 * math.cos(math.radians(a)), 64 + 22 * math.sin(math.radians(a))) for a in range(0, 361, 10)], 2)
+
+
+def safety_rope(ic):
+    # A coil of rope, its end running down to a clip hanging over a pit.
+    rope = (232, 196, 128, 255)
+    ic.ellipse(22, 92, 114, 118, BLACK)
+    ic.ellipse(32, 97, 104, 113, (20, 20, 28, 255), outline=False)
+    coil = spiral_pts(42, 40, 28, 6, 2.2, 90)
+    ic.line([(42, 68), (62, 72), (80, 60)], 8, rope)
+    ic.line(coil, 8, rope, shine=True)
+    hook = u(ic.m_line([(82, 60), (82, 90)], 8), ic.m_arc(72, 90, 10, 0, 180, 8), ic.m_poly([(56, 92), (62, 76), (68, 92)]))
+    ic.paint(hook, STEEL, shine=True)
+    ic.circle(82, 58, 6, DARKSTEEL, line=2.5)
+
+
+def belt_rush(ic):
+    # A conveyor belt rushing a tomato along, a bolt for the speed-up.
+    ic.rect(8, 76, 120, 106, DARKSTEEL, r=15, shine=True)
+    for x in (24, 48, 72, 96):
+        ic.circle(x, 91, 7, STEEL)
+    ic.detail([(16, 74), (112, 74)], 3, BLACK)
+    speed_lines(ic, 62, 54, 1.0, n=3, length=26)
+    tomato(ic, 84, 52, 18)
+    bolt(ic, 30, 30, 1.6, YELLOW, angle=10)
 
 
 # --- 9. Versus / party ----------------------------------------------------------------------
@@ -440,4 +528,5 @@ ICONS = {
     95: shove, 96: pickpocket, 97: grease_trail, 98: sneeze_bomb, 99: hex_, 100: decoy_order,
     101: heavy_boots, 102: clumsy, 103: weak_arm, 104: butterfingers, 105: pyrophobe, 106: germaphobe,
     107: vegetarian, 108: sleepy, 109: fragile, 110: show_off, 111: tunnel_vision, 112: lone_wolf,
+    117: helping_hand, 118: air_mail, 119: escort, 120: focus, 121: bullseye, 122: safety_rope, 123: belt_rush,
 }

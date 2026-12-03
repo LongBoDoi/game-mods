@@ -121,8 +121,8 @@ namespace ChefSkills
             "Nồi, chảo, bát trộn bạn cho đồ vào nấu và trộn nhanh cỡ nào",
             "Món bạn nấu giữ được bao lâu trước khi cháy",
             "Mỗi nhát thái của bạn tính được bao nhiêu",
-            "Bạn rửa đĩa bẩn nhanh cỡ nào",
-            "Đĩa quay lại sớm cỡ nào sau khi bạn giao món",
+            "Bạn rửa đĩa, ly, cốc bẩn nhanh cỡ nào",
+            "Đĩa hay ly quay lại sớm cỡ nào sau khi bạn giao món",
             "Bạn chạy nhanh cỡ nào",
             "Bạn lướt xa cỡ nào và hồi lướt nhanh cỡ nào",
             "Bạn ném xa cỡ nào",
@@ -135,8 +135,8 @@ namespace ChefSkills
             "How fast pots, pans and mixers you fill cook and mix",
             "How long the food you cooked lasts before it burns",
             "How much each of your chops counts",
-            "How fast you wash dirty plates",
-            "How soon the plate comes back after you serve",
+            "How fast you wash dirty plates, glasses and cups",
+            "How soon the plate or glass comes back after you serve",
             "How fast you run",
             "How far you dash and how soon it recharges",
             "How far you throw",
@@ -397,7 +397,10 @@ namespace ChefSkills
         public float Multiplier(GameObject chef, Skill skill)
         {
             if (!Plugin.Enabled.Value) return 1f;
-            return SkillStats.Multiplier(skill, LevelOf(chef, skill));
+            float value = SkillStats.Multiplier(skill, LevelOf(chef, skill));
+            // FOCUS: a station speed-up on top of the skill (like Lucky Charm), not extra levels.
+            if (skill == Skill.Chopping || skill == Skill.Washing) value *= SpecialRuntime.WorkFactor(chef);
+            return value;
         }
 
         /// <summary>

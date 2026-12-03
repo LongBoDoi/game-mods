@@ -70,6 +70,8 @@ namespace ChefSkills
         internal const int Frozen = 5;
         /// <summary>Running and Dashing levels +Strength.</summary>
         internal const int MoveBonus = 6;
+        /// <summary>Chopping and washing go (1 + Strength) times as fast (FOCUS). Applied in Skills.Multiplier.</summary>
+        internal const int WorkSpeed = 7;
     }
 
     /// <summary>One active slot's timing (SpecialRuntime.Now): its cooldown and how long its effect runs.</summary>
@@ -686,6 +688,18 @@ namespace ChefSkills
             value *= Product(RunSpeedModifiers, state, "RunSpeed");
             // Upper bound only: a stop (0) still stops.
             return Mathf.Clamp(value, 0f, MaxSpecialSpeed);
+        }
+
+        /// <summary>
+        /// Chopping and washing speed from buffs (FOCUS), 1 outside a level. Every machine has the
+        /// same buffs, so every machine's chop and wash patches agree.
+        /// </summary>
+        internal static float WorkFactor(GameObject chef)
+        {
+            if (!s_inLevel || chef == null) return 1f;
+            ChefState state = StateOf(chef);
+            if (state == null || state.Buffs.Count == 0) return 1f;
+            return 1f + Mathf.Max(0f, BuffStrength(state, BuffId.WorkSpeed));
         }
 
         internal static float DashMultiplier(GameObject chef)

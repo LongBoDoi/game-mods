@@ -349,6 +349,17 @@ def hand_off(ic):
     glove(ic, 98, 84, 0.95, YELLOW, angle=-40)
 
 
+def sweep(ic):
+    # A plate, three bits of food hopping into it from the counters round it.
+    plate(ic, 64, 94, 1.4)
+    tomato(ic, 22, 38, 15)
+    ball(ic, 64, 20, 13, GREEN)
+    ball(ic, 106, 38, 13, ORANGE)
+    arrow(ic, [(34, 56), (43, 67)], 7, WHITE, head=18)
+    arrow(ic, [(64, 38), (64, 57)], 7, WHITE, head=18)
+    arrow(ic, [(94, 56), (85, 67)], 7, WHITE, head=18)
+
+
 ICONS = {
     1: vault, 2: blink, 3: sprinter, 4: double_dash, 5: charge_dash, 6: momentum, 7: slipstream,
     8: sure_footed, 9: immovable, 10: ghost, 11: recall, 12: swap, 13: summon, 14: quick_respawn,
@@ -356,4 +367,5 @@ ICONS = {
     21: pack_mule, 22: pocket, 23: waiter, 24: long_arms, 26: telekinesis, 27: bulk_buyer,
     28: catchers_mitt, 29: sticky_fingers, 30: strong_arm, 31: homing_throw, 32: lob, 33: assembly_line,
     34: juggler, 36: hand_off,
+    113: sweep,
 }

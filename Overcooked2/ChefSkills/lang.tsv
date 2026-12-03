@@ -56,9 +56,9 @@ TWO ACTIVES NEED A SWITCH KEY: SET ONE IN SETTINGS	两个主动技能需要切�
 ONLY FOR A BAR ON SCREEN	仅适用于屏幕上的技能栏	僅適用於畫面上的技能列
 CAN'T OPEN THE LIST (SEE LOG)	无法打开列表（见日志）	無法開啟清單（請看記錄檔）
 SKILL KEY	技能键	技能鍵
+SKILL 2 KEY	技能 2 键	技能 2 鍵
 SWITCH KEY	切换键	切換鍵
 INFO KEY	信息键	資訊鍵
-SKILL 2 KEY	技能 2 键	技能 2 鍵
 DISPLAY	显示	顯示
 BAR SIZE	技能栏大小	技能列大小
 BAR POSITION	技能栏位置	技能列位置
@@ -118,8 +118,8 @@ FIREFIGHTING	灭火	滅火
 How fast pots, pans and mixers you fill cook and mix	你装填的锅和搅拌机烹饪、搅拌的速度	你裝填的鍋子與攪拌機烹煮、攪拌的速度
 How long the food you cooked lasts before it burns	你烹饪的食物多久后才会烧焦	你煮的食物要多久才會燒焦
 How much each of your chops counts	你每一刀的切菜效果	你每一刀切菜算多少
-How fast you wash dirty plates	你洗脏盘子的速度	你清洗髒盤子的速度
-How soon the plate comes back after you serve	上菜后盘子多快回来	上菜後盤子多快回來
+How fast you wash dirty plates, glasses and cups	你洗脏盘子和杯子的速度	你清洗髒盤子和杯子的速度
+How soon the plate or glass comes back after you serve	上菜后盘子或杯子多快回来	上菜後盤子或杯子多快回來
 How fast you run	你的奔跑速度	你的跑步速度
 How far you dash and how soon it recharges	加速的距离和恢复速度	加速的距離與恢復速度
 How far you throw	你的投掷距离	投擲的距離
@@ -202,6 +202,8 @@ JUGGLER	杂耍师	雜耍師
 Re-throw within 2 s of a catch (or of taking from a crate) for a 50% longer throw	接住（或从食材箱拿取）后 2 秒内再次投掷，距离远 50%	接住（或從食材箱拿取）後 2 秒內再丟出，投擲距離 +50%
 HAND-OFF	传递	傳遞
 PICK UP facing a teammate within 3 m gives them what you hold	面向 3 米内的队友按捡起键，把手中物品交给对方	面向 3 公尺內的隊友按撿起，把手上的東西交給對方
+SWEEP	一扫而空	一掃而空
+Food on counters within 2.5 m that the plate, pot or bowl you hold can take jumps into it (up to 3)	2.5 米内台面上、你手中的盘子、锅或碗能装的食物会跳进去（最多 3 个）	2.5 公尺內檯面上、你手中的盤子、鍋子或碗能裝的食物會跳進去（最多 3 個）
 MULTITASK	一心二用	一心多用
 Up to 2 boards or sinks you leave keep working at 40% speed (2 per player, also in solo)	你离开后，最多 2 个菜板或水槽以 40% 速度继续工作（每名玩家 2 个，单人也适用）	你離開的砧板或水槽最多 2 個會以 40% 速度繼續運作（每名玩家 2 個，單人也適用）
 ECHO KNIFE	回声刀	回音刀
@@ -215,13 +217,13 @@ Every 15 s, an ingredient you take from a crate comes chopped	每 15 秒，从�
 DASH-CHOP	加速切	加速切
 Dashing past a loaded board chops it 3 times (each board once per 2 s)	加速经过放有食材的菜板时切 3 刀（每个菜板每 2 秒一次）	加速經過放有食材的砧板會切 3 刀（每個砧板每 2 秒一次）
 WASH BURST	秒洗	瞬洗
-Wash every plate in the sink you face at once (not when its rack is full)	立刻洗完面前水槽里的所有盘子（沥水架满时无效）	立刻洗好面前水槽裡的所有盤子（盤架滿時無效）
+Wash every plate, glass or cup in the sink you face at once (not when its rack is full)	立刻洗完面前水槽里的所有盘子和杯子（沥水架满时无效）	立刻洗好面前水槽裡的所有盤子和杯子（盤架滿時無效）
 DISHWASHER	洗碗机	洗碗機
 Every second dish you hand in comes back clean, on a sink's drying rack	你每上两道菜，就有一个盘子干净地回到水槽沥水架上	你每交出兩道菜，就有一個乾淨盤子回到水槽的瀝水架
 BUTLER	管家	管家
-Your dirty plates come back twice as fast, straight into a sink	你的脏盘子回来快一倍，并直接进入水槽	你的髒盤子以兩倍速度回來，直接送進水槽
+Your dirty plates, glasses and cups come back twice as fast, straight into a sink	你的脏盘子和杯子回来快一倍，并直接进入水槽	你的髒盤子和杯子以兩倍速度回來，直接送進水槽
 PLATE CONJURER	盘子魔术师	盤子魔術師
-Conjure a clean plate in your empty hands; it's gone once its dish is handed in	空手变出一个干净盘子；菜上完后盘子消失	空手時變出一個乾淨盤子；菜交出後盤子就會消失
+Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in	空手变出一个干净的盘子或杯子（最早的订单需要的那种）；菜上完后它就消失	空手時變出一個乾淨的盤子或杯子（最早的訂單需要的那種）；菜交出後它就會消失
 SPARE PAN	备用锅	備用鍋
 Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied	复制面前的空平底锅、汤锅或碗（同时只能有一个）；清空后消失	複製面前的空平底鍋、鍋子或攪拌盆（一次一個）；倒空後就會消失
 HOT HANDS	热手	火熱雙手
@@ -232,6 +234,8 @@ RESCUE	抢救	搶救
 Un-burn the pot or pan you hold or face, put out its cooker's fire and hold it at done for 10 s	让手中或面前烧焦的锅复原，扑灭其灶台的火，并保持熟透状态 10 秒	讓你拿著或面前的燒焦鍋子復原，撲滅爐火，並保持煮好狀態 10 秒
 OVERCLOCK	超频	超頻
 The cooker or mixer you face works (and burns) three times as fast for 10 s	面前的灶台或搅拌机工作（及烧焦）速度变为三倍，持续 10 秒	面前的爐子或攪拌機 10 秒內以三倍速度運作（燒焦也更快）
+SIMMER	小火慢炖	小火慢燉
+Pots and pans cooking within 3.5 m of you can't go past done for the next 10 s (not ones already flashing)	你身边 3.5 米内正在煮的锅具接下来 10 秒不会煮过头（已经在闪烁的除外）	你身邊 3.5 公尺內正在煮的鍋具接下來 10 秒不會煮過頭（已經在閃爍的除外）
 SIZZLE MASTER	爆炒大师	火候大師
 Pots and pans you carry or fill cook (and burn) twice as fast	你拿过或装填的锅烹饪（及烧焦）速度翻倍	你拿著或裝填的鍋子烹煮（與燒焦）速度加倍
 STEADY MIXER	搅拌达人	穩定攪拌
@@ -264,6 +268,10 @@ REROLL	换单	重抽
 Replace the oldest order with a different dish, at no cost (whole team)	把最早的订单免费换成另一道菜（全队）	把最舊的訂單換成別的菜，不受懲罰（全隊）
 TIME OUT	叫停	暫停計時
 Order timers (and new orders) stop for 10 s (whole team)	订单计时（及新订单）停止 10 秒（全队）	訂單計時（與新訂單）暫停 10 秒（全隊）
+SWEET TALK	甜言蜜语	甜言蜜語
+The order closest to running out (under 40% of its time left) gets back 20% of its time (once per order)	最快超时的订单（剩余时间不到 40%）恢复 20% 的时间（每个订单一次）	最快逾時的訂單（剩餘時間不到 40%）恢復 20% 的時間（每張訂單一次）
+SKIP THE LINE	插队	插隊
+For 12 s, your next dish handed in out of order still keeps the tip streak (whole team: one per kitchen)	12 秒内，你下一道未按顺序上的菜仍保持小费连击（全队：每个厨房一人）	12 秒內，你下一道未按順序上的菜仍保持小費連擊（全隊：每個廚房一人）
 CLOSE ENOUGH	将就一下	差不多啦
 Every 45 s, a dish nobody ordered counts as the oldest order	每 45 秒，一道没人点的菜可算作最早的订单	每 45 秒，一道沒人點的菜可算作最舊的訂單
 FORTUNE TELLER	占卜师	占卜師
@@ -286,10 +294,20 @@ BUDDY SYSTEM	好搭档	好夥伴
 Near your closest teammate (5 m) both run 15% faster and share speed buffs	靠近最近的队友（5 米）时，两人奔跑快 15% 并共享速度增益	靠近最近的隊友（5 公尺）時，兩人跑速 +15% 並共享加速效果
 QUARTERMASTER	军需官	軍需官
 Teammates taking from a crate within 5 m of you get a spare, put on a counter next to you (5 s)	队友在你 5 米内从食材箱拿取时额外得到一份，放在你旁边的台面上（5 秒）	隊友在你 5 公尺內從食材箱拿取時多給一份，放在你旁邊的檯面上（5 秒）
+HELPING HAND	搭把手	幫把手
+The teammate you choose: their next chop or wash finishes the item or plate at once (once per 18 s each)	你选择的队友：他们下一次切菜或洗盘会立刻完成（每人每 18 秒一次）	你選擇的隊友：他們下一次切菜或洗盤會立刻完成（每人每 18 秒一次）
+AIR MAIL	空投快递	空投快遞
+Send what you hold into the empty hands of the teammate you choose, up to 8 m away, even through walls	把手中的东西送到你选择的空手队友手中，最远 8 米，可穿墙	把手中的東西送到你選擇的空手隊友手中，最遠 8 公尺，可穿牆
+ESCORT	护送	護送
+For 12 s the teammate you choose can't be knocked back or slip, and a fall puts them back	12 秒内你选择的队友不会被撞退或滑倒，掉下去也会被送回来	12 秒內你選擇的隊友不會被撞飛或滑倒，掉下去也會被送回來
 FRENZY	狂热	狂熱
 All your skills +2 for 10 s, then -1 for 4 s	你的所有技能 +2，持续 10 秒，之后 -1，持续 4 秒	所有技能 +2 持續 10 秒，之後 -1 持續 4 秒
 OVERDRIVE	超载	超載
 No dash recharge and +20% speed for 6 s	6 秒内加速无需恢复，速度 +20%	6 秒內加速無需恢復，速度 +20%
+FOCUS	专注	專注
+For 6 s, you chop and wash twice as fast (needs a board or sink near you)	6 秒内切菜和洗盘速度翻倍（附近需要有砧板或水槽）	6 秒內切菜和洗盤速度加倍（附近需要有砧板或水槽）
+BULLSEYE	百发百中	百發百中
+For 10 s, food you throw toward a pot, pan or bowl that can take it (8 m) flies into it	10 秒内，你朝能装下它的锅、平底锅或碗（8 米内）扔出的食物会飞进去	10 秒內，你朝能裝下它的鍋子、平底鍋或碗（8 公尺內）丟出的食物會飛進去
 SECOND WIND	后劲	回氣
 In the last 60 s, all skills +1 (RUNNING and DASHING +3)	最后 60 秒内，所有技能 +1（奔跑和加速 +3）	最後 60 秒，所有技能 +1（跑步與加速 +3）
 ADRENALINE	肾上腺素	腎上腺素
@@ -312,6 +330,10 @@ TRANSIT PRO	交通达人	交通達人
 After a teleporter, cannon or steered platform: run 40% faster, free dashes for 4 s; in a cannon, USE fires you yourself; steer 50% faster	使用传送器、大炮或操控平台后：奔跑快 40%，4 秒内加速无需恢复；坐在大炮里按使用键可自己发射；操控快 50%	使用傳送門、大砲或操控平台後：4 秒內跑速 +40%，加速無需恢復；坐在大砲裡按使用鍵可自己發射；操控快 50%
 LIFEGUARD	救生员	救生員
 Teammates who fall within 7 m of you are put back instead	在你 7 米内掉落的队友会被放回原处	在你 7 公尺內掉落的隊友會被救回原處
+SAFETY ROPE	安全绳	安全繩
+For 12 s, you and teammates who fall into a pit or water are put back where you stepped off (whole team)	12 秒内，你和掉进坑里或水里的队友会被送回失足的地方（全队）	12 秒內，你和掉進坑裡或水裡的隊友會被送回失足的地方（全隊）
+BELT RUSH	传送带加速	輸送帶加速
+Conveyor belts within 8 m of you run three times as fast for 8 s (whole team: one per kitchen)	你身边 8 米内的传送带 8 秒内以三倍速度运转（全队：每个厨房一人）	你身邊 8 公尺內的輸送帶 8 秒內以三倍速度運轉（全隊：每個廚房一人）
 SHOVE	推搡	推擠
 Your dashes knock harder and make chefs drop what they hold (in versus, only rivals)	你的加速撞得更狠，并让厨师掉落手中物品（对战模式中仅限对手）	你的加速撞得更重，會讓廚師掉落手上的東西（對戰中僅限對手）
 PICKPOCKET	扒手	扒手
@@ -327,7 +349,7 @@ Add a fake order to the rival team's list for 25 s (it scores nothing)	给对手
 HEAVY BOOTS	铁靴	沉重靴子
 You can't dash at all (DASHING can't go below 0)	你完全无法加速（加速技能不能低于 0）	完全無法加速（加速不得低於 0）
 CLUMSY	笨手笨脚	笨手笨腳
-Dashing drops a plate you hold (clean, dirty or with food)	加速时会掉落手中的盘子（干净的、脏的或装菜的）	加速時會掉落手上的盤子（乾淨、髒的或裝了菜的）
+Dashing drops a plate, glass or cup you hold (clean, dirty or with food)	加速时会掉落手中的盘子或杯子（干净的、脏的或装菜的）	加速時會掉落手上的盤子或杯子（乾淨、髒的或裝了菜的）
 WEAK ARM	臂力弱	無力臂
 You can't throw (THROWING can't go below 0)	你无法投掷（投掷技能不能低于 0）	無法投擲（投擲不得低於 0）
 BUTTERFINGERS	手滑	滑溜手
@@ -335,7 +357,7 @@ You can't catch thrown items	你接不住投掷物	無法接住投擲物
 PYROPHOBE	恐火症	怕火
 Fire extinguishers won't spray for you	你用不了灭火器	你用滅火器噴不出東西
 GERMAPHOBE	洁癖	潔癖
-You can't wash plates (WASHING can't go below 0)	你无法洗盘子（洗碗技能不能低于 0）	無法洗盤子（洗碗不得低於 0）
+You can't wash plates, glasses or cups (WASHING can't go below 0)	你无法洗盘子或杯子（洗碗技能不能低于 0）	無法洗盤子或杯子（洗碗不得低於 0）
 VEGETARIAN	素食者	素食者
 You won't pick up or catch raw meat or fish	你不会捡起或接住生肉或生鱼	你不會撿起或接住生肉或生魚
 SLEEPY	瞌睡虫	愛睏
@@ -452,10 +474,16 @@ NOT ORDERED	没人点	沒人點
 x2 SERVED!	x2 上菜！	上菜 x2！
 HANDS FULL	手满了	手上滿了
 NOTHING TO PULL	没有可拉的	沒有可拉的
+NOTHING TO SEND	没有可送的东西	沒有可送的東西
+TOO FAR	太远了	太遠了
+TEAMMATE BUSY	队友腾不出手	隊友沒空
+CAN'T SEND THAT	这个送不了	這個送不了
+TEAMMATE'S HANDS FULL	队友手满了	隊友手上滿了
+HOLD A PLATE, POT OR BOWL	请拿着盘子、锅或碗	請拿著盤子、鍋子或碗
+NOTHING IT CAN TAKE NEAR YOU	附近没有它能装的东西	附近沒有它能裝的東西
+{0} x{1}	{0} x{1}	{0} x{1}
 CAUGHT!	接住了！	接住了！
 CAN'T HAND OFF	无法传递	無法傳遞
-TEAMMATE BUSY	队友腾不出手	隊友沒空
-TOO FAR	太远了	太遠了
 PICKPOCKETED!	被扒了！	被扒了！
 NO MEAT!	不碰肉！	不吃肉！
 HOT	热	熱
@@ -470,6 +498,7 @@ NO SPREAD	不蔓延	不蔓延
 STAMPED OUT!	踩灭了！	踩熄了！
 NO BURNT POT IN REACH	附近没有烧焦的锅	附近沒有燒焦的鍋子
 SAVED!	救回来了！	救回來了！
+NOTHING COOKING TO HOLD NEAR YOU	附近没有正在煮的东西	附近沒有正在煮的東西
 NO COOKER OR MIXER IN FRONT	面前没有灶台或搅拌机	面前沒有爐子或攪拌機
 NO FIRE WITHIN 6 M	6 米内没有火	6 公尺內沒有火
 OUT!	灭了！	熄滅！
@@ -500,6 +529,10 @@ NO ORDERS	没有订单	沒有訂單
 WAIT FOR THE ORDER	等订单出现	等待訂單
 NEW: {0}	新：{0}	新：{0}
 CLOCK ALREADY STOPPED	计时已经停止	計時已暫停
+NO ORDER IN A HURRY	没有快超时的订单	沒有快逾時的訂單
+{0}: +{1} s	{0}：+{1} 秒	{0}：+{1} 秒
+NO STREAK TO KEEP	没有连击可保持	沒有連擊可保持
+{0}: STREAK KEPT!	{0}：连击保住了！	{0}：連擊保住了！
 VERSUS ONLY	仅限对战模式	限對戰模式
 RIVAL ORDERS FULL	对手订单已满	對手訂單已滿
 NO ORDERS LEFT	没有剩余订单	沒有剩餘訂單
@@ -529,8 +562,10 @@ ECHO	回声	回音
 LUCKY x2	幸运 x2	幸運 x2
 LUCKY!	幸运！	好運！
 HEX BROKEN	诅咒解除	詛咒解除
-CLEAN PLATE	干净盘子	乾淨盤子
-+1 PLATE	+1 盘子	+1 盤子
+ALREADY CHARGED	已经蓄好了	已經蓄好了
+HELPED TOO RECENTLY	刚帮过了	剛幫過了
+RETURNS CLEAN	回来就是干净的	回來就是乾淨的
++1 TO WASH	+1 待洗	+1 待洗
 CLEAN!	洗好了！	洗好了！
 PREPPED!	备好了！	備好料了！
 NO WASHING	不洗碗	不能洗碗
@@ -546,9 +581,10 @@ NOTHING TO CHOP	没有可切的	沒東西可切
 CHOPPED!	切好了！	切好了！
 YOU CAN'T WASH	你无法洗碗	你無法洗碗
 DRYING RACK BLOCKED	沥水架被挡住了	瀝水架被擋住了
-NO DIRTY PLATES IN FRONT	面前没有脏盘子	面前沒有髒盤子
+NOTHING TO WASH IN FRONT	面前没有要洗的东西	面前沒有要洗的東西
 CLEAN x{0}	洗净 x{0}	洗好 x{0}
-NO FREE CLEAN PLATE RACK	没有空的干净盘子架	沒有空的乾淨盤架
+NO FREE CLEAN RACK	没有空的干净餐具架	沒有空的乾淨餐具架
++1 CLEAN	+1 干净餐具	+1 乾淨餐具
 NEEDS CHEF SKILLS ON ALL PCS	所有电脑都需要 ChefSkills	所有電腦都需安裝 ChefSkills
 SPARE STILL OUT	备用锅还在外面	備用鍋還在
 EMPTY THE PAN FIRST	先把锅清空	請先倒空鍋子
@@ -556,6 +592,7 @@ NO PAN OR POT IN FRONT	面前没有锅	面前沒有鍋子
 NO FREE COUNTER NEARBY	附近没有空台面	附近沒有空檯面
 CAN'T COPY THIS PAN	无法复制这个锅	無法複製這個鍋子
 COPIED!	复制好了！	複製好了！
+NO BOARD OR SINK NEAR	附近没有砧板或水槽	附近沒有砧板或水槽
 NOBODY WITHIN {0} M	{0} 米内没有人	{0} 公尺內沒有人
 ACHOO!	阿嚏！	哈啾！
 CHARGED -{0}s	充能 -{0}秒	充能 -{0} 秒
@@ -569,6 +606,9 @@ WARMED UP! +{0}	热身完毕！+{0}	熱身完畢！+{0}
 BUDDY +{0}% SPEED	搭档 速度 +{0}%	夥伴 速度 +{0}%
 {0} +{1}% SPEED	{0} 速度 +{1}%	{0} 速度 +{1}%
 GUARDED: NO KNOCKBACK	受保护：不会被撞退	受保護：不會被撞飛
+{0}: NO KNOCKS, FALLS PUT BACK ({1}s)	{0}：不会被撞退，掉落会被送回（{1} 秒）	{0}：不會被撞飛，掉落會被送回（{1} 秒）
+{0}: FALLS PUT BACK ({1}s)	{0}：掉落会被送回（{1} 秒）	{0}：掉落會被送回（{1} 秒）
+{0}: CHOP & WASH x2 ({1}s)	{0}：切菜和洗盘 x2（{1} 秒）	{0}：切菜和洗盤 x2（{1} 秒）
 {0} +2 ({1}s)	{0} +2（{1}秒）	{0} +2（{1} 秒）
 CRASH -1 ({0}s)	虚脱 -1（{0}秒）	虛脫 -1（{0} 秒）
 CAN'T MOVE NOW	现在无法移动	現在無法移動
@@ -593,6 +633,9 @@ SWAPPED!	换位了！	換位了！
 NO ROOM NEXT TO YOU	你身边没有空位	你旁邊沒有空位
 SUMMONED!	召唤成功！	召喚了！
 TEAMMATE ALREADY HERE	队友已经在这里	隊友已在身邊
+NO BELTS NEAR	附近没有传送带	附近沒有輸送帶
+BELTS x3 ({0})	传送带 x3（{0}）	輸送帶 x3（{0}）
+{0}: SAVED!	{0}：救回来了！	{0}：救回來了！
 SPEED UP!	提速！	提速！
 USE: FIRE	使用：发射	使用：發射
 FIRE!	发射！	發射！
@@ -602,4 +645,5 @@ SHOVED!	推开了！	推開了！
 STICKY!	粘住了！	黏住了！
 DROPPED!	掉了！	掉了！
 KEPT IT!	没掉！	守住了！
+NO POTS HERE	这里没有锅	這裡沒有鍋子
 CAN'T THROW	无法投掷	無法投擲

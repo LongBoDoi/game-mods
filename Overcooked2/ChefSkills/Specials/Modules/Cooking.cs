@@ -33,6 +33,9 @@ namespace ChefSkills.Specials
         private const float ColdHandsPause = 8f;
         // RESCUE: seconds a rescued pot stays at "done" (time to get it onto a plate).
         private const float RescueHold = 10f;
+        // SIMMER: pots cooking this close to the chef hold at "done" for this long.
+        private const float SimmerReach = 3.5f;
+        private const float SimmerHold = 10f;
         private const float OverclockSeconds = 10f;
         internal const float OverclockScale = 3f;
         private const float SizzleScale = 2f;
@@ -145,6 +148,7 @@ namespace ChefSkills.Specials
             SpecialRuntime.RegisterActive(Special.Overclock, new ActiveHandler { Execute = ExecuteOverclock, Duration = OverclockSeconds, Targets = OverclockTargets });
             SpecialRuntime.RegisterActive(Special.FireBlast, new ActiveHandler { Execute = ExecuteFireBlast });
             SpecialRuntime.RegisterActive(Special.GreaseTrail, new ActiveHandler { Execute = ExecuteGrease, Duration = GreaseSeconds });
+            SpecialRuntime.RegisterActive(Special.Simmer, new ActiveHandler { Execute = ExecuteSimmer, Duration = SimmerHold });
             SpecialRuntime.Tick += OnTick;
             SpecialRuntime.LevelStarted += Reset;
             SpecialRuntime.LevelEnded += Reset;
@@ -419,7 +423,7 @@ namespace ChefSkills.Specials
             if (holding)
             {
                 float held = Cap(progress, delta, cap);
-                if (held < delta) Pulse(pot, hold.By, hold.By == Special.Rescue ? null : Lang.Both("COOL", "NGUỘI"));
+                if (held < delta) Pulse(pot, hold.By, hold.By == Special.ColdHands ? Lang.Both("COOL", "NGUỘI") : null);
                 delta = held;
             }
 
@@ -716,6 +720,40 @@ namespace ChefSkills.Specials
 
             SpecialFx.MarkAll(pot.gameObject, Special.Rescue, RescueHold, null);
             SpecialFx.TextAll(pot.gameObject, Lang.Both("SAVED!", "CỨU KỊP!"), Special.Rescue);
+        }
+
+        // SIMMER: every pot or pan cooking within 3.5 m holds at "done" for 10 s, wherever it is
+        // (on the heat or in a hand). Not one already flashing (that is RESCUE's job), and not one
+        // under a COLD HANDS pause or a longer hold (those stay as they are). The hold is the
+        // host's, like RESCUE's: clients see the progress the host sends.
+        private static bool ExecuteSimmer(ChefState state)
+        {
+            Vector3 from = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;
+            float reach = SimmerReach * SimmerReach;
+            float until = SpecialRuntime.Now + SimmerHold;
+            int count = 0;
+            foreach (ServerCookingHandler pot in Object.FindObjectsOfType<ServerCookingHandler>())
+            {
+                if (pot == null || !pot.gameObject.activeInHierarchy) continue;
+                Vector3 offset = pot.transform.position - from;
+                offset.y = 0f;
+                if (offset.sqrMagnitude > reach) continue;
+                float time = pot.AccessCookingTime, progress = pot.GetCookingProgress();
+                if (time <= 0f || progress <= 0f || progress > 1.3f * time) continue;
+                ServerIngredientContainer contents = pot.GetComponent<ServerIngredientContainer>();
+                if (contents != null && !contents.HasContents()) continue;
+                int key = pot.gameObject.GetInstanceID();
+                Hold hold;
+                if (s_holds.TryGetValue(key, out hold) && hold.Until > SpecialRuntime.Now &&
+                    (hold.By == Special.ColdHands || hold.Until >= until)) continue;
+                s_holds[key] = new Hold { Until = until, By = Special.Simmer };
+                SpecialFx.MarkAll(pot.gameObject, Special.Simmer, SimmerHold, null);
+                count++;
+            }
+            if (count == 0) return state.Refuse(Lang.Both("NOTHING COOKING TO HOLD NEAR YOU", "KHÔNG CÓ GÌ ĐANG NẤU GẦN BẠN"));
+            if (s_holds.Count > 16) ExpireHolds();
+            SpecialFx.TextAll(state.Chef, Lang.BothF("{0} x{1}", "{0} x{1}", SpecialFx.NamePart(Special.Simmer), count.ToString()), Special.Simmer);
+            return true;
         }
 
         // OVERCLOCK: the faced cooker or mixer runs three times as fast for 10 s.
@@ -1364,6 +1402,48 @@ namespace ChefSkills.Specials
             GameObject item = station.InspectItem();
             if (item == null) return null;
             return item.GetComponent<ServerCookingHandler>() != null || item.GetComponent<ServerMixingHandler>() != null ? item : null;
+        }
+    }
+
+    /// <summary>
+    /// Whose pot: a chef pours one container into another (bowl into a pan on the stove, pot into
+    /// pot). The poured-from container stays in their hands, so CookingPlacementPatch sees nothing
+    /// placed; the one filled reaches here, on the host, while LevelState.CurrentPlacer is them.
+    /// </summary>
+    [HarmonyPatch(typeof(ServerCookableContainer), "TransferPrecookedContents")]
+    internal static class CookingPourIntoPotPatch
+    {
+        private static void Prefix(ServerCookableContainer __instance)
+        {
+            GameObject chef = LevelState.CurrentPlacer;
+            if (chef == null || __instance == null || !SpecialRuntime.InLevel) return;
+            try
+            {
+                CookingModule.NoteHandled(chef, __instance.gameObject, false);
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("Cooking.PourPot", error);
+            }
+        }
+    }
+
+    /// <summary>Whose bowl: the same for a mixing bowl being filled.</summary>
+    [HarmonyPatch(typeof(ServerMixableContainer), "TransferPremixedContents")]
+    internal static class CookingPourIntoBowlPatch
+    {
+        private static void Prefix(ServerMixableContainer __instance)
+        {
+            GameObject chef = LevelState.CurrentPlacer;
+            if (chef == null || __instance == null || !SpecialRuntime.InLevel) return;
+            try
+            {
+                CookingModule.NoteHandled(chef, __instance.gameObject, false);
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("Cooking.PourBowl", error);
+            }
         }
     }
 

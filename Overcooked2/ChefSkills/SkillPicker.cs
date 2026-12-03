@@ -37,6 +37,9 @@ namespace ChefSkills
         private const float PanelHeight = 940f;
         private const float PanelY = 10f;
         private const float Pad = 46f;
+        // Left and right, the taped panel's paper rim is wider than Pad: content kept only Pad in
+        // ran onto the rim (the QUIRK group at the right end, most visibly).
+        private const float SidePad = 64f;
         private const float HeaderHeight = 70f;
         private const float FooterHeight = 170f;
         // The key legend, inside the panel under the details strip.
@@ -45,7 +48,10 @@ namespace ChefSkills
         private const float TileHeight = 118f;
         private const float TileGap = 10f;
         private const float DiscSize = 66f;
-        private const float SectionHeader = 34f;
+        // A category's header: its title and the line under it (SectionTitle tall), then room for
+        // the badge on a tile's top edge and the highlighted tile's grow to clear that line.
+        private const float SectionTitle = 30f;
+        private const float SectionHeader = 46f;
         private const float SectionGap = 14f;
         // The groups along the top (actives, passives, quirk), each a panel with a header and its
         // slots side by side in it.
@@ -188,8 +194,8 @@ namespace ChefSkills
             title.anchorMin = new Vector2(0f, 1f);
             title.anchorMax = new Vector2(1f, 1f);
             title.pivot = new Vector2(0.5f, 1f);
-            title.offsetMin = new Vector2(Pad, -Pad - HeaderHeight + 10f);
-            title.offsetMax = new Vector2(-Pad, -Pad + 6f);
+            title.offsetMin = new Vector2(SidePad, -Pad - HeaderHeight + 10f);
+            title.offsetMax = new Vector2(-SidePad, -Pad + 6f);
             _titleText = AddText(title, Header, 44, TitleColour, TextAnchor.MiddleLeft, TitleFor(_group));
             AddShadow(_titleText.gameObject);
             if (!string.IsNullOrEmpty(owner))
@@ -208,8 +214,8 @@ namespace ChefSkills
             strip.anchorMin = new Vector2(0f, 1f);
             strip.anchorMax = new Vector2(1f, 1f);
             strip.pivot = new Vector2(0.5f, 1f);
-            strip.offsetMin = new Vector2(Pad - GroupGap / 2f, -Pad - HeaderHeight - StripHeight);
-            strip.offsetMax = new Vector2(-Pad + GroupGap / 2f, -Pad - HeaderHeight);
+            strip.offsetMin = new Vector2(SidePad - GroupGap / 2f, -Pad - HeaderHeight - StripHeight);
+            strip.offsetMax = new Vector2(-SidePad + GroupGap / 2f, -Pad - HeaderHeight);
             _groups = new GroupBox[GroupCount];
             int before = 0;
             for (int g = 0; g < GroupCount; g++)
@@ -222,8 +228,8 @@ namespace ChefSkills
             _viewport = Child("Grid", _panel);
             _viewport.anchorMin = Vector2.zero;
             _viewport.anchorMax = Vector2.one;
-            _viewport.offsetMin = new Vector2(Pad - 6f, Pad + LegendHeight + FooterHeight);
-            _viewport.offsetMax = new Vector2(-Pad + 6f, -Pad - HeaderHeight - StripHeight - StripGap);
+            _viewport.offsetMin = new Vector2(SidePad - 6f, Pad + LegendHeight + FooterHeight);
+            _viewport.offsetMax = new Vector2(-SidePad + 6f, -Pad - HeaderHeight - StripHeight - StripGap);
             _viewport.gameObject.AddComponent<RectMask2D>();
             _content = Child("Content", _viewport);
             _content.anchorMin = new Vector2(0f, 1f);
@@ -238,8 +244,8 @@ namespace ChefSkills
             foot.anchorMin = new Vector2(0f, 0f);
             foot.anchorMax = new Vector2(1f, 0f);
             foot.pivot = new Vector2(0.5f, 0f);
-            foot.offsetMin = new Vector2(Pad, Pad + LegendHeight);
-            foot.offsetMax = new Vector2(-Pad, Pad + LegendHeight + FooterHeight - 14f);
+            foot.offsetMin = new Vector2(SidePad, Pad + LegendHeight);
+            foot.offsetMax = new Vector2(-SidePad, Pad + LegendHeight + FooterHeight - 14f);
             Image footBack = foot.gameObject.AddComponent<Image>();
             footBack.raycastTarget = false;
             footBack.sprite = SpecialFx.RoundBox;
@@ -777,7 +783,7 @@ namespace ChefSkills
         private void FitLegend(RectTransform legend)
         {
             if (!legend.gameObject.activeInHierarchy) return;
-            float room = _panel.sizeDelta.x - 2f * Pad;
+            float room = _panel.sizeDelta.x - 2f * SidePad;
             legend.localScale = Vector3.one;
             LayoutRebuilder.ForceRebuildLayoutImmediate(legend);
             float wanted = LayoutUtility.GetPreferredWidth(legend);
@@ -1244,10 +1250,12 @@ namespace ChefSkills
         private void MakeSection(int category, float left, float y, float width)
         {
             RectTransform header = Child("Section", _content);
+            // Headers are rebuilt on every layout, after the tiles: keep them behind the tiles.
+            header.SetAsFirstSibling();
             header.anchorMin = header.anchorMax = new Vector2(0f, 1f);
             header.pivot = new Vector2(0f, 1f);
             header.anchoredPosition = new Vector2(left, -y);
-            header.sizeDelta = new Vector2(width, SectionHeader - 4f);
+            header.sizeDelta = new Vector2(width, SectionTitle);
             Color colour = category >= 0 ? SpecialFx.ColourOf(FirstOf(category)) : NoneColour;
             RectTransform bar = Child("Bar", header);
             bar.anchorMin = bar.anchorMax = new Vector2(0f, 0.5f);
@@ -1276,7 +1284,7 @@ namespace ChefSkills
 
         private static Special FirstOf(int category)
         {
-            for (int n = 1; n <= 112; n++)
+            for (int n = 1; n <= SpecialCatalog.LastNumber; n++)
                 if (SpecialCatalog.CategoryOf((Special)n) == category) return (Special)n;
             return Special.None;
         }

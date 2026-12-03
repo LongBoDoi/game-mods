@@ -45,6 +45,9 @@ namespace ChefSkills
         // 10. Quirks
         HeavyBoots = 101, Clumsy = 102, WeakArm = 103, Butterfingers = 104, Pyrophobe = 105, Germaphobe = 106,
         Vegetarian = 107, Sleepy = 108, Fragile = 109, ShowOff = 110, TunnelVision = 111, LoneWolf = 112,
+        // Actives added later, each in its group's category (see SpecialCatalog.CategoryOf).
+        Sweep = 113, Simmer = 114, SweetTalk = 115, SkipTheLine = 116, HelpingHand = 117, AirMail = 118,
+        Escort = 119, Focus = 120, Bullseye = 121, SafetyRope = 122, BeltRush = 123,
     }
 
     internal enum SpecialKind { Active, Passive, Quirk }
@@ -117,11 +120,12 @@ namespace ChefSkills
         /// <summary>The passive slots, in the order they are filled (and given up by Enforce last first).</summary>
         internal static readonly int[] PassiveSlots = { 1, 2, 4 };
 
-        // Groups of specials that exclude each other. The last five only hold actives, so they
+        // Groups of specials that exclude each other. The last six only hold actives, so they
         // matter once a chef has two: one carry, one jump, one way of moving a teammate, one stun
-        // (versus), and one one-per-kitchen active per chef.
+        // (versus), one one-per-kitchen active per chef, and one long-range item mover (Telekinesis
+        // and Air Mail together would be a relay through walls run without moving).
         private const int DashStyle = 1, Size = 2, ThrowPath = 3, Carry = 4, Jump = 5, MateMove = 6, Stun = 7,
-            KitchenActive = 8;
+            KitchenActive = 8, Reach = 9;
 
         // Picks that clash although they share no group, mostly a quirk that takes away what a
         // special needs: the first entry of each set clashes with each of the others.
@@ -129,12 +133,13 @@ namespace ChefSkills
         {
             new[] { Special.HeavyBoots, Special.Sprinter, Special.DoubleDash, Special.ChargeDash, Special.Hover,
                 Special.DashChop, Special.Overdrive, Special.Shove, Special.Pickpocket, Special.PortalPro, Special.Adrenaline },
-            new[] { Special.WeakArm, Special.StrongArm, Special.HomingThrow, Special.Lob, Special.AssemblyLine, Special.Juggler },
+            new[] { Special.WeakArm, Special.StrongArm, Special.HomingThrow, Special.Lob, Special.AssemblyLine, Special.Juggler,
+                Special.Bullseye },
             new[] { Special.Butterfingers, Special.CatchersMitt, Special.Juggler },
             new[] { Special.Pyrophobe, Special.BuiltInExtinguisher, Special.FireBlast, Special.Fireproof },
             new[] { Special.Germaphobe, Special.WashBurst },
             new[] { Special.Clumsy, Special.StickyFingers, Special.PackMule },
-            new[] { Special.Fragile, Special.SafetyNet },
+            new[] { Special.Fragile, Special.SafetyNet, Special.SafetyRope },
             new[] { Special.SecondChance, Special.ComboKeeper },
         };
 
@@ -244,7 +249,7 @@ namespace ChefSkills
             A(Special.Pocket, "POCKET", "Pocket up to 2 ingredients, hidden; SKILL KEY stores or takes the last out", 0.5f, group: Carry);
             P(Special.Waiter, "WAITER", "Put a dish onto another dish to carry both; hand one in and the other goes in too if it's ordered", level: 2);
             P(Special.LongArms, "LONG ARMS", "Pick up, put down, chop and wash one tile further away", level: 2);
-            A(Special.Telekinesis, "TELEKINESIS", "Pull the item you face, up to 6 m away (through walls, or from a crate), into your hands", 8f);
+            A(Special.Telekinesis, "TELEKINESIS", "Pull the item you face, up to 6 m away (through walls, or from a crate), into your hands", 8f, group: Reach);
             P(Special.BulkBuyer, "BULK BUYER", "Taking from a crate also gives a spare, on an empty board if it can be chopped (8 s)", level: 1);
             P(Special.CatchersMitt, "CATCHER'S MITT", "Catch from any side and further away; uncaught throws near you hop onto a counter, loose items within 6 m slide to you", level: 1);
             P(Special.StickyFingers, "STICKY FINGERS", "Keep what you hold when shoved or falling off; a fall holding something respawns you in 3 s", level: 1);
@@ -254,6 +259,7 @@ namespace ChefSkills
             P(Special.AssemblyLine, "ASSEMBLY LINE", "Take from a crate, then face a free teammate within 2.5 s: it flies to them", level: 1);
             P(Special.Juggler, "JUGGLER", "Re-throw within 2 s of a catch (or of taking from a crate) for a 50% longer throw", level: 1);
             P(Special.HandOff, "HAND-OFF", "PICK UP facing a teammate within 3 m gives them what you hold", level: 1);
+            A(Special.Sweep, "SWEEP", "Food on counters within 2.5 m that the plate, pot or bowl you hold can take jumps into it (up to 3)", 15f);
 
             // 3. Prep stations
             P(Special.Multitask, "MULTITASK", "Up to 2 boards or sinks you leave keep working at 40% speed (2 per player, also in solo)", level: 3);
@@ -262,10 +268,10 @@ namespace ChefSkills
             P(Special.LuckyKnife, "LUCKY KNIFE", "Each chop has a 10% chance to finish the item at once (about 30-40% faster)", level: 2);
             P(Special.PrepCook, "PREP COOK", "Every 15 s, an ingredient you take from a crate comes chopped", level: 2);
             P(Special.DashChop, "DASH-CHOP", "Dashing past a loaded board chops it 3 times (each board once per 2 s)", level: 2);
-            A(Special.WashBurst, "WASH BURST", "Wash every plate in the sink you face at once (not when its rack is full)", 40f);
+            A(Special.WashBurst, "WASH BURST", "Wash every plate, glass or cup in the sink you face at once (not when its rack is full)", 40f);
             P(Special.Dishwasher, "DISHWASHER", "Every second dish you hand in comes back clean, on a sink's drying rack", level: 3);
-            P(Special.Butler, "BUTLER", "Your dirty plates come back twice as fast, straight into a sink", level: 1);
-            A(Special.PlateConjurer, "PLATE CONJURER", "Conjure a clean plate in your empty hands; it's gone once its dish is handed in", 30f);
+            P(Special.Butler, "BUTLER", "Your dirty plates, glasses and cups come back twice as fast, straight into a sink", level: 1);
+            A(Special.PlateConjurer, "PLATE CONJURER", "Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in", 30f);
             A(Special.SparePan, "SPARE PAN", "Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied", 25f);
 
             // 4. Cooking and fire
@@ -273,6 +279,7 @@ namespace ChefSkills
             P(Special.ColdHands, "COLD HANDS", "Pots and pans you carry or fill wait 8 s at done before they burn", level: 2);
             A(Special.Rescue, "RESCUE", "Un-burn the pot or pan you hold or face, put out its cooker's fire and hold it at done for 10 s", 30f);
             A(Special.Overclock, "OVERCLOCK", "The cooker or mixer you face works (and burns) three times as fast for 10 s", 30f);
+            A(Special.Simmer, "SIMMER", "Pots and pans cooking within 3.5 m of you can't go past done for the next 10 s (not ones already flashing)", 30f);
             P(Special.SizzleMaster, "SIZZLE MASTER", "Pots and pans you carry or fill cook (and burn) twice as fast", level: 3);
             P(Special.SteadyMixer, "STEADY MIXER", "Bowls you carry or fill mix 75% faster and never over-mix", level: 2);
             P(Special.Fireproof, "FIREPROOF", "Walk through flames, and fire right next to you dies out in 2 s", level: 2);
@@ -291,6 +298,8 @@ namespace ChefSkills
             P(Special.FreshDelivery, "FRESH DELIVERY", "A dish handed in within 25 s of its first part cooking gets +50% tip", level: 1);
             A(Special.Reroll, "REROLL", "Replace the oldest order with a different dish, at no cost (whole team)", 40f, group: KitchenActive, teamWide: true);
             A(Special.TimeOut, "TIME OUT", "Order timers (and new orders) stop for 10 s (whole team)", 50f, group: KitchenActive, teamWide: true);
+            A(Special.SweetTalk, "SWEET TALK", "The order closest to running out (under 40% of its time left) gets back 20% of its time (once per order)", 30f);
+            A(Special.SkipTheLine, "SKIP THE LINE", "For 12 s, your next dish handed in out of order still keeps the tip streak (whole team: one per kitchen)", 30f, group: KitchenActive, teamWide: true);
             P(Special.CloseEnough, "CLOSE ENOUGH", "Every 45 s, a dish nobody ordered counts as the oldest order", level: 2, teamWide: true);
             P(Special.FortuneTeller, "FORTUNE TELLER", "The next order shows early on the order bar and comes with 10% more time (not on phased levels)", level: 1, teamWide: true);
             P(Special.BountyHunter, "BOUNTY HUNTER", "One order at a time is framed in gold: hand it in for x1.5 points (next one 15 s later)", level: 3, teamWide: true);
@@ -304,10 +313,15 @@ namespace ChefSkills
             P(Special.Battery, "BATTERY", "Your active (5 s+ cooldown) cuts a teammate's longest cooldown, by up to half of it and 65% of yours (max 6.5 s); once per 10 s", level: 3, teamWide: true);
             P(Special.BuddySystem, "BUDDY SYSTEM", "Near your closest teammate (5 m) both run 15% faster and share speed buffs", level: 2);
             P(Special.Quartermaster, "QUARTERMASTER", "Teammates taking from a crate within 5 m of you get a spare, put on a counter next to you (5 s)", level: 1);
+            A(Special.HelpingHand, "HELPING HAND", "The teammate you choose: their next chop or wash finishes the item or plate at once (once per 18 s each)", 18f);
+            A(Special.AirMail, "AIR MAIL", "Send what you hold into the empty hands of the teammate you choose, up to 8 m away, even through walls", 15f, group: Reach);
+            A(Special.Escort, "ESCORT", "For 12 s the teammate you choose can't be knocked back or slip, and a fall puts them back", 25f);
 
             // 7. Temporary buffs
             A(Special.Frenzy, "FRENZY", "All your skills +2 for 10 s, then -1 for 4 s", 30f);
             A(Special.Overdrive, "OVERDRIVE", "No dash recharge and +20% speed for 6 s", 30f);
+            A(Special.Focus, "FOCUS", "For 6 s, you chop and wash twice as fast (needs a board or sink near you)", 25f);
+            A(Special.Bullseye, "BULLSEYE", "For 10 s, food you throw toward a pot, pan or bowl that can take it (8 m) flies into it", 25f);
             P(Special.SecondWind, "SECOND WIND", "In the last 60 s, all skills +1 (RUNNING and DASHING +3)", level: 1);
             P(Special.Adrenaline, "ADRENALINE", "After a knock, slip, respawn or team mistake: +50% run speed, free dashes for 8 s", level: 1);
             P(Special.Zen, "ZEN", "Stand still (not working) 1.5 s while you control the chef: your next chop or wash finishes at once", level: 2);
@@ -321,6 +335,8 @@ namespace ChefSkills
             // 8. Level hazards and vehicles
             P(Special.PortalPro, "TRANSIT PRO", "After a teleporter, cannon or steered platform: run 40% faster, free dashes for 4 s; in a cannon, USE fires you yourself; steer 50% faster", level: 1);
             P(Special.Lifeguard, "LIFEGUARD", "Teammates who fall within 7 m of you are put back instead", level: 2);
+            A(Special.SafetyRope, "SAFETY ROPE", "For 12 s, you and teammates who fall into a pit or water are put back where you stepped off (whole team)", 35f, group: KitchenActive, teamWide: true);
+            A(Special.BeltRush, "BELT RUSH", "Conveyor belts within 8 m of you run three times as fast for 8 s (whole team: one per kitchen)", 30f, group: KitchenActive, teamWide: true);
 
             // 9. Versus / party
             P(Special.Shove, "SHOVE", "Your dashes knock harder and make chefs drop what they hold (in versus, only rivals)", level: 2, versus: true);
@@ -332,11 +348,11 @@ namespace ChefSkills
 
             // 10. Quirks
             Q(Special.HeavyBoots, "HEAVY BOOTS", "You can't dash at all (DASHING can't go below 0)", 2, 0);
-            Q(Special.Clumsy, "CLUMSY", "Dashing drops a plate you hold (clean, dirty or with food)", 1, 0);
+            Q(Special.Clumsy, "CLUMSY", "Dashing drops a plate, glass or cup you hold (clean, dirty or with food)", 1, 0);
             Q(Special.WeakArm, "WEAK ARM", "You can't throw (THROWING can't go below 0)", 1, 0);
             Q(Special.Butterfingers, "BUTTERFINGERS", "You can't catch thrown items", 1, 0);
             Q(Special.Pyrophobe, "PYROPHOBE", "Fire extinguishers won't spray for you", 1, 0);
-            Q(Special.Germaphobe, "GERMAPHOBE", "You can't wash plates (WASHING can't go below 0)", 1, 0);
+            Q(Special.Germaphobe, "GERMAPHOBE", "You can't wash plates, glasses or cups (WASHING can't go below 0)", 1, 0);
             Q(Special.Vegetarian, "VEGETARIAN", "You won't pick up or catch raw meat or fish", 1, 0);
             Q(Special.Sleepy, "SLEEPY", "Every 30 s you doze off for 2 s: you can't move, chop or wash", 2, 0);
             Q(Special.Fragile, "FRAGILE", "Respawning takes 5 s longer", 1, 0);
@@ -388,6 +404,7 @@ namespace ChefSkills
             Vi(Special.AssemblyLine, "DÂY CHUYỀN", "Lấy đồ từ thùng rồi nhìn đồng đội đang rảnh tay trong 2.5 s: đồ sẽ bay tới họ");
             Vi(Special.Juggler, "TUNG HỨNG", "Ném lại trong 2 s sau khi bắt (hoặc lấy từ thùng) để ném xa hơn 50%");
             Vi(Special.HandOff, "TRAO TAY", "NHẶT khi nhìn đồng đội trong vòng 3 m để đưa họ đồ bạn đang cầm");
+            Vi(Special.Sweep, "QUÉT GỌN", "Thức ăn trên quầy trong vòng 2.5 m mà đĩa, nồi hay bát bạn cầm nhận được sẽ nhảy vào đó (tối đa 3)");
 
             // 3. Prep stations
             Vi(Special.Multitask, "ĐA NHIỆM", "Tối đa 2 thớt hay bồn rửa bạn rời đi vẫn chạy tiếp với 40% tốc độ (2 cho mỗi người chơi, cả khi chơi một mình)");
@@ -396,10 +413,10 @@ namespace ChefSkills
             Vi(Special.LuckyKnife, "DAO MAY MẮN", "Mỗi nhát thái có 10% cơ hội thái xong món ngay (nhanh hơn khoảng 30-40%)");
             Vi(Special.PrepCook, "PHỤ BẾP", "Cứ 15 s, nguyên liệu bạn lấy từ thùng đã được thái sẵn");
             Vi(Special.DashChop, "LƯỚT-THÁI", "Lướt ngang thớt có đồ sẽ thái nó 3 nhát (mỗi thớt một lần mỗi 2 s)");
-            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa trong bồn rửa bạn đang nhìn (trừ khi giá phơi đã đầy)");
-            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ món thứ hai bạn giao, đĩa về sạch trên giá phơi của bồn rửa");
-            Vi(Special.Butler, "QUẢN GIA", "Đĩa bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa");
-            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Hóa ra một đĩa sạch trên tay không của bạn; giao món xong thì đĩa biến mất");
+            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn rửa bạn đang nhìn (trừ khi giá phơi đã đầy)");
+            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ món thứ hai bạn giao, đĩa (hay ly, cốc) về sạch trên giá phơi của bồn rửa");
+            Vi(Special.Butler, "QUẢN GIA", "Đĩa, ly, cốc bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa");
+            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Hóa ra một đĩa, ly hay cốc sạch (loại đơn cũ nhất cần) trên tay không của bạn; giao món xong thì nó biến mất");
             Vi(Special.SparePan, "CHẢO DỰ PHÒNG", "Hóa ra bản sao của nồi, chảo hay bát rỗng bạn đang nhìn (mỗi lúc một cái); đổ ra hết thì biến mất");
 
             // 4. Cooking and fire
@@ -407,6 +424,7 @@ namespace ChefSkills
             Vi(Special.ColdHands, "TAY LẠNH", "Nồi, chảo bạn cầm hoặc cho đồ vào chờ 8 s khi chín rồi mới cháy");
             Vi(Special.Rescue, "CỨU NGUY", "Hết cháy nồi hay chảo bạn cầm hoặc đang nhìn, dập lửa bếp của nó và giữ chín 10 s");
             Vi(Special.Overclock, "ÉP XUNG", "Bếp hoặc máy trộn bạn đang nhìn chạy (và làm cháy) nhanh gấp ba trong 10 s");
+            Vi(Special.Simmer, "LIU RIU", "Nồi, chảo đang nấu trong vòng 3.5 m quanh bạn không bị quá chín trong 10 s tới (trừ cái đã nhấp nháy)");
             Vi(Special.SizzleMaster, "VUA XÈO XÈO", "Nồi, chảo bạn cầm hoặc cho đồ vào nấu (và cháy) nhanh gấp đôi");
             Vi(Special.SteadyMixer, "TRỘN ĐỀU TAY", "Bát bạn cầm hoặc cho đồ vào trộn nhanh hơn 75%, không bao giờ quá tay");
             Vi(Special.Fireproof, "CHỐNG CHÁY", "Đi xuyên qua lửa, và lửa sát cạnh bạn tắt sau 2 s");
@@ -425,6 +443,8 @@ namespace ChefSkills
             Vi(Special.FreshDelivery, "GIAO NÓNG HỔI", "Món giao trong 25 s sau khi phần đầu tiên nấu xong được +50% tiền boa");
             Vi(Special.Reroll, "ĐỔI ĐƠN", "Đổi đơn cũ nhất sang một món khác, không mất gì (cả đội)");
             Vi(Special.TimeOut, "TẠM DỪNG", "Đồng hồ các đơn (và đơn mới) dừng 10 s (cả đội)");
+            Vi(Special.SweetTalk, "NÓI NGỌT", "Đơn sắp hết giờ nhất (còn dưới 40% thời gian) được thêm 20% thời gian (mỗi đơn một lần)");
+            Vi(Special.SkipTheLine, "CHEN HÀNG", "Trong 12 s, món tiếp theo bạn giao không theo thứ tự vẫn giữ chuỗi tiền boa (cả đội: mỗi bếp một người)");
             Vi(Special.CloseEnough, "TẠM CHẤP NHẬN", "Cứ 45 s, một món không ai gọi được tính là đơn cũ nhất");
             Vi(Special.FortuneTeller, "THẦY BÓI", "Đơn tiếp theo hiện sớm trên thanh đơn và có thêm 10% thời gian (trừ màn nhiều giai đoạn)");
             Vi(Special.BountyHunter, "SĂN TIỀN THƯỞNG", "Mỗi lúc một đơn được viền vàng: giao nó được x1.5 điểm (đơn kế sau 15 s)");
@@ -438,10 +458,15 @@ namespace ChefSkills
             Vi(Special.Battery, "CỤC PIN", "Kỹ năng chủ động (hồi từ 5 s) của bạn cắt hồi chiêu dài nhất của một đồng đội, tối đa nửa hồi chiêu đó và 65% hồi chiêu của bạn (tối đa 6.5 s); mỗi 10 s một lần");
             Vi(Special.BuddySystem, "CẠ CỨNG", "Ở gần đồng đội gần nhất (5 m) cả hai chạy nhanh hơn 15% và chia nhau hiệu ứng tăng tốc");
             Vi(Special.Quartermaster, "HẬU CẦN", "Đồng đội lấy đồ từ thùng trong vòng 5 m quanh bạn được thêm một phần, đặt lên quầy cạnh bạn (5 s)");
+            Vi(Special.HelpingHand, "GIÚP MỘT TAY", "Đồng đội bạn chọn: nhát thái hoặc lần rửa kế tiếp của họ làm xong ngay món hay đĩa đó (mỗi người mỗi 18 s một lần)");
+            Vi(Special.AirMail, "THƯ BAY", "Gửi đồ bạn đang cầm vào tay không của đồng đội bạn chọn, xa tới 8 m, xuyên cả tường");
+            Vi(Special.Escort, "HỘ TỐNG", "Trong 12 s, đồng đội bạn chọn không bị đẩy lùi hay trượt ngã, rơi xuống thì được đưa trở lại");
 
             // 7. Temporary buffs
             Vi(Special.Frenzy, "CUỒNG NHIỆT", "Mọi kỹ năng +2 trong 10 s, rồi -1 trong 4 s");
             Vi(Special.Overdrive, "BỨT TỐC", "Lướt không cần hồi và +20% tốc độ trong 6 s");
+            Vi(Special.Focus, "TẬP TRUNG", "Trong 6 s, bạn thái và rửa nhanh gấp đôi (cần thớt hay bồn rửa ở gần)");
+            Vi(Special.Bullseye, "TRÚNG ĐÍCH", "Trong 10 s, đồ ăn bạn ném về phía nồi, chảo hay bát nhận được nó (8 m) sẽ bay vào đó");
             Vi(Special.SecondWind, "HỒI SỨC", "Trong 60 s cuối, mọi kỹ năng +1 (CHẠY và LƯỚT +3)");
             Vi(Special.Adrenaline, "ADRENALINE", "Sau khi bị đẩy, trượt, hồi sinh hay đội mắc lỗi: +50% tốc độ chạy, lướt không cần hồi trong 8 s");
             Vi(Special.Zen, "THIỀN", "Đứng yên (không làm gì) 1.5 s khi đang điều khiển: nhát thái hoặc lần rửa kế tiếp xong ngay");
@@ -455,6 +480,8 @@ namespace ChefSkills
             // 8. Level hazards and vehicles
             Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Sau cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; ngồi trong pháo, bấm DÙNG để tự bắn; lái nhanh hơn 50%");
             Vi(Special.Lifeguard, "CỨU HỘ", "Đồng đội rơi trong vòng 7 m quanh bạn được đưa trở lại ngay");
+            Vi(Special.SafetyRope, "DÂY AN TOÀN", "Trong 12 s, bạn và đồng đội rơi xuống hố hay nước được đưa về chỗ vừa bước hụt (cả đội)");
+            Vi(Special.BeltRush, "BĂNG CHUYỀN NHANH", "Băng chuyền trong vòng 8 m quanh bạn chạy nhanh gấp ba trong 8 s (cả đội: mỗi bếp một người)");
 
             // 9. Versus / party
             Vi(Special.Shove, "XÔ ĐẨY", "Cú lướt của bạn đẩy mạnh hơn và làm đầu bếp đánh rơi đồ đang cầm (đối kháng: chỉ đối thủ)");
@@ -466,11 +493,11 @@ namespace ChefSkills
 
             // 10. Quirks
             Vi(Special.HeavyBoots, "GIÀY NẶNG", "Bạn không lướt được (LƯỚT không hạ dưới 0 được)");
-            Vi(Special.Clumsy, "VỤNG VỀ", "Lướt là đánh rơi đĩa đang cầm (sạch, bẩn hay có món)");
+            Vi(Special.Clumsy, "VỤNG VỀ", "Lướt là đánh rơi đĩa, ly hay cốc đang cầm (sạch, bẩn hay có món)");
             Vi(Special.WeakArm, "TAY YẾU", "Bạn không ném được (NÉM không hạ dưới 0 được)");
             Vi(Special.Butterfingers, "TAY TRƠN", "Bạn không bắt được đồ bị ném");
             Vi(Special.Pyrophobe, "SỢ LỬA", "Bình chữa cháy không phun khi bạn dùng");
-            Vi(Special.Germaphobe, "SỢ BẨN", "Bạn không rửa được đĩa (RỬA ĐĨA không hạ dưới 0 được)");
+            Vi(Special.Germaphobe, "SỢ BẨN", "Bạn không rửa được đĩa, ly, cốc (RỬA ĐĨA không hạ dưới 0 được)");
             Vi(Special.Vegetarian, "ĂN CHAY", "Bạn không nhặt hay bắt thịt, cá sống");
             Vi(Special.Sleepy, "BUỒN NGỦ", "Cứ 30 s bạn ngủ gật 2 s: không đi, thái hay rửa được");
             Vi(Special.Fragile, "MONG MANH", "Hồi sinh lâu hơn 5 s");
@@ -748,11 +775,31 @@ namespace ChefSkills
 
         private static readonly int[] CategoryLast = { 20, 36, 47, 58, 71, 78, 89, 94, 100, 112 };
 
+        // Specials added after the numbers ran past the quirks: their category, checked first.
+        private static readonly Dictionary<Special, int> LateCategories = new Dictionary<Special, int>
+        {
+            { Special.Sweep, 1 }, { Special.Simmer, 3 }, { Special.SweetTalk, 4 }, { Special.SkipTheLine, 4 },
+            { Special.HelpingHand, 5 }, { Special.AirMail, 5 }, { Special.Escort, 5 },
+            { Special.Focus, 6 }, { Special.Bullseye, 6 }, { Special.SafetyRope, 7 }, { Special.BeltRush, 7 },
+        };
+
+        /// <summary>The highest Special number in use (loops over every special go up to this).</summary>
+        internal static readonly int LastNumber = MaxNumber();
+
+        private static int MaxNumber()
+        {
+            int max = 0;
+            foreach (Special special in Enum.GetValues(typeof(Special))) max = Math.Max(max, (int)special);
+            return max;
+        }
+
         /// <summary>The special's category (index into CategoryNames); -1 for None.</summary>
         internal static int CategoryOf(Special special)
         {
             int n = (int)special;
             if (n <= 0) return -1;
+            int late;
+            if (LateCategories.TryGetValue(special, out late)) return late;
             for (int i = 0; i < CategoryLast.Length; i++)
                 if (n <= CategoryLast[i]) return i;
             return CategoryLast.Length - 1;

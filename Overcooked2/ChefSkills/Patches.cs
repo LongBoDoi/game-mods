@@ -282,7 +282,10 @@ namespace ChefSkills
             MarkContainer(target, chef);  // put food into a pot/bowl (directly or sitting on a station)
         }
 
-        /// <summary>Food thrown into a pot, pan or bowl: the thrower filled it.</summary>
+        /// <summary>
+        /// Food thrown into a pot, pan or bowl (the thrower filled it), or poured into one from
+        /// another container (the chef pouring filled it).
+        /// </summary>
         internal static void CreditCatch(GameObject container, GameObject thrower)
         {
             if (thrower == null || !Plugin.Enabled.Value) return;
@@ -337,6 +340,35 @@ namespace ChefSkills
             {
                 Plugin.Log.LogDebug("CatchFill: " + error.Message);
             }
+        }
+    }
+
+    /// <summary>
+    /// COOKING and SLOW BURN for a container filled from another one: a mixing bowl's batter
+    /// poured into a pan on the stove or a tray in the oven, a pot tipped into a pot. The chef
+    /// keeps the emptied container in their hands, so PlacementPatch sees nothing placed and
+    /// never credited the one that was filled. Every fill during a placement (by hand or a
+    /// Strong Arm toss) reaches the receiving pot, pan or bowl through one of these two, on the
+    /// host, while LevelState.CurrentPlacer is the chef placing.
+    /// </summary>
+    [HarmonyPatch(typeof(ServerCookableContainer), "TransferPrecookedContents")]
+    internal static class PourIntoPotPatch
+    {
+        private static void Prefix(ServerCookableContainer __instance)
+        {
+            if (__instance != null && LevelState.CurrentPlacer != null)
+                PlacementPatch.CreditCatch(__instance.gameObject, LevelState.CurrentPlacer);
+        }
+    }
+
+    /// <summary>The same for a mixing bowl being filled (the game fills a bowl this way even when it can also cook).</summary>
+    [HarmonyPatch(typeof(ServerMixableContainer), "TransferPremixedContents")]
+    internal static class PourIntoBowlPatch
+    {
+        private static void Prefix(ServerMixableContainer __instance)
+        {
+            if (__instance != null && LevelState.CurrentPlacer != null)
+                PlacementPatch.CreditCatch(__instance.gameObject, LevelState.CurrentPlacer);
         }
     }
 

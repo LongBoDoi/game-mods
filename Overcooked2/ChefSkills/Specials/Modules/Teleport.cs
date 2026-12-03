@@ -968,6 +968,11 @@ namespace ChefSkills.Specials
             });
             SpecialRuntime.RegisterActive(Special.Swap, new ActiveHandler { Execute = SwapExecute, Targets = MateTargets });
             SpecialRuntime.RegisterActive(Special.Summon, new ActiveHandler { Execute = SummonExecute, Targets = MateTargets });
+            SpecialRuntime.RegisterActive(Special.SafetyRope, new ActiveHandler
+            {
+                Execute = delegate(ChefState chef) { return true; }, OnActivated = RopeActivated, Duration = RopeSeconds
+            });
+            SpecialRuntime.RegisterActive(Special.BeltRush, new ActiveHandler { Execute = BeltRushExecute, Duration = BeltRushSeconds });
 
             SpecialNet.Register(Warp.TopicProposal, Warp.OnProposal);
             SpecialNet.Register(Warp.TopicMoved, Warp.OnMoved);
@@ -1000,6 +1005,7 @@ namespace ChefSkills.Specials
             s_nextSafeSample = 0f;
             CannonState.Clear();
             PortalState.Clear();
+            ClearBeltRush();
         }
 
         private static void OnDenied(SpecialMessage message)
@@ -1047,9 +1053,13 @@ namespace ChefSkills.Specials
                     s_overrides.RemoveAt(i);
                 }
 
+            if (SpecialNet.IsServer && s_rushed.Count > 0) TickBeltRush(now);
+
+            // Every special that puts a falling chef back needs the safe points (without them
+            // SafeSpot finds nothing and every catch silently fails).
             if (SpecialNet.IsServer && now >= s_nextSafeSample &&
                 (SpecialRuntime.AnyHas(Special.SafetyNet) || SpecialRuntime.AnyHas(Special.Lifeguard) ||
-                 SpecialRuntime.AnyHas(Special.QuickRespawn)))
+                 SpecialRuntime.AnyHas(Special.QuickRespawn) || AnyRopeSpecial()))
             {
                 s_nextSafeSample = now + 0.1f;
                 SampleSafePoints(now);
@@ -1485,7 +1495,7 @@ namespace ChefSkills.Specials
         private static readonly List<Transfer> s_transfers = new List<Transfer>();
 
         /// <summary>Teammates to swap with or summon, the one faced (or the nearest) first.</summary>
-        private static List<AimTarget> MateTargets(ChefState chef)
+        internal static List<AimTarget> MateTargets(ChefState chef)
         {
             var targets = new List<AimTarget>();
             // Only what this machine knows for sure about another player's chef (the host checks the rest).
@@ -1494,6 +1504,86 @@ namespace ChefSkills.Specials
                     !other.Has(Special.LoneWolf))
                     targets.Add(AimTarget.ForChef(other));
             return SpecialAim.FacedFirst(targets, chef.Position, chef.Forward, 35f);
+        }
+
+        /// <summary>
+        /// The player's machine: <see cref="MateTargets"/> within <paramref name="range"/> m (flat) of
+        /// the chef, the one faced (or the nearest) first.
+        /// </summary>
+        internal static List<AimTarget> MateTargetsWithin(ChefState chef, float range)
+        {
+            var targets = new List<AimTarget>();
+            foreach (ChefState other in SpecialRuntime.Teammates(chef))
+                if (other.Chef != null && other.Chef.activeInHierarchy && other.Controls != null && !other.Controls.m_bRespawning &&
+                    !other.Has(Special.LoneWolf) && Warp.FlatDistance(other.Position, chef.Position) <= range)
+                    targets.Add(AimTarget.ForChef(other));
+            return SpecialAim.FacedFirst(targets, chef.Position, chef.Forward, 35f);
+        }
+
+        /// <summary>
+        /// Host: the teammate an active that works on one teammate goes to (HELPING HAND, AIR MAIL,
+        /// ESCORT): the one the player chose, else the one faced (within 35 degrees), else the nearest,
+        /// among those <paramref name="check"/> accepts (it returns null for "fine", else why not).
+        /// Never the chef itself, never a Lone Wolf. Null when none: <paramref name="refusal"/> then
+        /// says why (the chosen one's reason, or the first reason met).
+        /// </summary>
+        internal static ChefState PickTeammate(ChefState chef, Vector3 position, Vector3 forward, Func<ChefState, string> check,
+            out string refusal)
+        {
+            forward = Warp.Flat(forward);
+            string none = Lang.Both("NO TEAMMATE", "KHÔNG CÓ ĐỒNG ĐỘI");
+            string lonely = Lang.BothF("{0} IGNORES IT", "{0} PHỚT LỜ", SpecialFx.NamePart(Special.LoneWolf));
+            refusal = none;
+            if (chef.HasAimPoint && chef.AimChef != null)
+            {
+                ChefState chosen = chef.AimChef;
+                if (chosen == chef || chosen.Chef == null || chosen.Team != chef.Team) return null;
+                if (chosen.Has(Special.LoneWolf))
+                {
+                    refusal = lonely;
+                    return null;
+                }
+                string why = check != null ? check(chosen) : null;
+                if (why != null)
+                {
+                    refusal = why;
+                    return null;
+                }
+                return chosen;
+            }
+            ChefState faced = null, nearest = null;
+            float facedDistance = float.MaxValue, nearestDistance = float.MaxValue;
+            bool anyone = false, onlyLoners = true;
+            string first = null;
+            foreach (ChefState other in SpecialRuntime.Teammates(chef))
+            {
+                if (other.Chef == null) continue;
+                anyone = true;
+                if (other.Has(Special.LoneWolf)) continue;
+                onlyLoners = false;
+                string why = check != null ? check(other) : null;
+                if (why != null)
+                {
+                    if (first == null) first = why;
+                    continue;
+                }
+                Vector3 offset = other.Position - position;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+                if (distance < nearestDistance)
+                {
+                    nearest = other;
+                    nearestDistance = distance;
+                }
+                if (distance > 0.01f && Vector3.Angle(forward, offset) <= 35f && distance < facedDistance)
+                {
+                    faced = other;
+                    facedDistance = distance;
+                }
+            }
+            ChefState picked = faced ?? nearest;
+            if (picked == null) refusal = !anyone ? none : onlyLoners ? lonely : first ?? none;
+            return picked;
         }
 
         private static bool CanBeMoved(ChefState mate)
@@ -1678,6 +1768,114 @@ namespace ChefSkills.Specials
             return true;
         }
 
+        // --- SAFETY ROPE (every machine starts the buff; the host's copy decides the catches) ---------
+
+        private const float RopeSeconds = 12f;
+
+        /// <summary>Does any chef have a special that catches falls for a while (SAFETY ROPE, ESCORT)?</summary>
+        internal static bool AnyRopeSpecial()
+        {
+            return SpecialRuntime.AnyHas(Special.SafetyRope) || SpecialRuntime.AnyHas(Special.Escort);
+        }
+
+        /// <summary>
+        /// Every machine, once the host confirmed it: the rope on the chef and on every teammate it
+        /// reaches (Lone Wolf: only its own), as Rally Cry does. Only the host's copy catches falls.
+        /// </summary>
+        private static void RopeActivated(ChefState chef)
+        {
+            Color colour = SpecialFx.ColourOf(Special.SafetyRope);
+            SpecialRuntime.AddBuffLocal(chef, TeamBuffs.RopeBuff, RopeSeconds, 1f, chef);
+            SpecialFx.Burst(chef.Position, colour, 3.5f, 0.7f);
+            foreach (ChefState mate in SpecialRuntime.Teammates(chef))
+            {
+                if (mate.Chef == null || !TeamBuffs.Affects(chef, mate)) continue;
+                SpecialRuntime.AddBuffLocal(mate, TeamBuffs.RopeBuff, RopeSeconds, 1f, chef);
+                SpecialFx.Beam(chef.Position, mate.Position, colour, 0.6f);
+            }
+        }
+
+        // --- BELT RUSH (host) ------------------------------------------------------------------------
+        // ServerConveyorStation reads the public ConveyorStation.m_conveySpeed every time it starts
+        // a hop (and the next conveyor reads it for the ride), so writing the field speeds the belt up
+        // on the host. Clients move items by the arrive time the host sends with each hop, so they
+        // follow without anything of their own; the host's marks show every machine which belts run.
+
+        private const float BeltRushSeconds = 8f;
+        private const float BeltRushRange = 8f;
+        private const float BeltRushScale = 3f;
+
+        private sealed class Rush
+        {
+            public float Original;
+            public float Until;
+        }
+
+        private static readonly Dictionary<ConveyorStation, Rush> s_rushed = new Dictionary<ConveyorStation, Rush>();
+        private static ConveyorStation[] s_belts;
+        private static float s_beltsAt = -100f;
+
+        private static bool BeltRushExecute(ChefState chef)
+        {
+            float now = SpecialRuntime.Now;
+            if (s_belts == null || now - s_beltsAt > 5f)
+            {
+                s_belts = UnityEngine.Object.FindObjectsOfType<ConveyorStation>();
+                s_beltsAt = now;
+            }
+            Vector3 centre = chef.RequestPosition.sqrMagnitude > 1e-4f ? chef.RequestPosition : chef.Position;
+            var near = new List<ConveyorStation>();
+            for (int i = 0; i < s_belts.Length; i++)
+            {
+                ConveyorStation belt = s_belts[i];
+                if (belt == null || !belt.isActiveAndEnabled || belt.GetComponent<ServerConveyorStation>() == null) continue;
+                if (Warp.FlatDistance(belt.transform.position, centre) <= BeltRushRange) near.Add(belt);
+            }
+            if (near.Count == 0) return chef.Refuse(Lang.Both("NO BELTS NEAR", "KHÔNG CÓ BĂNG CHUYỀN GẦN ĐÂY"));
+            foreach (ConveyorStation belt in near)
+            {
+                Rush rush;
+                if (!s_rushed.TryGetValue(belt, out rush))
+                {
+                    // A belt already rushed only runs longer, never faster.
+                    rush = new Rush { Original = belt.m_conveySpeed };
+                    s_rushed[belt] = rush;
+                    belt.m_conveySpeed = rush.Original * BeltRushScale;
+                }
+                rush.Until = now + BeltRushSeconds;
+                SpecialFx.MarkAll(belt.gameObject, Special.BeltRush, BeltRushSeconds, null);
+            }
+            SpecialFx.TextAll(chef.Chef, Lang.BothF("BELTS x3 ({0})", "BĂNG CHUYỀN x3 ({0})", near.Count.ToString()), Special.BeltRush);
+            return true;
+        }
+
+        /// <summary>Host: belts whose rush is over (or that are gone) run at their own speed again.</summary>
+        private static void TickBeltRush(float now)
+        {
+            List<ConveyorStation> done = null;
+            foreach (KeyValuePair<ConveyorStation, Rush> pair in s_rushed)
+                if (pair.Key == null || now >= pair.Value.Until)
+                {
+                    if (done == null) done = new List<ConveyorStation>();
+                    done.Add(pair.Key);
+                }
+            if (done == null) return;
+            foreach (ConveyorStation belt in done)
+            {
+                if (belt != null) belt.m_conveySpeed = s_rushed[belt].Original;
+                s_rushed.Remove(belt);
+            }
+        }
+
+        private static void ClearBeltRush()
+        {
+            foreach (KeyValuePair<ConveyorStation, Rush> pair in s_rushed)
+                if (pair.Key != null) pair.Key.m_conveySpeed = pair.Value.Original;
+            s_rushed.Clear();
+            s_belts = null;
+            s_beltsAt = -100f;
+        }
+
         // --- Safety Net and Lifeguard (host) ----------------------------------------------------
 
         private static void SampleSafePoints(float now)
@@ -1788,9 +1986,15 @@ namespace ChefSkills.Specials
             // Never twice in a row: a spot that drops the chef again lets it respawn normally.
             if (now - caught < 2f) return false;
 
-            bool net = chef.Has(Special.SafetyNet) && now >= chef.Get(NetReadyKey, 0f);
+            // In a fixed order, so overlapping windows never catch twice and never spend the net:
+            // SAFETY ROPE, then ESCORT, then the chef's own SAFETY NET, then a LIFEGUARD nearby.
+            // (Lone Wolf: a teammate's rope or escort never reached it as a buff.)
+            bool rope = SpecialRuntime.HasBuff(chef, TeamBuffs.RopeBuff);
+            bool escort = !rope && SpecialRuntime.HasBuff(chef, TeamBuffs.EscortBuff);
+            bool net = !rope && !escort && chef.Has(Special.SafetyNet) && now >= chef.Get(NetReadyKey, 0f);
+            bool held = rope || escort || net;
             bool lifeguardNear = false;
-            if (!net)
+            if (!held)
             {
                 if (chef.Has(Special.LoneWolf)) return false;
                 foreach (ChefState mate in SpecialRuntime.Teammates(chef))
@@ -1803,16 +2007,29 @@ namespace ChefSkills.Specials
             }
             Vector3 back;
             if (!SafeSpot(chef, out back)) return false;
-            ChefState guard = net ? null : FindLifeguard(chef, back);
-            if (!net && guard == null) return false;
+            ChefState guard = held ? null : FindLifeguard(chef, back);
+            if (!held && guard == null) return false;
+            Special by = rope ? Special.SafetyRope : escort ? Special.Escort : net ? Special.SafetyNet : Special.Lifeguard;
 
             Vector3 fellAt = chef.Position;
             chef.Set(CaughtKey, now);
             // Flown back up from where it fell, so everyone (the chef too) sees where it went; it
             // can't run off while it is in the air.
             SpecialRuntime.BroadcastBuff(chef, BuffId.Frozen, RescueFlightSeconds + 0.1f, 1f, null);
-            Warp.ServerFlight(chef, back, net ? Special.SafetyNet : Special.Lifeguard, RescueFlightSeconds, 1.4f);
-            if (net)
+            Warp.ServerFlight(chef, back, by, RescueFlightSeconds, 1.4f);
+            if (rope || escort)
+            {
+                // The beam comes from whoever gave the buff while they are still in the level, else
+                // from where the chef fell; a missing source never fails the catch.
+                Buff buff;
+                ChefState giver = chef.Buffs.TryGetValue(rope ? TeamBuffs.RopeBuff : TeamBuffs.EscortBuff, out buff)
+                    ? SpecialRuntime.StateById(buff.Source) : null;
+                Vector3 from = giver != null && giver.Chef != null && giver != chef ? giver.Position : fellAt;
+                SpecialFx.BeamAll(from, back, by, 0.6f);
+                SpecialFx.BurstAll(back, by);
+                SpecialFx.TextAllAt(back + Vector3.up * 2.1f, Lang.BothF("{0}: SAVED!", "{0}: CỨU KỊP!", SpecialFx.NamePart(by)), by);
+            }
+            else if (net)
             {
                 chef.Set(NetReadyKey, now + SafetyNetCooldown);
                 chef.SetTimer(Special.SafetyNet, now + SafetyNetCooldown, SafetyNetCooldown);
@@ -2282,7 +2499,8 @@ namespace ChefSkills.Specials
             try
             {
                 if (!SpecialRuntime.InLevel || _gameObject == null) return true;
-                if (!SpecialRuntime.AnyHas(Special.SafetyNet) && !SpecialRuntime.AnyHas(Special.Lifeguard)) return true;
+                if (!SpecialRuntime.AnyHas(Special.SafetyNet) && !SpecialRuntime.AnyHas(Special.Lifeguard) &&
+                    !TeleportSpecials.AnyRopeSpecial()) return true;
                 return !TeleportSpecials.TryCatchFall(__instance, _gameObject);
             }
             catch (Exception error)

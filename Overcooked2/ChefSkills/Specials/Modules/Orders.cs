@@ -76,6 +76,8 @@ namespace ChefSkills.Specials
         private static readonly ushort TopicCloseEnough = (ushort)((int)Special.CloseEnough * 10 + 1);
         private static readonly ushort TopicComboKeeper = (ushort)((int)Special.ComboKeeper * 10 + 1);
         private static readonly ushort TopicSecondChance = (ushort)((int)Special.SecondChance * 10 + 1);
+        private static readonly ushort TopicSweetTalk = (ushort)((int)Special.SweetTalk * 10 + 1);
+        private static readonly ushort TopicSkip = (ushort)((int)Special.SkipTheLine * 10 + 1);
 
         // --- private game members ---------------------------------------------------------------
         internal static readonly FieldInfo ServerActiveOrders = AccessTools.Field(typeof(ServerOrderControllerBase), "m_activeOrders");
@@ -83,6 +85,8 @@ namespace ChefSkills.Specials
         internal static readonly FieldInfo ServerRoundInstance = AccessTools.Field(typeof(ServerOrderControllerBase), "m_roundInstanceData");
         internal static readonly FieldInfo ServerMaxOrders = AccessTools.Field(typeof(ServerOrderControllerBase), "m_maxOrdersAllowed");
         internal static readonly FieldInfo ServerTimerUntilOrder = AccessTools.Field(typeof(ServerOrderControllerBase), "m_timerUntilOrder");
+        // Where on the bar the tip streak expects its next dish (SKIP THE LINE keeps it there).
+        internal static readonly FieldInfo ServerComboIndex = AccessTools.Field(typeof(ServerOrderControllerBase), "m_comboIndex");
         internal static readonly MethodInfo ServerAddEntry =
             AccessTools.Method(typeof(ServerOrderControllerBase), "AddNewOrder", new Type[] { typeof(RecipeList.Entry) });
         internal static readonly FieldInfo ClientActiveOrders = AccessTools.Field(typeof(ClientOrderControllerBase), "m_activeOrders");
@@ -112,6 +116,10 @@ namespace ChefSkills.Specials
         private static readonly int[] s_waiting = new int[2];
         private static readonly int[] s_streak = new int[2];
         private static readonly HashSet<uint>[] s_secondChanceOrders = { new HashSet<uint>(), new HashSet<uint>() };
+        // SWEET TALK (host): orders already given more time, once each.
+        private static readonly HashSet<uint>[] s_sweetTalked = { new HashSet<uint>(), new HashSet<uint>() };
+        // SKIP THE LINE (host): the team's order IDs, in bar order, just before a hand-in took one.
+        internal static readonly List<uint> CtxOrderLine = new List<uint>();
         // Team recharges: host decides with them, every machine shows them (SpecialNet).
         private static readonly float[] s_comboKeeperReadyAt = new float[2];
         private static readonly float[] s_closeEnoughReadyAt = new float[2];
@@ -198,6 +206,8 @@ namespace ChefSkills.Specials
             SpecialNet.Register(TopicCloseEnough, OnTeamRecharge);
             SpecialNet.Register(TopicComboKeeper, OnTeamRecharge);
             SpecialNet.Register(TopicSecondChance, OnTeamRecharge);
+            SpecialNet.Register(TopicSweetTalk, OnSweetTalk);
+            SpecialNet.Register(TopicSkip, OnSkipUsed);
 
             SpecialRuntime.RegisterActive(Special.Reroll, new ActiveHandler { Execute = ExecuteReroll });
             SpecialRuntime.RegisterActive(Special.TimeOut, new ActiveHandler
@@ -205,6 +215,8 @@ namespace ChefSkills.Specials
                 Execute = ExecuteTimeOut, OnActivated = OnTimeOutActivated, Duration = TimeOutSeconds
             });
             SpecialRuntime.RegisterActive(Special.DecoyOrder, new ActiveHandler { Execute = ExecuteDecoy, Duration = DecoySeconds });
+            SpecialRuntime.RegisterActive(Special.SweetTalk, new ActiveHandler { Execute = ExecuteSweetTalk });
+            SpecialRuntime.RegisterActive(Special.SkipTheLine, new ActiveHandler { Execute = ExecuteSkip, Duration = SkipSeconds });
         }
 
         private static void Reset()
@@ -219,6 +231,7 @@ namespace ChefSkills.Specials
                 s_waiting[i] = 0;
                 s_streak[i] = 0;
                 s_secondChanceOrders[i].Clear();
+                s_sweetTalked[i].Clear();
                 s_comboKeeperReadyAt[i] = 0f;
                 s_closeEnoughReadyAt[i] = 0f;
                 s_secondChanceReadyAt[i] = 0f;
@@ -241,6 +254,7 @@ namespace ChefSkills.Specials
             }
             CookedAt.Clear();
             PlateCookedAt.Clear();
+            CtxOrderLine.Clear();
             CtxActive = false;
             CtxCloseEnough = false;
             CtxPlacer = null;
@@ -1287,6 +1301,122 @@ namespace ChefSkills.Specials
             return true;
         }
 
+        // --- Sweet Talk ----------------------------------------------------------------------------
+
+        private const float SweetTalkBelow = 0.4f;
+        private const float SweetTalkGive = 0.2f;
+        private const float SweetTalkCeiling = 0.6f;
+
+        /// <summary>
+        /// Host: the team's order closest to running out, if under 40% of its time, gets 20% of its
+        /// time back (never above 60%), once per order. The host's timer is the real one; every
+        /// machine's bar widget is set to the same fraction (it runs down from there by itself).
+        /// </summary>
+        private static bool ExecuteSweetTalk(ChefState chef)
+        {
+            if (s_serverFlow == null) FindFlowsSoon();
+            TeamID team = TeamOf(chef);
+            int t = Idx(team);
+            List<ServerOrderData> orders = ServerOrders(ServerController(team));
+            if (orders == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
+            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "KHÔNG CÓ MÓN"));
+            ServerOrderData best = null;
+            for (int i = 0; i < orders.Count; i++)
+            {
+                ServerOrderData order = orders[i];
+                if (order == null || order.Lifetime <= 0f || order.Remaining <= 0f || order.Remaining >= SweetTalkBelow * order.Lifetime) continue;
+                if (IsDecoy(t, order.ID.m_id) || s_sweetTalked[t].Contains(order.ID.m_id)) continue;
+                if (best == null || order.Remaining < best.Remaining) best = order;
+            }
+            if (best == null) return chef.Refuse(Lang.Both("NO ORDER IN A HURRY", "KHÔNG CÓ ĐƠN NÀO GẤP"));
+            float before = best.Remaining;
+            best.Remaining = Mathf.Min(SweetTalkCeiling * best.Lifetime, best.Remaining + SweetTalkGive * best.Lifetime);
+            s_sweetTalked[t].Add(best.ID.m_id);
+            SpecialNet.SendToAll(new SpecialMessage
+            {
+                Topic = TopicSweetTalk, A = t, I = (int)(best.ID.m_id & 0xFF), B = best.Remaining / best.Lifetime
+            });
+            int gained = Mathf.RoundToInt(best.Remaining - before);
+            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("{0}: +{1} s", "{0}: +{1} s", SpecialFx.NamePart(Special.SweetTalk), gained.ToString()),
+                Special.SweetTalk);
+            return true;
+        }
+
+        /// <summary>Every machine (the host too): that order's widget shows the time it has now.</summary>
+        private static void OnSweetTalk(SpecialMessage message)
+        {
+            if (!SpecialRuntime.InLevel) return;
+            if (s_clientFlow == null) FindFlowsSoon();
+            var widget = BountyWidget(TeamAt(TeamIndex(message)), message.I) as RecipeWidgetUIController;
+            if (widget != null) widget.SetTimePropRemaining(Mathf.Clamp01(message.B));
+        }
+
+        // --- Skip the Line --------------------------------------------------------------------------
+
+        private const float SkipSeconds = 12f;
+
+        /// <summary>Host: only with a tip streak to keep.</summary>
+        private static bool ExecuteSkip(ChefState chef)
+        {
+            if (!ServerFlowReady()) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
+            ServerTeamMonitor monitor = s_serverFlow.GetMonitorForTeam(s_versus ? TeamOf(chef) : TeamID.One);
+            if (monitor == null || monitor.Score == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
+            if (monitor.Score.TotalCombo <= 0) return chef.Refuse(Lang.Both("NO STREAK TO KEEP", "CHƯA CÓ CHUỖI ĐỂ GIỮ"));
+            return true;
+        }
+
+        /// <summary>Host, before a hand-in takes its order off the bar: the bar's order, for SKIP THE LINE.</summary>
+        internal static void NoteOrderLine(ServerPlateStation station)
+        {
+            CtxOrderLine.Clear();
+            if (station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
+            List<ServerOrderData> orders = ServerOrders(ServerController(station.GetTeamID()));
+            if (orders == null) return;
+            for (int i = 0; i < orders.Count; i++) CtxOrderLine.Add(orders[i].ID.m_id);
+        }
+
+        /// <summary>
+        /// Host, as the game scores a hand-in: a dish out of order still counts as in order while
+        /// the chef who handed it in (or another chef of the same player) has SKIP THE LINE running
+        /// and the team has a streak. The game then grows the streak and tells every machine. One
+        /// dish per use: the effect ends everywhere.
+        /// </summary>
+        internal static void SkipTheLine(ref bool wasCombo, OrderID orderId, ServerPlateStation station)
+        {
+            if (wasCombo || !CtxActive || CtxPlacer == null || station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
+            if (!ServerFlowReady()) return;
+            float now = SpecialRuntime.Now;
+            ChefState holder = null;
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count && holder == null; i++)
+                if (SpecialRuntime.SamePlayer(chefs[i], CtxPlacer) && chefs[i].RunningUntil(Special.SkipTheLine) > now) holder = chefs[i];
+            if (holder == null) return;
+            TeamID team = station.GetTeamID();
+            if (IsDecoy(Idx(team), orderId.m_id)) return;
+            ServerTeamMonitor monitor = s_serverFlow.GetMonitorForTeam(s_versus ? team : TeamID.One);
+            if (monitor == null || monitor.Score == null || monitor.Score.TotalCombo <= 0) return;
+            wasCombo = true;
+            // The order came off the bar before the streak's next one: that one moved left.
+            ServerOrderControllerBase controller = monitor.OrdersController;
+            int taken = CtxOrderLine.IndexOf(orderId.m_id);
+            if (controller != null && ServerComboIndex != null && taken >= 0)
+            {
+                int next = (int)ServerComboIndex.GetValue(controller);
+                if (taken < next) ServerComboIndex.SetValue(controller, next - 1);
+            }
+            SpecialNet.SendToAll(new SpecialMessage { Topic = TopicSkip, Chef = holder.Id });
+            SpecialFx.TextAllAt(station.transform.position + Vector3.up * 2.2f,
+                Lang.BothF("{0}: STREAK KEPT!", "{0}: GIỮ CHUỖI!", SpecialFx.NamePart(Special.SkipTheLine)), Special.SkipTheLine);
+        }
+
+        /// <summary>Every machine (the host too): the dish is used, so the effect ends.</summary>
+        private static void OnSkipUsed(SpecialMessage message)
+        {
+            ChefState holder = SpecialRuntime.StateById(message.Chef);
+            ActiveTimer timing = holder != null ? holder.TimingOf(Special.SkipTheLine) : null;
+            if (timing != null && timing.ActiveUntil > SpecialRuntime.Now) timing.ActiveUntil = SpecialRuntime.Now;
+        }
+
         /// <summary>Every machine, once confirmed: the team's passes are ringed while the clock stands still.</summary>
         private static void OnTimeOutActivated(ChefState chef)
         {
@@ -1351,7 +1481,8 @@ namespace ChefSkills.Specials
                 SpecialRuntime.AnyHas(Special.Gambler) || SpecialRuntime.AnyHas(Special.FreshDelivery) ||
                 SpecialRuntime.AnyHas(Special.GoldenHour) || SpecialRuntime.AnyHas(Special.CoffeeRun) ||
                 SpecialRuntime.AnyHas(Special.ShowOff) || SpecialRuntime.AnyHas(Special.HotStreak) ||
-                SpecialRuntime.AnyHas(Special.BountyHunter) || SpecialRuntime.AnyHas(Special.DecoyOrder);
+                SpecialRuntime.AnyHas(Special.BountyHunter) || SpecialRuntime.AnyHas(Special.DecoyOrder) ||
+                SpecialRuntime.AnyHas(Special.SkipTheLine);
         }
 
         /// <summary>Host: a word over the pass, stacked so several bonuses on one dish don't overlap.</summary>
@@ -1857,6 +1988,7 @@ namespace ChefSkills.Specials
                 OrdersModule.CtxDecoy = false;
                 OrdersModule.CtxPlacer = SpecialRuntime.StateOf(LevelState.CurrentPlacer);
                 OrdersModule.CtxCookedAt = -1f;
+                OrdersModule.NoteOrderLine(_station);
                 ServerPlate plate = _station != null && OrdersModule.StationPlate != null
                     ? OrdersModule.StationPlate.GetValue(_station) as ServerPlate : null;
                 if (plate != null)
@@ -1899,12 +2031,13 @@ namespace ChefSkills.Specials
     [HarmonyPatch(typeof(ServerKitchenFlowControllerBase), "OnSuccessfulDelivery")]
     internal static class OrdersSuccessPatch
     {
-        private static void Prefix(RecipeList.Entry _entry)
+        private static void Prefix(RecipeList.Entry _entry, OrderID _orderID, ref bool _wasCombo, ServerPlateStation _plateStation)
         {
             try
             {
                 OrdersModule.LastBaseScore = _entry != null ? _entry.m_scoreForMeal : 0;
                 if (OrdersModule.CtxActive) OrdersModule.CtxSuccess = true;
+                if (SpecialRuntime.InLevel) OrdersModule.SkipTheLine(ref _wasCombo, _orderID, _plateStation);
             }
             catch (Exception e)
             {
