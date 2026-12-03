@@ -5,7 +5,7 @@ rem straight into the installed game: <game>\BepInEx\plugins\EmoteSync. Close th
 rem The game is found through Steam; set GAME_DIR before running to point at another copy.
 rem Release.ps1 sets OC2_BUILD_OUT to collect the files in a temporary folder instead.
 setlocal
-call "%~dp0..\find-game.cmd" || exit /b 1
+if not defined GAME_DIR for /f "usebackq delims=" %%G in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\find-game.ps1"`) do set "GAME_DIR=%%G"
 set "MANAGED=%GAME_DIR%\Overcooked2_Data\Managed"
 set "CORE=%GAME_DIR%\BepInEx\core"
 set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"

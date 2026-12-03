@@ -5,7 +5,7 @@ rem The game is found through Steam; set GAME_DIR before running to point at ano
 rem Release.ps1 sets OC2_BUILD_OUT to collect the file in a temporary folder instead.
 rem Uses dotnet from PATH, else %USERPROFILE%\.dotnet, else the repo's .tools\dotnet.
 setlocal
-call "%~dp0..\find-game.cmd" || exit /b 1
+if not defined GAME_DIR for /f "usebackq delims=" %%G in (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\find-game.ps1"`) do set "GAME_DIR=%%G"
 set "DOTNET=dotnet"
 where dotnet >nul 2>&1
 if not errorlevel 1 goto build
