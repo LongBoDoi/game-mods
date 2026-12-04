@@ -232,8 +232,8 @@ function Find-GameDir {
 }
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-# Release zip: files sit next to this script (a repo checkout has no staged files; use a mod's build.cmd).
-# Release zip: files sit next to this script. Repo checkout: build.cmd stages them in ..\dist.
+# Release zip: files sit next to this script (in files\, with Install.cmd one folder up).
+# Repo checkout: build.cmd stages them in ..\dist.
 function Find-Payload($name) {
     foreach ($dir in $here, (Join-Path $here '..\dist')) {
         $p = Join-Path $dir $name
@@ -457,7 +457,7 @@ function Find-PackSource {
         if (-not $resolved) { Fail "No OC2DIYLevel pack in '$DiyPackDir' (expected an OC2DIYLevel folder inside it)." }
         return $resolved
     }
-    foreach ($candidate in (Join-Path $here 'plugins'), (Join-Path $here '..\dist\plugins'), $here) {
+    foreach ($candidate in (Join-Path $here 'plugins'), (Join-Path $here '..\plugins'), (Join-Path $here '..\dist\plugins'), $here) {
         $resolved = Resolve-PackSource $candidate
         if ($resolved) { return $resolved }
     }

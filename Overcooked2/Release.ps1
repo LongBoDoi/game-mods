@@ -11,7 +11,7 @@
     2. Builds every <Mod>\build.cmd into a temporary folder (OC2_BUILD_OUT).
     3. Downloads the newest release and compares each DLL with it (ignoring compile timestamps and
        GUIDs). All the same = nothing is released.
-    4. Otherwise: asks to confirm, zips the DLLs + installer + READMEs, creates the tag
+    4. Otherwise: asks to confirm, zips Install.cmd + files\ (DLLs, installer, READMEs), creates the tag
        Overcooked2-v<Version> and a GitHub release (notes = README.md) and uploads the zip.
     5. Deletes the temporary DLLs.
 
@@ -357,10 +357,11 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
                         }
                     }
                     # Level bundles are rebuilt byte for byte, so plain bytes compare them.
-                    # Zip entries are "<tag>/levels/<set>/<file>"; match on the part after the tag.
+                    # Zip entries are "<tag or files>/levels/<set>/<file>" with / or \ (Windows-built zips);
+                    # match on the part after the first folder.
                     $oldLevels = @{}
                     foreach ($e in $z.Entries) {
-                        $rel = ($e.FullName -replace '^[^/]+/', '') -replace '/', '\'
+                        $rel = ($e.FullName -replace '/', '\') -replace '^[^\\]+\\', ''
                         if ($rel -like 'levels\*' -and $e.Name) { $oldLevels[$rel] = $e }
                     }
                     foreach ($f in $levelFiles) {
@@ -447,29 +448,32 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         $zip    = Join-Path $outDir "$tag.zip"
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
         if (Test-Path -LiteralPath $zip)   { Remove-Item -LiteralPath $zip -Force }
-        New-Item -ItemType Directory -Force -Path $stage | Out-Null
+        # The zip holds Install.cmd and a files\ folder with everything else, so Install.cmd is easy to
+        # find. Mod Updater (every version) looks for Install.ps1 at the top or one folder down.
+        $files  = Join-Path $stage 'files'
+        New-Item -ItemType Directory -Force -Path $files | Out-Null
 
         Get-ChildItem -LiteralPath $dist -Force |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse }
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $files -Recurse }
         # The installer can consume a user-supplied third-party pack from installer\plugins locally.
         # It is not our payload and must never be included in the release archive.
         Get-ChildItem -LiteralPath (Join-Path $gameDir 'installer') |
             Where-Object { $_.Name -ne 'plugins' } |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse }
-        Copy-Item -LiteralPath (Join-Path $gameDir 'README.md') -Destination $stage
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $(if ($_.Name -eq 'Install.cmd') { $stage } else { $files }) -Recurse }
+        Copy-Item -LiteralPath (Join-Path $gameDir 'README.md') -Destination $files
         # Lets an installer record which release it installed (Mod Updater compares it with the
         # newest release on GitHub).
-        Set-Content -LiteralPath (Join-Path $stage 'version.txt') -Value $Ver -Encoding ASCII
+        Set-Content -LiteralPath (Join-Path $files 'version.txt') -Value $Ver -Encoding ASCII
         foreach ($mod in $mods) {
             $readme = Join-Path $mod.FullName 'README.md'
-            $inStage = Join-Path $stage "$($mod.Name)\README.md"
+            $inStage = Join-Path $files "$($mod.Name)\README.md"
             if ((Test-Path -LiteralPath $readme) -and -not (Test-Path -LiteralPath $inStage)) {
-                Copy-Item -LiteralPath $readme -Destination (Join-Path $stage "README-$($mod.Name).md")
+                Copy-Item -LiteralPath $readme -Destination (Join-Path $files "README-$($mod.Name).md")
             }
         }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        # The last argument puts everything inside a "<tag>" folder in the zip instead of loose at its root.
-        [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
+        # $false: Install.cmd and files\ at the zip's root (Extract All makes the "<tag>" folder itself).
+        [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
         Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object { Note $_.FullName.Substring($stage.Length + 1) }
         Ok "$zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 

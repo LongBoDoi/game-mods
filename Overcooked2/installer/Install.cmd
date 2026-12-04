@@ -17,7 +17,10 @@ rem   Install.cmd -Only ChefSkills,BepInEx        several at once
 rem   Install.cmd -Only BepInEx -BepInExVersion 5.4.23.2    pin a BepInEx version
 rem   Install.cmd -Only OC2DIYLevel -DiyPackDir "C:\path\to\New Pack OC2"
 rem   Install.cmd -GameDir "D:\Games\Overcooked! 2"        use a specific game folder
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1" %*
+rem Release zip: everything else is in files\ next to this file. Repo checkout: Install.ps1 sits beside it.
+set "PS1=%~dp0Install.ps1"
+if exist "%~dp0files\Install.ps1" set "PS1=%~dp0files\Install.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
 set "rc=%errorlevel%"
 rem The menu holds the window open by itself, so only wait for a key when there is something to
 rem read that would otherwise vanish: a failure, or a one-shot run started with flags.

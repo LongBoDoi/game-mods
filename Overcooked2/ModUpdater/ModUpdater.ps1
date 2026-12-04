@@ -130,8 +130,8 @@ function Save-Release($release) {
             -Headers @{ 'User-Agent' = 'OC2-ModUpdater' }
         if (Test-Path -LiteralPath $unpack) { Remove-Item -LiteralPath $unpack -Recurse -Force }
         Expand-Archive -LiteralPath $zip -DestinationPath $unpack -Force
-        # Packages from 5.5.0 on keep everything inside one "<tag>" folder; older ones have
-        # the files at the top of the zip. Take whichever holds Install.ps1.
+        # Packages 5.5.0-5.7.1 keep everything inside one "<tag>" folder, later ones in files\ next
+        # to Install.cmd, older ones at the top of the zip. Take whichever holds Install.ps1.
         $root = $unpack
         if (-not (Test-Path -LiteralPath (Join-Path $root 'Install.ps1'))) {
             $inner = @(Get-ChildItem -LiteralPath $unpack -Directory |
