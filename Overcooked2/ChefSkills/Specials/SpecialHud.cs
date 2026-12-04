@@ -499,9 +499,9 @@ namespace ChefSkills
             // Over a chef the bar is small: just the icons, the timers and what a press did.
             bar.Key.transform.parent.gameObject.SetActive(hasActive && onScreen);
             string switchKey = two && onScreen ? SpecialInput.SwitchNameFor(PlayerOf(state)) : null;
-            // The SKILL 2 key always uses slot 1 (active 2): its name goes under whichever button holds that slot.
+            // The SKILL 2 key uses the other active: its name goes under the small button, with the switch key.
             string skill2Key = two && onScreen ? SpecialInput.Skill2NameFor(PlayerOf(state)) : null;
-            if (skill2Key != null && 1 - mainSlot == 1) switchKey = switchKey != null ? switchKey + "/" + skill2Key : skill2Key;
+            if (skill2Key != null) switchKey = switchKey != null ? switchKey + "/" + skill2Key : skill2Key;
             bar.SwitchBack.gameObject.SetActive(switchKey != null);
             if (switchKey != null) bar.SwitchKey.text = switchKey;
             float smallX = 0f;
@@ -510,7 +510,7 @@ namespace ChefSkills
                 smallX = ActiveSize + 16f + (two ? SecondGap + SecondSize : 0f);
                 DrawActive(state, bar, bar.Active, mainSlot, true, now, real);
                 if (two) DrawActive(state, bar, bar.Second, 1 - mainSlot, false, now, real);
-                bar.Key.text = SpecialInput.NameFor(PlayerOf(state)) + (skill2Key != null && mainSlot == 1 ? "/" + skill2Key : "");
+                bar.Key.text = SpecialInput.NameFor(PlayerOf(state));
 
                 // Over the button, centred: what a press does now. (Why a press was refused floats
                 // up over the chef instead, see Deny.)

@@ -78,7 +78,7 @@ Press any key now (Esc: cancel, Backspace: automatic)	请按任意键（Esc：�
 Press any button now (Start: cancel, the same button again: none)	请按任意按钮（Start：取消，再按同一按钮：无）	請按任意按鈕（Start：取消，再按同一按鈕：無）
 With two actives, the key or button that switches which one your SKILL KEY uses. SELECT to change it	有两个主动技能时，用于切换技能键所发动技能的按键。按选择键更改	有兩個主動技能時，切換技能鍵要用哪一個的按鍵。按選擇來變更
 Press any key now (Esc: cancel, Backspace: no key)	请按任意键（Esc：取消，Backspace：不设按键）	請按任意鍵（Esc：取消，Backspace：不設按鍵）
-With two actives, the key or button that uses your second active directly, without switching. SELECT to change it	有两个主动技能时，无需切换、直接发动第二个主动技能的按键。按选择键更改	有兩個主動技能時，不必切換、直接使用第二個主動技能的按鍵。按選擇來變更
+With two actives, the key or button that uses your other active (the small one) directly, without switching. SELECT to change it	有两个主动技能时，无需切换、直接发动另一个主动技能（小图标）的按键。按选择键更改	有兩個主動技能時，不必切換、直接使用另一個主動技能（小圖示）的按鍵。按選擇來變更
 In the kitchen, a key shows or hides your skills' details. SELECT to change it	在厨房中，可用一个按键显示或隐藏技能详情。按选择键更改	在廚房中，用一個按鍵顯示或隱藏技能詳情。按選擇來變更
 In the kitchen, {0} shows or hides your skills' details. SELECT to change it	在厨房中，{0} 可显示或隐藏技能详情。按选择键更改	在廚房中，按 {0} 顯示或隱藏技能詳情。按選擇來變更
 Your skill bar in the kitchen: on screen, over your chef or hidden. LEFT / RIGHT to change	厨房中的技能栏：屏幕上、厨师头顶或隐藏。按左/右更改	廚房中的技能列：在畫面上、在廚師頭上或隱藏。按左 / 右變更
@@ -445,9 +445,9 @@ Keyboard: the key that switches between your two active specials. None = the fir
 Switch key (keyboard)	切换键（键盘）	切換鍵（鍵盤）
 Keyboard, the right-hand player of a shared keyboard: the switch key. None = the first of R CONTROL, PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 the game doesn't use. Also set on that player's SWITCH KEY row.	键盘，共用键盘的右侧玩家：切换键。无 = R CONTROL、PERIOD、COMMA、SEMICOLON、QUOTE、O、U、NUM 0 中第一个游戏未占用的键。也可在该玩家的“切换键”行设置。	鍵盤（共用鍵盤的右手邊玩家）：切換鍵。無 = R CONTROL、PERIOD、COMMA、SEMICOLON、QUOTE、O、U、NUM 0 中遊戲未使用的第一個。也可在該玩家的「切換鍵」列設定。
 Switch key (right-hand keyboard player)	切换键（键盘右侧玩家）	切換鍵（鍵盤右手邊玩家）
-Controller: the button that uses your second active special directly, without switching to it. Default LB (RB on the left half of a shared controller; another free button if the game or your other buttons use it). None = no button. Keep the Switch button to change which special the Skill button uses.	控制器：无需切换、直接发动第二个主动技能的按钮。默认 LB（共用控制器的左半边为 RB；若游戏或你的其他按钮已占用则改用其他空闲按钮）。无 = 不设按钮。切换按钮仍用于更改技能按钮所发动的技能。	控制器：不必切換、直接使用第二個主動特殊技能的按鈕。預設 LB（共用控制器的左半邊為 RB；若遊戲或你的其他按鈕已使用則改用其他空閒按鈕）。無 = 不設按鈕。切換按鈕仍用來變更技能按鈕要用哪個技能。
+Controller: the button that uses your other active special (the one the Skill button isn't on) directly, without switching to it. Default LB (RB on the left half of a shared controller; another free button if the game or your other buttons use it). None = no button. Keep the Switch button to change which special the Skill button uses.	手柄：无需切换、直接发动另一个主动技能（技能键未选中的那个）的按钮。默认 LB（共用手柄的左半边为 RB；若游戏或你的其他按钮已占用，则换一个空闲按钮）。无 = 不设按钮。切换键仍用于更改技能键发动的技能。	手把：不必切換、直接使用另一個主動特殊技能（技能鍵未選取的那個）的按鈕。預設 LB（共用手把的左半邊為 RB；若遊戲或你的其他按鈕已使用，則換一個空閒按鈕）。無 = 不設按鈕。切換鍵仍用於變更技能鍵使用的技能。
 Skill 2 button (controller)	技能 2 按钮（控制器）	技能 2 按鈕（控制器）
-Keyboard: the key that uses your second active special directly, without switching to it (any key; pick one yourself). None = no key. Press Rebind, then the key; Backspace clears it.	键盘：无需切换、直接发动第二个主动技能的按键（任意键，自行选择）。无 = 不设按键。按 Rebind 后再按该键；Backspace 清除。	鍵盤：不必切換、直接使用第二個主動特殊技能的按鍵（任意鍵，自行選擇）。無 = 不設按鍵。按 Rebind 後再按該鍵；Backspace 清除。
+Keyboard: the key that uses your other active special (the one the Skill key isn't on) directly, without switching to it (any key; pick one yourself). None = no key. Press Rebind, then the key; Backspace clears it.	键盘：无需切换、直接发动另一个主动技能（技能键未选中的那个）的按键（任意键，自行选择）。无 = 不设按键。按 Rebind 后再按该键；Backspace 清除。	鍵盤：不必切換、直接使用另一個主動特殊技能（技能鍵未選取的那個）的按鍵（任意鍵，自行選擇）。無 = 不設按鍵。按 Rebind 後再按該鍵；Backspace 清除。
 Skill 2 key (keyboard)	技能 2 键（键盘）	技能 2 鍵（鍵盤）
 Which version of the default buttons this file has been moved to (set by the mod).	此文件的默认按键已迁移到的版本（由模组设置）。	此檔案的預設按鍵已移轉到哪個版本（由模組設定）。
 With two actives: after using one, the SKILL KEY moves to the other by itself.	有两个主动技能时：使用一个后，技能键会自动切换到另一个。	有兩個主動技能時：使用其中一個後，技能鍵會自動換到另一個。

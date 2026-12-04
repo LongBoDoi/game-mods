@@ -46,7 +46,7 @@ namespace ChefSkills
             /// <summary>Local cards: the key or button that switches between two actives.</summary>
             public string SwitchKeyName;
             public bool CapturingSwitch;
-            /// <summary>Local cards: the key or button that uses the second active directly, and whether it is being set.</summary>
+            /// <summary>Local cards: the key or button that uses the other active directly, and whether it is being set.</summary>
             public string Skill2KeyName;
             public bool CapturingSkill2;
             /// <summary>Local cards: waiting for the player to press their new skill key.</summary>
@@ -1000,8 +1000,8 @@ namespace ChefSkills
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
-                        : Lang.T("With two actives, the key or button that uses your second active directly, without switching. SELECT to change it",
-                            "Có hai kỹ năng chủ động: phím hoặc nút dùng thẳng kỹ năng thứ hai, không cần đổi. SELECT để đổi");
+                        : Lang.T("With two actives, the key or button that uses your other active (the small one) directly, without switching. SELECT to change it",
+                            "Có hai kỹ năng chủ động: phím hoặc nút dùng thẳng kỹ năng còn lại (ô nhỏ), không cần đổi. SELECT để đổi");
                 case DetailsSetting:
                     string detailsKey = info.DetailsKeyName;
                     return info.Capturing

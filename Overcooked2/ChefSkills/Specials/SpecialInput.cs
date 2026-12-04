@@ -197,18 +197,18 @@ namespace ChefSkills
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (right-hand keyboard player)", "Phím đổi (người chơi bên phải bàn phím)"), ObjToStr = FormatSwitchKeyRight, Order = -5, CategoryOrder = 20 }));
             s_button2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Button", DefaultSkill2Button, new ConfigDescription(
-                Lang.T("Controller: the button that uses your second active special directly, without switching to it. " +
+                Lang.T("Controller: the button that uses your other active special (the one the Skill button isn't on) directly, without switching to it. " +
                     "Default LB (RB on the left half of a shared controller; another free button if the game or your other " +
                     "buttons use it). None = no button. Keep the Switch button to change which special the Skill button uses.",
-                    "Tay cầm: nút dùng thẳng kỹ năng chủ động thứ hai của bạn, không cần đổi qua. " +
+                    "Tay cầm: nút dùng thẳng kỹ năng chủ động còn lại của bạn (cái nút kỹ năng không dùng), không cần đổi qua. " +
                     "Mặc định LB (RB ở nửa trái của tay cầm dùng chung; một nút trống khác nếu game hoặc các nút khác của bạn đã dùng). " +
                     "None = không có nút. Vẫn giữ nút đổi để chọn kỹ năng cho nút kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 button (controller)", "Nút kỹ năng 2 (tay cầm)"), ObjToStr = FormatSkill2Button, Order = -3, CategoryOrder = 20 }));
             s_key2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Key", KeyCode.None, new ConfigDescription(
-                Lang.T("Keyboard: the key that uses your second active special directly, without switching to it (any key; " +
+                Lang.T("Keyboard: the key that uses your other active special (the one the Skill key isn't on) directly, without switching to it (any key; " +
                     "pick one yourself). None = no key. Press Rebind, then the key; Backspace clears it.",
-                    "Bàn phím: phím dùng thẳng kỹ năng chủ động thứ hai của bạn, không cần đổi qua (phím nào cũng được; " +
+                    "Bàn phím: phím dùng thẳng kỹ năng chủ động còn lại của bạn (cái phím kỹ năng không dùng), không cần đổi qua (phím nào cũng được; " +
                     "tự chọn). None = không có phím. Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 key (keyboard)", "Phím kỹ năng 2 (bàn phím)"), ObjToStr = FormatSkill2Key, Order = -2, CategoryOrder = 20 }));

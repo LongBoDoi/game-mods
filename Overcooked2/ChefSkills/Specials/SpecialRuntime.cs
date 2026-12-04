@@ -900,8 +900,8 @@ namespace ChefSkills
         /// <summary>
         /// A local player's keys: SWITCH changes which active the SKILL KEY uses; a SKILL press
         /// uses it, or, for one with targets, starts choosing one (used when the key is let go;
-        /// see <see cref="SpecialAim"/>). The SKILL 2 KEY always uses the second active, whichever
-        /// one is selected, and leaves the selection alone.
+        /// see <see cref="SpecialAim"/>). The SKILL 2 KEY uses the other active (the one SKILL isn't on),
+        /// so the two keys follow a switch, and leaves the selection alone.
         /// </summary>
         private static void ReadActivation(ChefState state)
         {
@@ -928,7 +928,7 @@ namespace ChefSkills
                 return;
             }
             if (pressed) TryUse(state, state.SelectedSlot, false);
-            else if (pressed2) TryUse(state, 1, true);
+            else if (pressed2) TryUse(state, 1 - state.SelectedSlot, true);
         }
 
         /// <summary>A key for the active in <paramref name="slot"/> was pressed: use it, or start choosing its target.</summary>
