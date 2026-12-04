@@ -838,7 +838,7 @@ namespace SlotPicker
                 }
                 infos.Add(new SlotView.CardInfo
                 {
-                    Key = card.Key, Title = card.Name, IsLocal = card.Local, Player = card.Player, Colour = card.Colour,
+                    Key = card.Key, Title = card.Name, IsLocal = card.Local, Player = card.Player, Colour = card.Colour, Pictured = Spots.Chef(active.Chef),
                     Spot = active.Pending != 0 ? active.Pending : active.Spot, Pending = active.Pending != 0,
                     Chef = card.Seats.Count > 1 ? card.Seats.IndexOf(active) + 1 : 0, Other = other,
                     State = state, PunchAt = card.PunchAt, DeniedAt = card.DeniedAt,

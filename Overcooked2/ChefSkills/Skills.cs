@@ -258,11 +258,24 @@ namespace ChefSkills
         /// <summary>
         /// A build that is valid under the current settings, for the loadout picked with it: each
         /// level moved inside its limits (MaxLevel, its floor) and no more points spent than
-        /// freed. Anything that then spends too much (say MaxLevel was lowered) starts over at 0.
+        /// freed. A build that spends too much (its quirk frees fewer points on this level) has
+        /// its highest raised skill lowered until it fits, instead of starting over at 0.
         /// </summary>
         internal static int[] Sanitise(int[] levels, int[] loadout)
         {
-            return Enforce(levels, loadout);
+            if (levels == null) return Enforce(null, loadout);
+            int[] result = Empty();
+            for (int i = 0; i < result.Length && i < levels.Length; i++)
+                result[i] = Mathf.Clamp(levels[i], MinLevel((Skill)i, loadout), MaxLevel);
+            while (FreePoints(result, loadout) < 0)
+            {
+                int highest = 0;
+                for (int i = 1; i < result.Length; i++)
+                    if (result[i] > result[highest]) highest = i;
+                if (result[highest] <= 0) break;
+                result[highest]--;
+            }
+            return Enforce(result, loadout);
         }
 
         /// <summary>
@@ -347,6 +360,22 @@ namespace ChefSkills
         {
             _levels.Clear();
             _specials.Clear();
+        }
+
+        /// <summary>
+        /// Checks this level's builds again under the rules in use now (online, a client that set
+        /// them before the host's quirk points arrived), exactly as the other machines check them.
+        /// </summary>
+        public void Reapply()
+        {
+            foreach (PlayerInputLookup.Player player in new List<PlayerInputLookup.Player>(_levels.Keys))
+            {
+                int[] levels, specials;
+                if (!_lastPicked.TryGetValue(player, out levels) || !_lastSpecials.TryGetValue(player, out specials)) continue;
+                // From the raw picks, as SkillSync.RefreshRemote does: the host's level may turn a quirk off.
+                _specials[player] = SpecialCatalog.Enforce(specials);
+                _levels[player] = SkillStats.Enforce(levels, _specials[player]);
+            }
         }
 
         /// <summary>The level of a skill for the chef that owns this GameObject (0 if it isn't a chef).</summary>

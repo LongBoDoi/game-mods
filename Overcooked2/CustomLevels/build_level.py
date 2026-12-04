@@ -28,6 +28,7 @@ SO = dict(  # common01 pathIDs
     crate=-295195595344786327, conveyor=785212793427173680, portal=4049063795034404980,
     pot=-5881047449945060250, pan=4062869523252404670, bowl=404621283281898917, basket=2799054638544945020,
     floor=644792106482203371, goo=3533823460111243639,
+    steamer=3298135151877743720, corner=-4224074441724538258,
 )
 ING = dict(  # crate letter -> ingredient SO (common01)
     a=-2295011524282671699, b=1519280990190962054, c=63961291923453116, d=301736182680909778,
@@ -35,27 +36,32 @@ ING = dict(  # crate letter -> ingredient SO (common01)
     i=-2175138627486217559, j=-9040612660942721842, k=7880650372108764840, l=-1420141834058446389,
     m=-1105385499525096317, n=3020684563311488186, o=-3287366840379451525, p=-6615601608552832917,
     q=-5514611916934329741,  # chicken nuggets
+    r=4818150036256072635, t=-3416204759814629973, u=936874230012993748,  # chicken (pizza), carrot, prawn
 )
-RECIPES = [  # common01 recipe SOs
-    9222447937072224400,   # Sushi_Fish (rice, seaweed, fish)
-    -3985142011725832207,  # Sushi_All (+cucumber)
-    -507225720033011599,   # Burger_LettuceTomato (bun, fried meat, lettuce, tomato)
-    -4060572479292712910,  # Burger_CheeseLettuce (bun, fried meat, cheese, lettuce)
-    -942237625200613911,   # Pizza_Peperoni (dough, tomato, cheese, pepperoni; oven)
-    -5231090352509724388,  # Pancake_Chocolate (flour, egg, chocolate; mixer -> pan)
-    -7260569617959640623,  # Cake_Chocolate (flour, egg, chocolate, honey; mixer -> oven)
-    -5642504293201538697,  # Nuggets & Chips (chicken nuggets, potato; fryer). Fish & Chips is a CustomRecipeSO FastInit cannot resolve
+assert not set(ING) & set("sx"), "s/x are the second tiles of the sink and hatch"
+RECIPES = [  # common01 PseudoPrefabSORecipe SOs only (a CustomRecipeSO breaks FastInit). Ingredients decoded from the game's order assets.
+    9222447937072224400,   # Sushi_Fish (seaweed, rice in pot, chopped fish)            -- Pass
+    -835842831187487153,   # Sushi_Cucumber (seaweed, rice, chopped cucumber)           -- Pass
+    -3985142011725832207,  # Sushi_All (seaweed, rice, fish, cucumber)                  -- Pass
+    -942237625200613911,   # Pizza_Peperoni (dough, tomato, cheese, pepperoni; oven)    -- Pass, tomato+cheese belted from the Grill
+    -5424366726451763577,  # Pizza_Chicken (dough, tomato, cheese, chicken; oven)       -- Pass
+    7468613945104544087,   # Pizza_Plain (dough, tomato, cheese; oven)                  -- Pass
+    -6168418988507196179,  # Burger_Cheese (bun, meat in pan, cheese)                   -- Grill
+    -507225720033011599,   # Burger_LettuceTomato (bun, meat, lettuce, tomato)          -- Grill
+    -4060572479292712910,  # Burger_CheeseLettuce (bun, meat, cheese, lettuce)          -- Grill
+    -5642504293201538697,  # Fry_All (nuggets + chips, fryer)                           -- Grill
+    -7260569617959640623,  # Cake_HoneyChocolate (flour, egg, honey, chocolate; mixer -> bowl in oven)  -- Bakery
+    -5528586695144686132,  # Cake_HoneyCarrot (flour, egg, honey, carrot; mixer -> oven)                -- Bakery
+    -5231090352509724388,  # "Cake_Chocolate" = chocolate pancake (flour, egg, chocolate; mixer -> pan) -- Bakery
+    8589302843529647191,   # Steamed_Meat (flour, meat; mixer -> steamer)               -- Bakery
+    44520240709082599,     # Steamed_Carrot (flour, carrot; mixer -> steamer)           -- Bakery
+    2269723711679987294,   # Steamed_Prawns (flour, prawn; mixer -> steamer)            -- Bakery
 ]
 
 
 def yaw_quat(yaw):
     r = math.radians(yaw) / 2
     return {"x": 0.0, "y": math.sin(r), "z": 0.0, "w": math.cos(r)}
-
-
-def rotate(dx, dz, yaw):  # Unity: rotate (dx,0,dz) about +Y by yaw degrees
-    r = math.radians(yaw)
-    return dx * math.cos(r) + dz * math.sin(r), -dx * math.sin(r) + dz * math.cos(r)
 
 
 def load_layout():
@@ -68,8 +74,10 @@ def load_layout():
 def build():
     grid = load_layout()
     H, W = len(grid), len(grid[0])
+    bad = check_reach(grid)
+    assert not bad, "layout problems:\n" + "\n".join(f"col {c} row {r} {ch!r}: {why}" for (c, r), ch, why in bad)
     at = lambda c, r: grid[r][c] if 0 <= r < H and 0 <= c < W else " "
-    walk = lambda ch: ch in ".1234@"
+    walk = lambda ch: ch in STAND  # a station never faces a teleporter tile
     pos = lambda c, r: (c * T, -r * T)
 
     s = Bundle(L + "Dmm/s_dmm_1")
@@ -146,7 +154,18 @@ def build():
         n[base] = n.get(base, 0) + 1
         return f"{base} ({n[base]})"
 
-    portals, returns, servings = [], [], []
+    def solid_at(c, r):
+        return at(c, r) != " "
+
+    def pair(c, r):
+        """Centre and yaw of a 2-tile station whose second tile (lowercase) is east or south of (c, r)."""
+        mate = at(c, r).lower()
+        if at(c + 1, r) == mate:
+            return (c + 0.5) * T, -r * T, facing(c, r) if facing(c, r) in (0, 180) else facing(c + 1, r)
+        assert at(c, r + 1) == mate, ("pair partner missing", c, r)
+        return c * T, -(r + 0.5) * T, facing(c, r) if facing(c, r) in (90, 270) else facing(c, r + 1)
+
+    portals, returns, servings = {}, [], []
     for r in range(H):
         for c in range(W):
             ch = at(c, r)
@@ -168,8 +187,14 @@ def build():
                 place("stub", SO["mixer"], nm("Mixer"), x, 0.0, z, yaw)
                 g, st = place("utensil", SO["bowl"], nm("MixerBowl"), x, 0.6, z, 0, utensils)
                 s.tt(st).update(capacity=4, allowedIngredientSOs=[])
-            elif ch == "O":
-                place("stub", SO["oven"], nm("Oven"), x, 0.0, z, yaw)
+            elif ch == "O":  # oven front is local +z
+                place("stub", SO["oven"], nm("Oven"), x, 0.0, z, yaw + 180)
+            elif ch == "K":  # decorative corner, no chef access needed
+                place("stub", SO["corner"], nm("CounterCorner"), x, 0.0, z, 0 if solid_at(c, r + 1) else 180)
+            elif ch == "G":
+                place("stub", SO["cooker"], nm("Cooker"), x, 0.0, z, yaw)
+                g, st = place("utensil", SO["steamer"], nm("Steamer"), x, 0.6, z, 0, utensils)
+                s.tt(st).update(capacity=1, allowedIngredientSOs=[])
             elif ch == "T":
                 place("stub", SO["bin"], nm("Bin"), x, 0.0, z, yaw)
             elif ch == "E":
@@ -179,36 +204,39 @@ def build():
                 place("stub", SO["counter"], nm("Counter"), x, 0.0, z, yaw)
                 g, st = place("plates", SO["plates"], nm("CleanPlateStack"), x, 0.593, z, 0, utensils)
                 s.tt(st)["plateCount"] = PLATES
-            elif ch == "S":  # 2-tile sink, second tile to the east ('s')
-                dx, dz = rotate(0.5 * T, 0, yaw) if yaw in (0, 180) else (0, 0)
-                place("stub", SO["sink"], nm("Sink"), x + 0.5 * T, 0.0, z, yaw)
-            elif ch == "X":  # 2-tile serving hatch, second tile south ('x') when on an east/west wall
-                g, st = place("serving", SO["serving"], nm("ServingStation"), x + (0.5 * T if yaw == 90 else -0.5 * T), 0.0, z - 0.5 * T, yaw)
+            elif ch == "S":  # 2-tile sink: pivot between the tiles, long axis local x, front local +z
+                px, pz, pyaw = pair(c, r)
+                place("stub", SO["sink"], nm("Sink"), px, 0.0, pz, pyaw + 180)
+            elif ch == "X":  # 2-tile serving hatch: same pivot rule, chef side local -z
+                px, pz, pyaw = pair(c, r)
+                g, st = place("serving", SO["serving"], nm("ServingStation"), px, 0.0, pz, pyaw)
                 servings.append(st)
             elif ch == "R":
                 g, st = place("return", SO["plate_return"], nm("PlateReturn"), x, 0.0, z, yaw)
                 s.tt(st)["returnClean"] = 0
                 returns.append(st)
-            elif ch in "<>":
-                g, st = place("conveyor", SO["conveyor"], nm("ConveyorStation"), x, 0.0, z, 180 if ch == ">" else 0)  # belt moves along the prefab's local -x
+            elif ch in BELT:
+                g, st = place("conveyor", SO["conveyor"], nm("ConveyorStation"), x, 0.0, z, BELT[ch][2])  # belt moves along the prefab's local -x
                 s.tt(st)["conveySpeed"] = CONVEYOR_SPEED
-            elif ch == "@":
+            elif ch in PORTALS:
                 g, st = place("portal", SO["portal"], nm("Teleportal"), x, 0.0, z, 0)
-                portals.append(st)
+                portals.setdefault(ch, []).append(st)
             elif ch in ING:
                 g, st = place("crate", SO["crate"], nm("Dispenser"), x, 0.0, z, yaw)
                 s.tt(st)["spawnerItemPrefabSO"] = ptr(ING[ch])
 
     # pairing / links
-    assert len(portals) == 2 and len(servings) == 1 and len(returns) == 1, (len(portals), len(servings), len(returns))
-    for a, b in ((0, 1), (1, 0)):
-        s.tt(portals[a]).update(exitPortal={"m_FileID": 0, "m_PathID": portals[b]}, doubleSided=1, portalColor=6)
+    assert len(servings) == 1 and len(returns) == 1, (len(servings), len(returns))
+    for ch, sts in portals.items():
+        assert len(sts) == 2, (ch, len(sts))
+        for a, b in ((0, 1), (1, 0)):
+            s.tt(sts[a]).update(exitPortal={"m_FileID": 0, "m_PathID": sts[b]}, doubleSided=1, portalColor=PORTALS[ch])
     for st in servings:
         s.tt(st)["plateReturn"] = {"m_FileID": 0, "m_PathID": returns[0]}
         s.tt(st)["plateReturns"] = [{"m_FileID": 0, "m_PathID": returns[0]}]
 
     # ---- floors: maximal rectangles of floor-bearing tiles, row-run merge
-    solid = [[at(c, r) != " " and at(c, r) not in "<>" or (at(c, r) in "<>" and on_island(grid, c, r)) for c in range(W)] for r in range(H)]
+    solid = [[at(c, r) != " " and (at(c, r) not in BELT or belt_on_floor(grid, c, r)) for c in range(W)] for r in range(H)]
     rects = rectangles(solid)
     for i, (c0, r0, c1, r1) in enumerate(rects):
         cx, cz = (c0 + c1) / 2 * T, -(r0 + r1) / 2 * T
@@ -245,12 +273,53 @@ def build():
     return s, (W, H)
 
 
-def on_island(grid, c, r):
-    """A conveyor tile has floor under it only if it is the island's edge tile (neighbouring floor on its own side)."""
-    row = grid[r]
-    left = row[c - 1] if c > 0 else " "
-    right = row[c + 1] if c + 1 < len(row) else " "
-    return (left not in " <>") or (right not in " <>")
+def belt_on_floor(grid, c, r):
+    """A belt tile gets floor only where it is part of a pod's wall line: a non-belt tile beside it across the belt."""
+    at = lambda c, r: grid[r][c] if 0 <= r < len(grid) and 0 <= c < len(grid[0]) else " "
+    dc, dr, _ = BELT[at(c, r)]
+    return any(at(c + sc, r + sr) not in " " + "".join(BELT) for sc, sr in ((dr, dc), (-dr, -dc)))
+
+
+def check_reach(grid):
+    """Every station must have an orthogonal floor tile reachable from a spawn (teleporters link their pair).
+    Returns the list of problems; build() refuses a layout that has any."""
+    H, W = len(grid), len(grid[0])
+    at = lambda c, r: grid[r][c] if 0 <= r < H and 0 <= c < W else " "
+    N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    seen, stack = set(), [(c, r) for r in range(H) for c in range(W) if at(c, r) in "12"]  # 2-player spawns
+    while stack:
+        c, r = p = stack.pop()
+        if p in seen:
+            continue
+        seen.add(p)
+        nxt = [(c + dc, r + dr) for dc, dr in N4]
+        if at(c, r) in PORTALS:
+            nxt += [(cc, rr) for rr in range(H) for cc in range(W) if at(cc, rr) == at(c, r)]
+        stack += [q for q in nxt if at(*q) in WALK and q not in seen]
+    stand = lambda p: p in seen and at(*p) in STAND  # a chef on a portal tile is teleported away
+    touches = lambda c, r, n4=N4: any(stand((c + dc, r + dr)) for dc, dr in n4)
+    bad = [((c, r), at(c, r), "floor not reachable") for r in range(H) for c in range(W) if at(c, r) in WALK and (c, r) not in seen]
+    for r in range(H):
+        for c in range(W):
+            ch = at(c, r)
+            if ch in WALK or ch in " Kxs":  # corners are decor; a pair is checked from its first tile
+                continue
+            if ch in BELT:
+                dc, dr, _ = BELT[ch]
+                fed = any(at(c - ec, r - er) in BELT and BELT[at(c - ec, r - er)][:2] == (ec, er) for ec, er in N4)
+                if not fed and not touches(c, r):
+                    bad.append(((c, r), ch, "belt entry has no reachable floor"))
+                if at(c + dc, r + dr) == " ":
+                    bad.append(((c, r), ch, "belt runs into the void"))
+                continue
+            if ch in "SX":  # 2-tile pair: needs a chef spot along its long side
+                horiz = at(c + 1, r) == ch.lower()
+                tiles, sides = ([(c, r), (c + 1, r)], ((0, 1), (0, -1))) if horiz else ([(c, r), (c, r + 1)], ((1, 0), (-1, 0)))
+                if not any(touches(*t, n4=sides) for t in tiles):
+                    bad.append(((c, r), ch, "pair has no reachable long side"))
+            elif not touches(c, r):
+                bad.append(((c, r), ch, "no reachable side"))
+    return bad
 
 
 def rectangles(solid):
@@ -277,14 +346,22 @@ def rectangles(solid):
     return out
 
 
+WALK = ".1234@&"
+STAND = ".1234"
+PORTALS = {"@": 6, "&": 3}  # pair char -> portalColor (6 purple, 3 orange)
+BELT = {">": (1, 0, 180), "<": (-1, 0, 0), "^": (0, -1, 90), "v": (0, 1, 270)}  # (dcol, drow, yaw): items move along local -x
 PLATES = 5
 CONVEYOR_SPEED = 1.0
-CAM_DIST = 25.0
+CAM_DIST = 33.0  # frames the 25 x 14 kitchen (25 was right for 19 x 11)
 ROUND = 300
-# Stars for 2 players (config_2p); others scaled. Tuned in README section "Scores".
+# Stars for 2 players (config_2p); others scaled. Not yet re-tuned by a playtest of the 3-pod layout.
 STARS = {1: (0, 250, 600, 1000, 1400), 2: (0, 400, 900, 1500, 2100), 3: (0, 450, 1000, 1800, 2500), 4: (0, 500, 1100, 2000, 2800)}
 
 if __name__ == "__main__":
+    assert check_reach(["ab.", "C1."]) == [((0, 0), "a", "no reachable side")]  # self-check: boxed-in crate
+    assert check_reach([".1>  "]) == [((2, 0), ">", "belt runs into the void")]
+    assert ((1, 1), "S", "pair has no reachable long side") in check_reach(["CCCC", "1SsC", "CCCC"])
+    assert check_reach(["C@.1@"]) == [((0, 0), "C", "no reachable side")]
     s, (W, H) = build()
     out = os.path.join(HERE, SET)
     os.makedirs(out, exist_ok=True)

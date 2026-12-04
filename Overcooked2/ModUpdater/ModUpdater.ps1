@@ -43,6 +43,9 @@ $restartFlag = Join-Path $work 'restart.flag'
 $changesFile = Join-Path $work 'changes.txt'
 $pluginRoot  = Join-Path $GameDir 'BepInEx\plugins'
 $packageFile = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.package.txt'
+# CustomLevels is level sets, not a DLL: the installer lists the sets it put in OC2DIYLevel\levels here.
+$levelsList  = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.customlevels.manifest'
+$levelsRoot  = Join-Path $pluginRoot 'OC2DIYLevel\levels'
 
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
@@ -170,6 +173,7 @@ function Start-GameLater {
 }
 
 function Test-ModInstalled($key) {
+    if ($key -eq 'CustomLevels') { return Test-Path -LiteralPath $levelsList }
     return Test-Path -LiteralPath (Join-Path $pluginRoot "$key\$key.dll")
 }
 
@@ -245,9 +249,20 @@ try {
         $dir = Join-Path $pluginRoot $key
         $dll = Join-Path $dir "$key.dll"
         try {
-            if (Test-Path -LiteralPath $dll) { Remove-Item -LiteralPath $dll -Force }
-            if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) {
-                Remove-Item -LiteralPath $dir -Force
+            if ($key -eq 'CustomLevels') {
+                # Only the sets the installer listed; plain names, so none can point outside levels\.
+                if (Test-Path -LiteralPath $levelsList) {
+                    foreach ($set in @(Get-Content -LiteralPath $levelsList | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_-]+$' })) {
+                        $setDir = Join-Path $levelsRoot $set
+                        if (Test-Path -LiteralPath $setDir) { Remove-Item -LiteralPath $setDir -Recurse -Force }
+                    }
+                    Remove-Item -LiteralPath $levelsList -Force
+                }
+            } else {
+                if (Test-Path -LiteralPath $dll) { Remove-Item -LiteralPath $dll -Force }
+                if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) {
+                    Remove-Item -LiteralPath $dir -Force
+                }
             }
             $removed += $key
             Write-Log "Removed $key."

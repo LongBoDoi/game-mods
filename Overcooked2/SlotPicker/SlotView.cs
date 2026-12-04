@@ -11,7 +11,7 @@ namespace SlotPicker
     /// The spot screen, built from the game's own UI art and fonts (see <see cref="GameArt"/>) on an
     /// overlay canvas of its own. The kitchen stays in view: this screen is about places in it. A
     /// numbered marker floats over every spot in its occupant's colour, with their name (or FREE),
-    /// and a taped panel along the bottom holds one card per player (chef hat, name, the spot with
+    /// and a taped panel along the bottom holds one card per player (their chef character, name, the spot with
     /// the player's coloured arrows, and READY! once confirmed), under a CHOOSE YOUR SPOT plate with
     /// a ready count, above the game's control legend bar.
     /// </summary>
@@ -27,6 +27,8 @@ namespace SlotPicker
             public bool IsLocal;
             public PlayerInputLookup.Player Player;
             public ChefColourData Colour;
+            /// <summary>The chef LEFT / RIGHT moves, pictured on the card (null: the chef hat instead).</summary>
+            public GameObject Pictured;
             /// <summary>The spot of the chef LEFT / RIGHT moves.</summary>
             public int Spot;
             /// <summary>Online: asked of the host, not there yet.</summary>
@@ -61,6 +63,8 @@ namespace SlotPicker
             public RectTransform Root;
             public Image Back;
             public Color Tint;
+            public RawImage Portrait;
+            public GameObject Hat;
             public Text Spot;
             public RectTransform SpotRect;
             public Image Left, Right;
@@ -114,6 +118,7 @@ namespace SlotPicker
         private static readonly Color ShadowColour = new Color(0.08f, 0.14f, 0.22f, 0.65f);
         private static readonly Color FreeColour = new Color(0.55f, 0.6f, 0.68f, 1f);
         private static readonly Color CardBackColour = new Color(0.12f, 0.18f, 0.28f, 0.92f);
+        private static readonly Color PortraitBackColour = new Color(0.1f, 0.14f, 0.22f, 1f);
 
         private GameArt _art;
         private GameObject _root;
@@ -298,13 +303,16 @@ namespace SlotPicker
             int arrow = info.Colour != null ? NearestArrow(info.Colour.UIColour) : Mathf.Clamp((int)info.Player, 0, GameArt.ArrowColours.Length - 1);
             card.Tint = GameArt.ArrowTints[arrow];
 
-            float nameX = 0f;
+            // The player's chef, or their chef hat when the chef can't be drawn (see ShowCard).
+            var face = new Vector2(-CardWidth / 2f + 44f, 58f);
             if (info.Colour != null && info.Colour.Background != null)
             {
-                RectTransform hat = Child("Hat", card.Root, new Vector2(-CardWidth / 2f + 44f, 58f), new Vector2(56f, 50f));
+                RectTransform hat = Child("Hat", card.Root, face, new Vector2(56f, 50f));
                 AddImage(hat, info.Colour.Background, Color.white).preserveAspect = true;
-                nameX = 24f;
+                card.Hat = hat.gameObject;
             }
+            card.Portrait = AddPortrait(card.Root, face, 56f, card.Tint);
+            const float nameX = 24f;
             RectTransform name = Child("Name", card.Root, new Vector2(nameX, 58f), new Vector2(CardWidth - 40f - 2f * nameX, 40f));
             AddShadow(AddText(name, _art.Header, 30, TitleColour, TextAnchor.MiddleCenter, info.Title, true).gameObject);
 
@@ -334,7 +342,7 @@ namespace SlotPicker
             {
                 RectTransform icon = Child("Confirm", row.transform);
                 MakeRow(icon, 0f);
-                AddIcon(icon, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISelectNotStart, info.Player), 34f, "A", _art);
+                GameArt.AddButtonIcon(icon, PlayerInputLookup.LogicalButtonID.UISelectNotStart, info.Player, 34f, "A", _art.Header);
                 card.ConfirmIcon = icon.gameObject;
             }
             card.HintText = AddLabel(row.transform, _art.Header, 24, NeutralColour, "");
@@ -360,26 +368,26 @@ namespace SlotPicker
             RectTransform items = Child("Items", bar, new Vector2(0f, 2f), new Vector2(1560f, 50f));
             HorizontalLayoutGroup row = MakeRow(items, 8f);
 
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UILeft, player), 38f, "<", _art);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIRight, player), 38f, ">", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UILeft, player, 38f, "<", _art.Header);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UIRight, player, 38f, ">", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("MOVE", "ĐỔI CHỖ"));
             Spacer(row.transform, 16f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player), 38f, "SELECT", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("CONFIRM", "CHỐT"));
             Spacer(row.transform, 16f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UICancel, player), 38f, "BACK", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 38f, "BACK", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("UNDO", "BỎ CHỐT"));
             if (showSwitch)
             {
                 Spacer(row.transform, 16f);
-                AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player), 38f, "SWITCH", _art);
+                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.PlayerSwitch, player, 38f, "SWITCH", _art.Header);
                 AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("SWITCH CHEF", "ĐỔI ĐẦU BẾP"));
             }
             Spacer(row.transform, 16f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIChangeMode, player), 38f, "TAB", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UIChangeMode, player, 38f, "TAB", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("HIDE", "ẨN"));
             Spacer(row.transform, 16f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISkip, player), 38f, "SKIP", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 38f, "SKIP", _art.Header);
             Text skip = AddLabel(row.transform, _art.Header, 26, TitleColour, skipLabel);
 
             // Shown instead of the panel while it is hidden to look at the kitchen.
@@ -390,7 +398,7 @@ namespace SlotPicker
             AddImage(peekBar, _art.Get(GameArt.LegendSprite), new Color(0.2f, 0.42f, 0.55f, 1f));
             RectTransform peekItems = Child("Items", peekBar, new Vector2(0f, 2f), new Vector2(540f, 52f));
             HorizontalLayoutGroup peekRow = MakeRow(peekItems, 8f);
-            AddIcon(peekRow.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIChangeMode, player), 38f, "TAB", _art);
+            GameArt.AddButtonIcon(peekRow.transform, PlayerInputLookup.LogicalButtonID.UIChangeMode, player, 38f, "TAB", _art.Header);
             AddLabel(peekRow.transform, _art.Header, 26, TitleColour, Lang.T("SHOW SPOTS", "HIỆN BẢNG CHỌN CHỖ"));
             _peek = peekBar.gameObject;
             _peek.SetActive(false);
@@ -506,6 +514,7 @@ namespace SlotPicker
 
             string spot = known ? Lang.F("SPOT {0}", "CHỖ {0}", info.Spot) : "";
             if (info.Chef > 0 && known) spot = Lang.F("CHEF {0}: SPOT {1}", "ĐẦU BẾP {0}: CHỖ {1}", info.Chef, info.Spot);
+            ShowPortrait(card.Portrait, card.Hat, info.Pictured);
             card.Spot.text = spot;
             float deniedAge = now - info.DeniedAt;
             card.Spot.color = deniedAge >= 0f && deniedAge < DeniedSeconds ? DeniedColour
@@ -729,6 +738,29 @@ namespace SlotPicker
         }
 
         /// <summary>An image of <paramref name="sprite"/>, or a flat <paramref name="fallback"/> panel without it.</summary>
+        /// <summary>A square frame in the player's colour for their chef's picture, hidden until there is one.</summary>
+        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float size, Color frame)
+        {
+            RectTransform box = Child("Portrait", parent, position, new Vector2(size, size));
+            AddImage(box, null, frame);
+            RectTransform inside = Child("Back", box, Vector2.zero, new Vector2(size - 6f, size - 6f));
+            AddImage(inside, null, PortraitBackColour);
+            RawImage image = Child("Chef", box, Vector2.zero, new Vector2(size - 6f, size - 6f)).gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            image.texture = ChefPortrait.TextureFor(image.gameObject);
+            box.gameObject.SetActive(false);
+            return image;
+        }
+
+        /// <summary>Draws the chef (it moves, and can change, as the screen runs); the chef hat when there is none.</summary>
+        private static void ShowPortrait(RawImage portrait, GameObject hat, GameObject chef)
+        {
+            bool shown = ChefPortrait.Draw(chef, (RenderTexture)portrait.texture);
+            GameObject box = portrait.transform.parent.gameObject;
+            if (box.activeSelf != shown) box.SetActive(shown);
+            if (hat != null && hat.activeSelf == shown) hat.SetActive(!shown);
+        }
+
         private static Image AddImage(RectTransform rect, Sprite sprite, Color fallback)
         {
             Image image = rect.gameObject.AddComponent<Image>();
@@ -793,24 +825,6 @@ namespace SlotPicker
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.text = value;
             return text;
-        }
-
-        /// <summary>A button icon, or the button's name in brackets when the game has no icon for it.</summary>
-        private static void AddIcon(Transform row, Sprite icon, float size, string fallbackName, GameArt art)
-        {
-            if (icon == null)
-            {
-                AddLabel(row, art.Header, 26, TitleColour, "[" + fallbackName + "]");
-                return;
-            }
-            RectTransform rect = Child("Icon", row);
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.raycastTarget = false;
-            image.sprite = icon;
-            image.preserveAspect = true;
-            LayoutElement layout = rect.gameObject.AddComponent<LayoutElement>();
-            layout.preferredWidth = size;
-            layout.preferredHeight = size;
         }
 
         private static void Spacer(Transform row, float width)

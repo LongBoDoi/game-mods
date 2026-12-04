@@ -10,8 +10,8 @@ using Team17.Online;
 using Team17.Online.Multiplayer.Connection;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 namespace RelayNet
 {
@@ -39,7 +39,7 @@ namespace RelayNet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.relaynet";
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -47,6 +47,7 @@ namespace RelayNet
         internal static ConfigEntry<KeyboardShortcut> StatsKey;
         internal static ConfigEntry<bool> Direct;
         internal static ConfigEntry<bool> PredictActions;
+        internal static ConfigEntry<bool> SmoothStops;
 
         private static readonly FieldInfo RemoteUserField = AccessTools.Field(typeof(LatencyMeasure), "m_RemoteUserId");
         private static readonly FieldInfo ReliableField = AccessTools.Field(typeof(LatencyMeasure), "m_bReliable");
@@ -81,6 +82,10 @@ namespace RelayNet
                 Lang.T("Predict my actions", "Đoán trước thao tác của tôi"),
                 Lang.T("When you are not the host, show your own pick-ups and put-downs at once instead of after the round trip to the host. Only the picture changes: the host still decides, and an action it refuses snaps back. Only you need it.",
                     "Khi bạn không phải chủ phòng, hiện ngay việc bạn nhặt và đặt đồ thay vì chờ chủ phòng trả lời. Chỉ hình ảnh thay đổi: chủ phòng vẫn quyết định, việc bị từ chối sẽ trở lại như cũ. Chỉ mình bạn cần bật."), -2));
+            SmoothStops = Config.Bind(general, "SmoothStops", true, Describe(
+                Lang.T("Smooth stops", "Dừng mượt"),
+                Lang.T("When you are not the host, your chef stays where you stop it instead of jumping back to where the host had it a moment earlier (the game's own correction), so the next button press uses the station in front of you. Only you need it.",
+                    "Khi bạn không phải chủ phòng, đầu bếp đứng yên chỗ bạn dừng thay vì giật về chỗ chủ phòng thấy một lúc trước (cách game tự sửa vị trí), nên lần bấm nút tiếp theo dùng đúng chỗ trước mặt. Chỉ mình bạn cần bật."), -2));
 
             _harmony = new Harmony(Id);
             try
@@ -96,6 +101,8 @@ namespace RelayNet
                 _harmony.Patch(AccessTools.Method(typeof(LatencyMeasure), "OnLatencyReceived"), postfix: new HarmonyMethod(typeof(Plugin), "AfterLatencyReceived"));
                 try { Prediction.Patch(_harmony); }
                 catch (Exception error) { Log.LogWarning("PredictActions không dùng được với bản game này: " + error.Message); }
+                try { RelayNet.SmoothStops.Patch(_harmony); }
+                catch (Exception error) { Log.LogWarning("SmoothStops không dùng được với bản game này: " + error.Message); }
                 Log.LogInfo("Đã tải RelayNet " + Version + ": chơi online qua mạng relay của Steam.");
             }
             catch (Exception error)
@@ -142,6 +149,10 @@ namespace RelayNet
             if (Relay.RelayOn) _text.Append(Lang.T("RelayNet", "RelayNet"));
             else _text.Append(Enabled.Value ? Lang.T("RelayNet — relay unavailable", "RelayNet — không dùng được relay")
                 : Lang.T("RelayNet — off", "RelayNet — đang tắt"));
+            if (Relay.RelayOn && Direct.Value)
+                _text.Append('\n').Append(DirectConnection.On ? Lang.T("Direct connection: on here", "Kết nối trực tiếp: đã bật ở máy này")
+                    : DirectConnection.Failed ? Lang.T("Direct connection: could not turn on (see the log)", "Kết nối trực tiếp: không bật được (xem log)")
+                    : Lang.T("Direct connection: from the next online session", "Kết nối trực tiếp: có hiệu lực từ phiên online sau"));
             int rows = 0;
             foreach (Peer p in Relay.Peers)
             {

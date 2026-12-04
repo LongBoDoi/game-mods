@@ -210,5 +210,210 @@ namespace ChefSkills
                 return null;
             }
         }
+
+        /// <summary>
+        /// The key a keyboard player presses for this button, in InControl's spelling ("Return",
+        /// "LeftControl", "E"...); null for anyone not on the keyboard. The same lookup the game's own
+        /// "&lt;key index=N /&gt;" hints use.
+        /// </summary>
+        internal static string KeyFor(PlayerInputLookup.LogicalButtonID id, PlayerInputLookup.Player player)
+
+        {
+            try
+            {
+                PlayerManager playerManager = GameUtils.RequestManager<PlayerManager>();
+                if (playerManager == null || !PlayerButtonImage.IsKeyBoard(playerManager, player)) return null;
+                PadSide side = PlayerInputLookup.GetInputConfig().GetInputData(player).Side;
+                foreach (ControlPadInput.Button button in PlayerInputLookup.GetRealButtons(id, side))
+                {
+                    List<InControl.Key> keys = PCPadInputProvider.GetBindings(button, side != PadSide.Both);
+                    if (keys != null && keys.Count > 0) return keys[0].ToString();
+                }
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không đọc được phím của nút: " + error.Message);
+            }
+            return null;
+        }
+
+
+        private static readonly Dictionary<string, Sprite> s_keySprites = new Dictionary<string, Sprite>();
+
+        /// <summary>
+        /// The game's own keycap picture for a key (Keyboard_Enter, Keyboard_Esc...), or null for the
+        /// many keys it has none for. Most of them sit in a UI bundle every scene loads, unused in a
+        /// kitchen, so they are loaded from it when not already in memory.
+        /// </summary>
+        internal static Sprite KeySprite(string key)
+
+        {
+            string name = KeySpriteName(key);
+            if (name == null) return null;
+            Sprite found;
+            if (s_keySprites.TryGetValue(name, out found) && found != null) return found;
+            found = null;
+            try
+            {
+                foreach (Sprite sprite in Resources.FindObjectsOfTypeAll<Sprite>())
+                    if (sprite != null && sprite.name == name && sprite.texture != null)
+                    {
+                        found = sprite;
+                        break;
+                    }
+                string path = "assets/gui/overcooked_legacy/icons/keyboard/" + name.ToLowerInvariant() + ".png";
+                if (found == null)
+                    foreach (AssetBundle bundle in AssetBundle.GetAllLoadedAssetBundles())
+                        if (bundle != null && !bundle.isStreamedSceneAssetBundle && bundle.Contains(path))
+                        {
+                            found = bundle.LoadAsset<Sprite>(path);
+                            if (found != null) break;
+                        }
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không tải được hình phím " + name + ": " + error.Message);
+            }
+            if (found != null) s_keySprites[name] = found;
+            return found;
+        }
+
+        private static string KeySpriteName(string key)
+
+        {
+            switch (key)
+            {
+                case null: return null;
+                case "Return": case "PadEnter": return "Keyboard_Enter";
+                case "Escape": return "Keyboard_Esc";
+                case "Space": return "Keyboard_Space";
+                case "Control": case "LeftControl": case "RightControl": return "Keyboard_Ctrl";
+                case "Shift": case "LeftShift": case "RightShift": return "Keyboard_Shift";
+                case "Alt": case "LeftAlt": case "RightAlt": return "Keyboard_Alt";
+                case "LeftArrow": return "Keyboard_Left";
+                case "RightArrow": return "Keyboard_Right";
+                case "UpArrow": return "Keyboard_Up";
+                case "DownArrow": return "Keyboard_Down";
+                case "Period": return "Keyboard_FullStop";
+                case "E": case "I": case "P": case "R": case "T": return "Keyboard_" + key;
+                default: return null;
+            }
+        }
+
+        /// <summary>A key's name as the game's Controls menu writes it ("ENTER", "TAB"; one letter as is).</summary>
+        internal static string KeyLabel(string key)
+
+        {
+            if (key.Length == 1) return key.ToUpperInvariant();
+            try
+            {
+                string tag = "Text.ControlsMenu." + key.ToUpperInvariant();
+                string text = Localization.Get(tag, new LocToken[0]);
+                if (!string.IsNullOrEmpty(text) && text != tag) return text;
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không đọc được tên phím: " + error.Message);
+            }
+            return key.ToUpperInvariant();
+        }
+
+
+        private static Sprite s_keyCap;
+
+        /// <summary>
+        /// A blank keycap in the game's keyboard-icon colours (dark rim, brown lip, light top),
+        /// 9-sliced so it stretches to fit a key name: for keys the game draws no picture of.
+        /// </summary>
+        private static Sprite KeyCap
+
+        {
+            get
+            {
+                if (s_keyCap != null) return s_keyCap;
+                const int size = 48;
+                Color rim = new Color32(60, 45, 41, 255), lip = new Color32(146, 121, 112, 255), top = new Color32(190, 172, 164, 255);
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                texture.wrapMode = TextureWrapMode.Clamp;
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float px = x + 0.5f, py = y + 0.5f;
+                        Color colour = rim;
+                        colour.a = Mathf.Clamp01(0.5f - RoundRect(px, py, 0f, 0f, size, size, 12f));
+                        float inLip = Mathf.Clamp01(0.5f - RoundRect(px, py, 4f, 4f, size - 4f, size - 4f, 8f));
+                        float inTop = Mathf.Clamp01(0.5f - RoundRect(px, py, 6f, 11f, size - 6f, size - 6f, 6f));
+                        Color body = Color.Lerp(Color.Lerp(rim, lip, inLip), top, inTop);
+                        body.a = colour.a;
+                        texture.SetPixel(x, y, body);
+                    }
+                texture.Apply();
+                s_keyCap = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect, new Vector4(16f, 16f, 16f, 16f));
+                return s_keyCap;
+            }
+        }
+
+        /// <summary>Distance from a point to a rounded rectangle's edge (negative inside).</summary>
+        private static float RoundRect(float px, float py, float x0, float y0, float x1, float y1, float radius)
+
+        {
+            float cx = Mathf.Clamp(px, x0 + radius, x1 - radius), cy = Mathf.Clamp(py, y0 + radius, y1 - radius);
+            return Mathf.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy)) - radius;
+        }
+
+        /// <summary>
+        /// The icon for a game button in a legend row: the pad icon, or on the keyboard the bound
+        /// key's keycap (the game's picture of it, else a keycap with its name); <paramref name="fallbackName"/>
+        /// only when nothing else is known.
+        /// </summary>
+        internal static void AddButtonIcon(Transform row, PlayerInputLookup.LogicalButtonID id, PlayerInputLookup.Player player,
+            float size, string fallbackName, Font font)
+
+        {
+            Sprite icon = ButtonIcon(id, player);
+            string key = icon == null ? KeyFor(id, player) : null;
+            AddIcon(row, icon != null ? icon : KeySprite(key), size, key != null ? KeyLabel(key) : fallbackName, font);
+        }
+
+        /// <summary>An icon in a legend row, or, when there is none, a keycap with <paramref name="label"/> on it.</summary>
+        internal static void AddIcon(Transform row, Sprite icon, float size, string label, Font font)
+
+        {
+            var go = new GameObject(icon != null ? "Icon" : "Key", typeof(RectTransform));
+            go.transform.SetParent(row, false);
+            Image image = go.AddComponent<Image>();
+            image.raycastTarget = false;
+            LayoutElement layout = go.AddComponent<LayoutElement>();
+            layout.preferredHeight = size;
+            if (icon != null)
+            {
+                image.sprite = icon;
+                image.preserveAspect = true;
+                layout.preferredWidth = size;
+                return;
+            }
+            image.sprite = KeyCap;
+            image.type = Image.Type.Sliced;
+            var textObject = new GameObject("Label", typeof(RectTransform));
+            textObject.transform.SetParent(go.transform, false);
+            RectTransform rect = (RectTransform)textObject.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            // Over the raised top, not the lip under it.
+            rect.offsetMin = new Vector2(0f, size * 0.2f);
+            rect.offsetMax = new Vector2(0f, -size * 0.1f);
+            Text text = textObject.AddComponent<Text>();
+            text.raycastTarget = false;
+            text.supportRichText = false;
+            text.font = font;
+            text.fontSize = Mathf.RoundToInt(size * 0.5f);
+            text.color = new Color32(60, 45, 41, 255);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.text = label;
+            layout.preferredWidth = Mathf.Max(size, text.preferredWidth + size * 0.6f);
+        }
     }
 }

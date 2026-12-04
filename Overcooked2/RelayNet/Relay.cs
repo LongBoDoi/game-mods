@@ -16,6 +16,7 @@ namespace RelayNet
         internal float FirstHello = -1f, NextHello;
         internal bool HeardFrom;        // a hello of theirs reached us over the relay
         internal bool TheyHeardUs;      // their hello says ours reached them
+        internal bool TheyAllowDirect;  // their hello says DirectConnection is on there (RelayNet 1.2+)
         internal bool Upgraded;         // we send to them over the relay
         internal bool Failed;           // the relay failed with them this session: old path only
         internal bool GaveUp;           // no answer to our hellos: they don't have RelayNet
@@ -393,7 +394,8 @@ namespace RelayNet
             control[4] = ProtocolVersion;
             control[5] = TypeHello;
             // bit 0: yours reached me. bit 1: I know mine reached you (no answer needed).
-            control[6] = (byte)((p.HeardFrom ? 1 : 0) | (p.TheyHeardUs ? 2 : 0));
+            // bit 2: direct connections are on here (older versions ignore it).
+            control[6] = (byte)((p.HeardFrom ? 1 : 0) | (p.TheyHeardUs ? 2 : 0) | (DirectConnection.On ? 4 : 0));
             SteamMessages.Send(p.Id, control, 7,
                 SteamMessages.SendReliable | SteamMessages.SendNoNagle | SteamMessages.SendAutoRestartBrokenSession,
                 ControlChannel);   // hellos may restart a session: that is how a handshake retries
@@ -448,6 +450,7 @@ namespace RelayNet
             p.HeardFrom = true;
             p.GaveUp = false;
             if ((m[6] & 1) != 0) p.TheyHeardUs = true;
+            p.TheyAllowDirect = (m[6] & 4) != 0;
             if (first) Plugin.Log.LogInfo("Nhận được lời chào RelayNet từ " + Name(from) + " qua mạng relay.");
             // They don't know yet that theirs arrived: answer straight away. (They keep saying
             // hello every second until they do, so a lost answer is repeated.)
@@ -590,6 +593,11 @@ namespace RelayNet
                 else
                     path = ping ? Say(forScreen, Lang.En("Steam relay {0} ms"), "relay Steam {0} ms", p.RelayPing)
                         : Say(forScreen, Lang.En("Steam relay"), "relay Steam");
+                // Why it isn't direct, when this side asked for direct.
+                if (!direct && DirectConnection.On)
+                    path = p.TheyAllowDirect
+                        ? Say(forScreen, Lang.En("{0}, no direct path found"), "{0}, không tìm được đường trực tiếp", path)
+                        : Say(forScreen, Lang.En("{0}, direct off on their side"), "{0}, bên kia chưa bật kết nối trực tiếp", path);
             }
             else
             {

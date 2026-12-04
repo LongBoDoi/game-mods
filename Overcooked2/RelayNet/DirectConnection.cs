@@ -62,6 +62,19 @@ namespace RelayNet
         private static string error;
         private static bool wrote;          // we changed Steam's value this run
         private static int applied = int.MinValue;
+        private static int readBack = int.MinValue;
+
+        /// <summary>Direct connections are allowed on this machine right now, as Steam reads its setting back.</summary>
+        internal static bool On
+        {
+            get { return applied == (IcePrivate | IcePublic) && (readBack & applied) == applied; }
+        }
+
+        /// <summary>Turning it on failed this run (the log says why).</summary>
+        internal static bool Failed
+        {
+            get { return error != null; }
+        }
 
         /// <summary>
         /// Puts Steam's ICE setting where the DirectConnection option wants it. Called when an
@@ -93,13 +106,16 @@ namespace RelayNet
                 }
                 if (!ok)
                 {
+                    if (on) error = "Steam từ chối đặt " + ExpectedName;
                     Plugin.Log.LogWarning("DirectConnection: Steam từ chối đặt " + ExpectedName + ".");
                     return;
                 }
                 wrote = true;
                 applied = want;
                 int now;
-                string read = Read(out now) ? now.ToString() : "?";
+                bool got = Read(out now);
+                readBack = got ? now : int.MinValue;
+                string read = got ? now.ToString() : "?";
                 Plugin.Log.LogInfo(on
                     ? "DirectConnection: cho Steam thử kết nối trực tiếp (ICE riêng + công khai), giá trị đọc lại " + read + "."
                     : "DirectConnection: trả cài đặt kết nối trực tiếp về mặc định của Steam (đọc lại " + read + ").");

@@ -34,8 +34,8 @@ namespace GraphicsPlus
 
         /// <summary>Miniature's lens, in millimetres: long, as for a model filmed up close.</summary>
         internal const float FocalLength = 250f;
-        private const float FilmBloomIntensity = 0.6f;
-        private const float FilmBloomThreshold = 1.1f;
+        private const float FilmBloomIntensity = 0.35f;
+        private const float FilmBloomThreshold = 1.3f;
 
         private static readonly Dictionary<PostProcessingProfile, Saved> saved = new Dictionary<PostProcessingProfile, Saved>();
 

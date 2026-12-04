@@ -212,7 +212,10 @@ namespace GraphicsPlus
                 height = Mathf.FloorToInt(height * fit);
             }
 
-            RenderTextureFormat format = cam.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default;
+            // HDR whenever multisampled, not only for Film look: a non-HDR MSAA texture measured far
+            // slower (32 vs 50 fps at 1.75x, MSAA 4x). Without Film look's tonemapper it looks the same.
+            bool hdr = cam.allowHDR || samples > 1;
+            RenderTextureFormat format = hdr ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default;
             if (target == null || target.width != width || target.height != height || target.antiAliasing != samples || target.format != format)
             {
                 Release();
@@ -231,6 +234,7 @@ namespace GraphicsPlus
             copy.targetTexture = target;
             copy.aspect = pixels.width / Mathf.Max(1f, pixels.height);
             copy.allowMSAA = samples > 1;
+            copy.allowHDR = hdr;
             copy.depthTextureMode = DepthTextureMode.None;   // the profile asks for what it needs
 
             if (post != null)

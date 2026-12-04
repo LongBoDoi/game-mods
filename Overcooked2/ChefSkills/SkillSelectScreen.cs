@@ -54,6 +54,12 @@ namespace ChefSkills
             DashSync.Reset();
             SpecialRuntime.NewLevel();
 
+            // Versus picks that only work against a rival team are offered only when there is one,
+            // and what each quirk frees depends on the level: both are read before any build is
+            // checked (SkillSync re-checks the other machines' builds from the moment it begins).
+            SpecialCatalog.CompetitiveLevel = IsCompetitiveLevel();
+            LevelQuirks.Scan();
+
             if (Plugin.Enabled.Value)
             {
                 // Freeze the kitchen while players choose. The game's intro pauses the same layer
@@ -234,9 +240,6 @@ namespace ChefSkills
                 _sync != null && _sync.IsHost ? Lang.T("HOLD: SKIP FOR ALL", "GIỮ: BỎ QUA CHO CẢ PHÒNG") : Lang.T("HOLD: SKIP", "GIỮ: BỎ QUA"));
             _open = true;
 
-            // Versus picks that only work against a rival team are offered only when there is one.
-            SpecialCatalog.CompetitiveLevel = IsCompetitiveLevel();
-
             var slots = new List<Slot>();
             foreach (PlayerInputLookup.Player player in players)
             {
@@ -325,6 +328,20 @@ namespace ChefSkills
                     remote = _sync.Poll(out othersReady);
                     lastRemote = remote;
                     everyoneReady &= othersReady;
+                    // The host's quirk points for this level can arrive after a build here was
+                    // picked or locked in (Poll joins the round): a quirk the host's level turns off
+                    // is taken out, and a locked build that no longer adds up is unlocked and
+                    // trimmed, so nobody plays a build the other machines would reset to 0.
+                    foreach (Slot slot in slots)
+                    {
+                        int quirk = slot.Specials != null && slot.Specials.Length > (int)SpecialSlot.Quirk ? slot.Specials[(int)SpecialSlot.Quirk] : 0;
+                        bool dropped = quirk != 0 && LevelQuirks.Off((Special)quirk);
+                        if (dropped) slot.Specials[(int)SpecialSlot.Quirk] = 0;
+                        if (!dropped && (!slot.Ready || slot.FreePoints == 0)) continue;
+                        slot.Ready = false;
+                        slot.Levels = SkillStats.Sanitise(slot.Levels, slot.Specials);
+                        everyoneReady = false;
+                    }
                     if (_sync.MissingMod)
                     {
                         // Someone without the mod is in the game after all: nobody gets skills.
@@ -462,6 +479,14 @@ namespace ChefSkills
         /// This machine's cards first, then everyone else's in the session's order; or, when Slot
         /// Picker has said where everyone stands, every card in spot order.
         /// </summary>
+        /// <summary>A player's first chef in the kitchen (the one their card pictures), or null.</summary>
+        private static GameObject FirstChef(uint[] chefs)
+        {
+            if (chefs == null || chefs.Length == 0) return null;
+            EntitySerialisationEntry entry = EntitySerialisationRegistry.GetEntry(chefs[0]);
+            return entry != null ? entry.m_GameObject : null;
+        }
+
         private static List<SkillSelectView.CardInfo> Cards(List<Slot> slots, List<SkillSync.RemoteCard> remote)
         {
             var cards = new List<SkillSelectView.CardInfo>();
@@ -473,7 +498,7 @@ namespace ChefSkills
                 cards.Add(new SkillSelectView.CardInfo
                 {
                     Key = "L" + (int)slot.Player, Title = slot.Title, IsLocal = true, Player = slot.Player,
-                    Colour = slot.Colour, Levels = slot.Levels, Selected = slot.Selected,
+                    Colour = slot.Colour, Chef = FirstChef(slot.Chefs), Levels = slot.Levels, Selected = slot.Selected,
                     FreePoints = slot.FreePoints, DeniedAt = slot.DeniedAt, DeniedReason = slot.DeniedReason,
                     State = slot.Ready ? SkillSync.CardState.Ready : SkillSync.CardState.Choosing,
                     Specials = slot.Specials, KeyName = SpecialInput.NameFor(slot.Player),
@@ -492,7 +517,7 @@ namespace ChefSkills
                     cards.Add(new SkillSelectView.CardInfo
                     {
                         Key = "R" + card.Key, Title = card.Name, IsLocal = false,
-                        Colour = GameArt.ColourAt(card.Colour), Levels = card.Levels, Selected = -1,
+                        Colour = GameArt.ColourAt(card.Colour), Chef = FirstChef(card.Chefs), Levels = card.Levels, Selected = -1,
                         FreePoints = SkillStats.FreePoints(card.Levels, card.Specials), DeniedAt = -10f,
                         State = card.State, Specials = card.Specials
                     });

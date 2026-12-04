@@ -32,7 +32,10 @@ namespace ChefSkills
     /// Value written per machine (version 5; a machine on another Chef Skills version counts as
     /// not having it, since it would apply skills or dashes differently):
     /// "5|round|phase|slot,ready,colour,level.level...,chefId.chefId,active.passive.passive.quirk;..."
-    /// The host also writes "chefskills.rules" = "maxLevel|percent.percent...|specialFlags" into the lobby.
+    /// The host also writes "chefskills.rules" = its special-skill switches into the lobby, and with
+    /// each round "chefskills.quirks" = "round|id:points:why..." (LevelQuirks.Format): the points
+    /// each quirk frees on that level. A client joins a round only once it has that table and uses it
+    /// in place of its own scan of the level, so every machine checks every build the same way.
     /// </summary>
     internal sealed class SkillSync
     {
@@ -75,6 +78,8 @@ namespace ChefSkills
         private const string MemberKey = "chefskills";
         private const string RoundKey = "chefskills.round";
         private const string RulesKey = "chefskills.rules";
+        // "round|table": the points each quirk frees on that round's level (LevelQuirks.Format).
+        private const string QuirksKey = "chefskills.quirks";
         // 4: dashes are reported by the player's machine and followed by the host (DashSync),
         // which only works when both sides do it. 5: special skills (a loadout per player, and
         // the SpecialNet channel every machine has to read). 6: SpecialNet protocol 2 (refusal
@@ -87,7 +92,9 @@ namespace ChefSkills
         // switches. 11: no cap on freed points, and new Running, Dashing and Throwing numbers.
         // 12: Transit Pro fires its own cannon with USE; retired specials removed from the catalog.
         // 13: eleven new actives (113-123) and the Reach group (SpecialNet protocol 6).
-        private const string Version = "13";
+        // 14: what a quirk frees depends on the level (LevelQuirks): the host writes its table with
+        // each round (chefskills.quirks) and every machine checks every build against it.
+        private const string Version = "14";
         private const float TickSeconds = 0.5f;
         private const int LevelLimit = 5;
 
@@ -267,7 +274,7 @@ namespace ChefSkills
                     s_hostSkipped = true;
                     int round = Math.Max(ReadRound(lobby), LastRound(lobby)) + 1;
                     Remember(lobby, round);
-                    SteamMatchmaking.SetLobbyData(lobby, RoundKey, round.ToString(CultureInfo.InvariantCulture));
+                    WriteRound(lobby, round);
                     SteamMatchmaking.SetLobbyMemberData(lobby, MemberKey, Format(round, Phase.Skip, null));
                 }
                 else
@@ -325,7 +332,7 @@ namespace ChefSkills
                 {
                     sync.Round = Math.Max(ReadRound(lobby), LastRound(lobby)) + 1;
                     Remember(lobby, sync.Round);
-                    SteamMatchmaking.SetLobbyData(lobby, RoundKey, sync.Round.ToString(CultureInfo.InvariantCulture));
+                    WriteRound(lobby, sync.Round);
                     Plugin.Log.LogInfo("Đồng bộ chọn kỹ năng: lượt " + sync.Round + " (chủ phòng).");
                 }
                 else
@@ -355,15 +362,24 @@ namespace ChefSkills
             if (Round > 0) return;
             int round = ReadRound(_lobby);
             if (round <= 0 || round == LastRound(_lobby)) return;
-            // A round the host has already finished may be an old level's, unless this machine has
-            // been through a round in this lobby before: then any newer round is this level's
-            // (the host skipped, or started, before this machine got here) and Poll follows it.
-            Published host = Read(_lobby, SteamMatchmaking.GetLobbyOwner(_lobby));
-            if (host != null && host.Round == round && (host.Phase == Phase.Done || host.Phase == Phase.Skip) &&
-                (LastRound(_lobby) <= 0 || round < LastRound(_lobby))) return;
+            if (OldFinishedRound(_lobby, round)) return;
+            // Not before the host's quirk points for it are here: every build is checked against them.
+            if (!UseHostQuirks(_lobby, round)) return;
             Round = round;
             Remember(_lobby, round);
             Plugin.Log.LogInfo("Đồng bộ chọn kỹ năng: lượt " + round + ".");
+        }
+
+        /// <summary>
+        /// A round the host has already finished may be an old level's, unless this machine has
+        /// been through a round in this lobby before: then any newer round is this level's (the
+        /// host skipped, or started, before this machine got here).
+        /// </summary>
+        private static bool OldFinishedRound(CSteamID lobby, int round)
+        {
+            Published host = Read(lobby, SteamMatchmaking.GetLobbyOwner(lobby));
+            return host != null && host.Round == round && (host.Phase == Phase.Done || host.Phase == Phase.Skip) &&
+                   (LastRound(lobby) <= 0 || round < LastRound(lobby));
         }
 
         /// <summary>Writes this machine's current builds (only when they changed).</summary>
@@ -381,8 +397,11 @@ namespace ChefSkills
             var cards = new List<RemoteCard>();
             try
             {
+                // Not in the frame this machine joins: its builds are checked against the host's
+                // quirk points first (the screen unlocks any that no longer add up), then published.
+                bool joined = Round > 0;
                 if (!_host) TryJoinRound();
-                Write();
+                if (joined) Write();
 
                 SteamOnlineMultiplayerSessionCoordinator coordinator;
                 CSteamID lobby;
@@ -526,8 +545,10 @@ namespace ChefSkills
                 if (!host && s_owesDone)
                 {
                     int round = ReadRound(lobby);
-                    if (round > 0 && round != LastRound(lobby))
+                    if (round > 0 && round != LastRound(lobby) && !OldFinishedRound(lobby, round) && UseHostQuirks(lobby, round))
                     {
+                        // This machine's builds were set before the host's quirk points came in.
+                        Plugin.Skills.Reapply();
                         Remember(lobby, round);
                         s_owesDone = false;
                         SteamMatchmaking.SetLobbyMemberData(lobby, MemberKey, Format(round, Phase.Done, s_owedEntries));
@@ -540,6 +561,32 @@ namespace ChefSkills
             {
                 Plugin.Log.LogDebug("Không cập nhật được dữ liệu Chef Skills trong phòng Steam: " + error.Message);
             }
+        }
+
+        /// <summary>
+        /// The host opens a round: its quirk points for this level first, then the round number,
+        /// so a client that sees the round can also read the points (see <see cref="UseHostQuirks"/>).
+        /// </summary>
+        private static void WriteRound(CSteamID lobby, int round)
+        {
+            string text = round.ToString(CultureInfo.InvariantCulture);
+            SteamMatchmaking.SetLobbyData(lobby, QuirksKey, text + "|" + LevelQuirks.Format());
+            SteamMatchmaking.SetLobbyData(lobby, RoundKey, text);
+        }
+
+        /// <summary>
+        /// A client takes the host's quirk points for <paramref name="round"/>. False while they
+        /// haven't arrived (or are an older round's): the client then waits before joining.
+        /// </summary>
+        private static bool UseHostQuirks(CSteamID lobby, int round)
+        {
+            string value = SteamMatchmaking.GetLobbyData(lobby, QuirksKey);
+            string prefix = round.ToString(CultureInfo.InvariantCulture) + "|";
+            if (string.IsNullOrEmpty(value) || !value.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            // Unreadable (it can't be, on the same version): join on this machine's own scan rather than wait forever.
+            if (!LevelQuirks.UseHost(value.Substring(prefix.Length)))
+                Plugin.Log.LogWarning("Không đọc được điểm tật của chủ phòng, dùng điểm của máy này: " + value);
+            return true;
         }
 
         /// <summary>

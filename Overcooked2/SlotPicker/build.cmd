@@ -40,6 +40,7 @@ echo Building SlotPicker.dll...
   /r:"%MANAGED%\UnityEngine.AudioModule.dll" ^
   /r:"%MANAGED%\UnityEngine.PhysicsModule.dll" ^
   /r:"%MANAGED%\UnityEngine.ImageConversionModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.AssetBundleModule.dll" ^
   /resource:"%~dp0lang.tsv",SlotPicker.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^

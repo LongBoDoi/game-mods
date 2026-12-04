@@ -21,7 +21,7 @@ namespace RelayNet
     /// soon as the host's answer moves the real item, the copy goes and the real meshes show
     /// again, in the same frame and before the game's own code runs. If the host says no (the
     /// other player took it first, the counter refused it), no answer comes, and after about
-    /// two round trips the copy goes and the item shows where it really is.
+    /// two round trips (plus a margin) the copy goes and the item shows where it really is.
     ///
     /// Only what can be known in advance is predicted: an item lying loose or on a counter,
     /// carried to the hand; an item put on an empty counter that accepts it. Crates, plate
@@ -30,7 +30,7 @@ namespace RelayNet
     /// </summary>
     internal static class Prediction
     {
-        private const float MinWait = 0.25f, MaxWait = 1.2f, DefaultWait = 0.6f, Margin = 0.15f;
+        private const float MinWait = 0.3f, MaxWait = 1.2f, DefaultWait = 0.6f, Margin = 0.25f;   // margin: the host's frame and send timing on top of the measured round trip
 
         private sealed class Guess
         {
@@ -39,7 +39,7 @@ namespace RelayNet
             internal bool PickUp;           // else a put-down
             internal GameObject Copy;
             internal readonly List<Renderer> Hidden = new List<Renderer>();
-            internal float Deadline;
+            internal float Deadline, Wait;
         }
 
         private static readonly List<Guess> guesses = new List<Guess>();
@@ -95,7 +95,7 @@ namespace RelayNet
                 GameObject item = null;
                 if (handler is ClientCarryableItem) item = ((ClientCarryableItem)handler).gameObject;
                 else if (handler is ClientAttachStation) item = ((ClientAttachStation)handler).InspectItem();
-                if (item == null || Pending(item)) return;
+                if (item == null || Pending(item) || !HandsOverItself(item)) return;
 
                 IHandleAttachTarget target = item.GetComponent(typeof(IHandleAttachTarget)) as IHandleAttachTarget;
                 Transform hand = hands.GetAttachPoint(target != null ? target.PlayerAttachTarget : PlayerAttachTarget.Default);
@@ -146,7 +146,8 @@ namespace RelayNet
                 {
                     Guess g = guesses[i];
                     if (g.Item != _object && g.Carrier != __instance) continue;
-                    End(i, g.PickUp && g.Carrier == __instance && g.Item == _object);
+                    bool right = g.PickUp && g.Carrier == __instance && g.Item == _object;
+                    End(i, right, right ? null : g.Carrier == __instance ? "chủ phòng đưa vật khác: " + Name(_object) : "người khác lấy mất");
                 }
             }
             catch (Exception) { }
@@ -162,7 +163,7 @@ namespace RelayNet
                 {
                     Guess g = guesses[i];
                     if (g.Carrier != __instance) continue;
-                    End(i, !g.PickUp);
+                    End(i, !g.PickUp, g.PickUp ? "chủ phòng lấy đồ khỏi tay" : null);
                 }
             }
             catch (Exception) { }
@@ -177,14 +178,16 @@ namespace RelayNet
             for (int i = guesses.Count - 1; i >= 0; i--)
             {
                 Guess g = guesses[i];
-                if (!active || g.Item == null || g.Carrier == null || g.Copy == null || now >= g.Deadline)
-                    End(i, false);
+                if (!active || g.Item == null || g.Carrier == null || g.Copy == null)
+                    End(i, false, null);
+                else if (now >= g.Deadline)
+                    End(i, false, "chủ phòng không trả lời sau " + Mathf.RoundToInt(g.Wait * 1000f) + " ms");
             }
         }
 
         internal static void Clear()
         {
-            for (int i = guesses.Count - 1; i >= 0; i--) End(i, false);
+            for (int i = guesses.Count - 1; i >= 0; i--) End(i, false, null);
         }
 
         // ---- the stand-in ----------------------------------------------------------------------
@@ -199,7 +202,7 @@ namespace RelayNet
         {
             // One guess per chef: a new request replaces an unanswered one.
             for (int i = guesses.Count - 1; i >= 0; i--)
-                if (guesses[i].Carrier == carrier) End(i, false);
+                if (guesses[i].Carrier == carrier) End(i, false, "bấm thao tác mới trước khi chủ phòng trả lời");
 
             renderers.Clear();
             item.GetComponentsInChildren(false, renderers);
@@ -252,15 +255,40 @@ namespace RelayNet
                 UnityEngine.Object.Destroy(copy);
                 return;
             }
-            g.Deadline = Time.realtimeSinceStartup + Wait();
+            g.Wait = Wait();
+            g.Deadline = Time.realtimeSinceStartup + g.Wait;
             guesses.Add(g);
             Predicted++;
         }
 
-        /// <summary>Removes the stand-in and shows the real item again, wherever it now is.</summary>
-        private static void End(int index, bool confirmed)
+        /// <summary>
+        /// The item ends in the hand itself. Not so for a clean plate stack (one plate comes off),
+        /// a dispenser, a teleporter or something that blocks pick-ups: the host would hand over
+        /// something else or nothing, and the guess would always be undone.
+        /// </summary>
+        private static bool HandsOverItself(GameObject item)
+        {
+            foreach (Component c in item.GetComponents(typeof(IClientHandlePickup)))
+            {
+                Behaviour b = c as Behaviour;
+                if (b != null && !b.enabled) continue;
+                if (!(c is ClientCarryableItem) && !(c is ClientThrowableItem)) return false;
+            }
+            return true;
+        }
+
+        private static string Name(GameObject item)
+        {
+            return item != null ? item.name : "?";
+        }
+
+        /// <summary>Removes the stand-in and shows the real item again, wherever it now is.
+        /// <paramref name="why"/>: why a guess was undone, for the log (null: not worth a line).</summary>
+        private static void End(int index, bool confirmed, string why)
         {
             Guess g = guesses[index];
+            if (!confirmed && why != null)
+                Plugin.Log.LogInfo("PredictActions: trả lại " + (g.PickUp ? "nhặt " : "đặt ") + Name(g.Item) + " (" + why + ").");
             guesses.RemoveAt(index);
             foreach (Renderer r in g.Hidden)
                 if (r != null) r.enabled = true;

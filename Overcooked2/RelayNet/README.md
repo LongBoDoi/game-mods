@@ -50,6 +50,7 @@ During online play, an overlay in the top-right corner (**F9** shows or hides it
 | `StatsKey` | `F9` | Shows or hides the overlay |
 | `DirectConnection` | `false` | Let Steam try a direct path beside the relay and use it when faster. Shows each player's IP address to the other. Both players turn it on. Takes effect from the next online session |
 | `PredictActions` | `false` | When you aren't the host, your own pick-ups and put-downs show at once. Only you need it |
+| `SmoothStops` | `true` | When you aren't the host, your chef stays where you stop it instead of jumping back. Only you need it |
 
 All settings are also on RelayNet's page in **MOD Settings** (OC2ModSettings), in English, Vietnamese or Chinese, following the game's language.
 
@@ -60,17 +61,24 @@ Steam Datagram Relay can also try a direct UDP path to the other player (ICE) an
 - On: RelayNet sets Steam's `P2P_Transport_ICE_Enable` to private + public addresses when an online session opens. The log says so, with the value Steam reads back.
 - Off (default): RelayNet doesn't touch the setting, so Steam's own default applies (the Steam client's networking setting decides), as in 1.0.
 - The overlay shows `Steam direct` instead of `Steam relay … via sgp` while the direct path is in use.
+- With the setting on, the overlay also says `Direct connection: on here` once Steam has accepted it (or why not), and each player on the relay gets a reason: `direct off on their side` (they haven't turned it on, or have a RelayNet older than 1.2) or `no direct path found` (both sides allow it, but a router or firewall blocks direct UDP, or Steam is still looking).
 - A direct path shows each player's IP address to the other. Only turn it on with people you trust.
 
 ### Prediction (`PredictActions`)
 
 The host runs the kitchen, so a client's pick-up or put-down is a request to the host, and the item only moves when the answer comes back one round trip later. With `PredictActions` on, a client shows the result straight away: the item appears in the chef's hand, or on the empty counter in front of them. It's only a picture. The real item stays where the game has it, hidden for that moment, and the host still decides. When the host's answer arrives, the picture goes and the real item shows, in the same frame. If the host refuses (the other player grabbed it first), the item reappears where it really is after about two round trips.
 
-- Predicted: picking up an item lying loose or on a counter, and putting an item on an empty counter that accepts it.
+- Predicted: picking up an item lying loose or on a counter, and putting an item on an empty counter that accepts it. Not a clean plate stack on a counter: it hands over one plate, not the stack.
 - Not predicted, so they work as before: crates, plate stacks, bins, putting food onto a plate or into a pan, throws and catches, chopping.
 - The chef's arms move when the host answers, so for a moment the item floats in front of the chef.
 - Only the client needs it. On the host and in local play it does nothing.
-- The overlay counts the predictions the host confirmed and the ones that were undone.
+- The overlay counts the predictions the host confirmed and the ones that were undone. The log gets one line per undone guess with the reason (no answer in time, the other player took it, the host handed over something else), so you can see what to tune.
+
+### Smooth stops (`SmoothStops`)
+
+The game predicts your own chef's movement and pulls it towards the host's position, matched by time. But as soon as you let go of the stick, it stops doing that and puts your chef straight onto the newest position from the host, which is a round trip old: the host hasn't seen you stop yet. So the chef jumps back along its path, slides forward again, and ends where the host stopped it, and a button pressed in that moment uses the station behind you. A faster chef (Chef Skills' RUNNING) or a longer round trip makes the jump bigger.
+
+With `SmoothStops` on (default), the time-matched correction keeps running after you stop, until the host's chef has stopped too (1 s at most). Your chef stays put and only drifts gently onto the host's final spot. Only the client needs it; on the host and offline it changes nothing.
 
 ## Build
 

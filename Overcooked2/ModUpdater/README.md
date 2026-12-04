@@ -33,18 +33,18 @@ If **MOD Settings** (OC2ModSettings) is installed, **Mod Updater** has its own p
 | **Khởi động lại** (restart) button | when something waits to be installed or removed: offers to restart now. Greyed out when nothing is waiting, and away from the main menu |
 | **Kiểm tra khi mở game** | on (default): checks each time the game starts. Off: only the **Kiểm tra** button checks |
 
-**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, TiengViet), with what the mod does as its description:
+**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, Custom Levels, TiengViet), with what the mod does as its description:
 
 | The row says | Its button |
 |---|---|
 | **Đã cài · 5.0.2** (installed, with its version) | **Gỡ cài đặt** (uninstall): removed when the game restarts |
 | **Chưa cài** (not installed) | **Cài đặt** (install): installed when the game restarts, from the newest release (downloaded then if needed) |
-| **Cần OC2DIYLevel** (needs OC2DIYLevel) | **Cài đặt**, greyed out: RandomLevel only installs when the third-party mod it extends is there. Install that with `Install.cmd` |
+| **Cần OC2DIYLevel** (needs OC2DIYLevel) | **Cài đặt**, greyed out: RandomLevel and Custom Levels only install when the third-party mod they extend is there. Install that with `Install.cmd` |
 | **Cài khi khởi động lại** / **Gỡ khi khởi động lại** (installs / removed on restart) | **Hủy** (cancel): takes the choice back |
 
 The page stays open, and each row shows straight away what will happen. Press **Khởi động lại** to apply the changes now, or they are applied whenever you close the game.
 
-If a newer release is downloaded when you install a mod, the update is installed with it, so all the mods stay on one release. BepInEx, the OC2DIYLevel pack and Mod Updater itself are not listed: use `Install.cmd` for those.
+If a newer release is downloaded when you install a mod, the update is installed with it, so all the mods stay on one release. BepInEx, the OC2DIYLevel pack and Mod Updater itself are not listed: use `Install.cmd` for those. **Custom Levels** is our own level sets rather than a DLL: its version is the release it came from, and uninstalling it removes only the sets the installer listed in `BepInEx\config\com.manhl.overcooked2.customlevels.manifest`.
 
 Without MOD Settings, the switch is `CheckOnStart` in `BepInEx\config\com.manhl.overcooked2.modupdater.cfg`, the update dialog still appears, and the status is written to the BepInEx log. Installing and removing mods needs the page.
 

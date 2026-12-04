@@ -204,7 +204,10 @@ namespace ChefSkills.Specials
         /// <summary>A loose piece of food (what fits in a pocket).</summary>
         private static bool IsIngredient(GameObject item)
         {
-            return item != null && item.GetComponent<IngredientPropertiesComponent>() != null && item.GetComponent<ServerPlate>() == null;
+            // Prepared food (a chopped bun...) has no IngredientPropertiesComponent; all food, raw or
+            // prepared, has the game's cap on spawned food, which plates, pots, pans and bowls don't.
+            return item != null && item.GetComponent<ServerPlate>() == null &&
+                (item.GetComponent<IngredientPropertiesComponent>() != null || item.GetComponent<LimitedQuantityItem>() != null);
         }
 
         private static string CleanName(GameObject item)
@@ -1055,7 +1058,7 @@ namespace ChefSkills.Specials
                 if (OrdersModule.Versus && RivalNearer(state, food.transform.position, distance)) continue;
                 // In plain sight: nothing solid between the chef's chest and the food.
                 Vector3 toFood = food.transform.position + Vector3.up * 0.15f - chest;
-                if (toFood.magnitude > 0.5f && Warp.SolidRay(chest, toFood.normalized, toFood.magnitude - 0.45f, Warp.SolidMask)) continue;
+                if (toFood.magnitude > 0.5f && SightBlocked(chest, toFood.normalized, toFood.magnitude - 0.45f)) continue;
                 if (!container.CanHandlePlacement(new TossCarrier(food, state.Chef), FlatForward(offset), context)) continue;
                 found.Add(new KeyValuePair<float, GameObject>(distance, source));
             }
@@ -1108,6 +1111,19 @@ namespace ChefSkills.Specials
             SpecialFx.MarkAll(held, Special.Sweep, 0.8f, null);
             SpecialFx.TextAll(state.Chef, Lang.BothF("{0} x{1}", "{0} x{1}", SpecialFx.NamePart(Special.Sweep), taken.ToString()), Special.Sweep);
             return true;
+        }
+
+        /// <summary>
+        /// A wall or other solid between the two points. Counters and stations don't count: every
+        /// counter carries a 2 m tall block (it stops chefs walking over it), which would hide the
+        /// food lying on top of it.
+        /// </summary>
+        private static bool SightBlocked(Vector3 from, Vector3 direction, float range)
+        {
+            if (range <= 0f) return false;
+            foreach (RaycastHit hit in Physics.RaycastAll(from, direction, range, Warp.SolidMask, QueryTriggerInteraction.Ignore))
+                if (hit.collider != null && hit.collider.GetComponentInParent<ServerAttachStation>() == null) return true;
+            return false;
         }
 
         /// <summary>Versus: a chef of the other team is nearer this spot than the sweeper (it is theirs to take).</summary>
@@ -1554,6 +1570,13 @@ namespace ChefSkills.Specials
             catch (Exception)
             {
             }
+            return IsMeatName(name);
+        }
+
+        /// <summary>Does this item or ingredient name say meat or fish?</summary>
+        internal static bool IsMeatName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
             name = name.ToLowerInvariant();
             for (int i = 0; i < MeatWords.Length; i++)
                 if (name.IndexOf(MeatWords[i], StringComparison.Ordinal) >= 0) return true;

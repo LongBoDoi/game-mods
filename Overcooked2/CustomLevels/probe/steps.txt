@@ -1,5 +1,7 @@
 1|ENGAGE:One|
 40|LOAD:s_orbitgalley_1|
-30|STATE;INVENTORY|
-10|STATE|final
+30|STATE;INVENTORY;CONV|start
+2|BELT:Flour,9.6,-4.8;BELT:Tomato,19.2,-4.8|
+14|BELTPOS|belts
+2|HUDOFF|top
 1|QUIT|

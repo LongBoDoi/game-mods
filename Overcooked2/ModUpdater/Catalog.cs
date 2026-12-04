@@ -8,8 +8,8 @@ namespace ModUpdater
 {
     /// <summary>
     /// The mods of this collection a player can install or remove from Mod Updater's page in MOD
-    /// Settings. The same mods as the Kind = 'Mod' targets of installer\Install.ps1, except Mod
-    /// Updater itself (the installer handles that, the loader and the level pack). Mod Updater
+    /// Settings. The same mods as the Kind = 'Mod' and 'Levels' targets of installer\Install.ps1, except
+    /// Mod Updater itself (the installer handles that, the loader and the level pack). Mod Updater
     /// updates itself, so a mod added in a later release shows up once that update is installed.
     /// </summary>
     internal static class Catalog
@@ -23,7 +23,11 @@ namespace ModUpdater
             internal string Vi;
             internal string RequiresGuid;   // a third-party plugin it cannot load without
             internal string RequiresName;
+            internal bool Levels;           // DIY level sets, not a DLL: installed when the installer's manifest is there
         }
+
+        /// <summary>Written by installer\Install.ps1: the level sets it put in OC2DIYLevel\levels.</summary>
+        internal const string LevelsManifest = "com.manhl.overcooked2.customlevels.manifest";
 
         internal static readonly Mod[] Mods =
         {
@@ -46,6 +50,10 @@ namespace ModUpdater
                 En = Lang.En("Random DIY levels. F8 skips, Continue plays the next random level."),
                 Vi = "Chơi ngẫu nhiên các màn DIY. F8 bỏ qua, Tiếp tục chơi màn ngẫu nhiên kế tiếp.",
                 RequiresGuid = "dev.gua.overcooked.diylevel", RequiresName = "OC2DIYLevel" },
+            new Mod { Key = "CustomLevels", Name = "Custom Levels", Levels = true,
+                En = Lang.En("Our own DIY levels (Orbit Galley) in More Levels. Everyone in the room needs them."),
+                Vi = "Các màn DIY tự làm (Orbit Galley) trong More Levels. Cả phòng đều cần cài.",
+                RequiresGuid = "dev.gua.overcooked.diylevel", RequiresName = "OC2DIYLevel" },
             new Mod { Key = "TiengViet", Guid = "com.manhl.overcooked2.tiengviet", Name = "Tiếng Việt",
                 En = Lang.En("Vietnamese and a language choice for the game and these mods: Settings > Game Settings > LANGUAGE."),
                 Vi = "Tiếng Việt và chọn ngôn ngữ cho game và các mod này: Cài đặt > Trò chơi > NGÔN NGỮ." },
@@ -66,7 +74,7 @@ namespace ModUpdater
         /// <summary>The DLL is on disk; whether it loaded does not matter.</summary>
         internal static bool Installed(Mod mod)
         {
-            try { return File.Exists(DllPath(mod)); }
+            try { return File.Exists(mod.Levels ? Path.Combine(Paths.ConfigPath, LevelsManifest) : DllPath(mod)); }
             catch (Exception) { return false; }
         }
 
@@ -81,8 +89,21 @@ namespace ModUpdater
 
         /// <summary>The version on disk: the loaded plugin's when it is the same file, otherwise
         /// read from the DLL (cached until the file changes). Null when not installed.</summary>
+        /// <summary>The release the installer last installed from (levels carry no version of their own).</summary>
+        private static string PackageVersion()
+        {
+            try
+            {
+                string file = Path.Combine(Paths.ConfigPath, "com.manhl.overcooked2.package.txt");
+                string text = File.Exists(file) ? File.ReadAllText(file).Trim() : "";
+                return text != "" ? text : "?";
+            }
+            catch (Exception) { return "?"; }
+        }
+
         internal static string Version(Mod mod)
         {
+            if (mod.Levels) return Installed(mod) ? PackageVersion() : null;
             string path = DllPath(mod);
             try
             {

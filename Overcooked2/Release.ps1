@@ -310,7 +310,17 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         }
         Write-Progress -Activity 'Building mods' -Completed
         if ($failed) { Bad "Build failed: $($failed -join ', '). Nothing was released."; return 1 }
+        # Our DIY level sets are committed already built (CustomLevels\build_level.py); the installer's
+        # CustomLevels option copies them from levels\ in the zip. A set is a folder with an info_* bundle.
+        $levelSets = @(Get-ChildItem -LiteralPath (Join-Path $gameDir 'CustomLevels') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info*' })
+        foreach ($set in $levelSets) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $dist 'levels') | Out-Null
+            Copy-Item -LiteralPath $set.FullName -Destination (Join-Path $dist 'levels') -Recurse
+            Ok ('{0,-14} level set copied' -f $set.Name)
+        }
         $built = @(Get-ChildItem -LiteralPath $dist -Filter *.dll)
+        $levelFiles = @(Get-ChildItem -LiteralPath (Join-Path $dist 'levels') -Recurse -File -ErrorAction SilentlyContinue)
 
         # 3 -------------------------------------------------------------------------------
         Step 3 $total $(if ($newest) { "Comparing $($built.Count) DLLs with $newest" } else { 'Comparing with the previous release' })
@@ -321,6 +331,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
             if (-not $asset) {
                 Warn "$newest has no zip attached; treating every DLL as new."
                 $rows = @($built | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Result = 'NEW' } })
+                $rows += @($levelFiles | ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring($dist.Length + 1); Result = 'NEW' } })
             } else {
                 New-Item -ItemType Directory -Force -Path $compareDir, $oldDir | Out-Null
                 $oldZip = Join-Path $compareDir 'old.zip'
@@ -345,10 +356,28 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
                             $rows += [pscustomobject]@{ Name = $e.Name; Result = 'REMOVED' }
                         }
                     }
+                    # Level bundles are rebuilt byte for byte, so plain bytes compare them.
+                    # Zip entries are "<tag>/levels/<set>/<file>"; match on the part after the tag.
+                    $oldLevels = @{}
+                    foreach ($e in $z.Entries) {
+                        $rel = ($e.FullName -replace '^[^/]+/', '') -replace '/', '\'
+                        if ($rel -like 'levels\*' -and $e.Name) { $oldLevels[$rel] = $e }
+                    }
+                    foreach ($f in $levelFiles) {
+                        $rel = $f.FullName.Substring($dist.Length + 1)
+                        if (-not $oldLevels.ContainsKey($rel)) { $rows += [pscustomobject]@{ Name = $rel; Result = 'NEW' }; continue }
+                        $ms = New-Object IO.MemoryStream
+                        $s = $oldLevels[$rel].Open(); $s.CopyTo($ms); $s.Dispose()
+                        $same = Test-SameBytes $ms.ToArray() ([IO.File]::ReadAllBytes($f.FullName))
+                        $rows += [pscustomobject]@{ Name = $rel; Result = $(if ($same) { 'same' } else { 'CHANGED' }) }
+                        $oldLevels.Remove($rel)
+                    }
+                    foreach ($rel in $oldLevels.Keys) { $rows += [pscustomobject]@{ Name = $rel; Result = 'REMOVED' } }
                 } finally { $z.Dispose() }
             }
         } else {
             $rows = @($built | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Result = 'NEW' } })
+            $rows += @($levelFiles | ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring($dist.Length + 1); Result = 'NEW' } })
         }
         foreach ($r in $rows) {
             $color = switch ($r.Result) { 'same' { 'DarkGray' } 'CHANGED' { 'Yellow' } default { 'Green' } }
@@ -357,14 +386,14 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         $changed = @($rows | Where-Object Result -ne 'same')
         if (-not $changed) {
             Write-Host ''
-            Warn "No new DLLs: all $($built.Count) match $newest. Nothing to release."
+            Warn "No new DLLs or levels: all $($rows.Count) files match $newest. Nothing to release."
             return 0
         }
-        Ok "$($changed.Count) of $($rows.Count) DLLs are new or changed"
+        Ok "$($changed.Count) of $($rows.Count) files (DLLs and levels) are new or changed"
 
         # Every changed DLL has to carry a new version of itself.
         $stale = @()
-        foreach ($r in ($changed | Where-Object Result -eq 'CHANGED')) {
+        foreach ($r in ($changed | Where-Object { $_.Result -eq 'CHANGED' -and $_.Name -like '*.dll' })) {
             $ov = Get-DllVersion (Join-Path $oldDir $r.Name); $nv = Get-DllVersion (Join-Path $dist $r.Name)
             if (-not $ov -or -not $nv) { continue }
             $ok = $nv -gt $ov

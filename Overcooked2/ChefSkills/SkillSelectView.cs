@@ -8,7 +8,7 @@ namespace ChefSkills
 {
     /// <summary>
     /// The skill-select screen: the game's dimmed dialog overlay and large dialog panel with its
-    /// blue header plate, one taped card per player in the game (chef hat in the player's colour,
+    /// blue header plate, one taped card per player in the game (the player's chef character in their colour,
     /// every skill as a row of level pips, red to the left and green to the right, with what the
     /// level changes, the points still to spend and a READY! badge), a ready-count tag and the
     /// game's control legend bar with real button icons. Local players' cards highlight the skill
@@ -26,6 +26,8 @@ namespace ChefSkills
             public bool IsLocal;
             public PlayerInputLookup.Player Player;
             public ChefColourData Colour;
+            /// <summary>The player's chef, pictured on the card (null: the chef hat instead).</summary>
+            public GameObject Chef;
             public int[] Levels;
             /// <summary>The highlighted skill (local cards), or -1.</summary>
             public int Selected;
@@ -175,6 +177,8 @@ namespace ChefSkills
             public string Key;
             public bool IsLocal;
             public RectTransform Root;
+            public RawImage Portrait;
+            public GameObject Hat;
             public Image Panel;
             public Color PanelColour;
             public Color PanelReadyColour;
@@ -326,6 +330,7 @@ namespace ChefSkills
 
         private static readonly Color DimColour = new Color(0.06f, 0.09f, 0.1f, DimAlpha);
         private static readonly Color TitleColour = new Color(0.95f, 0.92f, 0.93f, 1f);
+        private static readonly Color PortraitBackColour = new Color(0.1f, 0.14f, 0.22f, 1f);
         private static readonly Color BuffColour = new Color(0.62f, 1f, 0.5f, 1f);
         private static readonly Color NerfColour = new Color(1f, 0.58f, 0.48f, 1f);
         private static readonly Color NeutralColour = new Color(0.8f, 0.86f, 0.93f, 1f);
@@ -715,12 +720,14 @@ namespace ChefSkills
             if (info.Colour != null) arrowIndex = NearestArrow(info.Colour.UIColour);
             card.Tint = GameArt.ArrowTints[arrowIndex];
 
-            // Chef hat in this player's colour.
+            // The player's chef, or the chef hat in their colour when the chef can't be drawn (see Render).
             if (info.Colour != null && info.Colour.Background != null)
             {
                 RectTransform hat = Child("Hat", card.Root, new Vector2(0f, HatY), new Vector2(96f, 86f));
                 AddImage(hat, info.Colour.Background, Color.white).preserveAspect = true;
+                card.Hat = hat.gameObject;
             }
+            card.Portrait = AddPortrait(card.Root, new Vector2(0f, HatY), 92f, card.Tint);
 
             RectTransform label = Child("Label", card.Root, new Vector2(0f, NameY), new Vector2(320f, 44f));
             AddShadow(AddText(label, _art.Header, 34, TitleColour, TextAnchor.MiddleCenter, info.Title, true).gameObject);
@@ -1054,13 +1061,17 @@ namespace ChefSkills
             AddLockInIcon(row.transform, player);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("LOCK IN", "CHỐT"));
             Spacer(row.transform, 18f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UICancel, player), 42f, "BACK", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 42f, "BACK", _art.Header);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("UNDO", "BỎ CHỐT"));
             Spacer(row.transform, 18f);
-            AddIcon(row.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIChangeMode, player), 42f, "TAB", _art);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UIChangeMode, player, 42f, "TAB", _art.Header);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("HIDE", "ẨN"));
             Spacer(row.transform, 18f);
-            AddIcon(row.transform, SpecialInput.IsKeyboard(player) ? null : GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UISkip, player), 42f, SpecialInput.IsKeyboard(player) ? "ESC" : "SKIP", _art);
+            // Skip on the keyboard is Esc (see SkillSelectScreen), whatever the game binds to its Skip.
+            if (SpecialInput.IsKeyboard(player))
+                GameArt.AddIcon(row.transform, GameArt.KeySprite("Escape"), 42f, GameArt.KeyLabel("Escape"), _art.Header);
+            else
+                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 42f, "SKIP", _art.Header);
             Text skip = AddLabel(row.transform, _art.Header, 28, TitleColour, skipLabel);
 
             // Shown instead of everything else while the screen is hidden to look at the kitchen.
@@ -1071,7 +1082,7 @@ namespace ChefSkills
             AddImage(peekBar, _art.Get(GameArt.LegendSprite), new Color(0.2f, 0.42f, 0.55f, 1f));
             RectTransform peekItems = Child("Items", peekBar, new Vector2(0f, 2f), new Vector2(600f, 56f));
             HorizontalLayoutGroup peekRow = MakeRow(peekItems, 8f);
-            AddIcon(peekRow.transform, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIChangeMode, player), 42f, "TAB", _art);
+            GameArt.AddButtonIcon(peekRow.transform, PlayerInputLookup.LogicalButtonID.UIChangeMode, player, 42f, "TAB", _art.Header);
             AddLabel(peekRow.transform, _art.Header, 28, TitleColour, Lang.T("SHOW SKILLS", "HIỆN KỸ NĂNG"));
             _peek = peekBar.gameObject;
             _peek.SetActive(false);
@@ -1256,6 +1267,7 @@ namespace ChefSkills
                 bool isReady = state == SkillSync.CardState.Ready;
                 bool known = state == SkillSync.CardState.Choosing || isReady;
                 bool choosing = card.IsLocal && state == SkillSync.CardState.Choosing;
+                ShowPortrait(card.Portrait, card.Hat, info.Chef);
 
                 // Rows: levels, and which one this player is changing.
                 int selected = choosing ? info.Selected : -1;
@@ -1688,6 +1700,29 @@ namespace ChefSkills
         }
 
         /// <summary>An image of <paramref name="sprite"/>, or a flat <paramref name="fallback"/> panel without it.</summary>
+        /// <summary>A square frame in the player's colour for their chef's picture, hidden until there is one.</summary>
+        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float size, Color frame)
+        {
+            RectTransform box = Child("Portrait", parent, position, new Vector2(size, size));
+            AddImage(box, null, frame);
+            RectTransform inside = Child("Back", box, Vector2.zero, new Vector2(size - 6f, size - 6f));
+            AddImage(inside, null, PortraitBackColour);
+            RawImage image = Child("Chef", box, Vector2.zero, new Vector2(size - 6f, size - 6f)).gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            image.texture = ChefPortrait.TextureFor(image.gameObject);
+            box.gameObject.SetActive(false);
+            return image;
+        }
+
+        /// <summary>Draws the chef (it moves, and can change, as the screen runs); the chef hat when there is none.</summary>
+        private static void ShowPortrait(RawImage portrait, GameObject hat, GameObject chef)
+        {
+            bool shown = ChefPortrait.Draw(chef, (RenderTexture)portrait.texture);
+            GameObject box = portrait.transform.parent.gameObject;
+            if (box.activeSelf != shown) box.SetActive(shown);
+            if (hat != null && hat.activeSelf == shown) hat.SetActive(!shown);
+        }
+
         private static Image AddImage(RectTransform rect, Sprite sprite, Color fallback)
         {
             Image image = rect.gameObject.AddComponent<Image>();
@@ -1755,39 +1790,21 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// The LOCK IN button's icon: "[ENTER]" on the keyboard, otherwise the player's own lock-in
+        /// The LOCK IN button's icon: the Enter key on the keyboard, otherwise the player's own lock-in
         /// button (X on a whole controller; a free button on half of a shared one).
         /// </summary>
         private void AddLockInIcon(Transform row, PlayerInputLookup.Player player)
         {
             if (SpecialInput.IsKeyboard(player))
             {
-                AddIcon(row, null, 42f, "ENTER", _art);
+                GameArt.AddIcon(row, GameArt.KeySprite("Return"), 42f, GameArt.KeyLabel("Return"), _art.Header);
                 return;
             }
             ControlPadInput.Button button = SpecialInput.LockInPadButton(player);
             if (button != ControlPadInput.Button.Invalid)
-                AddIcon(row, GameArt.PadIcon(button, player), 42f, SpecialInput.ButtonName(button), _art);
+                GameArt.AddIcon(row, GameArt.PadIcon(button, player), 42f, SpecialInput.ButtonName(button), _art.Header);
             else
-                AddIcon(row, GameArt.ButtonIcon(PlayerInputLookup.LogicalButtonID.UIResultsToggleProfile, player), 42f, "X", _art);
-        }
-
-        /// <summary>A button icon, or the button's name in brackets when the game has no icon for it.</summary>
-        private static void AddIcon(Transform row, Sprite icon, float size, string fallbackName, GameArt art)
-        {
-            if (icon == null)
-            {
-                AddLabel(row, art.Header, 28, TitleColour, "[" + fallbackName + "]");
-                return;
-            }
-            RectTransform rect = Child("Icon", row);
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.raycastTarget = false;
-            image.sprite = icon;
-            image.preserveAspect = true;
-            LayoutElement layout = rect.gameObject.AddComponent<LayoutElement>();
-            layout.preferredWidth = size;
-            layout.preferredHeight = size;
+                GameArt.AddButtonIcon(row, PlayerInputLookup.LogicalButtonID.UIResultsToggleProfile, player, 42f, "X", _art.Header);
         }
 
         private static void Spacer(Transform row, float width)

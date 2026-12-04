@@ -83,8 +83,14 @@ namespace ChefSkills
 
         /// <summary>Actives: seconds before it can be used again.</summary>
         public float Cooldown;
-        /// <summary>Quirks: skill points it frees.</summary>
-        public int Refund;
+        /// <summary>Quirks: skill points it frees on a level that doesn't change it.</summary>
+        public int BaseRefund;
+
+        /// <summary>Quirks: skill points it frees on this level (see <see cref="LevelQuirks"/>).</summary>
+        public int Refund
+        {
+            get { return LevelQuirks.RefundOf(Id, BaseRefund); }
+        }
         /// <summary>
         /// Passives: how much of the passive budget it takes (1 light, 2 solid, 3 build-defining).
         /// A chef's passives add up to at most <see cref="SpecialCatalog.PassiveBudget"/>.
@@ -537,7 +543,7 @@ namespace ChefSkills
         {
             Add(new SpecialInfo { Id = id, NameEn = name, NameVi = name, DescriptionEn = description,
                 DescriptionVi = description, Kind = SpecialKind.Quirk,
-                Refund = refund, Group = group });
+                BaseRefund = refund, Group = group });
         }
 
         private static void Add(SpecialInfo info)
@@ -716,6 +722,8 @@ namespace ChefSkills
             SpecialInfo info = Info(candidate);
             if (info == null || info.Kind != KindFor(slot)) return false;
             if (info.Versus && !VersusAllowed) return false;
+            // A quirk that does nothing on this level (the host's numbers online) can't be held here.
+            if (info.Kind == SpecialKind.Quirk && LevelQuirks.Off(candidate)) return false;
             if (OverBudget(loadout, slot, candidate)) return false;
             for (int i = 0; i < SlotCount; i++)
             {

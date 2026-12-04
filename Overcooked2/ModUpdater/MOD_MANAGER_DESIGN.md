@@ -22,7 +22,7 @@ Date: 2026-12-02 · Status: approved design
 | Hot reload | Removed. `Reloader.Run`, assembly renaming and the "load into the running game" texts all go. |
 | What updates touch | Only mods that are installed, plus Mod Updater itself. No new mods are added automatically. |
 | GraphicsPlus | It is updated like every other mod for players who have it, and listed on the page like the others. |
-| Which mods are listed | ChefSkills, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, TiengViet. Not listed: BepInEx, the OC2DIYLevel pack, and Mod Updater itself. The installer still handles those. |
+| Which mods are listed | ChefSkills, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, CustomLevels (our DIY level sets), TiengViet. Not listed: BepInEx, the OC2DIYLevel pack, and Mod Updater itself. The installer still handles those. |
 | Where the list comes from | A catalog built into Mod Updater, which updates itself, so a mod added in a later release appears after that update lands. |
 | How a restart starts the game again | Once the helper has finished, it opens `steam://rungameid/728880`, so Steam launches the game as usual, BepInEx included. The launch runs outside the game's process tree (WMI `Win32_Process.Create`) and five seconds later, because Steam counts the game as running while the helper, which the game started, is still alive. |
 
@@ -121,7 +121,9 @@ Each entry has:
   RandomLevel requires `dev.gua.overcooked.diylevel` ("OC2DIYLevel").
 
 State per mod:
-- **Installed:** `BepInEx/plugins/<Key>/<Key>.dll` exists. The version comes from
+- **Installed:** `BepInEx/plugins/<Key>/<Key>.dll` exists. For `Levels` entries (CustomLevels) it is
+  the installer's `com.manhl.overcooked2.customlevels.manifest` in `BepInEx/config`, and the version shown is
+  the installed release (`com.manhl.overcooked2.package.txt`). The version comes from
   `Chainloader.PluginInfos` if the mod is loaded, otherwise from the DLL through Cecil.
 - **Pending:** the mod has an `install` or `remove` line in `changes.txt`.
 - **Blocked:** not installed, and its `Requires` plugin is not loaded.

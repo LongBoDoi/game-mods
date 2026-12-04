@@ -43,6 +43,7 @@ echo Building ChefSkills.dll...
   /r:"%MANAGED%\UnityEngine.AudioModule.dll" ^
   /r:"%MANAGED%\UnityEngine.PhysicsModule.dll" ^
   /r:"%MANAGED%\UnityEngine.ImageConversionModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.AssetBundleModule.dll" ^
   %ICONS% ^
   /resource:"%~dp0lang.tsv",ChefSkills.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^

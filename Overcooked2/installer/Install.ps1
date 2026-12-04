@@ -20,6 +20,7 @@
       Install.ps1 -All                             install everything, once, no questions
       Install.ps1 -Only ChefSkills                 install just that mod, once
       Install.ps1 -Only BepInEx                    install or upgrade just the loader
+      Install.ps1 -Only CustomLevels               install our own DIY levels (needs the OC2DIYLevel pack)
       Install.ps1 -Only BepInEx -BepInExVersion 5.4.23.2    pin a version
       Install.ps1 -Uninstall                       ask what to remove, until you quit
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
@@ -64,7 +65,9 @@ $BepInExFallback = '5.4.23.2'
 # Files: other files the mod needs next to its DLL in its plugin folder.
 # Requires: a third-party plugin DLL the mod cannot load without, looked for anywhere under
 # BepInEx\plugins. Without it the mod is skipped.
-# Mod Updater's Catalog.cs lists the same mods (Kind = Mod, except ModUpdater) for its MOD Settings page.
+# Mod Updater's Catalog.cs lists the same mods (Kind = Mod and Levels, except ModUpdater) for its MOD Settings page.
+# Kind = Levels: our own DIY level sets (CustomLevels\<set> in the repo, levels\<set> in the release zip),
+# copied into the OC2DIYLevel pack's levels folder.
 $Targets = @(
     [pscustomobject]@{ Key = 'OC2DIYLevel'; Kind = 'Pack'
         Blurb = 'custom level pack + helper plugins (not bundled: ~400 MB)'
@@ -90,6 +93,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
+    [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
+        Blurb = 'our own DIY levels (Orbit Galley) in More Levels; everyone online needs them'
+        Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
         Blurb = 'asks to update when a new release is out; add or remove mods in MOD Settings'
         Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null }
@@ -543,13 +549,78 @@ function Remove-DiyPack {
     }
     $manifest = Get-PackManifestPath
     if (Test-Path -LiteralPath $manifest) { Remove-Item -LiteralPath $manifest -Force }
+    # Our level sets lived inside the pack's folder, so they are gone with it.
+    $levels = Get-LevelsManifestPath
+    if (Test-Path -LiteralPath $levels) { Remove-Item -LiteralPath $levels -Force }
     Write-Note "$PackName removed ($($entries.Count) entries). Its own mod settings were left in place."
+}
+
+# --- Our own level sets --------------------------------------------------------
+# What was installed is listed in a manifest, so removing takes out exactly those sets and the
+# hundreds of third-party sets next to them are never touched.
+$LevelsManifestName = 'com.manhl.overcooked2.customlevels.manifest'
+function Get-LevelsManifestPath { return (Join-Path $configDir $LevelsManifestName) }
+
+# A set is a folder holding its info_* bundle. Release zip: levels\ next to this script.
+# Repo checkout: ..\CustomLevels, where build_level.py writes them.
+function Find-LevelSets {
+    foreach ($dir in (Join-Path $here 'levels'), (Join-Path $here '..\dist\levels'), (Join-Path $here '..\CustomLevels')) {
+        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        $sets = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
+            $_.Name -match '^[A-Za-z0-9_-]+$' -and (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info*')
+        })
+        if ($sets.Count) { return $sets }
+    }
+    return @()
+}
+
+function Get-InstalledLevelSets {
+    $manifest = Get-LevelsManifestPath
+    if (-not (Test-Path -LiteralPath $manifest)) { return @() }
+    return @(Get-Content -LiteralPath $manifest | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_-]+$' })
+}
+
+function Install-CustomLevels {
+    $sets = Find-LevelSets
+    if (-not $sets.Count) { Write-Warn 'No level sets next to this installer; skipped CustomLevels.'; return $false }
+    $root = Get-PluginDir "$PackName\levels"
+    if (-not (Test-Path -LiteralPath $root)) { Write-Warn "Skipped CustomLevels: the $PackName pack has no levels folder."; return $false }
+    # Sets from an older release that this one no longer has go too.
+    foreach ($name in (@(Get-InstalledLevelSets) + @($sets | ForEach-Object Name) | Select-Object -Unique)) {
+        $dest = Get-PluginDir "$PackName\levels\$name"
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    }
+    foreach ($set in $sets) {
+        Copy-Item -LiteralPath $set.FullName -Destination $root -Recurse -Force
+        Unblock-Copied (Join-Path $root $set.Name)
+        Write-Note "Level set: $($set.Name)"
+    }
+    New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+    Set-Content -LiteralPath (Get-LevelsManifestPath) -Value @($sets | ForEach-Object Name) -Encoding UTF8
+    return $true
+}
+
+function Remove-CustomLevels {
+    $names = Get-InstalledLevelSets
+    if (-not $names.Count) { Write-Note 'CustomLevels is not installed.'; return }
+    foreach ($name in $names) {
+        $dir = Get-PluginDir "$PackName\levels\$name"
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+    Remove-Item -LiteralPath (Get-LevelsManifestPath) -Force
+    Write-Note "CustomLevels removed ($($names -join ', '))."
 }
 
 function Get-Status($target) {
     if ($target.Kind -eq 'Loader') {
         if (-not $script:loaderInstalled) { return 'not installed' }
         return "installed $script:loaderVersion"
+    }
+    if ($target.Kind -eq 'Levels') {
+        $names = Get-InstalledLevelSets
+        if ($names.Count) { return "installed: $($names -join ', ')" }
+        if (-not (Test-Requirement $target)) { return 'needs OC2DIYLevel' }
+        return 'not installed'
     }
     if ($target.Kind -eq 'Pack') {
         $entries = Get-PackInstalledEntries
@@ -672,6 +743,7 @@ function Invoke-Remove($selected) {
         }
     }
 
+    if ($selected | Where-Object { $_.Kind -eq 'Levels' }) { Remove-CustomLevels }
     if ($selected | Where-Object { $_.Kind -eq 'Pack' }) { Remove-DiyPack }
 
     if (-not ($selected | Where-Object { $_.Kind -eq 'Loader' })) { return }
@@ -814,14 +886,15 @@ function Invoke-Install($selected) {
     }
     $loaderSelected = [bool]($selected | Where-Object { $_.Kind -eq 'Loader' })
     $packSelected   = [bool]($selected | Where-Object { $_.Kind -eq 'Pack' })
+    $levelsTarget   = $selected | Where-Object { $_.Kind -eq 'Levels' } | Select-Object -First 1
 
-    if (-not $payloads.Count -and -not $loaderSelected -and -not $packSelected) {
+    if (-not $payloads.Count -and -not $loaderSelected -and -not $packSelected -and -not $levelsTarget) {
         Write-Warn "No mod DLLs found. Keep them next to this installer."
         return $false
     }
 
     # Nothing loads without the loader, so bring BepInEx along rather than appearing to succeed.
-    if (($payloads.Count -or $packSelected) -and -not $script:loaderInstalled -and -not $loaderSelected) {
+    if (($payloads.Count -or $packSelected -or $levelsTarget) -and -not $script:loaderInstalled -and -not $loaderSelected) {
         Write-Note 'BepInEx is not installed yet; adding it, because nothing loads without it.'
         $loaderSelected = $true
     }
@@ -832,6 +905,20 @@ function Invoke-Install($selected) {
     if ($packSelected) {
         Write-Step "Installing $PackName..."
         $packInstalled = Install-DiyPack
+    }
+
+    # Copying the pack in replaces its whole folder, our level sets included: put them back.
+    if ($packInstalled -and -not $levelsTarget -and @(Get-InstalledLevelSets).Count) {
+        $levelsTarget = $Targets | Where-Object { $_.Kind -eq 'Levels' } | Select-Object -First 1
+    }
+    $levelsInstalled = $false
+    if ($levelsTarget) {
+        if (Test-Requirement $levelsTarget) {
+            Write-Step 'Installing CustomLevels...'
+            $levelsInstalled = Install-CustomLevels
+        } else {
+            Write-Warn "Skipped CustomLevels: it needs $($levelsTarget.Requires), which is not installed."
+        }
     }
 
     # A companion cannot load without the third-party plugin it extends. Checked after the pack
@@ -872,9 +959,10 @@ function Invoke-Install($selected) {
 
     $installedNames = @($payloads | ForEach-Object { $_.Target.Key })
     if ($packInstalled) { $installedNames += $PackName }
+    if ($levelsInstalled) { $installedNames += 'CustomLevels' }
 
     $versionFile = Join-Path $here 'version.txt'
-    if ($payloads.Count -and (Test-Path -LiteralPath $versionFile)) {
+    if (($payloads.Count -or $levelsInstalled) -and (Test-Path -LiteralPath $versionFile)) {
         $packageVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
         New-Item -ItemType Directory -Force -Path $configDir | Out-Null
         Set-Content -LiteralPath (Join-Path $configDir $PackageVersionName) -Value $packageVersion -Encoding ASCII
@@ -889,6 +977,9 @@ function Invoke-Install($selected) {
     }
     if ($installedNames -contains $PackName) {
         Write-Note "$PackName : custom levels. Everyone in the match needs the same pack."
+    }
+    if ($installedNames -contains 'CustomLevels') {
+        Write-Note 'CustomLevels : More Levels -> Orbit Galley. Everyone in the match needs the same levels.'
     }
     if ($installedNames -contains 'RandomLevel') {
         Write-Note 'RandomLevel : More Levels -> Choi ngau nhien. F8 = skip round, Continue = next random level,'
@@ -946,6 +1037,7 @@ while ($true) {
             switch ($target.Kind) {
                 'Loader' { $script:loaderInstalled }
                 'Pack'   { @(Get-PackInstalledEntries).Count -gt 0 }
+                'Levels' { @(Get-InstalledLevelSets).Count -gt 0 }
                 default  { $null -ne (Get-InstalledDll $target) }
             }
         })
@@ -966,7 +1058,8 @@ while ($true) {
         # the ones named with -Add (installed from Mod Updater's page). A release never adds a mod
         # on its own. Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install.
         $selected = @($Targets | Where-Object {
-            $_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)
+            ($_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)) -or
+            ($_.Kind -eq 'Levels' -and (@(Get-InstalledLevelSets).Count -or $Add -contains $_.Key))
         })
         $unknown = @($Add | Where-Object { $_ -and -not ($Targets | Where-Object Key -eq $_) })
         if ($unknown.Count) { Write-Warn "Not mods of this release, skipped: $($unknown -join ', ')." }

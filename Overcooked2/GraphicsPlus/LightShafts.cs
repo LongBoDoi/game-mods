@@ -107,7 +107,8 @@ namespace GraphicsPlus
             Shader.SetGlobalTexture(SunDepth, depth);
 
             float strength = Mathf.Clamp(Settings.LightShafts.Value, 0f, 2f);
-            Shader.SetGlobalVector(ShaftParams, new Vector4(0.03f * strength, 60f, 0f, 0f));
+            // Haze gathered over at most 30 m: over 60 m the far side of the kitchen turned white.
+            Shader.SetGlobalVector(ShaftParams, new Vector4(0.02f * strength, 30f, 0f, 0f));
             Shader.SetGlobalVector(ShaftLightDir, towardsSun);
             Color colour = sun.color * sun.intensity;
             Shader.SetGlobalVector(ShaftColour, new Vector4(colour.r, colour.g, colour.b, 1f));

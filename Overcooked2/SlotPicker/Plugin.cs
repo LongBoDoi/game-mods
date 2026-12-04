@@ -7,8 +7,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 namespace SlotPicker
 {
@@ -18,7 +18,7 @@ namespace SlotPicker
     /// starts. The game still hands out chefs by lobby place; this mod only moves the chefs and their
     /// respawn points (see Spots.cs), so colours, controls and network ownership are untouched.
     /// </summary>
-    [BepInPlugin(Id, "Slot Picker", "1.0.0")]
+    [BepInPlugin(Id, "Slot Picker", "1.0.1")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("Overcooked2.exe")]
@@ -37,7 +37,7 @@ namespace SlotPicker
         private void Awake()
         {
             Log = Logger;
-            Enabled = Config.Bind(Lang.En("General"), "Enabled", true,
+            Enabled = Config.Bind(Lang.Key("General", "Chung"), "Enabled", true,
                 Lang.T("Shows the spot screen before each level.", "Hiện màn chọn chỗ đứng trước mỗi màn."));
 
             _harmony = new Harmony(Id);

@@ -895,6 +895,7 @@ namespace ChefSkills
                 // An active says which of the two it is (the SKILL KEY uses ACTIVE 1).
                 string badge = mine ? (_group == Actives ? SpecialCatalog.SlotNames[mineAt] : Lang.T("PICKED", "ĐÃ CHỌN"))
                     : isTaken ? Lang.T("TAKEN", "ĐÃ BỊ LẤY")
+                    : LevelQuirks.Off(tile.Special) ? Lang.T("NOT HERE", "KHÔNG DÙNG")
                     : target < 0 ? null
                     : !allowed && SpecialCatalog.OverBudget(loadout, (SpecialSlot)target, tile.Special) ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
                     : !allowed ? Lang.T("CLASH", "KỴ NHAU") : null;
@@ -955,6 +956,11 @@ namespace ChefSkills
                 status = _group == Actives
                     ? Lang.T("BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ HAI KỸ NĂNG CHỦ ĐỘNG: SELECT VÀO MỘT CÁI ĐỂ BỎ")
                     : Lang.T("ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ BA KỸ NĂNG BỊ ĐỘNG: SELECT VÀO MỘT CÁI ĐỂ BỎ");
+                colour = BlockedColour;
+            }
+            else if (LevelQuirks.Off(special))
+            {
+                status = Lang.F("CAN'T BE PICKED ON THIS LEVEL: {0}", "MÀN NÀY KHÔNG CHỌN ĐƯỢC: {0}", LevelQuirks.Reason(special));
                 colour = BlockedColour;
             }
             else if (SpecialCatalog.OverBudget(loadout, (SpecialSlot)target, special))
@@ -1020,8 +1026,13 @@ namespace ChefSkills
             if (info.Kind == SpecialKind.Active)
                 tag += "  -  " + (info.Cooldown >= 999f ? Lang.T("ONCE PER LEVEL", "MỖI MÀN MỘT LẦN") : Lang.F("{0} S COOLDOWN", "HỒI CHIÊU {0} S", Mathf.RoundToInt(info.Cooldown)));
             if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.F("LEVEL {0}", "CẤP {0}", info.Level);
-            if (info.Kind == SpecialKind.Quirk && info.Refund > 0)
+            if (info.Kind == SpecialKind.Quirk && !LevelQuirks.Off(special))
+            {
                 tag += "  -  " + (info.Refund == 1 ? Lang.F("FREES {0} POINT", "THÊM {0} ĐIỂM", info.Refund) : Lang.F("FREES {0} POINTS", "THÊM {0} ĐIỂM", info.Refund));
+                string reason = LevelQuirks.Reason(special);
+                // The tag line doesn't wrap: a half-width picker (split screen) has no room for it.
+                if (reason != null && !_narrow) tag += " (" + reason + ")";
+            }
             if (info.TeamWide) tag += "  -  " + Lang.T("WHOLE TEAM, ONE PER KITCHEN", "CẢ ĐỘI, MỖI BẾP MỘT NGƯỜI");
             if (info.Kind == SpecialKind.Quirk && Solo) tag += "  -  " + Lang.T("SOLO: BOTH CHEFS", "CHƠI MỘT MÌNH: CẢ HAI ĐẦU BẾP");
             return tag;
@@ -1384,20 +1395,7 @@ namespace ChefSkills
 
         private void AddButton(RectTransform row, PlayerInputLookup.LogicalButtonID id, string fallback)
         {
-            Sprite icon = GameArt.ButtonIcon(id, Player);
-            if (icon == null)
-            {
-                AddLabel(row, "[" + fallback + "]");
-                return;
-            }
-            RectTransform rect = Child("Icon", row);
-            Image image = rect.gameObject.AddComponent<Image>();
-            image.raycastTarget = false;
-            image.sprite = icon;
-            image.preserveAspect = true;
-            LayoutElement layout = rect.gameObject.AddComponent<LayoutElement>();
-            layout.preferredWidth = 36f;
-            layout.preferredHeight = 36f;
+            GameArt.AddButtonIcon(row, id, Player, 36f, fallback, Header);
         }
 
         private void AddLabel(RectTransform row, string value)

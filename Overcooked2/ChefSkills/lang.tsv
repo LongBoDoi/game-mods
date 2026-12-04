@@ -14,6 +14,7 @@ ACTIVES	主动技能	主動
 PASSIVES	被动技能	被動
 PICKED	已选	已選
 TAKEN	已被选	已被選
+NOT HERE	本关不可用	本關不可用
 NEEDS {0}	需要 {0}	需要 {0}
 CLASH	冲突	衝突
 EMPTY	空	空
@@ -21,6 +22,7 @@ YOUR CURRENT PICK: SELECT AGAIN TO REMOVE IT	当前已选：再按选择键移�
 ANOTHER PLAYER HAS IT: ONE PER KITCHEN	已被其他玩家选走：每个厨房限一人	已被其他玩家選走：每個廚房限一人
 BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT	两个主动技能已选满：按选择键选中其中一个即可移除	兩個主動技能已選滿：按選擇選其中一個即可移除
 ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT	三个被动技能已选满：按选择键选中其中一个即可移除	三個被動技能已選滿：按選擇選其中一個即可移除
+CAN'T BE PICKED ON THIS LEVEL: {0}	本关不能选：{0}	本關不能選：{0}
 NEEDS {0} LEVELS, {1} LEFT (PASSIVES ADD UP TO {2})	需要 {0} 级，剩余 {1} 级（被动技能合计最多 {2} 级）	需要 {0} 級，剩 {1} 級（被動合計上限 {2}）
 CAN'T GO WITH {0} (YOUR OTHER PICK)	与 {0}（你的另一项选择）冲突	無法與 {0}（你的另一個選擇）並用
 NOT AVAILABLE HERE	此处不可用	此處無法使用
@@ -387,6 +389,16 @@ BOOSTS	增益	增益
 HAZARDS & VEHICLES	机关与载具	機關與載具
 VERSUS	对战模式	對戰
 QUIRKS	怪癖	怪癖
+NO SINKS ON THIS LEVEL	本关没有水槽	本關沒有水槽
+THIS LEVEL HAS DISHES TO WASH	本关要洗盘子	本關要洗盤子
+NO RAW MEAT OR FISH ON THIS LEVEL	本关没有生肉或生鱼	本關沒有生肉或生魚
+MOST ORDERS NEED MEAT OR FISH	大部分订单需要肉或鱼	大部分訂單需要肉或魚
+NOTHING CAN CATCH FIRE ON THIS LEVEL	本关没有东西会着火	本關沒有東西會著火
+THIS LEVEL STARTS FIRES	本关会自己起火	本關會自己起火
+WATER, TRAFFIC OR HOLES ON THIS LEVEL	本关有水、车辆或坑洞	本關有水、車輛或坑洞
+ONLY ONE BOARD OR SINK ON THIS LEVEL	本关只有一个砧板或水槽	本關只有一個砧板或水槽
+BOTH CHOPPING AND WASHING ON THIS LEVEL	本关既要切菜也要洗盘子	本關既要切菜也要洗盤子
+NOBODY CAN FALL OR DIE ON THIS LEVEL	本关没人会掉落或死亡	本關沒人會掉落或死亡
 Display	显示	顯示
 Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, showing only what is ready or running) or Hidden. Also the skill screen's DISPLAY row.	本机玩家 {0}（按玩家顺序计数，在线时也一样）在关卡中技能栏的显示方式：OnScreen（屏幕上）、AboveHead（头顶，较小，只显示已就绪或进行中的技能）或 Hidden（隐藏）。也可在技能界面的“显示”行设置。	本機玩家 {0}（依玩家順序計算，線上也一樣）在關卡中技能列的位置：OnScreen（畫面上）、AboveHead（廚師頭上，較小，只顯示可用或生效中的技能）或 Hidden（隱藏）。也可在技能畫面的「顯示」列設定。
 Skill bar: player {0}	技能栏：玩家 {0}	技能列：玩家 {0}

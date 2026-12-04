@@ -112,7 +112,7 @@ For each seat whose spot changed:
 - Set its `PlayerRespawnBehaviour.m_startParent` / `m_startLocation` to the spot's parent and local position, so the chef respawns at its new spot.
 - Clear any movement the chef still has (velocity).
 
-Every PC moves every chef, local and remote. The owner's position sync then agrees with what the others already show, and nothing slides across the kitchen. This is checked in game (section 6). If the owner's sync still fights the move, the fallback is to move only local chefs and let sync carry the rest.
+Every PC moves every chef, local and remote. The owner's position sync then agrees with what the others already show, and nothing slides across the kitchen. The host owns chef positions (guests steer their chefs toward the last position the host sent, and a chef standing still sends none), so after each move the host calls the chef's `ServerWorldObjectSynchroniser.ResumeAllClients(true)`, the same resync the game's respawn uses. Without it, guests' chefs slid back to their lobby spots when the level started (fixed in 1.0.1).
 
 `TriggerMoveSpawnPoints` (spawn points that move mid-level) keeps working, because it moves whatever respawn point each chef has.
 

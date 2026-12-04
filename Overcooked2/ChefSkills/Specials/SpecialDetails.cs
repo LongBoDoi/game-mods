@@ -288,7 +288,9 @@ namespace ChefSkills
                 Text desc = MakeText(card, SpecialFx.BodyFont, 18, TextAnchor.UpperLeft, textWidth);
                 desc.horizontalOverflow = HorizontalWrapMode.Wrap;
                 desc.lineSpacing = 1.05f;
-                desc.text = info.Description;
+                // Why this level changes the quirk's points, on its own line (the tag line can't wrap).
+                string reason = slot == 3 ? LevelQuirks.Reason(info.Id) : null;
+                desc.text = reason != null ? info.Description + "\n" + reason : info.Description;
                 desc.color = DescColour;
                 AddShadow(desc);
                 float descHeight = Mathf.Max(20f, desc.preferredHeight);
@@ -311,7 +313,7 @@ namespace ChefSkills
             float cooldown = active ? SpecialRuntime.CooldownFor(loadout, info.Id) : 0f;
             if (active && cooldown > 0f && cooldown < 999f) tag += "  -  " + Lang.F("{0} S COOLDOWN", "HỒI CHIÊU {0} S", cooldown.ToString("0.#"));
             if (active && info.Cooldown >= 999f) tag += "  -  " + Lang.T("ONCE PER LEVEL", "MỖI MÀN MỘT LẦN");
-            if (slot == 3 && info.Refund > 0) tag += "  -  " + Lang.F("+{0} POINTS", "+{0} ĐIỂM", info.Refund);
+            if (slot == 3) tag += "  -  " + Lang.F("+{0} POINTS", "+{0} ĐIỂM", info.Refund);
             if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.F("LEVEL {0}", "CẤP {0}", info.Level);
             if (info.TeamWide) tag += "  -  " + Lang.T("WHOLE TEAM", "CẢ ĐỘI");
             return tag;

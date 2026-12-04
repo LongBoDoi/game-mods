@@ -200,13 +200,13 @@ namespace GraphicsPlus
             switch (glow.Kind)
             {
                 case Kind.Pit:
-                    colour = PitColour; intensity = 2.4f; range = 4.5f; height = 0.9f; flicker = 0.22f;
+                    colour = PitColour; intensity = 1.8f; range = 4.5f; height = 0.9f; flicker = 0.14f;
                     break;
                 case Kind.Cooker:
-                    colour = CookerColour; intensity = 1.5f; range = 3f; height = 1.1f; flicker = 0.12f;
+                    colour = CookerColour; intensity = 1.2f; range = 3f; height = 1.1f; flicker = 0.08f;
                     break;
                 default:
-                    colour = FireColour; intensity = 6f; range = 7f; height = 1.4f; flicker = 0.3f;
+                    colour = FireColour; intensity = 3.8f; range = 6f; height = 1.4f; flicker = 0.18f;
                     break;
             }
             // Two noises at different speeds: a slow sway and a quick crackle.

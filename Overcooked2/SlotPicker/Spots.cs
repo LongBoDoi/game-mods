@@ -232,6 +232,15 @@ namespace SlotPicker
                 respawn.m_startParent = parent;
                 respawn.m_startLocation = local;
             }
+
+            // Online the host owns every chef's position: each guest keeps steering its chefs toward
+            // the last position the host sent, and a chef standing still sends none. So the host
+            // announces the teleport the way the game's own respawn does (on the host or offline).
+            if (!SlotSync.IsGuest())
+            {
+                ServerWorldObjectSynchroniser sync = chef.GetComponent<ServerWorldObjectSynchroniser>();
+                if (sync != null) sync.ResumeAllClients(true);
+            }
         }
 
         /// <summary>
