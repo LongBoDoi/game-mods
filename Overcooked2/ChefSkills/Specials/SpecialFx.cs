@@ -850,7 +850,7 @@ namespace ChefSkills
             UpdateEffects(hide);
             // After the rings, which keep their labels' time. The words are drawn over the screen,
             // so they also give way to whatever the game puts over its kitchen icons.
-            FxLabels.Update(hide || SpecialHud.KitchenUiHidden() || SkillSelectScreen.IsOpen);
+            FxLabels.Update(hide || SpecialHud.KitchenUiHidden() || SkillSelectScreen.IsOpen || RoadHooks.ScreenOpen());
         }
 
         private static void UpdateEffects(bool hide)

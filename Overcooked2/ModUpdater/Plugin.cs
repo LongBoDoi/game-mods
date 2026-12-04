@@ -6,8 +6,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.0.3.0")]
 
 namespace ModUpdater
 {
@@ -34,7 +34,7 @@ namespace ModUpdater
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.modupdater";
-        public const string Version = "3.0.2";
+        public const string Version = "3.0.3";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CheckOnStart;

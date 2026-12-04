@@ -76,8 +76,53 @@ public class LevelProbe : BaseUnityPlugin
         else if (a == "UNTOP") topView = false;
         else if (a == "PAUSE") { var tm = FindObjectOfType<TimeManager>(); if (tm != null) tm.SetPaused(TimeManager.PauseLayer.Main, true, this); }
         else if (a == "HUDOFF") foreach (Canvas c in FindObjectsOfType<Canvas>()) c.enabled = false;
+        else if (a == "GRID") Grid();
+        else if (a == "FIRE") { var cfg = GameUtils.GetLevelConfig(); Logger.LogInfo("FIRE config=" + (cfg != null) + " fire=" + (cfg != null && cfg.m_hazardInfo != null && cfg.m_hazardInfo.FireConfigData != null)); }
+        else if (a == "QUIRKS") Quirks();
+        else if (a == "CHEFS") foreach (PlayerControls pc in FindObjectsOfType<PlayerControls>()) Logger.LogInfo("CHEF " + pc.name + " at " + pc.transform.position);
+        else if (a.StartsWith("FALL:")) Fall(a.Substring(5));
         else if (a == "QUIT") { Logger.LogInfo("PROBE DONE"); Application.Quit(); }
         else Logger.LogWarning("unknown " + a);
+    }
+
+    // A chef finds the station it faces through the grid, which clamps indexes to +-m_gridHalfSize:
+    // a station registered under another cell than the one it stands on can't be used.
+    private void Grid()
+    {
+        int total = 0, bad = 0;
+        foreach (StaticGridLocation g in FindObjectsOfType<StaticGridLocation>())
+        {
+            total++;
+            GridManager gm = g.AccessGridManager;
+            GridIndex reg = g.GridIndex;
+            GridIndex real = gm != null ? gm.GetUnclampedGridLocationFromPos(g.transform.position) : reg;
+            bool owner = gm != null && g.IsGridOccupant();
+            if (owner && reg.X == real.X && reg.Z == real.Z) continue;
+            bad++;
+            Logger.LogInfo("GRID bad " + g.name + " at " + g.transform.position + " reg=" + reg.X + "," + reg.Z + " real=" + real.X + "," + real.Z + " owner=" + owner);
+        }
+        Logger.LogInfo("GRID total=" + total + " bad=" + bad);
+    }
+
+    // FALL:<x>,<z> : put the first chef over that (void) spot; CHEFS a few seconds later shows where it respawned.
+    private void Fall(string arg)
+    {
+        string[] v = arg.Split(',');
+        PlayerControls pc = FindObjectsOfType<PlayerControls>().OrderBy(p => p.name).First();
+        var to = new Vector3(float.Parse(v[0]), 0.5f, float.Parse(v[1]));
+        Rigidbody body = pc.GetComponent<Rigidbody>();
+        if (body != null) { body.position = to; body.velocity = Vector3.zero; }
+        pc.transform.position = to;
+        Logger.LogInfo("FALL " + pc.name + " moved to " + to);
+    }
+
+    // ChefSkills' per-level quirk points (Pyrophobe off = nothing can burn, Fragile off = closed kitchen...).
+    private void Quirks()
+    {
+        Type lq = AccessTools.TypeByName("ChefSkills.LevelQuirks");
+        if (lq == null) { Logger.LogWarning("QUIRKS ChefSkills not loaded"); return; }
+        lq.GetMethod("Scan", All).Invoke(null, null);
+        Logger.LogInfo("QUIRKS " + lq.GetMethod("Format", All).Invoke(null, null));
     }
 
     private void Inventory()
@@ -97,7 +142,7 @@ public class LevelProbe : BaseUnityPlugin
         {
             var f = typeof(PickupItemSpawner).GetField("m_itemPrefab", All);
             var p = f != null ? f.GetValue(s) as GameObject : null;
-            Logger.LogInfo("CRATE " + s.transform.position + " " + (p != null ? p.name : "null"));
+            Logger.LogInfo("CRATE " + s.transform.position + " " + (p != null ? p.name + (p.GetComponent<IngredientPropertiesComponent>() != null ? "" : " (no IngredientPropertiesComponent)") : "null"));
         }
         var lvl = GameUtils.GetGameSession() != null ? GameUtils.GetGameSession().LevelSettings : null;
         Logger.LogInfo("LEVELSETTINGS " + (lvl != null && lvl.SceneDirectoryVarientEntry != null ? lvl.SceneDirectoryVarientEntry.SceneName : "null"));

@@ -68,6 +68,30 @@ namespace ChefSkills
                 object pauseKey = new object();
                 if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, true, pauseKey);
 
+                // Chef's Road (its own mod): the map, story and pre-level choices come before the skills,
+                // and, when the host picks another kitchen, the wait while it loads. Counted as open
+                // meanwhile, so the pause menu can't start a competing load.
+                IEnumerator road = RoadHooks.Intro();
+                _open = true;
+                while (true)
+                {
+                    bool more;
+                    _tick = Time.unscaledTime;
+                    try
+                    {
+                        more = road.MoveNext();
+                    }
+                    catch (Exception error)
+                    {
+                        Plugin.Log.LogError("Màn hình Con đường đầu bếp bị lỗi, màn này chơi như bình thường: " + error);
+                        RoadHooks.IntroFailed();
+                        more = false;
+                    }
+                    if (!more) break;
+                    yield return road.Current;
+                }
+                _open = false;
+
                 IEnumerator screen = Run();
                 while (true)
                 {

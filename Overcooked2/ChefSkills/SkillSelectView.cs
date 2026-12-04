@@ -178,7 +178,6 @@ namespace ChefSkills
             public bool IsLocal;
             public RectTransform Root;
             public RawImage Portrait;
-            public GameObject Hat;
             public Image Panel;
             public Color PanelColour;
             public Color PanelReadyColour;
@@ -330,7 +329,6 @@ namespace ChefSkills
 
         private static readonly Color DimColour = new Color(0.06f, 0.09f, 0.1f, DimAlpha);
         private static readonly Color TitleColour = new Color(0.95f, 0.92f, 0.93f, 1f);
-        private static readonly Color PortraitBackColour = new Color(0.1f, 0.14f, 0.22f, 1f);
         private static readonly Color BuffColour = new Color(0.62f, 1f, 0.5f, 1f);
         private static readonly Color NerfColour = new Color(1f, 0.58f, 0.48f, 1f);
         private static readonly Color NeutralColour = new Color(0.8f, 0.86f, 0.93f, 1f);
@@ -720,14 +718,8 @@ namespace ChefSkills
             if (info.Colour != null) arrowIndex = NearestArrow(info.Colour.UIColour);
             card.Tint = GameArt.ArrowTints[arrowIndex];
 
-            // The player's chef, or the chef hat in their colour when the chef can't be drawn (see Render).
-            if (info.Colour != null && info.Colour.Background != null)
-            {
-                RectTransform hat = Child("Hat", card.Root, new Vector2(0f, HatY), new Vector2(96f, 86f));
-                AddImage(hat, info.Colour.Background, Color.white).preserveAspect = true;
-                card.Hat = hat.gameObject;
-            }
-            card.Portrait = AddPortrait(card.Root, new Vector2(0f, HatY), 92f, card.Tint);
+            // The player's chef (see Render).
+            card.Portrait = AddPortrait(card.Root, new Vector2(0f, HatY), 100f);
 
             RectTransform label = Child("Label", card.Root, new Vector2(0f, NameY), new Vector2(320f, 44f));
             AddShadow(AddText(label, _art.Header, 34, TitleColour, TextAnchor.MiddleCenter, info.Title, true).gameObject);
@@ -1267,7 +1259,7 @@ namespace ChefSkills
                 bool isReady = state == SkillSync.CardState.Ready;
                 bool known = state == SkillSync.CardState.Choosing || isReady;
                 bool choosing = card.IsLocal && state == SkillSync.CardState.Choosing;
-                ShowPortrait(card.Portrait, card.Hat, info.Chef);
+                ShowPortrait(card.Portrait, info.Chef);
 
                 // Rows: levels, and which one this player is changing.
                 int selected = choosing ? info.Selected : -1;
@@ -1700,27 +1692,27 @@ namespace ChefSkills
         }
 
         /// <summary>An image of <paramref name="sprite"/>, or a flat <paramref name="fallback"/> panel without it.</summary>
-        /// <summary>A square frame in the player's colour for their chef's picture, hidden until there is one.</summary>
-        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float size, Color frame)
+        /// <summary>The player's chef, with a soft shadow; hidden until there is a chef to draw.</summary>
+        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float width)
         {
-            RectTransform box = Child("Portrait", parent, position, new Vector2(size, size));
-            AddImage(box, null, frame);
-            RectTransform inside = Child("Back", box, Vector2.zero, new Vector2(size - 6f, size - 6f));
-            AddImage(inside, null, PortraitBackColour);
-            RawImage image = Child("Chef", box, Vector2.zero, new Vector2(size - 6f, size - 6f)).gameObject.AddComponent<RawImage>();
+            RectTransform bust = Child("Bust", parent, position, new Vector2(width, width));
+            RawImage shadow = Child("Shadow", bust, new Vector2(-width * 0.03f, -width * 0.03f), bust.sizeDelta).gameObject.AddComponent<RawImage>();
+            shadow.color = new Color(0f, 0f, 0f, 0.39f);
+            shadow.raycastTarget = false;
+            RawImage image = Child("Chef", bust, Vector2.zero, bust.sizeDelta).gameObject.AddComponent<RawImage>();
             image.raycastTarget = false;
-            image.texture = ChefPortrait.TextureFor(image.gameObject);
-            box.gameObject.SetActive(false);
+            ChefPortrait.Attach(image);
+            shadow.texture = image.texture;
+            bust.gameObject.SetActive(false);
             return image;
         }
 
-        /// <summary>Draws the chef (it moves, and can change, as the screen runs); the chef hat when there is none.</summary>
-        private static void ShowPortrait(RawImage portrait, GameObject hat, GameObject chef)
+        /// <summary>Draws the chef (it moves, and can change, as the screen runs); nothing when there is none.</summary>
+        private static void ShowPortrait(RawImage portrait, GameObject chef)
         {
-            bool shown = ChefPortrait.Draw(chef, (RenderTexture)portrait.texture);
-            GameObject box = portrait.transform.parent.gameObject;
-            if (box.activeSelf != shown) box.SetActive(shown);
-            if (hat != null && hat.activeSelf == shown) hat.SetActive(!shown);
+            bool shown = ChefPortrait.Draw(chef, portrait);
+            GameObject bust = portrait.transform.parent.gameObject;
+            if (bust.activeSelf != shown) bust.SetActive(shown);
         }
 
         private static Image AddImage(RectTransform rect, Sprite sprite, Color fallback)

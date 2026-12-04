@@ -64,7 +64,6 @@ namespace SlotPicker
             public Image Back;
             public Color Tint;
             public RawImage Portrait;
-            public GameObject Hat;
             public Text Spot;
             public RectTransform SpotRect;
             public Image Left, Right;
@@ -118,7 +117,6 @@ namespace SlotPicker
         private static readonly Color ShadowColour = new Color(0.08f, 0.14f, 0.22f, 0.65f);
         private static readonly Color FreeColour = new Color(0.55f, 0.6f, 0.68f, 1f);
         private static readonly Color CardBackColour = new Color(0.12f, 0.18f, 0.28f, 0.92f);
-        private static readonly Color PortraitBackColour = new Color(0.1f, 0.14f, 0.22f, 1f);
 
         private GameArt _art;
         private GameObject _root;
@@ -303,15 +301,8 @@ namespace SlotPicker
             int arrow = info.Colour != null ? NearestArrow(info.Colour.UIColour) : Mathf.Clamp((int)info.Player, 0, GameArt.ArrowColours.Length - 1);
             card.Tint = GameArt.ArrowTints[arrow];
 
-            // The player's chef, or their chef hat when the chef can't be drawn (see ShowCard).
-            var face = new Vector2(-CardWidth / 2f + 44f, 58f);
-            if (info.Colour != null && info.Colour.Background != null)
-            {
-                RectTransform hat = Child("Hat", card.Root, face, new Vector2(56f, 50f));
-                AddImage(hat, info.Colour.Background, Color.white).preserveAspect = true;
-                card.Hat = hat.gameObject;
-            }
-            card.Portrait = AddPortrait(card.Root, face, 56f, card.Tint);
+            // The player's chef (see ShowCard).
+            card.Portrait = AddPortrait(card.Root, new Vector2(-CardWidth / 2f + 44f, 58f), 60f);
             const float nameX = 24f;
             RectTransform name = Child("Name", card.Root, new Vector2(nameX, 58f), new Vector2(CardWidth - 40f - 2f * nameX, 40f));
             AddShadow(AddText(name, _art.Header, 30, TitleColour, TextAnchor.MiddleCenter, info.Title, true).gameObject);
@@ -368,10 +359,6 @@ namespace SlotPicker
             RectTransform items = Child("Items", bar, new Vector2(0f, 2f), new Vector2(1560f, 50f));
             HorizontalLayoutGroup row = MakeRow(items, 8f);
 
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UILeft, player, 38f, "<", _art.Header);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UIRight, player, 38f, ">", _art.Header);
-            AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("MOVE", "ĐỔI CHỖ"));
-            Spacer(row.transform, 16f);
             GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("CONFIRM", "CHỐT"));
             Spacer(row.transform, 16f);
@@ -514,7 +501,7 @@ namespace SlotPicker
 
             string spot = known ? Lang.F("SPOT {0}", "CHỖ {0}", info.Spot) : "";
             if (info.Chef > 0 && known) spot = Lang.F("CHEF {0}: SPOT {1}", "ĐẦU BẾP {0}: CHỖ {1}", info.Chef, info.Spot);
-            ShowPortrait(card.Portrait, card.Hat, info.Pictured);
+            ShowPortrait(card.Portrait, info.Pictured);
             card.Spot.text = spot;
             float deniedAge = now - info.DeniedAt;
             card.Spot.color = deniedAge >= 0f && deniedAge < DeniedSeconds ? DeniedColour
@@ -738,27 +725,27 @@ namespace SlotPicker
         }
 
         /// <summary>An image of <paramref name="sprite"/>, or a flat <paramref name="fallback"/> panel without it.</summary>
-        /// <summary>A square frame in the player's colour for their chef's picture, hidden until there is one.</summary>
-        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float size, Color frame)
+        /// <summary>The player's chef, with a soft shadow; hidden until there is a chef to draw.</summary>
+        private static RawImage AddPortrait(RectTransform parent, Vector2 position, float width)
         {
-            RectTransform box = Child("Portrait", parent, position, new Vector2(size, size));
-            AddImage(box, null, frame);
-            RectTransform inside = Child("Back", box, Vector2.zero, new Vector2(size - 6f, size - 6f));
-            AddImage(inside, null, PortraitBackColour);
-            RawImage image = Child("Chef", box, Vector2.zero, new Vector2(size - 6f, size - 6f)).gameObject.AddComponent<RawImage>();
+            RectTransform bust = Child("Bust", parent, position, new Vector2(width, width));
+            RawImage shadow = Child("Shadow", bust, new Vector2(-width * 0.03f, -width * 0.03f), bust.sizeDelta).gameObject.AddComponent<RawImage>();
+            shadow.color = new Color(0f, 0f, 0f, 0.39f);
+            shadow.raycastTarget = false;
+            RawImage image = Child("Chef", bust, Vector2.zero, bust.sizeDelta).gameObject.AddComponent<RawImage>();
             image.raycastTarget = false;
-            image.texture = ChefPortrait.TextureFor(image.gameObject);
-            box.gameObject.SetActive(false);
+            ChefPortrait.Attach(image);
+            shadow.texture = image.texture;
+            bust.gameObject.SetActive(false);
             return image;
         }
 
-        /// <summary>Draws the chef (it moves, and can change, as the screen runs); the chef hat when there is none.</summary>
-        private static void ShowPortrait(RawImage portrait, GameObject hat, GameObject chef)
+        /// <summary>Draws the chef (it moves, and can change, as the screen runs); nothing when there is none.</summary>
+        private static void ShowPortrait(RawImage portrait, GameObject chef)
         {
-            bool shown = ChefPortrait.Draw(chef, (RenderTexture)portrait.texture);
-            GameObject box = portrait.transform.parent.gameObject;
-            if (box.activeSelf != shown) box.SetActive(shown);
-            if (hat != null && hat.activeSelf == shown) hat.SetActive(!shown);
+            bool shown = ChefPortrait.Draw(chef, portrait);
+            GameObject bust = portrait.transform.parent.gameObject;
+            if (bust.activeSelf != shown) bust.SetActive(shown);
         }
 
         private static Image AddImage(RectTransform rect, Sprite sprite, Color fallback)

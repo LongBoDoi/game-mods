@@ -1,0 +1,38 @@
+# Orbit Galley 2 "Rift Decks" — 27 x 15 tiles (1.2 m). Row 0 = back (north). One char per tile.
+# Two long decks face each other across a void rift. Chefs change decks only through the teleporters at the deck
+# ends (@ west, & east, about 28 steps) or with ChefSkills specials; food crosses on three south-running belts.
+#   NORTH "Pantry deck" (rows 0-4): the crate wall; on the rift edge the hot-line boards + W belt (cols 5-8), the
+#     cold line (boards 15-16) with both fryers, the bakery boards + E belt (cols 20-22). The Jetty (cols 10-14, rows 4-5)
+#     holds the sink, the starting plates and the C belt; the plate return is at the far east end (24,4), 15 steps
+#     from the sink. Plates are washed north and ride the C belt south with a tortilla or bun already on them.
+#   SOUTH "Galley deck" (rows 9-14): hot line west (4 pans on the rift edge, 3-pot island, Rice/Pasta), the pass on
+#     the rift edge by the C belt end and a staging island, the bakery east (mixers + steamers on the edge, an
+#     oven/pancake-pan island, Flour/Egg).
+#   THE RIFT: 3 void tiles at the Jetty (Blink, Grapple, Telekinesis, Strong Arm onto the pass), 4 in the west lane,
+#     5 in the east lane (throws and the belt only). Chefs can fall from the open notches on both edges.
+# The teleporter pads sit one tile in from the deck ends with a corner behind them, so a chef coming out of one
+#   can't walk straight off the map; the extinguisher in the crate row (12,0) is out of every fire line.
+# Spawns: 1 north, 2 south (2 players = one per deck), 3 north (3 players = two preppers + a cook), 4 south.
+# .=floor  (space)=void  C=counter  K=corner (decor)  B=chopping board  H=hob+pot  P=hob+pan
+# G=hob+steamer  F=fryer+basket  M=mixer+bowl  O=oven  S/s=sink (2 tiles)  X/x=serving hatch (2 tiles)
+# R=plate return  T=bin  E=counter+extinguisher  Q=counter+clean plates  >/</^/v=conveyor
+# @ & % $=teleporter pairs  1-4=chef spawn
+# crates (names from INGREDIENTS in build_level.py):
+#!crates a=Flour b=Egg c=Chocolate d=Honey e=Meat f=Fish g=Bun h=Tomato i=Lettuce j=Cucumber k=Cheese
+#!crates l=Potato m=BurritoMeat n=Nuggets o=Mushroom p=Pasta q=PastaTomato r=Rice t=Tortilla u=Prawn
+#!crates w=BurritoChicken z=Carrot
+KCemwoqufTgkEihjlnCTdczufeK
+C.........................C
+K@....1.............3....&K
+C...........tC............C
+KCC.CBBvBC.....BBFFCBvBERCK
+       v  Ss.vQ      v     
+       v     v       v     
+       v     v       v     
+       v     v       v     
+KCE.CPPCPPC..CXxC    v     
+C................CMMCCGGCKK
+K@....4....CCC...........&K
+C....HHCH...2......OOP....C
+C.........................C
+KCCTCrCCpBECCCCCCabCCCCBTEK

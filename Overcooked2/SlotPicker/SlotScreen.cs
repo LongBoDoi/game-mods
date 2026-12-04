@@ -680,10 +680,12 @@ namespace SlotPicker
         private static float SkipProgress(List<Card> locals)
         {
             float progress = 0f;
+            // A held Esc counts too (as the first local player's), whatever key the game binds Skip to.
+            bool esc = Input.GetKey(KeyCode.Escape);
             foreach (Card card in locals)
             {
-                if (card.Skip == null) continue;
-                if (!card.Skip.IsDown())
+                if (card.Skip == null && card != locals[0]) continue;
+                if (!(card.Skip != null && card.Skip.IsDown()) && !(esc && card == locals[0]))
                 {
                     card.SkipArmed = true;
                     card.SkipHeld = 0f;

@@ -336,7 +336,7 @@ namespace ChefSkills
         {
             // Under the rules every machine uses (online, the host's), exactly as the other
             // machines apply this build to this player's chefs.
-            int[] loadout = SpecialCatalog.Enforce(specials);
+            int[] loadout = SpecialCatalog.Enforce(RoadHooks.Filter(player, specials));
             _specials[player] = loadout;
             _levels[player] = SkillStats.Enforce(levels, loadout);
             _lastPicked[player] = (int[])levels.Clone();
@@ -346,7 +346,7 @@ namespace ChefSkills
         public int[] LastPickedSpecials(PlayerInputLookup.Player player)
         {
             int[] specials;
-            return SpecialCatalog.Enforce(_lastSpecials.TryGetValue(player, out specials) ? specials : null);
+            return SpecialCatalog.Enforce(RoadHooks.Filter(player, _lastSpecials.TryGetValue(player, out specials) ? specials : null));
         }
 
         public int[] LastPicked(PlayerInputLookup.Player player)
@@ -429,6 +429,7 @@ namespace ChefSkills
             float value = SkillStats.Multiplier(skill, LevelOf(chef, skill));
             // FOCUS: a station speed-up on top of the skill (like Lucky Charm), not extra levels.
             if (skill == Skill.Chopping || skill == Skill.Washing) value *= SpecialRuntime.WorkFactor(chef);
+            value *= RoadHooks.SkillFactor(chef, skill);
             return value;
         }
 

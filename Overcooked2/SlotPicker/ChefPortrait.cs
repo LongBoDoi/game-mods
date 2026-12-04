@@ -1,74 +1,82 @@
 using System;
-using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace SlotPicker
 {
     /// <summary>
-    /// A picture of a player's chef character for their card. The game has no flat pictures of its
-    /// chefs (its menus show the 3D models), so a hidden camera shoots the chef standing in the
-    /// kitchen, from the front, on a clear background. For the shot the chef's meshes move to a layer
-    /// nothing else uses, so nothing around it gets in; they move back straight after.
+    /// A picture of a player's chef character for their card, drawn the way the pause menu draws its
+    /// players: the game's menu chef model (<see cref="FrontendChef"/>, flat menu shading, idle
+    /// animation), head and shoulders, on a clear background. Each card gets its own copy of the
+    /// pause menu's chef, kept far out of sight on a layer nothing else uses, and a hidden camera
+    /// shoots it into the card's picture.
     /// </summary>
     internal static class ChefPortrait
     {
-        private const int Size = 192;
+        private const int Size = 256;
+        // The light the pause menu puts on its chefs (UIPlayerMenuBehaviour.m_AmbientColor).
+        private static readonly Color Ambient = new Color(0.839f, 0.890f, 0.898f, 1f);
 
         private static Camera s_camera;
         private static int s_layer = -1;
-        private static readonly List<SkinnedMeshRenderer> s_parts = new List<SkinnedMeshRenderer>();
-        private static readonly List<int> s_layers = new List<int>();
+        private static int s_built;
+        private static FrontendChef s_template;
+        private static Texture2D s_readback;
 
-        /// <summary>A texture to draw portraits into, freed when <paramref name="owner"/> is destroyed.</summary>
-        internal static RenderTexture TextureFor(GameObject owner)
+        /// <summary>Makes <paramref name="image"/> a portrait (its texture is freed with it).</summary>
+        internal static void Attach(RawImage image)
         {
             var texture = new RenderTexture(Size, Size, 16, RenderTextureFormat.ARGB32) { name = "ChefPortrait" };
-            owner.AddComponent<Owner>().Texture = texture;
-            return texture;
+            image.texture = texture;
+            image.gameObject.AddComponent<Owner>().Texture = texture;
         }
 
-        /// <summary>Draws this chef into <paramref name="target"/>; false when there is no chef to draw.</summary>
-        internal static bool Draw(GameObject chef, RenderTexture target)
+        /// <summary>Draws the character of this kitchen chef into <paramref name="image"/>; false when there is none.</summary>
+        internal static bool Draw(GameObject chef, RawImage image)
         {
-            if (chef == null || target == null || !Ready()) return false;
+            Owner owner = image != null ? image.GetComponent<Owner>() : null;
+            if (chef == null || owner == null || !Ready()) return false;
             try
             {
-                s_parts.Clear();
-                chef.GetComponentsInChildren(false, s_parts);
-                s_parts.RemoveAll(delegate(SkinnedMeshRenderer part) { return !part.enabled; });
-                if (s_parts.Count == 0) return false;
-                Bounds bounds = s_parts[0].bounds;
-                foreach (SkinnedMeshRenderer part in s_parts) bounds.Encapsulate(part.bounds);
-
-                // From the front and a little above, the whole chef in view whichever way it faces.
-                Vector3 forward = chef.transform.forward;
-                forward.y = 0f;
-                forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
-                float reach = Mathf.Max(bounds.extents.magnitude, 0.1f);
-                Transform view = s_camera.transform;
-                view.position = bounds.center + forward * (reach * 4f) + Vector3.up * reach;
-                view.LookAt(bounds.center);
-                // Fill the frame: half the chef's height (or width, when wider), plus a margin.
-                s_camera.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.x, bounds.extents.z, 0.05f) * 1.12f;
-                s_camera.farClipPlane = reach * 10f;
-                s_camera.targetTexture = target;
-
-                s_layers.Clear();
-                foreach (SkinnedMeshRenderer part in s_parts)
+                ChefMeshReplacer source = chef.GetComponentInChildren<ChefMeshReplacer>(true);
+                GameSession.SelectedChefData data = source != null ? source.GetChefData() : null;
+                if (data == null || data.Character == null || data.Colour == null) return false;
+                if (owner.Model == null)
                 {
-                    s_layers.Add(part.gameObject.layer);
-                    part.gameObject.layer = s_layer;
+                    owner.Model = Build();
+                    owner.Character = null;
+                    if (owner.Model == null) return false;
                 }
-                try
+                if (owner.Character != data.Character || owner.Colour != data.Colour) Dress(owner, data);
+
+                // The model can arrive a few frames later (other mods load it in the background), and
+                // parts such as a seasonal hat can come on their own layer: take each frame as it is.
+                Renderer[] parts = owner.Model.GetComponentsInChildren<Renderer>(false);
+                if (parts.Length == 0) return false;
+                foreach (Renderer part in parts) part.gameObject.layer = s_layer;
+                if (owner.Shown != owner.Model.ChefModel)
                 {
-                    s_camera.Render();
+                    owner.Shown = owner.Model.ChefModel;
+                    // Nothing else ever sees this chef, so it must keep moving without a camera on it.
+                    foreach (Animator animator in owner.Model.GetComponentsInChildren<Animator>(true)) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    // A first guess from the mesh bounds (loose: they hold every pose), refined below.
+                    Bounds bounds = parts[0].bounds;
+                    foreach (Renderer part in parts) bounds.Encapsulate(part.bounds);
+                    owner.Centre = bounds.center;
+                    owner.Reach = Mathf.Max(bounds.extents.x, bounds.extents.y, 0.05f) * 1.5f;
+                    owner.Measures = 10;
                 }
-                finally
+
+                // The whole chef, centred, from the front (the pause menu's camera looks the same way).
+                Shoot(owner);
+                // For its first frames (its idle pose settles in), find where the chef really is in the
+                // picture and fit the camera to it.
+                if (owner.Measures > 0 && Measure(owner))
                 {
-                    for (int i = 0; i < s_parts.Count; i++)
-                        if (s_parts[i] != null) s_parts[i].gameObject.layer = s_layers[i];
-                    s_camera.targetTexture = null;
+                    owner.Measures--;
+                    Shoot(owner);
                 }
                 return true;
             }
@@ -77,6 +85,107 @@ namespace SlotPicker
                 Plugin.Log.LogDebug("Không vẽ được đầu bếp: " + error.Message);
                 return false;
             }
+        }
+
+        private static void Shoot(Owner owner)
+        {
+            s_camera.transform.position = owner.Centre - new Vector3(0f, 0f, 10f);
+            s_camera.orthographicSize = owner.Reach;
+            s_camera.targetTexture = owner.Texture;
+            try
+            {
+                s_camera.Render();
+            }
+            finally
+            {
+                s_camera.targetTexture = null;
+            }
+        }
+
+        /// <summary>Re-centres the camera on the chef's drawn pixels, with a small margin; false when nothing was drawn.</summary>
+        private static bool Measure(Owner owner)
+        {
+            if (s_readback == null) s_readback = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = owner.Texture;
+            s_readback.ReadPixels(new Rect(0, 0, Size, Size), 0, 0, false);
+            RenderTexture.active = previous;
+            Color32[] pixels = s_readback.GetPixels32();
+            int left = Size, right = -1, bottom = Size, top = -1;
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                    if (pixels[y * Size + x].a > 8)
+                    {
+                        if (x < left) left = x;
+                        if (x > right) right = x;
+                        if (y < bottom) bottom = y;
+                        if (y > top) top = y;
+                    }
+            if (right < 0) return false;
+            float perPixel = 2f * owner.Reach / Size;
+            owner.Centre += new Vector3((left + right + 1 - Size) * 0.5f * perPixel, (bottom + top + 1 - Size) * 0.5f * perPixel, 0f);
+            owner.Reach = Mathf.Max(right + 1 - left, top + 1 - bottom) * 0.5f * perPixel * 1.06f;
+            return true;
+        }
+
+        /// <summary>A new copy of the pause menu's chef, far below the kitchen; null before the game has one loaded.</summary>
+        private static FrontendChef Build()
+        {
+            if (s_template == null)
+                foreach (FrontendChef menuChef in Resources.FindObjectsOfTypeAll<FrontendChef>())
+                {
+                    ChefMeshReplacer replacer = menuChef.GetComponent<ChefMeshReplacer>();
+                    if (replacer != null && Equals(Field(replacer, "m_modelType"), ChefMeshReplacer.ChefModelType.UI))
+                    {
+                        s_template = menuChef;
+                        break;
+                    }
+                }
+            if (s_template == null) return null;
+
+            var go = new GameObject("ChefPortrait Chef");
+            go.SetActive(false);
+            go.transform.position = new Vector3(5000f + 20f * s_built++, -5000f, 0f);
+            // The replacer swaps the character's model in for a "Chef" child, so give it the menu's one,
+            // at a size the camera can frame (the menu's is scaled up to canvas units).
+            Transform model = Object.Instantiate(s_template.transform.Find("Chef"), go.transform, false);
+            model.name = "Chef";
+            model.localPosition = Vector3.zero;
+            model.localScale = Vector3.one;
+            // Facing the camera square on (the menu turns its chefs aside), so the chef sits centred.
+            model.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            CopySettings(s_template.GetComponent<ChefMeshReplacer>(), go.AddComponent<ChefMeshReplacer>());
+            CopySettings(s_template, go.AddComponent<FrontendChef>());
+            go.SetActive(true);
+            return go.GetComponent<FrontendChef>();
+        }
+
+        /// <summary>Puts this character and colour on the card's chef, set up as the pause menu sets its chefs.</summary>
+        private static void Dress(Owner owner, GameSession.SelectedChefData data)
+        {
+            FrontendChef chef = owner.Model;
+            chef.SetChefData(data, true);
+            chef.SetChefHat(HatMeshVisibility.VisState.Fancy);
+            chef.SetShaderMode(FrontendChef.ShaderMode.eUI);
+            chef.SetUIChefAmbientLighting(Ambient);
+            owner.Character = data.Character;
+            owner.Colour = data.Colour;
+            owner.Shown = null;
+        }
+
+        private static object Field(object target, string name)
+        {
+            FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            return field != null ? field.GetValue(target) : null;
+        }
+
+        /// <summary>Copies the fields Unity fills in from the prefab (shaders, model template, model type).</summary>
+        private static void CopySettings(Component from, Component to)
+        {
+            for (Type type = from.GetType(); type != typeof(MonoBehaviour); type = type.BaseType)
+                foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (field.IsPublic || field.IsDefined(typeof(SerializeField), false))
+                        field.SetValue(to, field.GetValue(from));
         }
 
         private static bool Ready()
@@ -93,6 +202,7 @@ namespace SlotPicker
             s_camera.enabled = false;
             s_camera.orthographic = true;
             s_camera.nearClipPlane = 0.01f;
+            s_camera.farClipPlane = 20f;
             s_camera.clearFlags = CameraClearFlags.SolidColor;
             s_camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
             s_camera.cullingMask = 1 << s_layer;
@@ -104,9 +214,17 @@ namespace SlotPicker
         private sealed class Owner : MonoBehaviour
         {
             public RenderTexture Texture;
+            public FrontendChef Model;
+            public ChefAvatarData Character;
+            public ChefColourData Colour;
+            public GameObject Shown;
+            public Vector3 Centre;
+            public float Reach;
+            public int Measures;
 
             private void OnDestroy()
             {
+                if (Model != null) Destroy(Model.gameObject);
                 if (Texture == null) return;
                 Texture.Release();
                 Destroy(Texture);

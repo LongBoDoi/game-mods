@@ -99,7 +99,7 @@ Cinematic	电影感	電影感
 Miniature (depth of field)	微缩（景深）	微縮（景深）
 Films the kitchen like a model on a table through a long lens: the kitchen stays sharp, what is in front of it and behind it goes soft. Light keeps more of the surroundings readable; Strong is the full miniature look.	像用长焦镜头拍摄桌上的模型一样拍摄厨房：厨房保持清晰，前景和背景变得柔和模糊。轻度让周围更易看清；强烈则是完整的微缩效果。	像用長焦鏡頭拍攝桌上模型般呈現廚房：廚房保持清晰，前景與背景變得柔和模糊。輕度能讓周圍更容易看清；強烈則是完整的微縮效果。
 Film look	电影质感	電影質感
-Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight glow instead of turning flat white, and colours roll off softly. Uses its own bloom unless Bloom is on.	以高动态范围渲染厨房并像胶片一样冲印（ACES）：明亮的火焰、灯光和阳光会发出光晕而不是变成一片死白，色彩过渡柔和。未开启泛光时使用自带的泛光。	以高動態範圍渲染廚房，並像底片一樣顯影（ACES）：明亮的火焰、燈光與陽光會發光而非變成一片死白，色彩過渡柔和。未開啟光暈時會使用自己的光暈效果。
+Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight keep their colour instead of turning flat white, and colours roll off softly. For a glow around bright things, turn on Bloom.	以高动态范围渲染厨房并像胶片一样冲印（ACES）：明亮的火焰、灯光和阳光保留自身的颜色，而不是变成一片死白，色彩过渡柔和。如需在明亮物体周围产生光晕，请开启泛光。	以高動態範圍渲染廚房，並像底片一樣顯影（ACES）：明亮的火焰、燈光與陽光保留自身的顏色，而非變成一片死白，色彩過渡柔和。若想讓明亮物體周圍發光，請開啟光暈。
 Kitchen lights	厨房灯光	廚房燈光
 Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything on fire lights the kitchen around it, flickering, and casts shadows when shadows are on.	火坑和烧烤架会发光，灶台、烤箱和油炸锅在烹饪时亮起，着火的东西会闪烁着照亮周围的厨房，开启阴影时还会投下阴影。	火坑與烤肉架會發光，爐台、烤箱與油炸鍋烹煮時會亮起，著火的東西會以閃爍的火光照亮周圍，開啟陰影時還會投射陰影。
 Kitchen light strength	厨房灯光强度	廚房燈光強度

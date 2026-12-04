@@ -7,7 +7,7 @@ A long-term game mode for ChefSkills, made for two expert players. It has two pa
 
 Both stand on one base system, **Heat**, which makes every level harder than vanilla and keeps rising as you get stronger.
 
-This is a design to implement later. Hooks are marked **proven** when ChefSkills already patches them (with file:line) and **to test** when nothing in the repo uses them yet. Section 9 lists the short spikes to run before building.
+Implemented as its own mod, ChefsRoad, on top of ChefSkills (see [README.md](README.md)); the spikes in section 9 were answered from the game code, and the basic loop has been checked in the game on one PC. Hooks are marked **proven** when ChefSkills already patches them (with file:line) and **to test** when nothing in the repo uses them yet. Section 9 lists the short spikes to run before building.
 
 ---
 
@@ -409,6 +409,6 @@ Phases 1–2 can ship as their own ChefSkills update. They fix "too easy" before
 |---|---|---|
 | Q1 | Do you play **online on two PCs** or on **one PC**? Does the host change? | Decides how much of section 6.4 is needed. If the host changes, an export/import step or a save on both PCs is needed. |
 | Q2 | Do you own the DLC kitchens, and should they be extra chapters? | More content without new work, if S1 can route them. |
-| Q3 | Should skill unlocks be shared by both chefs, or each chef's own? | Shared is simpler. Your own lets you each build a role. Default: **shared** pool, both chefs pick from it. |
+| Q3 | Should skill unlocks be shared by both chefs, or each chef's own? | **Decided: each chef's own.** Each chef has their own pool; a boss gives every chef their own choice of 3, and a recipe book or an Elite's skill offer unlocks for the chef it names. |
 | Q4 | Does a loss always cost Reputation, or only below 80% of the target? | Sets how harsh the campaign feels. Default: any loss costs 1. |
 | Q5 | Should ChefSkills' normal mode still offer all 75 skills? | Default: yes. The unlock pool only applies in Road mode. |

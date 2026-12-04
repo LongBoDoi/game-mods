@@ -63,7 +63,7 @@ $BepInExFallback = '5.4.23.2'
 # LegacyId: a config this mod used to write under a different plugin GUID. It is renamed on install
 # so settings made before the mod moved into this repo are not silently abandoned.
 # Files: other files the mod needs next to its DLL in its plugin folder.
-# Requires: a third-party plugin DLL the mod cannot load without, looked for anywhere under
+# Requires: a plugin DLL the mod cannot load without (third-party, or one of ours), looked for anywhere under
 # BepInEx\plugins. Without it the mod is skipped.
 # Mod Updater's Catalog.cs lists the same mods (Kind = Mod and Levels, except ModUpdater) for its MOD Settings page.
 # Kind = Levels: our own DIY level sets (CustomLevels\<set> in the repo, levels\<set> in the release zip),
@@ -78,6 +78,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'ChefSkills'; Kind = 'Mod'
         Blurb = 'trade skill levels each level: 9 skills, raise some by lowering others'
         Id = 'com.manhl.overcooked2.chefskills'; LegacyId = $null; Files = @(); Requires = $null }
+    [pscustomobject]@{ Key = 'ChefsRoad'; Kind = 'Mod'
+        Blurb = 'Chef''s Road campaign and Heat mode (needs ChefSkills): Story > MODE'
+        Id = 'com.manhl.overcooked2.chefsroad'; LegacyId = $null; Files = @(); Requires = 'ChefSkills.dll' }
     [pscustomobject]@{ Key = 'SlotPicker'; Kind = 'Mod'
         Blurb = 'pick your starting spot in each kitchen; everyone online needs it'
         Id = 'com.manhl.overcooked2.slotpicker'; LegacyId = $null; Files = @(); Requires = $null }
@@ -925,6 +928,8 @@ function Invoke-Install($selected) {
     # install, since both may have been chosen in the same round.
     $payloads = @($payloads | Where-Object {
         if (Test-Requirement $_.Target) { return $true }
+        # Ours, chosen in this same round (ChefsRoad with ChefSkills): installed just below.
+        if ($_.Target.Requires -and ($payloads.Target.Key -contains [IO.Path]::GetFileNameWithoutExtension($_.Target.Requires))) { return $true }
         Write-Warn "Skipped $($_.Target.Key): it needs $($_.Target.Requires), which is not installed."
         return $false
     })

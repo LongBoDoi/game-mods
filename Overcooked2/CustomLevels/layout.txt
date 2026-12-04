@@ -5,8 +5,9 @@
 # G=hob+steamer  F=fryer+basket  M=mixer+bowl  O=oven  S/s=sink (2 tiles)  X/x=serving hatch (2 tiles)
 # R=plate return  T=bin  E=counter+extinguisher  Q=counter+clean plates  >/</^/v=conveyor
 # @ &=teleporter pairs  1-4=chef spawn
-# crates: a flour b egg c chocolate d honey e dough f pepperoni g cheese h tomato i lettuce
-#         j cucumber k fish l potato m bun n meat o rice p seaweed q nuggets r chicken t carrot u prawn
+# crates (names from INGREDIENTS in build_level.py):
+#!crates a=Flour b=Egg c=Chocolate d=Honey e=Dough f=Pepperoni g=Cheese h=Tomato i=Lettuce j=Cucumber
+#!crates k=SushiFish l=Potato m=Bun n=Meat o=SushiRice p=Seaweed q=Nuggets r=Chicken t=Carrot u=Prawn
 KabcdtunK       KmnihglqK
 M.......B       B.......F
 M.GG.OO.B       B.PP.P..F

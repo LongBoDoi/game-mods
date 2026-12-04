@@ -115,7 +115,13 @@ namespace ChefSkills
         internal const int SlotCount = 6;
 
         /// <summary>The most passive levels one chef can hold (one level 3, a 2 and a 1, or three 1s).</summary>
-        internal const int PassiveBudget = 3;
+        internal const int BasePassiveBudget = 3;
+
+        /// <summary>The passive levels a loadout may hold: 3, plus Chef's Road's Big loadout upgrade on a Road level.</summary>
+        internal static int PassiveBudget
+        {
+            get { return BasePassiveBudget + RoadHooks.ExtraPassiveBudget(); }
+        }
 
         /// <summary>The slot shown on each card row, top to bottom: the active, the passives, the quirk.</summary>
         internal static readonly int[] RowOrder = { 0, 5, 1, 2, 4, 3 };
@@ -532,8 +538,8 @@ namespace ChefSkills
             bool teamWide = false, bool versus = false)
         {
             // Every passive takes part of the budget.
-            if (level < 1 || level > PassiveBudget)
-                throw new ArgumentOutOfRangeException("level", id + " needs a level from 1 to " + PassiveBudget);
+            if (level < 1 || level > BasePassiveBudget)
+                throw new ArgumentOutOfRangeException("level", id + " needs a level from 1 to " + BasePassiveBudget);
             Add(new SpecialInfo { Id = id, NameEn = name, NameVi = name, DescriptionEn = description,
                 DescriptionVi = description, Kind = SpecialKind.Passive, Level = level,
                 Group = group, TeamWide = teamWide, Versus = versus });

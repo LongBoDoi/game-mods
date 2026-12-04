@@ -308,6 +308,8 @@ namespace ChefSkills
 
         public bool Has(Special special)
         {
+            // Chef's Road relics: team-wide copies of passives every chef counts as holding.
+            if (RoadHooks.Grants(special)) return true;
             for (int i = 0; i < Loadout.Length; i++)
                 if (Loadout[i] == (int)special) return true;
             return false;

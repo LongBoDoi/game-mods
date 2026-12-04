@@ -648,7 +648,7 @@ namespace ChefSkills
                     if (entry.Chefs == null || !(finished || entry.Ready)) continue;
                     // The host's rules apply: its MaxLevel, and no build spending more than it freed.
                     // Its specials under the host's rules, and the points its quirk frees.
-                    int[] specials = SpecialCatalog.Enforce(entry.Specials);
+                    int[] specials = SpecialCatalog.Enforce(RoadHooks.TrimForLevel(entry.Specials));
                     int[] levels = SkillStats.Enforce(entry.Levels, specials);
                     string who = member.m_SteamID.ToString(CultureInfo.InvariantCulture) + ":" +
                                  entry.Slot.ToString(CultureInfo.InvariantCulture);

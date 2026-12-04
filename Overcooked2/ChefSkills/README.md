@@ -134,7 +134,7 @@ powershell -NoProfile -File tests\CheckChefSkills.ps1
 Not yet verified in the game. Check these on the first run:
 
 1. `LogOutput.log` shows `Đã tải Chef Skills`, with no `Không thể bật Chef Skills` error. The old `BepInEx\plugins\ChefRoles` folder is gone after installing.
-2. Load any campaign or arcade level. The **CHOOSE YOUR SKILLS** dialog appears after loading, with one card per player (a picture of your chef character, framed in your colour), nine skill rows and a control bar with button icons.
+2. Load any campaign or arcade level. The **CHOOSE YOUR SKILLS** dialog appears after loading, with one card per player (your chef character, drawn as in the pause menu), nine skill rows and a control bar with button icons.
 3. Up/Down moves the highlight and the line under the skills explains it. Right on a fresh card raises the skill and the card says **1 POINT OVER** in red; Lock in (X or Enter) then refuses and flashes it. Left on another skill pays for it (**BALANCED**), and Lock in locks in. Left on its own frees a point (**1 POINT TO SPEND**), which also blocks locking in until spent. Waiting a minute without locking in does not start the level.
 3a. Point rules: lower four skills to -3 (12 levels): the card says **12 POINTS TO SPEND**, and raising four others to +3 makes it **BALANCED** and lets it lock in. Throwing and Firefighting go down to -3 like the rest. Pick Heavy Boots with Dashing at -2: Dashing jumps back to 0 and Left on it is refused.
 4. With **Running** and **Dashing** raised, the chef visibly runs faster and dashes further and more often. With **Cooking** +3, a pot you filled finishes sooner than one filled by a chef at 0. With **Slow burn** −3, finished food burns noticeably sooner.

@@ -753,7 +753,7 @@ namespace ChefSkills.Specials
         /// (the card recolours every Image under it while it animates): a soft halo behind all the
         /// cards, and in front of them a rounded outline hugging the card and a tag on its bottom edge.
         /// </summary>
-        private sealed class CardMark
+        internal sealed class CardMark
         {
             public RectTransform Back, Front, Halo, Frame, Tag;
             public Image HaloImage, FrameImage, TagImage;
@@ -974,7 +974,7 @@ namespace ChefSkills.Specials
         /// Builds a mark round a card on the bar (null until the card's tiles exist). Strong: a
         /// pulsing halo too (the bounty); otherwise just the outline and the tag (the ghost card).
         /// </summary>
-        private static CardMark MakeMark(Component widget, string name, Color colour, bool strong, string tag, Color tagText)
+        internal static CardMark MakeMark(Component widget, string name, Color colour, bool strong, string tag, Color tagText)
         {
             Transform bar = widget.transform.parent;
             Vector2 min, max;
@@ -1003,14 +1003,14 @@ namespace ChefSkills.Specials
             return mark;
         }
 
-        private static void DestroyMark(CardMark mark)
+        internal static void DestroyMark(CardMark mark)
         {
             if (mark == null) return;
             if (mark.Front != null) Object.Destroy(mark.Front.gameObject);
             if (mark.Back != null) Object.Destroy(mark.Back.gameObject);
         }
 
-        private static void PlaceMark(CardMark mark, bool menu)
+        internal static void PlaceMark(CardMark mark, bool menu)
         {
             if (mark.Front == null || mark.Widget == null) return;
             bool show = !menu;
@@ -1108,7 +1108,7 @@ namespace ChefSkills.Specials
             return label;
         }
 
-        private static Component BountyWidget(TeamID team, int shortId)
+        internal static Component BountyWidget(TeamID team, int shortId)
         {
             ClientOrderControllerBase controller = ClientController(team);
             if (controller == null || ClientActiveOrders == null || ClientGui == null || ActiveOrderId == null || ActiveOrderToken == null)

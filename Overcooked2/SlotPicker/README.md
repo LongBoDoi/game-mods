@@ -10,7 +10,7 @@ Choose which starting spot you play from in each kitchen. The game decides who s
 - **LEFT / RIGHT** moves your chef to the previous or next spot of the level. The chef moves in the kitchen at once. Landing on a taken spot **trades**: the other chef moves to the spot you left. A player who has confirmed can't be traded away; their spot is skipped.
 - **Confirm** (the game's select button) locks your spot; **Back** unlocks it.
 - **A player alone with two chefs** has one card. The game's **chef-switch** button picks which chef LEFT / RIGHT moves (it pulses over that chef). Your two chefs can trade with each other.
-- **Hold Skip** for a second (as when skipping a cutscene) puts everyone back on their lobby spot and starts the level. Online, the host's skip does this for everyone. A guest's skip only puts *their* chefs back on their lobby spots (a spot held by a player who has confirmed stays theirs) and confirms them; their card then says **WAITING FOR THE OTHERS...**.
+- **Hold Skip** (or **Esc** on the keyboard) for a second (as when skipping a cutscene) puts everyone back on their lobby spot and starts the level. Online, the host's skip does this for everyone. A guest's skip only puts *their* chefs back on their lobby spots (a spot held by a player who has confirmed stays theirs) and confirms them; their card then says **WAITING FOR THE OTHERS...**.
 - **Hide** (the change-mode button, or Tab) hides the panel to look at the kitchen. The pause menu and emote wheel are blocked while the screen is open.
 - The level starts when everyone has confirmed.
 - **Versus:** only your own team's spots.

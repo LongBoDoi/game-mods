@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install out/<set> into OC2DIYLevel/levels, run steps.txt with LevelProbe, restore the player's state.
+# Install out/<set> into OC2DIYLevel/levels, run steps.txt (or $STEPS) with LevelProbe, restore the player's state.
 # The generated level set itself stays installed (it is the deliverable); everything else is put back.
 set -u
 P="$(cd "$(dirname "$0")" && pwd)"; W="$(dirname "$P")"; B="$W/probe-backup"
@@ -28,7 +28,7 @@ trap restore EXIT INT TERM HUP
 rm -rf "$G/BepInEx/plugins/OC2DIYLevel/levels/$SET"; cp -Rp "$W/$SET" "$G/BepInEx/plugins/OC2DIYLevel/levels/$SET"
 mkdir -p "$G/BepInEx/plugins/LevelProbe" "$G/BepInEx/probe"
 cp "$P/LevelProbe.dll" "$G/BepInEx/plugins/LevelProbe/"
-cp "$P/steps.txt" "$G/BepInEx/probe/steps.txt"; rm -f "$G/BepInEx/probe/"*.png
+cp "${STEPS:-$P/steps.txt}" "$G/BepInEx/probe/steps.txt"; rm -f "$G/BepInEx/probe/"*.png
 cd "$G"; : > BepInEx/LogOutput.log
 (./run_bepinex.sh > /dev/null 2>&1 &)
 limit=${1:-240}

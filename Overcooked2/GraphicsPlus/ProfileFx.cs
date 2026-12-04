@@ -29,13 +29,11 @@ namespace GraphicsPlus
         }
 
         /// <summary>Film look: exposure added on top of the profile's, since ACES darkens the
-        /// middle tones a little; and the bloom it uses when the Bloom setting is off.</summary>
+        /// middle tones a little.</summary>
         private const float FilmExposure = 0.2f;
 
         /// <summary>Miniature's lens, in millimetres: long, as for a model filmed up close.</summary>
         internal const float FocalLength = 250f;
-        private const float FilmBloomIntensity = 0.35f;
-        private const float FilmBloomThreshold = 1.3f;
 
         private static readonly Dictionary<PostProcessingProfile, Saved> saved = new Dictionary<PostProcessingProfile, Saved>();
 
@@ -55,7 +53,8 @@ namespace GraphicsPlus
             AntiAliasing(profile, s, on ? Settings.AntiAliasing.Value : AntiAliasingMode.Game);
             // Better AO replaces the game's (see OpaqueFx).
             AmbientOcclusion(profile, s, on && Settings.AmbientOcclusion.Value && !(Settings.BetterAO.Value && ShaderPack.AmbientOcclusion != null));
-            Bloom(profile, s, on && (Settings.Bloom.Value || Settings.FilmLook.Value));
+            // Not Film look's too: in HDR the game's white flashes (serving, chopping, throws) bloomed into glare.
+            Bloom(profile, s, on && Settings.Bloom.Value);
             Vignette(profile, s, on && !Settings.Vignette.Value);
             Grading(profile, s, on && (!Neutral() || Settings.FilmLook.Value));
             Miniature(profile, s, on ? Settings.Miniature.Value : MiniatureMode.Off, focus, aperture);
@@ -200,10 +199,8 @@ namespace GraphicsPlus
             }
             if (!s.BloomTaken) { s.Bloom = model.settings; s.BloomEnabled = model.enabled; s.BloomTaken = true; }
 
-            // The Bloom setting's own values when it is on; otherwise Film look's.
-            bool own = Settings.Bloom.Value;
-            float intensity = own ? Settings.BloomIntensity.Value : FilmBloomIntensity;
-            float threshold = own ? Settings.BloomThreshold.Value : FilmBloomThreshold;
+            float intensity = Settings.BloomIntensity.Value;
+            float threshold = Settings.BloomThreshold.Value;
             BloomModel.Settings settings = model.settings;
             if (!model.enabled || settings.bloom.intensity != intensity || settings.bloom.threshold != threshold)
             {

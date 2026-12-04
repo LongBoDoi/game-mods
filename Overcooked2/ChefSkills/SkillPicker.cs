@@ -1050,6 +1050,8 @@ namespace ChefSkills
             foreach (Special choice in SpecialCatalog.Choices(FirstSlotOf(_group)))
             {
                 if (choice == Special.None) continue;
+                // Chef's Road: each chef sees only the specials they have unlocked.
+                if (!RoadHooks.Allows(Player, choice)) continue;
                 _tiles.Add(MakeTile(choice));
             }
             _cursor = FirstPickedTile(loadout);

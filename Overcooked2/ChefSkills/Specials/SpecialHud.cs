@@ -245,7 +245,7 @@ namespace ChefSkills
         {
             if (_root == null) return;
             bool menu = GameMenuOpen();
-            bool hidden = SkillSelectScreen.IsOpen || menu || KitchenUiHidden();
+            bool hidden = SkillSelectScreen.IsOpen || RoadHooks.ScreenOpen() || menu || KitchenUiHidden();
             // Hidden as a whole: a game menu, the skill screen, a tutorial popup, a cutscene or a
             // screen wipe is over the level.
             if (_canvas != null && _canvas.enabled == hidden) _canvas.enabled = !hidden;

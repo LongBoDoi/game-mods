@@ -204,8 +204,8 @@ namespace GraphicsPlus
                 "Quay nhà bếp như một mô hình đặt trên bàn qua ống kính tele: nhà bếp vẫn nét, phần phía trước và phía sau mờ đi. Nhẹ giữ cảnh xung quanh dễ nhìn hơn; Mạnh là hiệu ứng mô hình đầy đủ.");
             FilmLook = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "FilmLook", true, null, order--,
                 Lang.En("Film look"), "Màu phim",
-                Lang.En("Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight glow instead of turning flat white, and colours roll off softly. Uses its own bloom unless Bloom is on."),
-                "Dựng nhà bếp ở dải tương phản động cao và xử lý màu như phim (ACES): lửa, đèn và nắng sáng rực thay vì trắng bệt, màu chuyển mềm mại. Dùng hào quang riêng trừ khi Bloom đang bật.");
+                Lang.En("Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight keep their colour instead of turning flat white, and colours roll off softly. For a glow around bright things, turn on Bloom."),
+                "Dựng nhà bếp ở dải tương phản động cao và xử lý màu như phim (ACES): lửa, đèn và nắng giữ được màu thay vì trắng bệt, màu chuyển mềm mại. Muốn có ánh sáng tỏa quanh vật sáng, hãy bật Bloom.");
             KitchenLights = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "KitchenLights", true, null, order--,
                 Lang.En("Kitchen lights"), "Ánh sáng bếp",
                 Lang.En("Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything on fire lights the kitchen around it, flickering, and casts shadows when shadows are on."),
