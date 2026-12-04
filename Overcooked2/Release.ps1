@@ -313,7 +313,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         # Our DIY level sets are committed already built (CustomLevels\build_level.py); the installer's
         # CustomLevels option copies them from levels\ in the zip. A set is a folder with an info_* bundle.
         $levelSets = @(Get-ChildItem -LiteralPath (Join-Path $gameDir 'CustomLevels') -Directory -ErrorAction SilentlyContinue |
-            Where-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info*' })
+            Where-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info_*' })
         foreach ($set in $levelSets) {
             New-Item -ItemType Directory -Force -Path (Join-Path $dist 'levels') | Out-Null
             Copy-Item -LiteralPath $set.FullName -Destination (Join-Path $dist 'levels') -Recurse

@@ -567,7 +567,7 @@ function Find-LevelSets {
     foreach ($dir in (Join-Path $here 'levels'), (Join-Path $here '..\dist\levels'), (Join-Path $here '..\CustomLevels')) {
         if (-not (Test-Path -LiteralPath $dir)) { continue }
         $sets = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
-            $_.Name -match '^[A-Za-z0-9_-]+$' -and (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info*')
+            $_.Name -match '^[A-Za-z0-9_-]+$' -and (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info_*')
         })
         if ($sets.Count) { return $sets }
     }
