@@ -9,20 +9,20 @@ namespace ModUpdater
     /// Mod Updater's dialogs, in the game's own dialog box and kept to its style: a title and one
     /// or two short lines, the buttons saying what they do.
     ///
-    ///   MOD UPDATE - Version 5.5.1 is ready (you have 5.5.0). / Chef Skills 5.0.1 → 5.0.2
-    ///   [UPDATE]   install it when the game closes, then asks about restarting
-    ///   [DETAILS]  open the release page, then ask again
-    ///   [LATER]    keep the current version; asked again the next time the game starts
+    /// Updates install while the game starts, so there is nothing to ask at launch: once on the main
+    /// menu a note says what the launch step installed or removed. The Check button in MOD Settings
+    /// shows a spinner while checking, then "up to date", what went wrong, or:
     ///
-    ///   RESTART TO FINISH - The update is installed when the game closes. Restart now?
-    ///   [RESTART]  close the game; the helper installs everything and starts it again
-    ///   [LATER]    it is installed whenever the game is closed
+    ///   MOD UPDATE - Version 5.5.1 is out (you have 5.5.0). It installs when the game starts again.
+    ///   [RESTART]  close the game and start it again, which installs it
+    ///   [DETAILS]  open the release page, then ask again
+    ///   [LATER]    it installs the next time the game starts
+    ///
+    ///   RESTART TO FINISH - Graphics Plus is installed when the game starts again. Restart now?
+    ///   (after Install or Uninstall, from the Restart button)
     ///
     /// Button labels are kept to one short word where possible: longer ones (VIEW DETAILS,
     /// RESTART NOW) were shrunk from the game's 70 to 55.
-    ///
-    /// At the next launch a note says what was installed or removed, once. The Check button in MOD
-    /// Settings shows a spinner while checking, then the offer, "up to date" or what went wrong.
     ///
     /// Dialogs only open on the main menu outside an online room and when no other dialog is up;
     /// until then they wait.
@@ -30,12 +30,10 @@ namespace ModUpdater
     internal sealed class UpdateDialog
     {
         private const string ReleasePage = "https://github.com/LongBoDoi/game-mods/releases/tag/Overcooked2-v";
-        private const int ListedChanges = 3;
 
         private readonly Plugin plugin;
         private readonly Updater updater;
 
-        private string answered = "";     // the version the player answered this session
         private bool reopen;              // Details: ask again when the browser is back
         private bool manual;              // the Check button was pressed: report its result
         private bool manualSawWork;
@@ -44,8 +42,6 @@ namespace ModUpdater
         private Updater.Report outcome;   // what the helper did last time, to report once
         private T17DialogBox shown;
         private T17DialogBox spinner;
-        private string changesFor;
-        private List<StagedRelease.Change> cachedChanges;
 
         internal UpdateDialog(Plugin plugin, Updater updater)
         {
@@ -53,13 +49,12 @@ namespace ModUpdater
             this.updater = updater;
         }
 
-        /// <summary>At launch: the state the helper left when the game last closed. Reported once
-        /// (the helper's time stamp is remembered), if it installed or removed anything or failed
-        /// to.</summary>
+        /// <summary>At launch: the state the launch step left. Reported once (the helper's time stamp
+        /// is remembered), if it installed or removed anything or failed to.</summary>
         internal void ShowOutcomeOnce(Updater.Report last)
         {
             bool worthSaying = last.State == "applied" || last.State == "changed" ||
-                (last.State == "error" && (last.Error == "running" || last.Error == "denied" || last.Error == "install"));
+                (last.State == "error" && (last.Error == "denied" || last.Error == "install"));
             if (worthSaying && last.Time != "" && last.Time != updater.ReportedTime) outcome = last;
         }
 
@@ -69,7 +64,6 @@ namespace ModUpdater
             manual = true;
             manualSawWork = false;
             manualUntil = Time.realtimeSinceStartup + 120f;
-            answered = "";   // a version put off with Later is offered again
         }
 
         /// <summary>After Update, or from the Restart button: offer to restart now.</summary>
@@ -111,21 +105,20 @@ namespace ModUpdater
                 if (plugin.Pending) ShowRestart();
                 return;
             }
-            if (plugin.UpdateReady(report) && (report.Latest != answered || reopen))
+            if (reopen && report.State == "available")
             {
-                manual = false;
                 Offer(report);
                 return;
             }
             if (!manual || !manualSawWork) return;
 
             manual = false;
-            if (report.State == "uptodate")
+            if (report.State == "available")
+                Offer(report);
+            else if (report.State == "uptodate")
                 ShowNote(Lang.T("Up to date", "Đã là bản mới nhất"), Texts.Describe(report) + ".");
             else if (report.State == "error")
                 ShowNote(Lang.T("Update check failed", "Kiểm tra cập nhật thất bại"), Texts.Describe(report) + ".");
-            else if (report.State == "ready" && updater.InstallRequested)
-                ShowRestart();
         }
 
         private static bool CanShow()
@@ -140,52 +133,25 @@ namespace ModUpdater
         private void Offer(Updater.Report report)
         {
             string latest = report.Latest;
-            // Read once per version: the dialog may wait a while for a player to take control.
-            if (changesFor != latest)
-            {
-                cachedChanges = StagedRelease.Changes(updater.StagedDir);
-                changesFor = latest;
-            }
             bool known = report.Installed != "" && report.Installed != "unknown";
-            string message = known
-                ? Lang.F("Version {0} is ready (you have {1}).",
-                    "Đã có bản {0} (bạn đang dùng {1}).", latest, report.Installed)
-                : Lang.F("Version {0} is ready.", "Đã có bản {0}.", latest);
-            string changes = ChangeLine(cachedChanges);
-            if (changes != "") message += "\n" + changes;
+            string message = (known
+                ? Lang.F("Version {0} is out (you have {1}).", "Đã có bản {0} (bạn đang dùng {1}).", latest, report.Installed)
+                : Lang.F("Version {0} is out.", "Đã có bản {0}.", latest)) + " " +
+                Lang.T("It installs when the game starts again.", "Bản mới được cài khi mở lại game.");
 
             T17DialogBox dialog = Open(Lang.T("Mod update", "Cập nhật mod"), message,
-                Lang.T("Update", "Cập nhật"), Lang.T("Details", "Chi tiết"), Lang.T("Later", "Để sau"));
+                Lang.T("Restart", "Khởi động lại"), Lang.T("Details", "Chi tiết"), Lang.T("Later", "Để sau"));
             if (dialog == null) return;
-            answered = latest;
             reopen = false;
-            dialog.OnConfirm = delegate { plugin.ChooseUpdate(); };
+            dialog.OnConfirm = delegate { plugin.RestartNow(); };
             dialog.OnDecline = delegate
             {
                 reopen = true;
                 try { Application.OpenURL(ReleasePage + latest); }
                 catch (Exception error) { Plugin.Log.LogWarning("Không mở được trang phát hành: " + error.Message); }
             };
-            dialog.OnCancel = delegate { Plugin.Log.LogInfo("Để sau: giữ bản đang dùng, chưa cập nhật lên " + latest + "."); };
+            dialog.OnCancel = delegate { Plugin.Log.LogInfo("Để sau: bản " + latest + " được cài khi mở game lần sau."); };
             dialog.Show();
-        }
-
-        /// <summary>"Chef Skills 5.0.1 → 5.0.2, Graphics Plus 1.2.0 → 1.3.0 +2": the first few, so
-        /// the box keeps the game's text size.</summary>
-        private static string ChangeLine(List<StagedRelease.Change> changes)
-        {
-            var parts = new List<string>();
-            for (int i = 0; i < changes.Count && i < ListedChanges; i++)
-            {
-                StagedRelease.Change change = changes[i];
-                parts.Add(change.OldVersion == change.NewVersion
-                    ? Lang.F("{0} {1} (fixes)", "{0} {1} (bản sửa)", change.Name, change.NewVersion)
-                    : change.Name + " " + change.OldVersion + " → " + change.NewVersion);
-            }
-            string line = string.Join(", ", parts.ToArray());
-            if (changes.Count > ListedChanges)
-                line = Lang.F("{0} and {1} more", "{0} và {1} mod khác", line, changes.Count - ListedChanges);
-            return line;
         }
 
         private void ShowRestart()
@@ -196,30 +162,30 @@ namespace ModUpdater
                 Lang.T("Restart", "Khởi động lại"), "", Lang.T("Later", "Để sau"));
             if (dialog == null) return;
             dialog.OnConfirm = delegate { plugin.RestartNow(); };
-            dialog.OnCancel = delegate { Plugin.Log.LogInfo("Để sau: các thay đổi được cài khi tắt game."); };
+            dialog.OnCancel = delegate { Plugin.Log.LogInfo("Để sau: các thay đổi được cài khi mở game lần sau."); };
             dialog.Show();
         }
 
-        /// <summary>What is waiting for the game to close, in one line.</summary>
+        /// <summary>What is installed when the game starts again, in one line.</summary>
         private string PendingText()
         {
             List<string> installs = plugin.Queue.Keys(ModQueue.Install);
             List<string> removes = plugin.Queue.Keys(ModQueue.Remove);
-            bool update = updater.InstallRequested;
+            bool update = plugin.UpdateAvailable;
             int changes = installs.Count + removes.Count;
             if (update && changes == 0)
-                return Lang.T("The update is installed when the game closes.", "Bản cập nhật được cài khi tắt game.");
+                return Lang.T("The update is installed when the game starts again.", "Bản cập nhật được cài khi mở lại game.");
             if (!update && changes == 1)
             {
                 string name = Texts.Names(installs.Count == 1 ? installs[0] : removes[0]);
                 return installs.Count == 1
-                    ? Lang.F("{0} is installed when the game closes.", "{0} được cài khi tắt game.", name)
-                    : Lang.F("{0} is removed when the game closes.", "{0} được gỡ khi tắt game.", name);
+                    ? Lang.F("{0} is installed when the game starts again.", "{0} được cài khi mở lại game.", name)
+                    : Lang.F("{0} is removed when the game starts again.", "{0} được gỡ khi mở lại game.", name);
             }
             return update
-                ? Lang.T("The update and your mod changes are installed when the game closes.",
-                    "Bản cập nhật và các thay đổi mod được cài khi tắt game.")
-                : Lang.T("Your mod changes are installed when the game closes.", "Các thay đổi mod được cài khi tắt game.");
+                ? Lang.T("The update and your mod changes are installed when the game starts again.",
+                    "Bản cập nhật và các thay đổi mod được cài khi mở lại game.")
+                : Lang.T("Your mod changes are installed when the game starts again.", "Các thay đổi mod được cài khi mở lại game.");
         }
 
         private void ShowOutcome(Updater.Report last)

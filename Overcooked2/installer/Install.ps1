@@ -28,15 +28,17 @@
       Install.ps1 -Uninstall                       ask what to remove, until you quit
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
       Install.ps1 -Update                          upgrade only the mods already installed, once;
-                                                   never adds one. What Mod Updater runs after the
-                                                   game closes
+                                                   never adds one
       Install.ps1 -Update -Add GraphicsPlus        the same, plus these mods (Mod Updater's Install
                                                    button in MOD Settings)
+      Install.ps1 -Update -GameStarting            what Mod Updater runs while the game starts: the
+                                                   game is running, but no plugin is loaded yet
 #>
 param(
     [string]$GameDir,
     [switch]$Uninstall,
     [switch]$Update,
+    [switch]$GameStarting,
     [string[]]$Add,
     [Alias('Mods')]
     [string[]]$Only,
@@ -103,8 +105,9 @@ $Targets = @(
         Blurb = 'our own DIY levels (Orbit Galley) in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
-        Blurb = 'asks to update when a new release is out; add or remove mods in MOD Settings'
-        Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null }
+        Blurb = 'installs new releases while the game starts; add or remove mods in MOD Settings'
+        Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null
+        Patcher = 'ModUpdater.Preloader.dll' }
     [pscustomobject]@{ Key = 'TiengViet'; Kind = 'Mod'
         Blurb = 'Vietnamese for the game and these mods: Settings > Game Settings > LANGUAGE'
         Id = 'com.manhl.overcooked2.tiengviet'; LegacyId = $null; Files = @(); Requires = $null }
@@ -388,6 +391,8 @@ $gameExe    = (Resolve-Path -LiteralPath (Join-Path $GameDir 'Overcooked2.exe'))
     startup: the menu stays open long enough for the game to be launched behind it.
 #>
 function Test-GameClosed {
+    # Mod Updater's launch step: the game waits for this before it loads any plugin.
+    if ($GameStarting) { return $true }
     $running = @(Get-Process -Name 'Overcooked2' -ErrorAction SilentlyContinue | Where-Object {
         # Reading .Path throws for a process owned by another user or running elevated; treat an
         # unreadable path as "might be ours" rather than letting it end the script.
@@ -828,6 +833,10 @@ function Invoke-Remove($selected) {
                 $extra = Join-Path $pluginDir $file
                 if (Test-Path -LiteralPath $extra) { Remove-Item -LiteralPath $extra -Force }
             }
+            if ($target.Patcher) {
+                $patcher = Join-Path $GameDir "BepInEx\patchers\$($target.Patcher)"
+                if (Test-Path -LiteralPath $patcher) { Remove-Item -LiteralPath $patcher -Force }
+            }
             Write-Note "$($target.Key) removed."
             # Tidy up the folder the installer made, but never one with anything else in it.
             if ((Test-Path -LiteralPath $pluginDir) -and -not (Get-ChildItem -LiteralPath $pluginDir -Force)) {
@@ -966,6 +975,36 @@ function Install-BepInEx {
     Write-Note "BepInEx is now $script:loaderVersion."
 }
 
+<#
+    A preloader patcher goes in BepInEx\patchers. Mod Updater's is loaded while it updates the mods at
+    launch, so it cannot be overwritten then: an unchanged one is left alone, and a changed one is
+    renamed out of the way (Windows allows that for a loaded file) and deleted at a later install.
+    Missing from the release, or still in the way: the old one keeps working, so it only warns.
+#>
+function Install-Patcher($name) {
+    $dir = Join-Path $GameDir 'BepInEx\patchers'
+    $dest = Join-Path $dir $name
+    Get-ChildItem -LiteralPath $dir -Filter "$name.*.old" -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    $source = Find-Payload $name
+    if (-not $source) { Write-Warn "$name is not in the release; kept the one installed (if any)."; return }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    if ((Test-Path -LiteralPath $dest) -and
+        (Get-FileHash -LiteralPath $dest).Hash -eq (Get-FileHash -LiteralPath $source).Hash) { return }
+    try {
+        Copy-Item -LiteralPath $source -Destination $dest -Force
+    } catch {
+        try {
+            Move-Item -LiteralPath $dest -Destination "$dest.$PID.old" -Force
+            Copy-Item -LiteralPath $source -Destination $dest -Force
+        } catch {
+            Write-Warn "Could not replace $name ($($_.Exception.Message)); the old one stays until the next update."
+            return
+        }
+    }
+    Unblock-Copied $dest
+}
+
 function Invoke-Install($selected) {
     $payloads = @()
     foreach ($target in @($selected | Where-Object { $_.Kind -eq 'Mod' })) {
@@ -1039,6 +1078,7 @@ function Invoke-Install($selected) {
             Unblock-Copied (Join-Path $pluginDir (Split-Path -Leaf $file))
         }
         Remove-RenamedMod $target.Key
+        if ($target.Patcher) { Install-Patcher $target.Patcher }
 
         # The mod's GUID changed when it moved into this repo. BepInEx names the config after the
         # GUID, so carry the old file over rather than leaving the user's key binding behind.
@@ -1087,7 +1127,7 @@ function Invoke-Install($selected) {
         Write-Note 'GraphicsPlus : Settings > Game Settings > Advanced Graphics, or Pause > Graphics in a level.'
     }
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {
-        Write-Note 'ModUpdater : new releases download by themselves; the game asks before installing them.'
+        Write-Note 'ModUpdater : new releases install by themselves while the game starts.'
         Write-Note '             Install or remove mods from its page in MOD Settings.'
     }
     return $true

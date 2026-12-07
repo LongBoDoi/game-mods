@@ -75,10 +75,25 @@ namespace ModUpdater
             return Path.Combine(Path.Combine(Paths.PluginPath, mod.Key), mod.Key + ".dll");
         }
 
-        /// <summary>The DLL is on disk; whether it loaded does not matter.</summary>
+        /// <summary>The DLL is on disk; whether it loaded does not matter. Level sets count while one
+        /// the installer listed is still in OC2DIYLevel\levels: a third-party pack copied in by hand
+        /// replaces that folder and takes them out, but leaves the list behind.</summary>
         internal static bool Installed(Mod mod)
         {
-            try { return File.Exists(mod.Levels ? Path.Combine(Paths.ConfigPath, LevelsManifest) : DllPath(mod)); }
+            try
+            {
+                if (!mod.Levels) return File.Exists(DllPath(mod));
+                string list = Path.Combine(Paths.ConfigPath, LevelsManifest);
+                if (!File.Exists(list)) return false;
+                string levels = Path.Combine(Path.Combine(Paths.PluginPath, "OC2DIYLevel"), "levels");
+                foreach (string line in File.ReadAllLines(list))
+                {
+                    string set = line.Trim();
+                    if (set != "" && set.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && Directory.Exists(Path.Combine(levels, set)))
+                        return true;
+                }
+                return false;
+            }
             catch (Exception) { return false; }
         }
 

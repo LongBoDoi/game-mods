@@ -13,7 +13,7 @@ namespace ModUpdater
     /// lists every plugin's config on its own, so the CheckOnStart switch, the Status line and the
     /// mod rows need nothing extra; only the buttons go through its public API, which is reached by
     /// name so this mod still loads without it.
-    ///   Status row: Check, Update and Restart. They close the page, so the dialog that answers
+    ///   Status row: Check and Restart. They close the page, so the dialog that answers
     ///   them can be seen.
     ///   Each mod's row: one button that says what it does now - Install, Uninstall, or Cancel for
     ///   a choice already made. It queues the change (or takes it back) and leaves the page open;
@@ -93,18 +93,13 @@ namespace ModUpdater
         private void RegisterButtons()
         {
             Register("check", Lang.T("Check", "Kiểm tra"),
-                Lang.T("Ask GitHub now whether there is a new version. A dialog shows what it finds.",
-                    "Hỏi GitHub ngay xem có bản mới không. Kết quả hiện trong một hộp thoại."), 3,
+                Lang.T("Ask GitHub now whether there is a new version. A dialog shows what it finds; a new version installs the next time the game starts.",
+                    "Hỏi GitHub ngay xem có bản mới không. Kết quả hiện trong một hộp thoại; bản mới được cài khi mở game lần sau."), 2,
                 Plugin.Status, plugin.CheckNow,
                 delegate { return updater.ScriptFound && !updater.Busy; }, true);
-            Register("update", Lang.T("Update", "Cập nhật"),
-                Lang.T("Install the downloaded version. It takes effect when the game restarts.",
-                    "Cài bản vừa tải. Bản mới có hiệu lực khi khởi động lại game."), 2,
-                Plugin.Status, plugin.ChooseUpdate,
-                delegate { return plugin.UpdateReady(updater.Read()) && StagedRelease.SafeNow(); }, true);
             Register("restart", Lang.T("Restart", "Khởi động lại"),
-                Lang.T("Close the game, install the update and the mods you chose, and start the game again. Only on the main menu, when not in an online room.",
-                    "Tắt game, cài bản cập nhật và các mod bạn chọn, rồi mở lại game. Chỉ dùng được ở menu chính, khi không ở trong phòng trực tuyến."), 1,
+                Lang.T("Close the game and start it again; the new version and the mods you chose are installed while it starts. Only on the main menu, when not in an online room.",
+                    "Tắt game rồi mở lại; bản mới và các mod bạn chọn được cài trong lúc mở. Chỉ dùng được ở menu chính, khi không ở trong phòng trực tuyến."), 1,
                 Plugin.Status, plugin.AskRestart,
                 delegate { return updater.ScriptFound && plugin.Pending && StagedRelease.SafeNow(); }, true);
 

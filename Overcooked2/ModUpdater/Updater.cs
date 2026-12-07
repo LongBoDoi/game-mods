@@ -9,10 +9,9 @@ namespace ModUpdater
     /// <summary>
     /// Starts ModUpdater.ps1 and reads back what it reports. All network and file work happens in
     /// that helper: Windows PowerShell speaks the TLS GitHub requires (this game's old Mono does
-    /// not), and it outlives the game, which is the only time the mod DLLs can be replaced.
-    /// The plugin tells it what to do through files next to state.txt: install.flag (install the
-    /// downloaded update), changes.txt (mods to install or remove, see <see cref="ModQueue"/>) and
-    /// restart.flag (start the game again afterwards).
+    /// not). It installs at the next launch, before any mod loads (ModUpdater.Preloader.dll starts it
+    /// then); from the running game it is only started to check GitHub, or to start the game again
+    /// after a restart. The mods to install or remove wait in changes.txt (see <see cref="ModQueue"/>).
     /// </summary>
     internal sealed class Updater
     {
@@ -32,15 +31,9 @@ namespace ModUpdater
         private readonly string gameDir;
         private readonly string script;
         private readonly string stateFile;
-        private readonly string installFlag;
-        private readonly string restartFlag;
         private readonly string reportedFile;
-        internal readonly string StagedDir;
         internal readonly string ChangesFile;
         private Process helper;
-        private DateTime retryAfter = DateTime.MinValue;
-        private bool startFailed;
-        private DateTime nextEnsure = DateTime.MinValue;
         private DateTime readStamp;
         private Report cached = new Report();
 
@@ -49,19 +42,12 @@ namespace ModUpdater
             this.gameDir = gameDir;
             this.script = script;
             stateFile = Path.Combine(workDir, "state.txt");
-            installFlag = Path.Combine(workDir, "install.flag");
-            restartFlag = Path.Combine(workDir, "restart.flag");
             reportedFile = Path.Combine(workDir, "reported.txt");
-            StagedDir = Path.Combine(workDir, "staged");
             ChangesFile = Path.Combine(workDir, "changes.txt");
             Directory.CreateDirectory(workDir);
-            // Left over from a run that never got to restart: it must not relaunch the game the
-            // next time the player quits.
-            TryDelete(restartFlag);
         }
 
-        /// <summary>True while a helper this game started is still running (checking, downloading
-        /// or waiting for the game to close).</summary>
+        /// <summary>True while a check this game started is still running.</summary>
         internal bool Busy
         {
             get
@@ -73,65 +59,37 @@ namespace ModUpdater
 
         internal bool ScriptFound { get { return File.Exists(script); } }
 
-        /// <summary>Starts the helper. <paramref name="installOnly"/> skips asking GitHub and just
-        /// waits for the game to close to install what is pending.</summary>
-        internal void Start(bool installOnly)
+        /// <summary>The Check button: ask GitHub whether a newer release is out.</summary>
+        internal void Check()
         {
-            if (Busy || DateTime.UtcNow < retryAfter) return;
+            if (Busy) return;
+            helper = Start("-CheckOnly");
+        }
+
+        /// <summary>Restart: a helper waits for the game to close and starts it again through Steam;
+        /// the launch step then installs what is pending. The caller quits the game right after.</summary>
+        internal bool Restart()
+        {
+            return Start("-Restart -WaitPid " + Process.GetCurrentProcess().Id) != null;
+        }
+
+        private Process Start(string mode)
+        {
             string windows = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
             string powershell = Path.Combine(windows, @"System32\WindowsPowerShell\v1.0\powershell.exe");
             if (!File.Exists(powershell)) powershell = "powershell.exe";
             var info = new ProcessStartInfo(powershell,
                 "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script) +
-                " -GameDir " + Quote(gameDir) +
-                " -WaitPid " + Process.GetCurrentProcess().Id +
-                (installOnly ? " -NoCheck" : ""));
+                " -GameDir " + Quote(gameDir) + " " + mode);
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
             info.WorkingDirectory = gameDir;
-            try
-            {
-                helper = Process.Start(info);
-                startFailed = false;
-            }
+            try { return Process.Start(info); }
             catch (Exception error)
             {
-                helper = null;
-                // EnsureWaiting asks every second while something is pending: try again in a
-                // minute, and say so in the log only the first time.
-                retryAfter = DateTime.UtcNow.AddMinutes(1);
-                if (!startFailed) Plugin.Log.LogError("Không chạy được trình cập nhật (PowerShell): " + error.Message);
-                startFailed = true;
+                Plugin.Log.LogError("Không chạy được trình cập nhật (PowerShell): " + error.Message);
+                return null;
             }
-        }
-
-        /// <summary>The player chose Update: the helper installs the downloaded release when the
-        /// game closes.</summary>
-        internal void RequestInstall()
-        {
-            File.WriteAllText(installFlag, DateTime.Now.ToString("o"));
-            EnsureWaiting();
-        }
-
-        internal bool InstallRequested { get { return File.Exists(installFlag); } }
-
-        /// <summary>Restart: the helper starts the game again once it has installed everything.
-        /// The caller quits the game right after.</summary>
-        internal void RequestRestart()
-        {
-            File.WriteAllText(restartFlag, DateTime.Now.ToString("o"));
-            EnsureWaiting();
-        }
-
-        /// <summary>A helper waits for the game to close, so what is pending gets installed. One
-        /// already running (even one still checking) picks the files up when the game closes.</summary>
-        internal void EnsureWaiting()
-        {
-            // A helper that exits straight away (another one holds the lock) is not restarted
-            // every second: once every 30 seconds is plenty while the game runs.
-            if (Busy || !ScriptFound || DateTime.UtcNow < nextEnsure) return;
-            nextEnsure = DateTime.UtcNow.AddSeconds(30);
-            Start(true);
         }
 
         /// <summary>The state.txt time whose outcome was last shown to the player.</summary>
@@ -147,12 +105,6 @@ namespace ModUpdater
                 try { File.WriteAllText(reportedFile, value); }
                 catch (Exception error) { Plugin.Log.LogWarning("Không ghi được reported.txt: " + error.Message); }
             }
-        }
-
-        private static void TryDelete(string path)
-        {
-            try { if (File.Exists(path)) File.Delete(path); }
-            catch (Exception) { }
         }
 
         internal Report Read()

@@ -1,30 +1,34 @@
 <#
-    Background helper for the Mod Updater plugin. The plugin starts it hidden when the game
-    launches, from the Check button in MOD Settings, and whenever something waits to be installed;
-    it never asks anything itself. Nothing is loaded into the running game: every change is made
-    to the files after the game closes and takes effect the next time it starts.
+    Helper of the Mod Updater plugin. It never asks anything itself. It is started three ways:
 
-    1. Asks GitHub for the newest Overcooked2-v<version> release of this repo and, if it is newer
-       than the package last installed (BepInEx\config\com.manhl.overcooked2.package.txt),
-       downloads its zip and unpacks it into BepInEx\cache\ModUpdater\staged. The plugin then asks
-       the player, in a dialog, whether to update.
-    2. If anything is waiting, waits for the game (-WaitPid) to close - a loaded DLL cannot be
-       replaced - and then:
-         - removes the mods listed as "remove <Mod>" in changes.txt (Uninstall in MOD Settings);
-         - runs the staged release's installer with -Update, which upgrades the installed mods,
-           plus -Add for the mods listed as "install <Mod>" (Install in MOD Settings). This runs
-           when the player chose Update (install.flag) or there is something to install;
-           installing with nothing staged downloads the newest release first.
-    3. If the player chose Restart now (restart.flag), starts the game again through Steam.
+    -AtLaunch   By ModUpdater.Preloader.dll (BepInEx\patchers) while the game starts, before any
+                mod loads. The game waits for it, so what it installs runs in this same launch.
+                  1. Removes the mods queued as "remove <Mod>" in changes.txt (Uninstall in MOD
+                     Settings).
+                  2. Asks GitHub for the newest Overcooked2-v<version> release of this repo. If it
+                     is newer than the package installed (BepInEx\config\com.manhl.overcooked2.package.txt),
+                     or mods are queued as "install <Mod>" (Install in MOD Settings), it downloads
+                     the release zip into a temporary folder and runs that release's Install.ps1
+                     -Update [-Add <mods>] -GameStarting. Then it deletes the download.
+                With -NoCheck ("Update when the game starts" is off) it skips GitHub, unless the
+                Check button found a new version. Queued installs then come from the release
+                already installed.
+    -CheckOnly  By the Check button in MOD Settings. Asks GitHub only and reports whether a newer
+                release is out. That release installs at the next launch.
+    -Restart    By Restart now. Waits for the game (-WaitPid) to close, then starts it again through
+                Steam, so the launch step installs what is pending.
 
     Progress goes to BepInEx\cache\ModUpdater\state.txt as key=value lines, which the plugin
-    shows in MOD Settings and in its dialogs; everything else goes to update.log next to it.
-    Messages are codes, the plugin turns them into text.
+    shows in MOD Settings and in its dialogs. Everything else goes to update.log next to it.
+    Messages are codes; the plugin turns them into text.
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $GameDir,
-    [int] $WaitPid = 0,
-    [switch] $NoCheck
+    [switch] $AtLaunch,
+    [switch] $CheckOnly,
+    [switch] $Restart,
+    [switch] $NoCheck,
+    [int] $WaitPid = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,11 +39,9 @@ $Game        = 'Overcooked2'
 $SteamAppId  = '728880'
 $GameDir     = $GameDir.TrimEnd('\')
 $work        = Join-Path $GameDir 'BepInEx\cache\ModUpdater'
-$staged      = Join-Path $work 'staged'
+$download    = Join-Path $work 'download'
 $stateFile   = Join-Path $work 'state.txt'
 $logFile     = Join-Path $work 'update.log'
-$installFlag = Join-Path $work 'install.flag'
-$restartFlag = Join-Path $work 'restart.flag'
 $changesFile = Join-Path $work 'changes.txt'
 $pluginRoot  = Join-Path $GameDir 'BepInEx\plugins'
 $packageFile = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.package.txt'
@@ -62,14 +64,6 @@ function Set-State([string]$state, [hashtable]$extra = @{}) {
     [IO.File]::WriteAllLines($temp, $lines, (New-Object Text.UTF8Encoding $false))
     Move-Item -LiteralPath $temp -Destination $stateFile -Force
     Write-Log "state=$state $(($extra.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' ')"
-}
-
-function Get-StagedVersion {
-    $file = Join-Path $staged 'version.txt'
-    if ((Test-Path -LiteralPath (Join-Path $staged 'Install.ps1')) -and (Test-Path -LiteralPath $file)) {
-        return (Get-Content -LiteralPath $file -TotalCount 1).Trim()
-    }
-    return $null
 }
 
 function Test-Newer([string]$candidate, [string]$current) {
@@ -98,14 +92,11 @@ function Save-Changes($list) {
     elseif (Test-Path -LiteralPath $changesFile) { Remove-Item -LiteralPath $changesFile -Force }
 }
 
-function Test-PendingWork {
-    return (Test-Path -LiteralPath $installFlag) -or (Test-Path -LiteralPath $restartFlag) -or (@(Get-Changes).Count -gt 0)
-}
-
 function Get-LatestRelease {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # Short: the game waits for this at launch, and offline it should start right away.
     $releases = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases?per_page=50" `
-        -Headers @{ 'User-Agent' = 'OC2-ModUpdater'; Accept = 'application/vnd.github+json' } -TimeoutSec 30
+        -Headers @{ 'User-Agent' = 'OC2-ModUpdater'; Accept = 'application/vnd.github+json' } -TimeoutSec 15
     $latest = $null
     foreach ($release in $releases) {
         if ($release.draft -or $release.prerelease) { continue }
@@ -120,37 +111,31 @@ function Get-LatestRelease {
     return $latest
 }
 
-# Downloads a release and unpacks it into staged. True when it worked; otherwise the state says why.
-function Save-Release($release) {
-    Set-State 'downloading' @{ latest = $release.Version }
-    $zip = Join-Path $work 'download.zip'
-    $unpack = Join-Path $work 'staged.tmp'
+# Downloads a release into $download and unpacks it. Returns the folder holding its Install.ps1, or
+# $null with the state saying why. The caller deletes $download.
+function Save-Release([string]$version, [string]$url) {
+    Set-State 'downloading' @{ latest = $version }
     try {
-        Invoke-WebRequest -UseBasicParsing -Uri $release.Url -OutFile $zip -TimeoutSec 300 `
-            -Headers @{ 'User-Agent' = 'OC2-ModUpdater' }
-        if (Test-Path -LiteralPath $unpack) { Remove-Item -LiteralPath $unpack -Recurse -Force }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        New-Item -ItemType Directory -Force -Path $download | Out-Null
+        $zip = Join-Path $download 'release.zip'
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 120 -Headers @{ 'User-Agent' = 'OC2-ModUpdater' }
+        $unpack = Join-Path $download 'x'
         Expand-Archive -LiteralPath $zip -DestinationPath $unpack -Force
-        # Packages 5.5.0-5.7.1 keep everything inside one "<tag>" folder, later ones in files\ next
-        # to Install.cmd, older ones at the top of the zip. Take whichever holds Install.ps1.
-        $root = $unpack
-        if (-not (Test-Path -LiteralPath (Join-Path $root 'Install.ps1'))) {
-            $inner = @(Get-ChildItem -LiteralPath $unpack -Directory |
-                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Install.ps1') })
-            if ($inner.Count -eq 1) { $root = $inner[0].FullName }
-        }
-        if (-not (Test-Path -LiteralPath (Join-Path $root 'Install.ps1'))) { throw 'The release zip has no Install.ps1.' }
-        # Older packages carry no version.txt; the tag says the same thing.
-        Set-Content -LiteralPath (Join-Path $root 'version.txt') -Value $release.Version -Encoding ASCII
-        if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Recurse -Force }
-        Move-Item -LiteralPath $root -Destination $staged
-        return $true
+        # Install.cmd plus files\ in the zip; older packages had other layouts. Take the folder with Install.ps1.
+        $installer = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter 'Install.ps1' | Select-Object -First 1
+        if (-not $installer) { throw 'The release zip has no Install.ps1.' }
+        # The installer records the release it installed from this file; older packages lack it.
+        Set-Content -LiteralPath (Join-Path $installer.DirectoryName 'version.txt') -Value $version -Encoding ASCII
+        return $installer.DirectoryName
     } catch {
-        Set-State 'error' @{ error = 'download'; latest = $release.Version; detail = $_.Exception.Message }
-        return $false
-    } finally {
-        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
-        if (Test-Path -LiteralPath $unpack) { Remove-Item -LiteralPath $unpack -Recurse -Force -ErrorAction SilentlyContinue }
+        Set-State 'error' @{ error = 'download'; latest = $version; detail = $_.Exception.Message }
+        return $null
     }
+}
+
+function Remove-Download {
+    if (Test-Path -LiteralPath $download) { Remove-Item -LiteralPath $download -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # Steam counts the game as running while any process it started is alive, and this helper is one
@@ -172,16 +157,34 @@ function Start-GameLater {
     try { Start-Process $url } catch { Write-Log "Could not start the game: $($_.Exception.Message)" }
 }
 
+# CustomLevels counts as installed only while its sets are really there: a third-party pack copied
+# in by hand replaces OC2DIYLevel\levels and takes them out, but leaves the installer's list behind.
 function Test-ModInstalled($key) {
-    if ($key -eq 'CustomLevels') { return Test-Path -LiteralPath $levelsList }
+    if ($key -eq 'CustomLevels') {
+        if (-not (Test-Path -LiteralPath $levelsList)) { return $false }
+        return [bool](@(Get-Content -LiteralPath $levelsList) | Where-Object {
+            $_.Trim() -match '^[A-Za-z0-9_-]+$' -and (Test-Path -LiteralPath (Join-Path $levelsRoot $_.Trim()))
+        })
+    }
     return Test-Path -LiteralPath (Join-Path $pluginRoot "$key\$key.dll")
 }
 
-# One helper at a time per machine: a second start (the Check button while another is waiting
-# for the game to close) leaves the work to the one already running, which reads the queue
-# only once the game has closed.
+if ($Restart) {
+    if ($WaitPid -gt 0) {
+        $game = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
+        if ($game) { $game.WaitForExit() }
+    }
+    Start-GameLater
+    exit 0
+}
+if (-not ($AtLaunch -or $CheckOnly)) { Write-Log 'Started without -AtLaunch, -CheckOnly or -Restart; nothing to do.'; exit 0 }
+
+# One helper at a time per machine. A check still running from the last session finishes within
+# seconds, so the launch waits for it; a second check just leaves the work to the first.
 $mutex = New-Object Threading.Mutex($false, 'Local\com.manhl.overcooked2.modupdater')
-if (-not $mutex.WaitOne(0)) { Write-Log 'Another helper is already running; leaving it to that one.'; exit 0 }
+try { $owned = $mutex.WaitOne($(if ($AtLaunch) { 30000 } else { 0 })) }
+catch [Threading.AbandonedMutexException] { $owned = $true }
+if (-not $owned) { Write-Log 'Another helper is already running; leaving it to that one.'; exit 0 }
 
 $script:lastState = ''
 try {
@@ -191,60 +194,46 @@ try {
         if ($value -match '^\d+(\.\d+){1,3}$') { $script:installed = $value }
     }
 
-    # --- 1. What is the newest release? Download it if it is newer. ----------------------------
+    # --- What is the newest release? ------------------------------------------------------------
+    # A version the Check button found was promised for this launch, even with the switch off.
+    if ($NoCheck -and $AtLaunch -and (Test-Path -LiteralPath $stateFile) -and
+        (Get-Content -LiteralPath $stateFile -TotalCount 1) -eq 'state=available') { $NoCheck = $false }
     $latest = $null
     if (-not $NoCheck) {
         Set-State 'checking'
         try { $latest = Get-LatestRelease }
         catch { Set-State 'error' @{ error = 'offline'; detail = $_.Exception.Message } }
-
         if ($latest) {
-            $stagedVersion = Get-StagedVersion
-            if (-not (Test-Newer $latest.Version $script:installed)) {
-                # A copy of the installed release stays staged: installing a mod needs its files.
-                if ($stagedVersion -and $stagedVersion -ne $latest.Version) { Remove-Item -LiteralPath $staged -Recurse -Force }
-                Set-State 'uptodate' @{ latest = $latest.Version }
-            } elseif ($stagedVersion -ne $latest.Version) {
-                if (Save-Release $latest) { Set-State 'ready' @{ latest = $latest.Version } }
+            if (Test-Newer $latest.Version $script:installed) {
+                if ($CheckOnly) { Set-State 'available' @{ latest = $latest.Version } }
             } else {
-                Set-State 'ready' @{ latest = $latest.Version }
+                Set-State 'uptodate' @{ latest = $latest.Version }
             }
         } elseif ($script:lastState -ne 'error') {
             Set-State 'error' @{ error = 'norelease' }
         }
     }
+    if ($CheckOnly) { exit 0 }
 
-    # --- 2. Wait for the game, if there is anything to do once it closes ------------------------
-    # A newer release waiting is worth waiting for too: the player may still press Update.
-    $readyVersion = Get-StagedVersion
-    $offered = $readyVersion -and (Test-Newer $readyVersion $script:installed)
-    if (-not (Test-PendingWork) -and -not $offered) { exit 0 }
-
-    if ($WaitPid -gt 0) {
-        $game = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
-        if ($game) {
-            Write-Log "Waiting for the game (pid $WaitPid) to close."
-            $game.WaitForExit()
-            Start-Sleep -Seconds 2   # let Windows release the DLLs
-        }
+    # --- At launch: no plugin is loaded yet, so every DLL can be replaced -----------------------
+    # Mod Updater 3.0 kept its download in staged\ and acted on these flags once the game closed.
+    foreach ($old in 'staged', 'install.flag', 'restart.flag') {
+        $path = Join-Path $work $old
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
     }
+    Remove-Download
 
-    # Read only now: the player may have changed their mind until the game closed.
     $queue     = @(Get-Changes)
     $removes   = @($queue | Where-Object Op -eq 'remove' | ForEach-Object Key | Select-Object -Unique)
     $installs  = @($queue | Where-Object Op -eq 'install' | ForEach-Object Key | Select-Object -Unique)
-    $update    = Test-Path -LiteralPath $installFlag
     $remaining = @()
     $removed   = @()
     $added     = @()
     $failed    = @()
     $applied   = $false
+    $broke     = $false   # the download or the install failed: the state says why, keep it
 
-    if (-not $update -and -not $removes.Count -and -not $installs.Count) {
-        Write-Log 'Nothing to install: the player did not choose to update.'
-    }
-
-    # --- 3. Removals: just this mod's DLL, and its folder when nothing else is in it ------------
+    # Removals: just this mod's DLL, and its folder when nothing else is in it.
     foreach ($key in $removes) {
         $dir = Join-Path $pluginRoot $key
         $dll = Join-Path $dir "$key.dll"
@@ -273,32 +262,28 @@ try {
         }
     }
 
-    # --- 4. The update and the installs: the staged release's own installer --------------------
+    # The update and the installs: the downloaded release's own installer.
+    $update = $latest -and (Test-Newer $latest.Version $script:installed)
     if ($update -or $installs.Count) {
-        $ready = Get-StagedVersion
-        if (-not $ready -and $installs.Count) {
-            # Up to date with nothing staged: fetch the release to install from.
-            try {
-                if (-not $latest) { $latest = Get-LatestRelease }
-                if (-not $latest) { Set-State 'error' @{ error = 'norelease' } }
-                elseif (Save-Release $latest) { $ready = Get-StagedVersion }
-            } catch {
-                Set-State 'error' @{ error = 'offline'; detail = $_.Exception.Message }
-            }
+        # Installs alone come from the release already installed, so they never update the rest;
+        # with the check on, that is the newest one anyway.
+        $version = if ($latest) { $latest.Version } elseif ($script:installed -ne 'unknown') { $script:installed } else { $null }
+        if (-not $version) {
+            try { $latest = Get-LatestRelease; if ($latest) { $version = $latest.Version } }
+            catch { Set-State 'error' @{ error = 'offline'; detail = $_.Exception.Message } }
         }
+        $url = if ($latest -and $latest.Version -eq $version) { $latest.Url }
+               else { "https://github.com/$Repo/releases/download/$Game-v$version/$Game-v$version.zip" }
+        $dir = if ($version) { Save-Release $version $url } else { $null }
 
-        if (-not $ready) {
-            if ($update -and -not $installs.Count) {
-                Write-Log 'Update chosen but no release is staged; nothing to install.'
-                Remove-Item -LiteralPath $installFlag -Force -ErrorAction SilentlyContinue
-            }
+        if (-not $dir) {
+            $broke = $true
             foreach ($key in $installs) { $remaining += [pscustomobject]@{ Op = 'install'; Key = $key } }
         } else {
-            Set-State 'applying' @{ latest = $ready }
-            $installer = Join-Path $staged 'Install.ps1'
+            Set-State 'applying' @{ latest = $version }
             $powershell = Join-Path $PSHOME 'powershell.exe'
-            $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $installer,
-                '-GameDir', $GameDir, '-Update')
+            $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $dir 'Install.ps1'),
+                '-GameDir', $GameDir, '-Update', '-GameStarting')
             if ($installs.Count) { $arguments += @('-Add', ($installs -join ',')) }
             # Windows PowerShell turns a child's stderr lines into errors, which 'Stop' would make
             # fatal here; the exit code is what says whether the install worked.
@@ -309,47 +294,42 @@ try {
             $output | ForEach-Object { Write-Log "  | $_" }
 
             if ($code -eq 0) {
-                $applied = Test-Newer $ready $script:installed
-                $script:installed = $ready
+                $applied = Test-Newer $version $script:installed
+                $script:installed = $version
                 # The installer records this too; written here as well so an older installer cannot
-                # leave the old number behind and have the same update offered forever.
-                Set-Content -LiteralPath $packageFile -Value $ready -Encoding ASCII
-                Remove-Item -LiteralPath $installFlag -Force -ErrorAction SilentlyContinue
+                # leave the old number behind and have the same update installed every launch.
+                Set-Content -LiteralPath $packageFile -Value $version -Encoding ASCII
                 foreach ($key in $installs) {
                     # Not there after a good run: its requirement (OC2DIYLevel) is missing. Asking
                     # again would not help, so it leaves the queue and is reported.
                     if (Test-ModInstalled $key) { $added += $key } else { $failed += $key }
                 }
             } else {
-                $reason = if ($output -match 'is running') { 'running' } elseif ($output -match 'Cannot write') { 'denied' } else { 'install' }
-                Set-State 'error' @{ error = $reason; latest = $ready; detail = "installer exit code $code" }
+                $reason = if ($output -match 'Cannot write') { 'denied' } else { 'install' }
+                Set-State 'error' @{ error = $reason; latest = $version; detail = "installer exit code $code" }
+                $broke = $true
                 foreach ($key in $installs) { $remaining += [pscustomobject]@{ Op = 'install'; Key = $key } }
             }
         }
+        Remove-Download
     }
 
     Save-Changes $remaining
 
-    # --- 5. What happened, for the plugin to report next launch ---------------------------------
-    if ($script:lastState -ne 'error') {
-        if ($applied -or $added.Count -or $removed.Count -or $failed.Count) {
-            $extra = @{ added = ($added -join ','); removed = ($removed -join ','); failed = ($failed -join ',') }
-            if ($applied) { $extra.latest = $script:installed; Set-State 'applied' $extra }
-            else { Set-State 'changed' $extra }
-        } elseif ($script:lastState -eq 'applying') {
-            # The same release again (a repeated Update): nothing new to report.
-            Set-State 'uptodate' @{ latest = $script:installed }
-        }
+    # --- What happened, for the plugin to report on the main menu -------------------------------
+    # Changes made are worth more than "GitHub was offline"; a failed install is worth keeping.
+    if (-not $broke -and ($applied -or $added.Count -or $removed.Count -or $failed.Count)) {
+        $extra = @{ added = ($added -join ','); removed = ($removed -join ','); failed = ($failed -join ',') }
+        if ($applied) { $extra.latest = $script:installed; Set-State 'applied' $extra }
+        else { Set-State 'changed' $extra }
+    } elseif ($script:lastState -notin 'error', 'uptodate') {
+        Set-State 'uptodate' @{ latest = $script:installed }
     }
 } catch {
     Set-State 'error' @{ error = 'unexpected'; detail = $_.Exception.Message }
     $exitCode = 1
 } finally {
-    # --- 6. Restart now: start the game again through Steam, whatever happened above ------------
-    if (Test-Path -LiteralPath $restartFlag) {
-        Remove-Item -LiteralPath $restartFlag -Force -ErrorAction SilentlyContinue
-        if ($WaitPid -le 0 -or -not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { Start-GameLater }
-    }
+    Remove-Download
     $mutex.ReleaseMutex()
     $mutex.Dispose()
 }

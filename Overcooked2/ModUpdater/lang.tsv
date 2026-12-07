@@ -12,20 +12,17 @@ Sharper image, shadows and lighting. Set it in Settings and in the pause menu.	�
 Random DIY levels. F8 skips, Continue plays the next random level.	随机 DIY 关卡。F8 跳过，“继续”游玩下一个随机关卡。	隨機 DIY 關卡。F8 跳過，繼續遊戲則進入下一個隨機關卡。
 Our own DIY levels (Orbit Galley) in More Levels. Everyone in the room needs them.	我们自制的 DIY 关卡（Orbit Galley），在 More Levels 中。房间里所有人都需要安装。	我們自製的 DIY 關卡（Orbit Galley），在 More Levels 中。房間裡所有人都需要安裝。
 Vietnamese and a language choice for the game and these mods: Settings > Game Settings > LANGUAGE.	为游戏和这些模组提供越南语及语言选择：设定 > 游戏设定 > 语言。	為遊戲與這些模組加入越南文及語言選項：設定 > 遊戲設定 > 語言。
-Version {0} installs when the game restarts	版本 {0} 将在游戏重启时安装	版本 {0} 將在遊戲重新啟動時安裝
-Check when the game starts	游戏启动时检查	遊戲啟動時檢查
-Ask GitHub for a new version each time the game starts. When there is one, a dialog on the main menu asks whether to update.	每次游戏启动时向 GitHub 查询新版本。有新版本时，主菜单会弹出对话框询问是否更新。	每次遊戲啟動時向 GitHub 檢查新版本。有新版本時，主選單會跳出對話框詢問是否更新。
+Update when the game starts	启动游戏时更新	啟動遊戲時更新
+Each time the game starts, ask GitHub for a new version and install it before the mods load. Takes effect the next time the game starts.	每次启动游戏时向 GitHub 查询新版本，并在加载模组前安装。下次启动游戏时生效。	每次啟動遊戲時向 GitHub 查詢新版本，並在載入模組前安裝。下次啟動遊戲時生效。
 Status	状态	狀態
 General	常规	一般
 Update status. View only.	更新状态。仅供查看。	更新狀態。僅供檢視。
 Mods	模组	模組
 Install and Uninstall take effect when the game restarts.	安装和卸载在游戏重启后生效。	安裝與解除安裝會在遊戲重新啟動後生效。
 Check	检查	檢查
-Ask GitHub now whether there is a new version. A dialog shows what it finds.	立即向 GitHub 查询是否有新版本。结果会在对话框中显示。	立即向 GitHub 檢查是否有新版本。結果會顯示在對話框中。
-Update	更新	更新
-Install the downloaded version. It takes effect when the game restarts.	安装已下载的版本。在游戏重启后生效。	安裝已下載的版本。遊戲重新啟動後生效。
+Ask GitHub now whether there is a new version. A dialog shows what it finds; a new version installs the next time the game starts.	立即向 GitHub 查询是否有新版本。结果显示在对话框中；新版本会在下次启动游戏时安装。	立即向 GitHub 查詢是否有新版本。結果顯示在對話框中；新版本會在下次啟動遊戲時安裝。
 Restart	重启	重新啟動
-Close the game, install the update and the mods you chose, and start the game again. Only on the main menu, when not in an online room.	关闭游戏，安装更新和你选择的模组，然后重新启动游戏。仅限在主菜单且不在在线房间时使用。	關閉遊戲、安裝更新與你選擇的模組，然後重新啟動遊戲。僅限在主選單且不在線上房間時。
+Close the game and start it again; the new version and the mods you chose are installed while it starts. Only on the main menu, when not in an online room.	关闭游戏并重新启动；新版本和你选择的模组会在启动时安装。仅限在主菜单且不在在线房间时使用。	關閉遊戲並重新啟動；新版本和你選擇的模組會在啟動時安裝。僅限在主選單且不在線上房間時使用。
 Uninstall	卸载	解除安裝
 Remove {0} when the game restarts.	游戏重启时移除 {0}。	遊戲重新啟動時移除 {0}。
 Cancel	取消	取消
@@ -35,7 +32,7 @@ Install {0} when the game restarts.	游戏重启时安装 {0}。	遊戲重新啟
 Checking for a new version...	正在检查新版本……	正在檢查新版本……
 Downloading version {0}...	正在下载版本 {0}……	正在下載版本 {0}……
 Already up to date ({0})	已是最新（{0}）	已是最新版本（{0}）
-Version {0} is ready: press Update to install it	版本 {0} 已就绪：按“更新”进行安装	版本 {0} 已就緒：按「更新」來安裝
+Version {0} is out: it installs when the game starts again	版本 {0} 已发布：重新启动游戏时安装	版本 {0} 已發布：重新啟動遊戲時安裝
 Installing version {0}...	正在安装版本 {0}……	正在安裝版本 {0}……
 Updated to version {0}	已更新到版本 {0}	已更新至版本 {0}
 Your mod changes are installed	你的模组更改已安装	你的模組變更已安裝
@@ -43,7 +40,6 @@ Not checked yet	尚未检查	尚未檢查
 Couldn't reach GitHub, will try again next time the game starts	无法连接 GitHub，将在下次游戏启动时重试	無法連線到 GitHub，下次遊戲啟動時會再試一次
 No release published yet	尚未发布任何版本	尚未發布任何版本
 Couldn't download version {0}, will try again	无法下载版本 {0}，稍后将重试	無法下載版本 {0}，稍後會再試一次
-Couldn't install version {0} yet: the game is still running	暂时无法安装版本 {0}：游戏仍在运行	暫時無法安裝版本 {0}：遊戲仍在執行中
 Couldn't install version {0} yet: can't write to the game folder	暂时无法安装版本 {0}：无法写入游戏文件夹	暫時無法安裝版本 {0}：無法寫入遊戲資料夾
 Installing version {0} failed (see BepInEx\\cache\\ModUpdater\\update.log)	安装版本 {0} 失败（见 BepInEx\\cache\\ModUpdater\\update.log）	安裝版本 {0} 失敗（請看 BepInEx\\cache\\ModUpdater\\update.log）
 The updater ran into an error (see BepInEx\\cache\\ModUpdater\\update.log)	更新程序出错（见 BepInEx\\cache\\ModUpdater\\update.log）	更新程式發生錯誤（請看 BepInEx\\cache\\ModUpdater\\update.log）
@@ -59,20 +55,19 @@ Couldn't change: {0}.	无法更改：{0}。	無法變更：{0}。
 {0} (needs {1})	{0}（需要 {1}）	{0}（需要 {1}）
 Up to date	已是最新	已是最新
 Update check failed	检查更新失败	檢查更新失敗
-Version {0} is ready (you have {1}).	版本 {0} 已就绪（你当前为 {1}）。	版本 {0} 已就緒（你目前是 {1}）。
-Version {0} is ready.	版本 {0} 已就绪。	版本 {0} 已就緒。
+Version {0} is out (you have {1}).	版本 {0} 已发布（你当前为 {1}）。	版本 {0} 已發布（你目前為 {1}）。
+Version {0} is out.	版本 {0} 已发布。	版本 {0} 已發布。
+It installs when the game starts again.	重新启动游戏时安装。	重新啟動遊戲時安裝。
 Mod update	模组更新	模組更新
 Details	详情	詳細資訊
 Later	稍后	稍後
-{0} {1} (fixes)	{0} {1}（修复）	{0} {1}（修正）
-{0} and {1} more	{0} 及另外 {1} 项	{0} 及其他 {1} 個
 Restart to finish	重启以完成	重新啟動以完成
 Restart now?	现在重启？	立即重新啟動？
-The update is installed when the game closes.	更新将在游戏关闭时安装。	更新會在遊戲關閉時安裝。
-{0} is installed when the game closes.	{0} 将在游戏关闭时安装。	{0} 會在遊戲關閉時安裝。
-{0} is removed when the game closes.	{0} 将在游戏关闭时移除。	{0} 會在遊戲關閉時移除。
-The update and your mod changes are installed when the game closes.	更新和你的模组更改将在游戏关闭时安装。	更新與你的模組變更會在遊戲關閉時安裝。
-Your mod changes are installed when the game closes.	你的模组更改将在游戏关闭时安装。	你的模組變更會在遊戲關閉時安裝。
+The update is installed when the game starts again.	更新会在重新启动游戏时安装。	更新會在重新啟動遊戲時安裝。
+{0} is installed when the game starts again.	{0} 会在重新启动游戏时安装。	{0} 會在重新啟動遊戲時安裝。
+{0} is removed when the game starts again.	{0} 会在重新启动游戏时移除。	{0} 會在重新啟動遊戲時移除。
+The update and your mod changes are installed when the game starts again.	更新和你的模组更改会在重新启动游戏时安装。	更新和你的模組變更會在重新啟動遊戲時安裝。
+Your mod changes are installed when the game starts again.	你的模组更改会在重新启动游戏时安装。	你的模組變更會在重新啟動遊戲時安裝。
 Update failed	更新失败	更新失敗
 Mods updated	模组已更新	模組已更新
 Mods changed	模组已更改	模組已變更

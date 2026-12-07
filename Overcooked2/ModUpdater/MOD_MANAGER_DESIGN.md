@@ -2,6 +2,11 @@
 
 Date: 2026-12-02 · Status: approved design
 
+> **Superseded in ModUpdater 3.1 (2026-12-07):** changes no longer wait for the game to close. A
+> BepInEx preloader (`ModUpdater.Preloader.dll`) runs the helper while the game starts, before any
+> mod loads. Updates install automatically then, with no dialog asking first, and so do the queued
+> installs and uninstalls. See README.md.
+
 ## Goal
 
 - **Install and uninstall from the game.** Players install and uninstall this collection's

@@ -15,8 +15,8 @@ namespace ModUpdater
                 case "downloading": return Lang.F("Downloading version {0}...", "Đang tải bản {0}...", latest);
                 case "uptodate":
                     return Lang.F("Already up to date ({0})", "Đã là bản mới nhất ({0})", known ? report.Installed : latest);
-                case "ready":
-                    return Lang.F("Version {0} is ready: press Update to install it", "Có bản {0}: bấm Cập nhật để cài", latest);
+                case "available":
+                    return Lang.F("Version {0} is out: it installs when the game starts again", "Có bản {0}: được cài khi mở lại game", latest);
                 case "applying": return Lang.F("Installing version {0}...", "Đang cài bản {0}...", latest);
                 case "applied": return Lang.F("Updated to version {0}", "Đã cập nhật lên bản {0}", report.Installed);
                 case "changed": return Lang.T("Your mod changes are installed", "Đã cài hoặc gỡ mod theo lựa chọn của bạn");
@@ -36,9 +36,6 @@ namespace ModUpdater
                 case "norelease": return Lang.T("No release published yet", "Chưa có bản phát hành nào");
                 case "download":
                     return Lang.F("Couldn't download version {0}, will try again", "Tải bản {0} không được, sẽ thử lại", latest);
-                case "running":
-                    return Lang.F("Couldn't install version {0} yet: the game is still running",
-                        "Chưa cài được bản {0}: game vẫn đang chạy", latest);
                 case "denied":
                     return Lang.F("Couldn't install version {0} yet: can't write to the game folder",
                         "Chưa cài được bản {0}: không ghi được vào thư mục game", latest);
@@ -62,8 +59,7 @@ namespace ModUpdater
             return Lang.T("Not installed", "Chưa cài");
         }
 
-        /// <summary>What the helper did after the game last closed, for the dialog at the next
-        /// launch: short sentences run together, so the box wraps them into as few lines as fit and
+        /// <summary>What the launch step installed or removed, for the note on the main menu: short sentences run together, so the box wraps them into as few lines as fit and
         /// keeps the game's text size (one line each shrank it to 24).</summary>
         internal static string Outcome(Updater.Report report)
         {

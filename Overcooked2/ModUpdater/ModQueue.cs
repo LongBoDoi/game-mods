@@ -6,11 +6,10 @@ using System.Text;
 namespace ModUpdater
 {
     /// <summary>
-    /// Mods the player chose to install or remove on Mod Updater's page, waiting for the game to
-    /// close: BepInEx\cache\ModUpdater\changes.txt, one "install &lt;Mod&gt;" or "remove &lt;Mod&gt;"
-    /// line each. The plugin writes it while the game runs; ModUpdater.ps1 reads it once the game
-    /// has closed, applies it and keeps only the lines that did not work. On disk, so a choice made
-    /// before a crash is still applied the next time the game closes.
+    /// Mods the player chose to install or remove on Mod Updater's page, waiting for the next launch:
+    /// BepInEx\cache\ModUpdater\changes.txt, one "install &lt;Mod&gt;" or "remove &lt;Mod&gt;" line
+    /// each. The plugin writes it while the game runs; ModUpdater.ps1 reads it while the game starts,
+    /// before any mod loads, applies it and keeps only the lines that did not work.
     /// </summary>
     internal sealed class ModQueue
     {

@@ -6,8 +6,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.3.0")]
+[assembly: System.Reflection.AssemblyVersion("3.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.1.0.0")]
 
 namespace ModUpdater
 {
@@ -15,16 +15,17 @@ namespace ModUpdater
     /// Mod Updater: keeps this repo's Overcooked! 2 mods on the newest GitHub release, and installs
     /// or removes them from its page in MOD Settings, so nobody has to run the installer again.
     ///
-    /// At launch it starts ModUpdater.ps1 hidden in the background. That helper asks GitHub for the
-    /// newest Overcooked2 release and downloads it if it is newer than what was installed. Then a
-    /// dialog on the main menu asks what to do with it (see <see cref="UpdateDialog"/>). Nothing is
-    /// loaded into the running game: Update, Install and Uninstall are carried out by the helper
-    /// after the game closes, and take effect the next time it starts. Restart closes the game
-    /// and the helper starts it again through Steam once the files are in place.
+    /// Updates install while the game starts, before any mod loads: ModUpdater.Preloader.dll (in
+    /// BepInEx\patchers) runs ModUpdater.ps1, which downloads a newer Overcooked2 release from
+    /// GitHub into a temporary folder, installs it with the release's own installer and deletes the
+    /// download. So the new versions run in that same launch. The mods chosen with Install and
+    /// Uninstall are installed or removed at the same moment, the next time the game starts. Restart
+    /// closes the game and the helper starts it again through Steam. On the main menu a note says
+    /// what was installed (see <see cref="UpdateDialog"/>).
     ///
     /// Its page in MOD Settings (OC2ModSettings, if installed) shows the status and holds the
-    /// startup-check switch, the Check, Update and Restart buttons, and a row per mod of the
-    /// collection with Install and Uninstall (see <see cref="Catalog"/>).
+    /// update-at-launch switch, the Check and Restart buttons, and a row per mod of the collection
+    /// with Install and Uninstall (see <see cref="Catalog"/>).
     /// </summary>
     [BepInPlugin(Id, "Mod Updater", Version)]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
@@ -34,7 +35,7 @@ namespace ModUpdater
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.modupdater";
-        public const string Version = "3.0.3";
+        public const string Version = "3.1.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CheckOnStart;
@@ -92,7 +93,7 @@ namespace ModUpdater
             queue = new ModQueue(updater.ChangesFile);
             dialog = new UpdateDialog(this, updater);
 
-            // What the helper did after the game last closed; read before a new check overwrites it.
+            // What the launch step did just now; read before a new check overwrites it.
             Updater.Report last = updater.Read();
             if (last.State == "applied" || last.State == "changed")
                 Log.LogInfo("Lần trước: " + Texts.Outcome(last).Replace("\n", " "));
@@ -102,8 +103,6 @@ namespace ModUpdater
 
             if (!File.Exists(script))
                 Log.LogError("Thiếu ModUpdater.ps1 cạnh ModUpdater.dll; hãy cài lại bằng Install.cmd.");
-            else if (CheckOnStart.Value)
-                updater.Start(false);
 
             settings = new SettingsBridge(this, updater);
             settings.Connect();
@@ -123,8 +122,6 @@ namespace ModUpdater
                 }
                 else if (settings != null && settings.UpdateModButtons())
                     settings.Refresh();
-                // Something waits for the game to close: make sure a helper is there to do it.
-                if (Pending) updater.EnsureWaiting();
                 Refresh(false);
                 dialog.Poll(updater.Read());
             }
@@ -133,14 +130,11 @@ namespace ModUpdater
 
         // --- What the buttons and dialogs ask ------------------------------------------------------
 
-        /// <summary>A newer release is downloaded and the player has not chosen Update yet.</summary>
-        internal bool UpdateReady(Updater.Report report)
-        {
-            return report.State == "ready" && !updater.InstallRequested && Directory.Exists(updater.StagedDir);
-        }
+        /// <summary>A check found a newer release; it installs at the next launch.</summary>
+        internal bool UpdateAvailable { get { return updater.Read().State == "available"; } }
 
-        /// <summary>Something is installed or removed when the game closes.</summary>
-        internal bool Pending { get { return updater.InstallRequested || queue.Any; } }
+        /// <summary>Something is installed or removed the next time the game starts.</summary>
+        internal bool Pending { get { return UpdateAvailable || queue.Any; } }
 
         internal ModQueue Queue { get { return queue; } }
 
@@ -148,18 +142,7 @@ namespace ModUpdater
         internal void CheckNow()
         {
             dialog.CheckRequested();
-            updater.Start(false);
-        }
-
-        /// <summary>Update, in the dialog or in MOD Settings: install the downloaded release when the
-        /// game closes, and offer to restart now.</summary>
-        internal void ChooseUpdate()
-        {
-            if (!UpdateReady(updater.Read())) return;
-            Log.LogInfo("Cập nhật: bản " + updater.Read().Latest + " được cài khi tắt game.");
-            updater.RequestInstall();
-            Refresh(true);
-            dialog.AskRestart();
+            updater.Check();
         }
 
         /// <summary>The Restart button in MOD Settings.</summary>
@@ -168,13 +151,12 @@ namespace ModUpdater
             dialog.AskRestart();
         }
 
-        /// <summary>Restart: the helper installs what is pending once the game has closed, then
-        /// starts it again through Steam.</summary>
+        /// <summary>Restart: quit; the helper starts the game again through Steam, and the launch
+        /// step installs what is pending.</summary>
         internal void RestartNow()
         {
             Log.LogInfo("Khởi động lại game để cài các thay đổi.");
-            updater.RequestRestart();
-            Application.Quit();
+            if (updater.Restart()) Application.Quit();
         }
 
         /// <summary>What a mod row's button does now.</summary>
@@ -192,7 +174,7 @@ namespace ModUpdater
             return ActionFor(mod) != ModAction.Install || !Catalog.Blocked(mod);
         }
 
-        /// <summary>A mod row's button: queue the install or the removal for when the game closes,
+        /// <summary>A mod row's button: queue the install or the removal for the next launch,
         /// or take back the choice already queued.</summary>
         internal void Press(Catalog.Mod mod)
         {
@@ -205,11 +187,11 @@ namespace ModUpdater
                     break;
                 case ModAction.Uninstall:
                     queue.Set(mod.Key, ModQueue.Remove);
-                    Log.LogInfo(mod.Name + ": sẽ gỡ khi tắt game.");
+                    Log.LogInfo(mod.Name + ": sẽ gỡ khi mở game lần sau.");
                     break;
                 default:
                     queue.Set(mod.Key, ModQueue.Install);
-                    Log.LogInfo(mod.Name + ": sẽ cài khi tắt game.");
+                    Log.LogInfo(mod.Name + ": sẽ cài khi mở game lần sau.");
                     break;
             }
             ModsChanged();
@@ -219,7 +201,6 @@ namespace ModUpdater
 
         private void ModsChanged()
         {
-            if (Pending) updater.EnsureWaiting();
             Refresh(true);
             if (settings != null)
             {
@@ -230,14 +211,6 @@ namespace ModUpdater
 
         // --- Texts ------------------------------------------------------------------------------
 
-        private string Describe(Updater.Report report)
-        {
-            if (updater.InstallRequested && report.State == "ready")
-                return Lang.F("Version {0} installs when the game restarts",
-                    "Bản {0} được cài khi khởi động lại game", report.Latest);
-            return Texts.Describe(report);
-        }
-
         /// <summary>Puts the settings' names and descriptions in the language in use. True when
         /// they changed since last time.</summary>
         private bool NameSettings()
@@ -245,10 +218,10 @@ namespace ModUpdater
             string language = Lang.Code;
             if (language == namedIn) return false;
             namedIn = language;
-            checkNames.DispName = Lang.T("Check when the game starts", "Kiểm tra khi mở game");
+            checkNames.DispName = Lang.T("Update when the game starts", "Cập nhật khi mở game");
             checkNames.Description = Lang.T(
-                "Ask GitHub for a new version each time the game starts. When there is one, a dialog on the main menu asks whether to update.",
-                "Hỏi GitHub xem có bản mới mỗi lần mở game. Nếu có, một hộp thoại ở menu chính sẽ hỏi bạn có muốn cập nhật không.");
+                "Each time the game starts, ask GitHub for a new version and install it before the mods load. Takes effect the next time the game starts.",
+                "Mỗi lần mở game, hỏi GitHub xem có bản mới không và cài trước khi nạp mod. Có hiệu lực từ lần mở game sau.");
             statusNames.DispName = Lang.T("Status", "Trạng thái");
             checkNames.Category = statusNames.Category = Lang.T("General", "Chung");
             statusNames.Description = Lang.T("Update status. View only.", "Tình trạng cập nhật. Chỉ để xem.");
@@ -267,7 +240,7 @@ namespace ModUpdater
         private void Refresh(bool force)
         {
             Updater.Report report = updater.Read();
-            string text = Describe(report);
+            string text = Texts.Describe(report);
             if (force || text != Status.Value || report.State != shownState)
             {
                 if (report.State != shownState && report.State != "")

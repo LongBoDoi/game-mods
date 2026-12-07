@@ -6,7 +6,7 @@ rem   ChefsRoad        Chef's Road campaign and Heat mode (needs ChefSkills)
 rem   SlotPicker       pick your starting spot in each kitchen
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
 rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
-rem   ModUpdater       asks to update when a new release is out
+rem   ModUpdater       installs new releases while the game starts
 rem   TiengViet        Vietnamese for the game and these mods
 rem   Third-party mods a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC
 rem   BepInEx          the loader itself, newest stable 5.x by default

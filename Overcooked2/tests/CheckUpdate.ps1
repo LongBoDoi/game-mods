@@ -1,5 +1,5 @@
 <#
-    Checks what Install.ps1 -Update (what Mod Updater runs when the game closes) installs, by
+    Checks what Install.ps1 -Update (what Mod Updater runs while the game starts) installs, by
     running the real installer against a throwaway game folder.
 
     An update upgrades only the mods that are there (GraphicsPlus included) and never adds one;
