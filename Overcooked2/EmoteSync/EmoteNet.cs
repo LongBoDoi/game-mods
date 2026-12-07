@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text;
 using HarmonyLib;
 using Steamworks;
 using Team17.Online;
@@ -13,8 +14,13 @@ namespace EmoteSync
     /// member data, the per-member key/value store Steam keeps for each lobby and sends to everyone
     /// in it (the game itself never uses it). Each machine writes two keys of its own:
     ///   emotesync.profile  its emote settings (see <see cref="EmoteProfile"/>), rewritten whenever
-    ///                      they change, or "2|off" when HostTools' emote text is off;
-    ///   emotesync.emote    the last emote one of its players started (see <see cref="SentEmote"/>).
+    ///                      they change, or "3|off" when HostTools' emote text is off;
+    ///   emotesync.emote    the last emote one of its players started (see <see cref="SentEmote"/>),
+    ///                      only when it couldn't go over the game's own connection.
+    /// Emotes go over the game's own connection when every other machine has this version, marked
+    /// with <see cref="GamePrefix"/> and taken out before the game reads it: so an emote arrives
+    /// with the game's own emote message, by the same path (RelayNet's relay too), not seconds later
+    /// through Steam's lobby servers, and two quick emotes are both seen.
     /// A machine that writes neither has no Emote Sync (or an older one), and its chefs' bubbles are
     /// left as the game draws them.
     /// </summary>
@@ -32,10 +38,15 @@ namespace EmoteSync
             public EmoteProfile Profile;
             public bool HasSync;
             public string RawEmote;
+            public bool HasSeq;
+            public int LastSeq;
         }
 
         private static readonly FieldInfo LobbyField =
             AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
+        private static readonly FieldInfo TransportField =
+            AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_transportCoordinator");
+        private static readonly byte[] GamePrefix = { 0x00, 0xFF, (byte)'E', (byte)'M', (byte)'S' };
 
         private static readonly Dictionary<ulong, Member> s_members = new Dictionary<ulong, Member>();
         private static readonly List<ulong> s_gone = new List<ulong>();
@@ -92,7 +103,58 @@ namespace EmoteSync
             if (!Online) return;
             s_seq = (s_seq + 1) & 0x7FFFFFFF;
             sent.Seq = s_seq;
-            SteamMatchmaking.SetLobbyMemberData(s_lobby, EmoteKey, sent.Format());
+            string value = sent.Format();
+            if (!SendOverGame(value)) SteamMatchmaking.SetLobbyMemberData(s_lobby, EmoteKey, value);
+        }
+
+        /// <summary>
+        /// To every other machine over the game's connection. False when someone can't read it,
+        /// the connection isn't open, it doesn't fit the game's receive buffer, or a send failed:
+        /// then it goes in lobby data (a machine that got both ignores the second by its Seq).
+        /// </summary>
+        private static bool SendOverGame(string value)
+        {
+            if (!EveryoneHasSync || TransportField == null) return false;
+            var platform = GameUtils.RequestManagerInterface<IOnlinePlatformManager>();
+            var coordinator = platform != null ? platform.OnlineMultiplayerSessionCoordinator() as SteamOnlineMultiplayerSessionCoordinator : null;
+            var transport = coordinator != null ? TransportField.GetValue(coordinator) as SteamOnlineMultiplayerSessionTransportCoordinator : null;
+            if (transport == null) return false;
+            byte[] body = Encoding.UTF8.GetBytes(value);
+            if (GamePrefix.Length + body.Length > OnlineMultiplayerConfig.MaxTransportMessageSize) return false;
+            var packet = new byte[GamePrefix.Length + body.Length];
+            Buffer.BlockCopy(GamePrefix, 0, packet, 0, GamePrefix.Length);
+            Buffer.BlockCopy(body, 0, packet, GamePrefix.Length, body.Length);
+            bool all = true;
+            foreach (ulong id in s_members.Keys)
+                if (!transport.SendData(new CSteamID(id), packet, packet.Length, true)) all = false;
+            return all;
+        }
+
+        /// <summary>From the game's OnDataEvent: true when the packet was an emote and must not reach the game.</summary>
+        internal static bool TakeGamePacket(CSteamID sender, byte[] data, int size)
+        {
+            if (data == null || size < GamePrefix.Length || size > data.Length) return false;
+            for (int i = 0; i < GamePrefix.Length; i++)
+                if (data[i] != GamePrefix[i]) return false;
+            Member member;
+            if (!Plugin.Enabled.Value || !s_members.TryGetValue(sender.m_SteamID, out member)) return true;
+            try
+            {
+                Accept(sender, member, SentEmote.Parse(Encoding.UTF8.GetString(data, GamePrefix.Length, size - GamePrefix.Length)));
+            }
+            catch (Exception error)
+            {
+                EmoteView.LogOnce("receive", error);
+            }
+            return true;
+        }
+
+        private static void Accept(CSteamID id, Member member, SentEmote sent)
+        {
+            if (sent == null || (member.HasSeq && sent.Seq == member.LastSeq)) return;
+            member.HasSeq = true;
+            member.LastSeq = sent.Seq;
+            EmoteView.RemoteEmote(id, sent);
         }
 
         internal static void Tick(bool enabled)
@@ -173,12 +235,11 @@ namespace EmoteSync
                 {
                     member.RawEmote = emote;
                     // Whatever a member had written before this machine first saw them is old news.
-                    SentEmote sent = isNew ? null : SentEmote.Parse(emote);
-                    if (sent != null)
+                    if (!isNew)
                     {
                         try
                         {
-                            EmoteView.RemoteEmote(id, sent);
+                            Accept(id, member, SentEmote.Parse(emote));
                         }
                         catch (Exception error)
                         {

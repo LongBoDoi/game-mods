@@ -1,8 +1,11 @@
 using System;
 using System.Globalization;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
+using HarmonyLib;
 using Steamworks;
+using Team17.Online;
 using UnityEngine;
 
 using ChefSkills;
@@ -10,10 +13,12 @@ using ChefSkills;
 namespace ChefsRoad
 {
     /// <summary>
-    /// Road's channel between machines: the host's snapshot (any size; reliable P2P carries up to
-    /// 1 MB per message), and the clients' votes and cursors. Legacy P2P channel 8 (game: 1 and 2,
-    /// SpecialNet: 7). Unlike SpecialNet it also works between levels. Offline, or on the host, a
-    /// message to the host is handled at once.
+    /// Road's channel between machines: the host's snapshot (any size), and the clients' votes and
+    /// cursors. Rides the game's own connection like SpecialNet (so RelayNet's relay carries it
+    /// too, in order with the game), marked with <see cref="GamePrefix"/> and cut into pieces that
+    /// fit the game's 1024-byte receive buffer; before that connection opens, legacy P2P channel 8.
+    /// Unlike SpecialNet it also works between levels. Offline, or on the host, a message to the
+    /// host is handled at once.
     /// </summary>
     internal static class RoadNet
     {
@@ -25,7 +30,15 @@ namespace ChefsRoad
 
         private const int Channel = 8;
         private const byte Magic = 0xC6;
-        private const byte Protocol = 1;
+        // 2: over the game's own connection, in pieces.
+        private const byte Protocol = 2;
+
+        // Game-connection piece: prefix, Magic, Protocol, kind, flags, then that piece of the text.
+        private static readonly byte[] GamePrefix = { 0x00, 0xFF, (byte)'C', (byte)'R', (byte)'D' };
+        private const int PieceHead = 5 + 4;
+        private const byte FirstPiece = 1, LastPiece = 2;
+        private const int MaxPending = 1 << 20;
+        private static readonly Dictionary<ulong, MemoryStream> s_pieces = new Dictionary<ulong, MemoryStream>();
 
         private static readonly Dictionary<byte, Action<CSteamID, string>> Handlers = new Dictionary<byte, Action<CSteamID, string>>();
         private static byte[] s_buffer = new byte[16384];
@@ -117,6 +130,7 @@ namespace ChefsRoad
             try
             {
                 byte[] body = Encoding.UTF8.GetBytes(text ?? "");
+                if (SendOverGame(to, kind, body)) return;
                 var packet = new byte[3 + body.Length];
                 packet[0] = Magic;
                 packet[1] = Protocol;
@@ -128,6 +142,80 @@ namespace ChefsRoad
             {
                 Plugin.Log.LogDebug("RoadNet: không gửi được: " + error.Message);
             }
+        }
+
+        /// <summary>
+        /// Sends over the game's connection, in pieces. False when it isn't open or a piece didn't
+        /// go: then the caller sends the whole message on channel 8 (a later first piece drops
+        /// the half-received one).
+        /// </summary>
+        private static bool SendOverGame(CSteamID to, byte kind, byte[] body)
+        {
+            SteamOnlineMultiplayerSessionTransportCoordinator transport = SpecialNet.Transport;
+            if (transport == null) return false;
+            int room = (int)OnlineMultiplayerConfig.MaxTransportMessageSize - PieceHead;
+            var piece = new byte[PieceHead + Math.Min(room, body.Length)];
+            Buffer.BlockCopy(GamePrefix, 0, piece, 0, GamePrefix.Length);
+            piece[5] = Magic;
+            piece[6] = Protocol;
+            piece[7] = kind;
+            int at = 0;
+            do
+            {
+                int n = Math.Min(room, body.Length - at);
+                piece[8] = (byte)((at == 0 ? FirstPiece : 0) | (at + n == body.Length ? LastPiece : 0));
+                Buffer.BlockCopy(body, at, piece, PieceHead, n);
+                if (!transport.SendData(to, piece, PieceHead + n, true)) return false;
+                at += n;
+            } while (at < body.Length);
+            return true;
+        }
+
+        /// <summary>From the game's OnDataEvent: true when the packet was Road's and must not reach the game.</summary>
+        internal static bool TakeGamePacket(CSteamID sender, byte[] data, int size)
+        {
+            if (data == null || size < GamePrefix.Length || size > data.Length) return false;
+            for (int i = 0; i < GamePrefix.Length; i++)
+                if (data[i] != GamePrefix[i]) return false;
+            if (size < PieceHead || data[5] != Magic || data[6] != Protocol) return true;
+            try
+            {
+                byte kind = data[7], flags = data[8];
+                ulong id = sender.m_SteamID;
+                if ((flags & (FirstPiece | LastPiece)) == (FirstPiece | LastPiece))
+                {
+                    s_pieces.Remove(id);
+                    Handle(sender, kind, Encoding.UTF8.GetString(data, PieceHead, size - PieceHead));
+                    return true;
+                }
+                MemoryStream pending;
+                if ((flags & FirstPiece) != 0) s_pieces[id] = pending = new MemoryStream();
+                else if (!s_pieces.TryGetValue(id, out pending)) return true;
+                pending.Write(data, PieceHead, size - PieceHead);
+                if ((flags & LastPiece) == 0)
+                {
+                    if (pending.Length > MaxPending) s_pieces.Remove(id);
+                    return true;
+                }
+                s_pieces.Remove(id);
+                Handle(sender, kind, Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length));
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("RoadNet: không đọc được tin nhắn: " + error.Message);
+            }
+            return true;
+        }
+
+        private static void Handle(CSteamID sender, byte kind, string text)
+        {
+            CSteamID lobby;
+            bool host;
+            if (!SkillSync.TryGetLobby(out lobby, out host)) return;
+            bool fromHost = kind == Snapshot || kind == Presence;
+            // Trust boundary: only the owner's word is state, and only the host reads votes.
+            if (fromHost ? sender != SteamMatchmaking.GetLobbyOwner(lobby) : !host) return;
+            Dispatch(kind, sender, text);
         }
 
         /// <summary>Reads everything waiting on the channel. Every frame from Plugin.Update, next to SpecialNet.Poll.</summary>
@@ -146,14 +234,7 @@ namespace ChefsRoad
                     CSteamID sender;
                     if (!SteamNetworking.ReadP2PPacket(s_buffer, (uint)s_buffer.Length, out read, out sender, Channel)) break;
                     if (read < 3 || s_buffer[0] != Magic || s_buffer[1] != Protocol) continue;
-                    CSteamID lobby;
-                    bool host;
-                    if (!SkillSync.TryGetLobby(out lobby, out host)) continue;
-                    byte kind = s_buffer[2];
-                    bool fromHost = kind == Snapshot || kind == Presence;
-                    // Trust boundary: only the owner's word is state, and only the host reads votes.
-                    if (fromHost ? sender != SteamMatchmaking.GetLobbyOwner(lobby) : !host) continue;
-                    Dispatch(kind, sender, Encoding.UTF8.GetString(s_buffer, 3, (int)read - 3));
+                    Handle(sender, s_buffer[2], Encoding.UTF8.GetString(s_buffer, 3, (int)read - 3));
                 }
             }
             catch (Exception error)
@@ -187,6 +268,16 @@ namespace ChefsRoad
             {
                 return CSteamID.Nil;
             }
+        }
+    }
+
+    /// <summary>Takes Road's pieces out of the game's connection before the game reads them.</summary>
+    [HarmonyPatch(typeof(SteamOnlineMultiplayerSessionTransportCoordinator), "OnDataEvent")]
+    internal static class RoadNetDataPatch
+    {
+        private static bool Prefix(CSteamID fromSteamId, byte[] data, int dataSizeInBytes)
+        {
+            return !RoadNet.TakeGamePacket(fromSteamId, data, dataSizeInBytes);
         }
     }
 }

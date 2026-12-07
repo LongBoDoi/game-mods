@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using Steamworks;
+using Team17.Online;
 using UnityEngine;
 
 namespace ChefSkills
@@ -38,8 +40,12 @@ namespace ChefSkills
     /// arrive within a frame or two: a special being used, a buff starting, a module's own events.
     /// (Lobby member data, which carries the builds, takes too long for that.)
     ///
-    /// It is a Steam P2P channel of its own (7; the game uses 1 for its messages and 2 for voice),
-    /// over the connections the game already has. Like the game, everything goes through the host:
+    /// It rides the game's own connection (channel 1), each packet marked with
+    /// <see cref="GamePrefix"/> and taken out before the game reads it. So it takes the game's
+    /// path (RelayNet's Steam relay when that runs, not the slower old P2P one) and keeps the
+    /// game's order: a special used just before a hand-in reaches the host before the dish.
+    /// Before the game's connection is open, it falls back to a Steam P2P channel of its own (7).
+    /// Like the game, everything goes through the host:
     /// a client sends to the host, and the host passes a message meant for everyone on to every
     /// other client. Offline, or on the host, a message to the host is handled at once.
     ///
@@ -71,7 +77,11 @@ namespace ChefSkills
         private const int Channel = 7;
         private const byte Magic = 0xC5;
         // 4: the balance pass (SkillSync version 8). 6: the eleven new actives (SkillSync version 13).
-        private const byte Protocol = 6;
+        // 7: over the game's own connection (SkillSync version 15).
+        private const byte Protocol = 7;
+        // A game packet's first byte is its header (game-message bit, then a transport message
+        // type 1-5), never 0, so this can't be mistaken for one (RelayNet's markers rely on it too).
+        private static readonly byte[] GamePrefix = { 0x00, 0xFF, (byte)'C', (byte)'S', (byte)'K' };
         private const byte RouteToHost = 1;
         private const byte RouteToAll = 2;
         private const byte RouteRelay = 3;
@@ -84,7 +94,11 @@ namespace ChefSkills
         private static readonly Dictionary<ushort, List<Action<SpecialMessage>>> Handlers =
             new Dictionary<ushort, List<Action<SpecialMessage>>>();
         private static readonly byte[] SendBuffer = new byte[Size + 1 + MaxText];
+        private static readonly byte[] WireBuffer = new byte[5 + Size + 1 + MaxText];
         private static readonly byte[] ReceiveBuffer = new byte[256];
+
+        /// <summary>The game's open Steam connection (set by <see cref="SpecialNetTransportPatch"/>).</summary>
+        internal static SteamOnlineMultiplayerSessionTransportCoordinator Transport;
         private static readonly HashSet<ushort> Warned = new HashSet<ushort>();
 
         /// <summary>Runs <paramref name="handler"/> on this machine for every message of this topic.</summary>
@@ -189,6 +203,29 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>
+        /// A packet the game's connection received: true (and handled here, at once, so it keeps
+        /// its place among the game's messages) when it is one of ours.
+        /// </summary>
+        internal static bool TakeGamePacket(CSteamID sender, byte[] data, int size)
+        {
+            if (data == null || size < GamePrefix.Length || size > data.Length) return false;
+            for (int i = 0; i < GamePrefix.Length; i++)
+                if (data[i] != GamePrefix[i]) return false;
+            int length = size - GamePrefix.Length;
+            if (length > ReceiveBuffer.Length) return true;
+            try
+            {
+                Buffer.BlockCopy(data, GamePrefix.Length, ReceiveBuffer, 0, length);
+                Receive(sender, length);
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không đọc được tin nhắn Chef Skills: " + error.Message);
+            }
+            return true;
+        }
+
         private static void Receive(CSteamID sender, int length)
         {
             if (length < Size || ReceiveBuffer[0] != Magic || ReceiveBuffer[1] != Protocol) return;
@@ -258,6 +295,13 @@ namespace ChefSkills
             try
             {
                 int length = Encode(SendBuffer, route, message, origin);
+                SteamOnlineMultiplayerSessionTransportCoordinator transport = Transport;
+                if (transport != null)
+                {
+                    Buffer.BlockCopy(GamePrefix, 0, WireBuffer, 0, GamePrefix.Length);
+                    Buffer.BlockCopy(SendBuffer, 0, WireBuffer, GamePrefix.Length, length);
+                    if (transport.SendData(to, WireBuffer, GamePrefix.Length + length, true)) return;
+                }
                 SteamNetworking.SendP2PPacket(to, SendBuffer, (uint)length, EP2PSend.k_EP2PSendReliable, Channel);
             }
             catch (Exception error)
@@ -349,6 +393,35 @@ namespace ChefSkills
         {
             Buffer.BlockCopy(bytes, 0, buffer, offset, bytes.Length);
             offset += bytes.Length;
+        }
+    }
+
+    /// <summary>Remembers the game's Steam connection while it is open, for <see cref="SpecialNet"/>.</summary>
+    [HarmonyPatch(typeof(SteamOnlineMultiplayerSessionTransportCoordinator), "Open")]
+    internal static class SpecialNetTransportPatch
+    {
+        private static void Postfix(SteamOnlineMultiplayerSessionTransportCoordinator __instance, bool __result)
+        {
+            if (__result) SpecialNet.Transport = __instance;
+        }
+    }
+
+    [HarmonyPatch(typeof(SteamOnlineMultiplayerSessionTransportCoordinator), "Close")]
+    internal static class SpecialNetTransportClosePatch
+    {
+        private static void Prefix(SteamOnlineMultiplayerSessionTransportCoordinator __instance)
+        {
+            if (SpecialNet.Transport == __instance) SpecialNet.Transport = null;
+        }
+    }
+
+    /// <summary>Takes SpecialNet's packets out of the game's stream before the game reads them.</summary>
+    [HarmonyPatch(typeof(SteamOnlineMultiplayerSessionTransportCoordinator), "OnDataEvent")]
+    internal static class SpecialNetDataPatch
+    {
+        private static bool Prefix(CSteamID fromSteamId, byte[] data, int dataSizeInBytes)
+        {
+            return !SpecialNet.TakeGamePacket(fromSteamId, data, dataSizeInBytes);
         }
     }
 }

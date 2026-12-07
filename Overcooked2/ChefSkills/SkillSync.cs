@@ -94,7 +94,8 @@ namespace ChefSkills
         // 13: eleven new actives (113-123) and the Reach group (SpecialNet protocol 6).
         // 14: what a quirk frees depends on the level (LevelQuirks): the host writes its table with
         // each round (chefskills.quirks) and every machine checks every build against it.
-        private const string Version = "14";
+        // 15: SpecialNet rides the game's own connection (SpecialNet protocol 7).
+        private const string Version = "15";
         private const float TickSeconds = 0.5f;
         private const int LevelLimit = 5;
 

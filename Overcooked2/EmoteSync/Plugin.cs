@@ -71,6 +71,8 @@ namespace EmoteSync
                 afterFindEntry.priority = Priority.Last;
                 _harmony.Patch(AccessTools.Method(typeof(AudioManager), "FindEntry", new[] { typeof(GameOneShotAudioTag) }),
                     postfix: afterFindEntry);
+                _harmony.Patch(AccessTools.Method(typeof(Team17.Online.SteamOnlineMultiplayerSessionTransportCoordinator), "OnDataEvent"),
+                    prefix: new HarmonyMethod(typeof(Plugin), "BeforeTransportData"));
                 Log.LogInfo("Đã tải Emote Sync " + Version + ": chữ biểu cảm theo từng người chơi.");
             }
             catch (Exception error)
@@ -97,6 +99,12 @@ namespace EmoteSync
         private void OnDestroy()
         {
             if (_harmony != null) _harmony.UnpatchSelf();
+        }
+
+        // Takes EmoteNet's emotes out of the game's connection before the game reads them.
+        private static bool BeforeTransportData(Steamworks.CSteamID fromSteamId, byte[] data, int dataSizeInBytes)
+        {
+            return !EmoteNet.TakeGamePacket(fromSteamId, data, dataSizeInBytes);
         }
 
         private static bool SkipHostToolsText()

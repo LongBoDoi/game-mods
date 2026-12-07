@@ -12,12 +12,13 @@ namespace EmoteSync
     ///
     /// Written to Steam lobby member data as
     /// "2|fontSize|RRGGBBAA|mode,mode,...|base64,base64,..." with one mode and one text per
-    /// emote in <see cref="Emotes.Keys"/> order ("2|off" when HostTools' emote text is off). Texts
+    /// emote in <see cref="Emotes.Keys"/> order ("3|off" when HostTools' emote text is off). Texts
     /// are UTF-8 in base64 so any character, including | and comma, survives.
     /// </summary>
     internal sealed class EmoteProfile
     {
-        internal const string Version = "2";
+        // 3: emotes go over the game's own connection (EmoteNet), which version 2 can't read.
+        internal const string Version = "3";
         internal const string Off = Version + "|off";
         private const int MaxTextLength = 200;
 
