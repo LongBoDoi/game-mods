@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
-    <Version>1.1.6</Version>
+    <Version>1.1.7</Version>
     <ManagedDir>$(GameDir)\Overcooked2_Data\Managed</ManagedDir>
     <BepInExDir>$(GameDir)\BepInEx</BepInExDir>
     <DiyDir>$(BepInExDir)\plugins\OC2DIYLevel</DiyDir>

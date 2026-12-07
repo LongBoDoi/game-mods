@@ -15,7 +15,7 @@ namespace RandomLevel
 {
     // The name MOD Settings and Mod Updater show players, the same in both languages like the
     // other mods' names (it was Vietnamese only).
-    [BepInPlugin(Id, "Random Level", "1.1.6")]
+    [BepInPlugin(Id, "Random Level", "1.1.7")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("dev.gua.overcooked.diylevel", "0.10.0")]

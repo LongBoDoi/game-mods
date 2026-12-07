@@ -6,8 +6,8 @@ using UnityEngine;
 
 using ChefSkills;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 namespace ChefsRoad
 {
@@ -16,7 +16,7 @@ namespace ChefsRoad
     /// unlocks and the Pantry farm), and Heat, every level made harder. Picked on the main menu's
     /// Story tab (MODE row, see <see cref="StoryMenu"/>). Plugs into Chef Skills through its RoadHooks.
     /// </summary>
-    [BepInPlugin(Id, "Chef's Road", "1.0.0")]
+    [BepInPlugin(Id, "Chef's Road", "1.0.1")]
     // Needs Chef Skills 5.2.0's RoadHooks.
     [BepInDependency(ChefSkills.Plugin.Id, "5.2.0")]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]

@@ -10,8 +10,8 @@ using Team17.Online;
 using Team17.Online.Multiplayer.Connection;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.1.0")]
 
 namespace RelayNet
 {
@@ -39,7 +39,7 @@ namespace RelayNet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.relaynet";
-        public const string Version = "1.2.0";
+        public const string Version = "1.2.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
