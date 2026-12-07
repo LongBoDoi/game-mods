@@ -13,12 +13,12 @@
 | [TiengViet](TiengViet/) | **Vietnamese** for the game and every mod here, and a **LANGUAGE / NGÔN NGỮ** row at the top of **Settings → Game Settings** to pick it, English or the game's Chinese without changing Steam (English, Tiếng Việt, 简体中文, 繁體中文, or Default (Steam), the default, being the game's own language with the mod doing nothing until you pick another). The change applies instantly, with no restart. All 1,357 game texts are translated: menus, levels, tutorials, story and DLC. Every mod here shows its own text in English, Vietnamese, Simplified or Traditional Chinese to match (each one follows the game's Chinese on its own too, without TiengViet), and English in the game's other languages. The game's title font lacks letters such as ạ, ơ and ư, so the mod adds them on your PC from the game's own font, and titles keep their look in Vietnamese (six other fonts to choose from in MOD Settings). Each player picks their own language |
 | [ModUpdater](ModUpdater/) | Keeps the mods you have on the newest release, and installs or removes mods from the game. It checks GitHub each time the game starts and, when there is a new version, a dialog on the main menu lists what changes and asks: **Update** (installed when the game closes, with an offer to **Restart**), **Details** (opens the release page) or **Later**. Its page in **MOD Settings** shows the status, has **Kiểm tra** (check), **Cập nhật** (update) and **Khởi động lại** (restart) buttons, and lists every mod of this collection with **Cài đặt** (install) and **Gỡ cài đặt** (uninstall). Changes apply when the game restarts |
 
-**Install:** download `Overcooked2-v*.zip` from the release, extract it anywhere, and double-click `Install.cmd` with the game closed (everything else it needs is in the `files` folder next to it). It finds the game through Steam and then **stays open**, asking what you want, doing it, and asking again with the list refreshed — so you can install one mod, upgrade BepInEx and check the result in one sitting. It closes when you choose **Q**.
+**Install:** download `Overcooked2-Installer-v*.zip` from the release, extract it anywhere, and double-click `Install.cmd` with the game closed. It holds only the installer: like BepInEx, the mods are downloaded from that release into a temporary folder while installing, and the folder is deleted when the installer closes (so it needs internet). It finds the game through Steam and then **stays open**, asking what you want, doing it, and asking again with the list refreshed — so you can install one mod, upgrade BepInEx and check the result in one sitting. It closes when you choose **Q**.
 
 ```
 Which would you like to install?
 
-  1) OC2DIYLevel      custom level pack + helper plugins (not bundled: ~400 MB)                  [installed, 12 level sets]
+  1) Third-party mods a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC [installed, 12 level sets]
   2) BepInEx          the mod loader itself (BepInEx 5 x86)                                      [installed 5.4.23.6]
   3) ChefSkills       trade skill levels each level: 9 skills, raise some by lowering others     [installed 4.1.0.0]
   4) EmoteSync        Arcade MOD (HostTools) emote texts follow each player, synced online       [not installed]
@@ -55,20 +55,26 @@ Every install also removes OC2Tweaks and the Relay Kitchen level, which are no l
 
 **Removing BepInEx** disables every BepInEx mod in the game, so it asks first and names the other plugins that would stop loading. Their files and all saved settings are kept — reinstalling BepInEx brings them back. Add `-PurgeBepInEx` to delete those as well.
 
-## OC2DIYLevel (third-party level pack)
+## Third-party mods (e.g. the OC2DIYLevel level pack)
 
-The installer can also put the **OC2DIYLevel** custom-level pack in place, but it is **not one of my mods and is not included here**: it's someone else's work (see the `READ ME` in the pack itself for the author and their contact), and it's roughly 400 MB of Unity asset bundles, so it is neither committed to this repo nor shipped in the release zip. You download it yourself.
+**Third-party mods** puts other people's plugins in place, typically the **OC2DIYLevel** custom-level pack. They are **not my mods and are not included here** (see the `READ ME` in the pack for its author), and the pack is well over a gigabyte, so you download it yourself. It must be a zip with a `plugins` folder somewhere inside.
 
-Pick it from the menu and the installer looks for the extracted pack in this order: `-DiyPackDir "<folder>"`, a `plugins\` folder next to the installer, then the newest `*OC2*`/`*Overcooked*` folder in your Downloads. If none of those has it, it asks you to paste the folder, and Enter skips it. Either the `plugins` folder or its parent works.
+Pick it from the menu and it asks where the zip is: **1** a download link (it must download the zip itself, not a web page about it) or **2** a zip on this computer, chosen in a file dialog. It then:
+
+1. downloads the zip (to a temporary folder) or uses yours, and unpacks it next to `BepInEx\plugins`;
+2. backs up `plugins\OC2DIYLevel\savefiles` (to `BepInEx\OC2DIYLevel-savefiles-backup`, kept if anything fails);
+3. deletes the old `plugins` folder's contents **except these mods**, and moves the new `plugins` folder's contents in;
+4. restores the save files, deletes the temporary files, and puts CustomLevels back.
+
+Nothing is deleted until the zip has been unpacked and found to hold a `plugins` folder.
 
 ```
-Install.cmd -Only OC2DIYLevel -DiyPackDir "C:\Users\you\Downloads\New Pack OC2"
-Uninstall.cmd -Only OC2DIYLevel
+Install.cmd -Only ThirdParty -ThirdPartyZip "C:\Users\you\Downloads\pack.zip"
+Install.cmd -Only ThirdParty -ThirdPartyZip "https://example.com/pack.zip"
+Uninstall.cmd -Only ThirdParty
 ```
 
-Removing it asks first and says how much it is about to delete, since putting it back means copying the whole pack in again. `-Yes` skips that question.
-
-**One deliberate difference from the pack's own instructions.** Its `READ ME` tells you to delete your whole `BepInEx\plugins` folder and drop the new one in, to avoid stale level files conflicting. That would also delete these mods and anything else you'd installed. So the installer clears **only the pack's own entries** before copying — which is what actually prevents those conflicts — and records what it copied in `BepInEx\config\com.manhl.overcooked2.diypack.manifest`. Removing the pack takes exactly those entries back out and leaves everything else, including the pack mods' own settings, alone.
+**Why it replaces instead of copying over.** Copying a new pack over the old one leaves DIY levels broken because the pack's level sets are folders named by version (`blni_v2.1(...)`): an update leaves the old version's folder beside the new one, so every level in it loads twice, and a plugin DLL renamed between packs loads twice the same way. That is why the pack's `READ ME` says to delete `plugins` first. The installer does that for you, but keeps these mods and your saves. What it put in is recorded in `BepInEx\config\com.manhl.overcooked2.diypack.manifest`, so removing third-party mods takes exactly those entries back out. That asks first, since putting them back means installing the whole zip again; `-Yes` skips the question.
 
 Custom levels have to match across the match: everyone playing needs the same pack.
 

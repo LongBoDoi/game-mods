@@ -8,7 +8,7 @@ rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
 rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
 rem   ModUpdater       asks to update when a new release is out
 rem   TiengViet        Vietnamese for the game and these mods
-rem   OC2DIYLevel      third-party level pack - NOT included, you supply the extracted folder
+rem   Third-party mods a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC
 rem   BepInEx          the loader itself, newest stable 5.x by default
 rem
 rem   Install.cmd                                 menu, until you choose Q
@@ -16,9 +16,10 @@ rem   Install.cmd -All                            everything, once, no questions
 rem   Install.cmd -Only ChefSkills                just that mod, once
 rem   Install.cmd -Only ChefSkills,BepInEx        several at once
 rem   Install.cmd -Only BepInEx -BepInExVersion 5.4.23.2    pin a BepInEx version
-rem   Install.cmd -Only OC2DIYLevel -DiyPackDir "C:\path\to\New Pack OC2"
+rem   Install.cmd -Only ThirdParty -ThirdPartyZip "C:\path\to\pack.zip"   (or a download link)
 rem   Install.cmd -GameDir "D:\Games\Overcooked! 2"        use a specific game folder
-rem Release zip: everything else is in files\ next to this file. Repo checkout: Install.ps1 sits beside it.
+rem The mods are downloaded from the GitHub release while installing and deleted afterwards.
+rem Release zip: Install.ps1 is in files\ next to this file. Repo checkout: it sits beside it.
 set "PS1=%~dp0Install.ps1"
 if exist "%~dp0files\Install.ps1" set "PS1=%~dp0files\Install.ps1"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*

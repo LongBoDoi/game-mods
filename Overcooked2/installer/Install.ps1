@@ -7,9 +7,10 @@
       deliberately means latest 5.x and never simply the newest release on GitHub.
     - Mods are copied into BepInEx\plugins\<Mod>\, leaving other plugins alone.
 
-    The mod files are taken from this script's folder (the release zip). In a repo checkout, use a mod's
-    build.cmd, which installs straight into the game. A BepInEx zip placed next to this script is used
-    instead of downloading.
+    The mod files are not shipped with the installer: like BepInEx, the release zip is downloaded to a
+    temporary folder when first needed and deleted when the installer closes. Files already next to this
+    script (Mod Updater's own download, or ..\dist in a repo checkout) are used instead. A BepInEx zip
+    placed next to this script is used instead of downloading.
 
     Run with no arguments and it asks Install or Uninstall first, then asks what you want,
     does it, and asks again until you choose Q. Pass -All/-Only/-Yes and it does that one thing
@@ -21,6 +22,8 @@
       Install.ps1 -Only ChefSkills                 install just that mod, once
       Install.ps1 -Only BepInEx                    install or upgrade just the loader
       Install.ps1 -Only CustomLevels               install our own DIY levels (needs the OC2DIYLevel pack)
+      Install.ps1 -Only ThirdParty -ThirdPartyZip "C:\Downloads\pack.zip"   third-party mods from a zip
+                                                   (or a download link) holding a plugins folder
       Install.ps1 -Only BepInEx -BepInExVersion 5.4.23.2    pin a version
       Install.ps1 -Uninstall                       ask what to remove, until you quit
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
@@ -41,7 +44,7 @@ param(
     [switch]$Yes,
     [string]$BepInExVersion,
     [switch]$PurgeBepInEx,
-    [string]$DiyPackDir
+    [string]$ThirdPartyZip
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,8 +72,8 @@ $BepInExFallback = '5.4.23.2'
 # Kind = Levels: our own DIY level sets (CustomLevels\<set> in the repo, levels\<set> in the release zip),
 # copied into the OC2DIYLevel pack's levels folder.
 $Targets = @(
-    [pscustomobject]@{ Key = 'OC2DIYLevel'; Kind = 'Pack'
-        Blurb = 'custom level pack + helper plugins (not bundled: ~400 MB)'
+    [pscustomobject]@{ Key = 'ThirdParty'; Name = 'Third-party mods'; Kind = 'Pack'
+        Blurb = 'a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC'
         Id = $null; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'BepInEx'; Kind = 'Loader'
         Blurb = 'the mod loader itself (BepInEx 5 x86)'
@@ -153,16 +156,16 @@ function Remove-RetiredMods {
 }
 
 <#
-    The OC2DIYLevel pack is third-party work by someone else (see its own READ ME) and is hundreds
-    of megabytes of Unity asset bundles, so it is deliberately not committed to this repo and not
-    put in the release zip. It is copied from a folder you point at with -DiyPackDir, or one found
-    next to this installer, or one you paste in when asked.
+    Third-party mods: a zip holding a "plugins" folder - typically the OC2DIYLevel level pack (well over
+    a gigabyte of other people's plugins and level bundles, see its own READ ME) - downloaded from a
+    link or picked on this computer. Not ours, so never committed or bundled.
 
-    Its README tells you to delete the whole BepInEx\plugins folder before copying it in. That
-    would take other installed mods with it, so instead only the pack's own entries are
-    cleared before copying - which is what actually prevents the stale-level conflicts it warns
-    about. What got copied is recorded in a manifest so removing the pack takes exactly those
-    entries back out and nothing else.
+    The new plugins folder replaces the old one instead of being copied over it. Copying over is what
+    broke DIY levels: the level sets are folders named by version ("blni_v2.1(...)"), so an update leaves
+    the old version beside the new one and every level loads twice, and a plugin DLL renamed between
+    packs loads twice the same way. Replacing has none of that. Kept across it: OC2DIYLevel's save files
+    and our own mods (our level sets are put back right after). What went in is recorded in a manifest
+    so removing the third-party mods takes exactly those entries back out.
 #>
 $PackName = 'OC2DIYLevel'
 $PackManifestName = 'com.manhl.overcooked2.diypack.manifest'
@@ -235,13 +238,69 @@ function Find-GameDir {
 }
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-# Release zip: files sit next to this script (in files\, with Install.cmd one folder up).
-# Repo checkout: build.cmd stages them in ..\dist.
+# Where Release.ps1 publishes (Mod Updater downloads from the same place).
+$Repo = 'LongBoDoi/game-mods'
+$script:releaseDir   = $null
+$script:releaseWork  = $null
+$script:releaseTried = $false
+
+<#
+    The release's files (DLLs, level sets), downloaded the first time one is needed, the way BepInEx is:
+    the release zip goes to a temporary folder, is unpacked, and the folder is deleted when the
+    installer closes (Remove-ReleaseDownload). version.txt next to this script names the release;
+    without one it is the newest. $null when it cannot be downloaded.
+#>
+function Get-ReleaseDir {
+    if ($script:releaseTried) { return $script:releaseDir }
+    $script:releaseTried = $true
+    $headers = @{ 'User-Agent' = 'OC2-installer' }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1's download crawl
+    $script:releaseWork = Join-Path $env:TEMP "oc2-mods-$PID"
+    try {
+        $tagFile = Join-Path $here 'version.txt'
+        if (Test-Path -LiteralPath $tagFile) {
+            $tag = "Overcooked2-v$((Get-Content -LiteralPath $tagFile -TotalCount 1).Trim())"
+        } else {
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=50" -UseBasicParsing -Headers $headers
+            $tag = @($releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^Overcooked2-v\d+\.\d+\.\d+$' } |
+                Sort-Object { [version]($_.tag_name -replace '^Overcooked2-v') } -Descending | ForEach-Object tag_name)[0]
+            if (-not $tag) { throw 'GitHub lists no Overcooked2 release' }
+        }
+        $url = "https://github.com/$Repo/releases/download/$tag/$tag.zip"
+        Write-Note "Downloading the mods: $url"
+        New-Item -ItemType Directory -Force -Path $script:releaseWork | Out-Null
+        $zip = Join-Path $script:releaseWork 'release.zip'
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -Headers $headers
+        $unpacked = Join-Path $script:releaseWork 'x'
+        Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
+        # Packages keep everything in files\ next to Install.cmd (older ones elsewhere): take the folder with Install.ps1.
+        $installer = Get-ChildItem -LiteralPath $unpacked -Recurse -File -Filter 'Install.ps1' | Select-Object -First 1
+        if (-not $installer) { throw "$tag.zip has no Install.ps1" }
+        $script:releaseDir = $installer.DirectoryName
+    } catch {
+        Write-Warn "Could not download the mods ($($_.Exception.Message))."
+        Remove-ReleaseDownload
+    }
+    return $script:releaseDir
+}
+
+function Remove-ReleaseDownload {
+    if ($script:releaseWork -and (Test-Path -LiteralPath $script:releaseWork)) {
+        Remove-Item -LiteralPath $script:releaseWork -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $script:releaseDir = $null
+}
+
+# Mod Updater runs this from its own download, which has the files, and a repo checkout's build.cmd
+# stages them in ..\dist; otherwise they come from the release download.
 function Find-Payload($name) {
     foreach ($dir in $here, (Join-Path $here '..\dist')) {
         $p = Join-Path $dir $name
         if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
     }
+    $dir = Get-ReleaseDir
+    if ($dir -and (Test-Path -LiteralPath (Join-Path $dir $name))) { return (Join-Path $dir $name) }
     return $null
 }
 
@@ -436,98 +495,125 @@ function Get-PackInstalledEntries {
     return @(Get-PackEntries | Where-Object { Test-Path -LiteralPath (Join-Path $pluginRoot $_) })
 }
 
-# A pack folder is one holding OC2DIYLevel\ - accept either the "plugins" folder or its parent.
-function Test-PackSource($dir) {
-    if (-not $dir) { return $false }
-    try { return (Test-Path -LiteralPath (Join-Path $dir 'OC2DIYLevel')) } catch { return $false }
-}
-# Same drive-letter hazard as Test-GameDir: a pasted path can name a drive that is not there.
-function Resolve-PackSource($dir) {
-    if (-not $dir) { return $null }
+# Where the zip comes from: -ThirdPartyZip, or asked. Returns a link, a file path, or $null to skip.
+function Read-ThirdPartySource {
+    if ($ThirdPartyZip) { return $ThirdPartyZip.Trim().Trim('"') }
+    # "All of them" should not stop to ask about a huge download nobody requested.
+    if ($script:choseAll) {
+        Write-Note 'Skipped third-party mods: pick them on their own (or pass -ThirdPartyZip) to give the zip.'
+        return $null
+    }
+    Write-Host ''
+    Write-Host '  Third-party mods come as a zip with a "plugins" folder inside. Where is it?' -ForegroundColor Cyan
+    Write-Host '    1) Download it from a link'
+    Write-Host '    2) Choose the zip on this computer'
+    $answer = "$(Read-Host 'Choose 1 or 2, or Enter to skip')".Trim()
+    if ($answer -eq '1') {
+        return "$(Read-Host 'Paste the download link (it must download the zip itself)')".Trim().Trim('"')
+    }
+    if ($answer -ne '2') { return $null }
     try {
-        $dir = "$dir".Trim().Trim('"', ' ')
-        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return $null }
-        if (Test-PackSource $dir) { return (Resolve-Path -LiteralPath $dir).Path }
-        $inner = Join-Path $dir 'plugins'
-        if (Test-PackSource $inner) { return (Resolve-Path -LiteralPath $inner).Path }
-    } catch {}
-    return $null
+        Add-Type -AssemblyName System.Windows.Forms
+        $dialog = New-Object Windows.Forms.OpenFileDialog -Property @{
+            Title = 'Choose the zip with the plugins folder'; Filter = 'Zip files (*.zip)|*.zip|All files (*.*)|*.*'
+            InitialDirectory = Join-Path $env:USERPROFILE 'Downloads' }
+        # A TopMost owner, or the dialog can open hidden behind this console window.
+        $owner = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
+        try {
+            if ($dialog.ShowDialog($owner) -eq [Windows.Forms.DialogResult]::OK) { return $dialog.FileName }
+        } finally { $owner.Dispose() }
+        return $null
+    } catch {
+        return "$(Read-Host 'Paste the path of the zip')".Trim().Trim('"')
+    }
 }
 
-function Find-PackSource {
-    if ($DiyPackDir) {
-        $resolved = Resolve-PackSource $DiyPackDir
-        if (-not $resolved) { Fail "No OC2DIYLevel pack in '$DiyPackDir' (expected an OC2DIYLevel folder inside it)." }
-        return $resolved
-    }
-    foreach ($candidate in (Join-Path $here 'plugins'), (Join-Path $here '..\plugins'), (Join-Path $here '..\dist\plugins'), $here) {
-        $resolved = Resolve-PackSource $candidate
-        if ($resolved) { return $resolved }
-    }
-    # Commonly still sitting in Downloads as the extracted pack folder.
-    $downloads = Join-Path $env:USERPROFILE 'Downloads'
-    if (Test-Path -LiteralPath $downloads) {
-        foreach ($folder in Get-ChildItem -LiteralPath $downloads -Directory -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match 'OC2|Overcooked' } | Sort-Object LastWriteTime -Descending) {
-            $resolved = Resolve-PackSource $folder.FullName
-            if ($resolved) { return $resolved }
+function Install-ThirdParty {
+    $source = Read-ThirdPartySource
+    if (-not $source) { Write-Warn 'Skipped third-party mods.'; return $false }
+
+    # Unpacked under BepInEx\ (the same drive as plugins\), so moving it in is a rename, not another copy.
+    $work        = Join-Path $GameDir "BepInEx\cache\third-party-$PID"
+    $saves       = Join-Path $pluginRoot "$PackName\savefiles"
+    $savesBackup = Join-Path $GameDir "BepInEx\$PackName-savefiles-backup"
+    try {
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        if ($source -match '^https?://') {
+            $zip = Join-Path $work 'download.zip'
+            Write-Note "Downloading $source"
+            Write-Note 'A big pack takes a while; nothing is shown until it is done.'
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1's download crawl
+            try {
+                Invoke-WebRequest -Uri $source -OutFile $zip -UseBasicParsing
+            } catch {
+                Write-Warn "Download failed: $($_.Exception.Message.TrimEnd('.')). Nothing was changed."
+                return $false
+            }
+        } else {
+            $zip = $source
+            if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { Write-Warn "No file at '$zip'. Nothing was changed."; return $false }
         }
-    }
-    return $null
-}
 
-function Install-DiyPack {
-    $source = Find-PackSource
-    if (-not $source) {
-        # Taking "all of them" on a fresh machine should not stop to ask about a 400 MB download
-        # nobody requested. Only prompt when the pack was picked out deliberately.
-        if ($script:choseAll) {
-            Write-Note 'Skipped OC2DIYLevel: it is a separate third-party download and none was found.'
-            Write-Note 'Pick it on its own later, or pass -DiyPackDir "<folder>", once you have it.'
+        Write-Note 'Unpacking it. This takes a while.'
+        $unpacked = Join-Path $work 'x'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        try {
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+        } catch {
+            Write-Warn "Could not open it as a zip ($($_.Exception.Message))."
+            Write-Note 'A link must download the zip itself, not a web page about it. Nothing was changed.'
             return $false
         }
-        Write-Warn 'Could not find the OC2DIYLevel pack automatically.'
-        Write-Note 'It is not bundled with this installer: it is a large third-party pack you download yourself.'
-        $typed = Read-Host 'Paste the pack folder (the one containing OC2DIYLevel), or Enter to skip'
-        $source = Resolve-PackSource $typed
-        if (-not $source) { Write-Warn 'Skipped the level pack.'; return $false }
+        # The outermost "plugins" folder, wherever the zip put it.
+        $new = Get-ChildItem -LiteralPath $unpacked -Recurse -Directory -Filter 'plugins' |
+            Sort-Object { $_.FullName.Length } | Select-Object -First 1
+        $entries = @(if ($new) { Get-ChildItem -LiteralPath $new.FullName -Force })
+        if (-not $entries.Count) { Write-Warn 'The zip has no "plugins" folder with anything in it. Nothing was changed.'; return $false }
+
+        # Kept somewhere that outlives this run until they are back, so a failure halfway loses no saves.
+        if (Test-Path -LiteralPath $saves) {
+            New-Item -ItemType Directory -Force -Path $savesBackup | Out-Null
+            Get-ChildItem -LiteralPath $saves -Force | Copy-Item -Destination $savesBackup -Recurse -Force
+        }
+
+        $ours = @($Targets | Where-Object { $_.Kind -eq 'Mod' } | ForEach-Object Key)
+        Write-Note "Replacing the plugins folder ($($entries.Count) entries; our own mods stay)."
+        if (Test-Path -LiteralPath $pluginRoot) {
+            Get-ChildItem -LiteralPath $pluginRoot -Force | Where-Object { $_.Name -notin $ours } |
+                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+        }
+        New-Item -ItemType Directory -Force -Path $pluginRoot | Out-Null
+        $moved = @()
+        foreach ($entry in $entries) {
+            if ($entry.Name -in $ours) { Write-Note "Kept the installed $($entry.Name) rather than the zip's copy."; continue }
+            Move-Item -LiteralPath $entry.FullName -Destination $pluginRoot
+            Unblock-Copied (Join-Path $pluginRoot $entry.Name)
+            $moved += $entry.Name
+        }
+
+        if (Test-Path -LiteralPath $savesBackup) {
+            New-Item -ItemType Directory -Force -Path $saves | Out-Null
+            Get-ChildItem -LiteralPath $savesBackup -Force | Copy-Item -Destination $saves -Recurse -Force
+            Remove-Item -LiteralPath $savesBackup -Recurse -Force
+            Write-Note "Kept your $PackName save files."
+        }
+
+        New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+        Set-Content -LiteralPath (Get-PackManifestPath) -Value $moved -Encoding UTF8
+        Write-Note "Recorded $($moved.Count) entries, so removing third-party mods later takes back exactly these."
+        return $true
+    } catch {
+        if (Test-Path -LiteralPath $savesBackup) { Write-Warn "Your $PackName save files are safe in $savesBackup" }
+        throw
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Write-Note "Pack folder: $source"
-
-    $entries = @(Get-ChildItem -LiteralPath $source -Force | ForEach-Object Name)
-    if (-not $entries.Count) { Write-Warn "Nothing in '$source'; skipped the level pack."; return $false }
-
-    $size = [math]::Round((Get-ChildItem -LiteralPath $source -Recurse -File -Force |
-        Measure-Object Length -Sum).Sum / 1MB)
-    Write-Note "Copying $($entries.Count) entries, about $size MB. This takes a while."
-
-    New-Item -ItemType Directory -Force -Path $pluginRoot | Out-Null
-
-    # Clear the pack's previous entries first (stale level files are what its README warns about),
-    # then copy fresh. Entries outside the pack - our mods, anything you added - are not touched.
-    # Parentheses matter: `Get-PackEntries + $entries` would pass "+" as an argument instead.
-    foreach ($name in (@(Get-PackEntries) + $entries | Select-Object -Unique)) {
-        $existing = Join-Path $pluginRoot $name
-        if (Test-Path -LiteralPath $existing) { Remove-Item -LiteralPath $existing -Recurse -Force }
-    }
-
-    $i = 0
-    foreach ($name in $entries) {
-        $i++
-        Write-Host ("    [{0}/{1}] {2}" -f $i, $entries.Count, $name)
-        Copy-Item -LiteralPath (Join-Path $source $name) -Destination $pluginRoot -Recurse -Force
-        Unblock-Copied (Join-Path $pluginRoot $name)
-    }
-
-    New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-    Set-Content -LiteralPath (Get-PackManifestPath) -Value $entries -Encoding UTF8
-    Write-Note "Recorded $($entries.Count) pack entries, so removing it later takes back exactly these."
-    return $true
 }
 
 function Remove-DiyPack {
     $entries = Get-PackInstalledEntries
-    if (-not $entries.Count) { Write-Note "$PackName is not installed."; return }
+    if (-not $entries.Count) { Write-Note "No third-party mods are installed."; return }
 
     # Hundreds of megabytes that only come back from a download or a long copy, so confirm it the
     # way BepInEx does rather than deleting it on the way past during an "all of them".
@@ -539,12 +625,12 @@ function Remove-DiyPack {
     $go = $Yes
     if (-not $go) {
         Write-Host ''
-        Write-Warn "About to delete the $PackName pack: $($entries.Count) entries$(if ($size) { ", about $size MB" })."
-        Write-Note 'Putting it back means copying the whole pack in again from wherever you keep it.'
-        $answer = Read-Host "Remove $PackName? [y/N]"
+        Write-Warn "About to delete the third-party mods ($PackName pack): $($entries.Count) entries$(if ($size) { ", about $size MB" })."
+        Write-Note 'Putting them back means installing the whole zip again.'
+        $answer = Read-Host 'Remove the third-party mods? [y/N]'
         $go = ("$answer".Trim() -in @('y', 'Y', 'yes'))
     }
-    if (-not $go) { Write-Note "Left $PackName in place."; return }
+    if (-not $go) { Write-Note 'Left the third-party mods in place.'; return }
 
     foreach ($name in $entries) {
         Remove-Item -LiteralPath (Join-Path $pluginRoot $name) -Recurse -Force
@@ -555,7 +641,7 @@ function Remove-DiyPack {
     # Our level sets lived inside the pack's folder, so they are gone with it.
     $levels = Get-LevelsManifestPath
     if (Test-Path -LiteralPath $levels) { Remove-Item -LiteralPath $levels -Force }
-    Write-Note "$PackName removed ($($entries.Count) entries). Its own mod settings were left in place."
+    Write-Note "Third-party mods removed ($($entries.Count) entries). Their settings were left in place."
 }
 
 # --- Our own level sets --------------------------------------------------------
@@ -565,15 +651,20 @@ $LevelsManifestName = 'com.manhl.overcooked2.customlevels.manifest'
 function Get-LevelsManifestPath { return (Join-Path $configDir $LevelsManifestName) }
 
 # A set is a folder holding its info_* bundle. Release zip: levels\ next to this script.
-# Repo checkout: ..\CustomLevels, where build_level.py writes them.
+# Repo checkout: ..\CustomLevels, where build_level.py writes them. Otherwise the release download.
+function Get-LevelSetsIn($dir) {
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
+        $_.Name -match '^[A-Za-z0-9_-]+$' -and (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info_*')
+    })
+}
 function Find-LevelSets {
     foreach ($dir in (Join-Path $here 'levels'), (Join-Path $here '..\dist\levels'), (Join-Path $here '..\CustomLevels')) {
-        if (-not (Test-Path -LiteralPath $dir)) { continue }
-        $sets = @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
-            $_.Name -match '^[A-Za-z0-9_-]+$' -and (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info_*')
-        })
+        $sets = Get-LevelSetsIn $dir
         if ($sets.Count) { return $sets }
     }
+    $release = Get-ReleaseDir
+    if ($release) { return Get-LevelSetsIn (Join-Path $release 'levels') }
     return @()
 }
 
@@ -585,7 +676,7 @@ function Get-InstalledLevelSets {
 
 function Install-CustomLevels {
     $sets = Find-LevelSets
-    if (-not $sets.Count) { Write-Warn 'No level sets next to this installer; skipped CustomLevels.'; return $false }
+    if (-not $sets.Count) { Write-Warn 'No level sets found (next to this installer or in the release); skipped CustomLevels.'; return $false }
     $root = Get-PluginDir "$PackName\levels"
     if (-not (Test-Path -LiteralPath $root)) { Write-Warn "Skipped CustomLevels: the $PackName pack has no levels folder."; return $false }
     # Sets from an older release that this one no longer has go too.
@@ -681,7 +772,8 @@ function Select-Interactive($candidates, $verb) {
     $width = ($candidates | ForEach-Object { $_.Blurb.Length } | Measure-Object -Maximum).Maximum
     for ($i = 0; $i -lt $candidates.Count; $i++) {
         $target = $candidates[$i]
-        Write-Host ('  {0}) {1,-16} {2}  ' -f ($i + 1), $target.Key, $target.Blurb.PadRight($width)) -NoNewline
+        $label = if ($target.Name) { $target.Name } else { $target.Key }
+        Write-Host ('  {0}) {1,-16} {2}  ' -f ($i + 1), $label, $target.Blurb.PadRight($width)) -NoNewline
         Write-Host "[$(Get-Status $target)]" -ForegroundColor DarkGray
     }
     Write-Host ''
@@ -761,7 +853,7 @@ function Invoke-Remove($selected) {
     }
     Write-Host ''
     Write-Warn 'Removing BepInEx disables every mod in this game, including ones installed by hand.'
-    if ($packEntries.Count) { Write-Warn "The $PackName pack ($($packEntries.Count) entries) would stop loading." }
+    if ($packEntries.Count) { Write-Warn "The third-party mods ($($packEntries.Count) entries) would stop loading." }
     if ($others.Count) { Write-Warn "These would stop loading: $($others -join ', ')" }
     if ($PurgeBepInEx) {
         Write-Warn 'With -PurgeBepInEx, their files and all saved settings will be DELETED as well.'
@@ -884,7 +976,7 @@ function Invoke-Install($selected) {
         } elseif ($dll) {
             $payloads += [pscustomobject]@{ Target = $target; Dll = $dll; Files = $files }
         } else {
-            Write-Warn "$($target.Key).dll not found next to this installer (or in ..\dist - run $($target.Key)\build.cmd first); skipping it."
+            Write-Warn "$($target.Key).dll is not in the release (or in ..\dist - run $($target.Key)\build.cmd first); skipping it."
         }
     }
     $loaderSelected = [bool]($selected | Where-Object { $_.Kind -eq 'Loader' })
@@ -892,7 +984,7 @@ function Invoke-Install($selected) {
     $levelsTarget   = $selected | Where-Object { $_.Kind -eq 'Levels' } | Select-Object -First 1
 
     if (-not $payloads.Count -and -not $loaderSelected -and -not $packSelected -and -not $levelsTarget) {
-        Write-Warn "No mod DLLs found. Keep them next to this installer."
+        Write-Warn "No mod DLLs found: the release could not be downloaded."
         return $false
     }
 
@@ -906,8 +998,8 @@ function Invoke-Install($selected) {
 
     $packInstalled = $false
     if ($packSelected) {
-        Write-Step "Installing $PackName..."
-        $packInstalled = Install-DiyPack
+        Write-Step 'Installing third-party mods...'
+        $packInstalled = Install-ThirdParty
     }
 
     # Copying the pack in replaces its whole folder, our level sets included: put them back.
@@ -963,10 +1055,11 @@ function Invoke-Install($selected) {
     if ($payloads.Count) { Remove-RetiredMods }
 
     $installedNames = @($payloads | ForEach-Object { $_.Target.Key })
-    if ($packInstalled) { $installedNames += $PackName }
+    if ($packInstalled) { $installedNames += 'Third-party mods' }
     if ($levelsInstalled) { $installedNames += 'CustomLevels' }
 
     $versionFile = Join-Path $here 'version.txt'
+    if (-not (Test-Path -LiteralPath $versionFile) -and $script:releaseDir) { $versionFile = Join-Path $script:releaseDir 'version.txt' }
     if (($payloads.Count -or $levelsInstalled) -and (Test-Path -LiteralPath $versionFile)) {
         $packageVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
         New-Item -ItemType Directory -Force -Path $configDir | Out-Null
@@ -980,8 +1073,8 @@ function Invoke-Install($selected) {
     } else {
         Write-Host "BepInEx $script:loaderVersion is in place. Nothing else was installed." -ForegroundColor Green
     }
-    if ($installedNames -contains $PackName) {
-        Write-Note "$PackName : custom levels. Everyone in the match needs the same pack."
+    if ($packInstalled) {
+        Write-Note 'Third-party mods : everyone in the match needs the same ones.'
     }
     if ($installedNames -contains 'CustomLevels') {
         Write-Note 'CustomLevels : More Levels -> Orbit Galley. Everyone in the match needs the same levels.'
@@ -1030,74 +1123,79 @@ if (-not $oneShot -and -not $Uninstall) {
 
 $verb = if ($Uninstall) { 'remove' } else { 'install' }
 
-while ($true) {
-    Update-LoaderState
+# The release download is temporary: gone when the installer closes, however it closes.
+try {
+    while ($true) {
+        Update-LoaderState
 
-    if ($Uninstall) {
-        # Nothing to offer for something that is not there.
-        # $target, not $_: switch rebinds $_ to its own input (the Kind string), so passing $_
-        # into Get-InstalledDll here would hand it "Mod" instead of the target object.
-        $candidates = @($Targets | Where-Object {
-            $target = $_
-            switch ($target.Kind) {
-                'Loader' { $script:loaderInstalled }
-                'Pack'   { @(Get-PackInstalledEntries).Count -gt 0 }
-                'Levels' { @(Get-InstalledLevelSets).Count -gt 0 }
-                default  { $null -ne (Get-InstalledDll $target) }
+        if ($Uninstall) {
+            # Nothing to offer for something that is not there.
+            # $target, not $_: switch rebinds $_ to its own input (the Kind string), so passing $_
+            # into Get-InstalledDll here would hand it "Mod" instead of the target object.
+            $candidates = @($Targets | Where-Object {
+                $target = $_
+                switch ($target.Kind) {
+                    'Loader' { $script:loaderInstalled }
+                    'Pack'   { @(Get-PackInstalledEntries).Count -gt 0 }
+                    'Levels' { @(Get-InstalledLevelSets).Count -gt 0 }
+                    default  { $null -ne (Get-InstalledDll $target) }
+                }
+            })
+            if (-not $candidates.Count) {
+                Write-Host ''
+                Write-Step $(if ($didWork) { 'Everything is removed; nothing left to do.' }
+                             else { 'Nothing is installed; nothing to remove.' })
+                break
             }
-        })
-        if (-not $candidates.Count) {
+        } else {
+            $candidates = @($Targets)
+        }
+
+        # choseAll distinguishes "everything" from a deliberate pick, so optional extras that need a
+        # separate download can be skipped quietly instead of interrogating someone who pressed Enter.
+        if ($Update) {
+            # The mods already installed are upgraded (and Mod Updater, which installs the update), plus
+            # the ones named with -Add (installed from Mod Updater's page). A release never adds a mod
+            # on its own. Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install.
+            $selected = @($Targets | Where-Object {
+                ($_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)) -or
+                ($_.Kind -eq 'Levels' -and (@(Get-InstalledLevelSets).Count -or $Add -contains $_.Key))
+            })
+            $unknown = @($Add | Where-Object { $_ -and -not ($Targets | Where-Object Key -eq $_) })
+            if ($unknown.Count) { Write-Warn "Not mods of this release, skipped: $($unknown -join ', ')." }
+            $script:choseAll = $false
+        }
+        elseif ($All)  { $selected = @($candidates); $script:choseAll = $true }
+        elseif ($Only) { $selected = Resolve-Named $Only $candidates; $script:choseAll = $false }
+        elseif ($Yes)  { $selected = @($candidates); $script:choseAll = $true }
+        else           { $selected = Select-Interactive $candidates $verb }
+
+        # Q at the menu.
+        if ($null -eq $selected) {
             Write-Host ''
-            Write-Step $(if ($didWork) { 'Everything is removed; nothing left to do.' }
-                         else { 'Nothing is installed; nothing to remove.' })
+            Write-Host $(if ($didWork) { 'Done. Closing.' } else { 'Nothing to do. Closing.' })
             break
         }
-    } else {
-        $candidates = @($Targets)
-    }
 
-    # choseAll distinguishes "everything" from a deliberate pick, so optional extras that need a
-    # separate download can be skipped quietly instead of interrogating someone who pressed Enter.
-    if ($Update) {
-        # The mods already installed are upgraded (and Mod Updater, which installs the update), plus
-        # the ones named with -Add (installed from Mod Updater's page). A release never adds a mod
-        # on its own. Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install.
-        $selected = @($Targets | Where-Object {
-            ($_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)) -or
-            ($_.Kind -eq 'Levels' -and (@(Get-InstalledLevelSets).Count -or $Add -contains $_.Key))
-        })
-        $unknown = @($Add | Where-Object { $_ -and -not ($Targets | Where-Object Key -eq $_) })
-        if ($unknown.Count) { Write-Warn "Not mods of this release, skipped: $($unknown -join ', ')." }
-        $script:choseAll = $false
-    }
-    elseif ($All)  { $selected = @($candidates); $script:choseAll = $true }
-    elseif ($Only) { $selected = Resolve-Named $Only $candidates; $script:choseAll = $false }
-    elseif ($Yes)  { $selected = @($candidates); $script:choseAll = $true }
-    else           { $selected = Select-Interactive $candidates $verb }
-
-    # Q at the menu.
-    if ($null -eq $selected) {
         Write-Host ''
-        Write-Host $(if ($didWork) { 'Done. Closing.' } else { 'Nothing to do. Closing.' })
-        break
+        Write-Step "$(if ($Uninstall) { 'Removing' } else { 'Installing' }): $(($selected | ForEach-Object Key) -join ', ')"
+
+        # Both re-checked every round: the game may have been started, or a folder locked, since the
+        # last one. Interactively these loop back to the menu; with nobody to re-prompt they fail.
+        if (-not (Test-GameClosed)) {
+            if ($oneShot -or $script:noConsole) { exit 1 }
+        } elseif (-not (Test-CanModifyGame)) {
+            if ($oneShot -or $script:noConsole) { exit 1 }
+        } else {
+            if ($Uninstall) { Invoke-Remove $selected; $didWork = $true }
+            elseif (Invoke-Install $selected) { $didWork = $true }
+        }
+
+        if ($oneShot -or $script:noConsole) { break }
+
+        Write-Host ''
+        Write-Host ('  ' + ('-' * 66)) -ForegroundColor DarkGray
     }
-
-    Write-Host ''
-    Write-Step "$(if ($Uninstall) { 'Removing' } else { 'Installing' }): $(($selected | ForEach-Object Key) -join ', ')"
-
-    # Both re-checked every round: the game may have been started, or a folder locked, since the
-    # last one. Interactively these loop back to the menu; with nobody to re-prompt they fail.
-    if (-not (Test-GameClosed)) {
-        if ($oneShot -or $script:noConsole) { exit 1 }
-    } elseif (-not (Test-CanModifyGame)) {
-        if ($oneShot -or $script:noConsole) { exit 1 }
-    } else {
-        if ($Uninstall) { Invoke-Remove $selected; $didWork = $true }
-        elseif (Invoke-Install $selected) { $didWork = $true }
-    }
-
-    if ($oneShot -or $script:noConsole) { break }
-
-    Write-Host ''
-    Write-Host ('  ' + ('-' * 66)) -ForegroundColor DarkGray
+} finally {
+    Remove-ReleaseDownload
 }

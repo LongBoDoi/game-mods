@@ -12,7 +12,8 @@
     3. Downloads the newest release and compares each DLL with it (ignoring compile timestamps and
        GUIDs). All the same = nothing is released.
     4. Otherwise: asks to confirm, zips Install.cmd + files\ (DLLs, installer, READMEs), creates the tag
-       Overcooked2-v<Version> and a GitHub release (notes = README.md) and uploads the zip.
+       Overcooked2-v<Version> and a GitHub release (notes = README.md) and uploads the zip, plus
+       Overcooked2-Installer-v<Version>.zip (just the installer, which downloads the first zip).
     5. Deletes the temporary DLLs.
 
     The version is the newest Overcooked2-v* tag with its patch number + 1, unless you give one.
@@ -476,6 +477,19 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
         Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object { Note $_.FullName.Substring($stage.Length + 1) }
         Ok "$zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
+        # What players download: just the installer. It fetches the mods from $tag.zip above (which Mod
+        # Updater also uses) while installing. Its name must not match "$Game-v*.zip", Mod Updater's pick.
+        $setupStage = Join-Path $outDir "$Game-Installer-v$Ver"
+        $setupZip   = "$setupStage.zip"
+        if (Test-Path -LiteralPath $setupStage) { Remove-Item -LiteralPath $setupStage -Recurse -Force }
+        if (Test-Path -LiteralPath $setupZip)   { Remove-Item -LiteralPath $setupZip -Force }
+        New-Item -ItemType Directory -Force -Path (Join-Path $setupStage 'files') | Out-Null
+        Copy-Item -LiteralPath (Join-Path $stage 'Install.cmd') -Destination $setupStage
+        foreach ($name in 'Install.ps1', 'version.txt', 'README.md') {
+            Copy-Item -LiteralPath (Join-Path $files $name) -Destination (Join-Path $setupStage 'files')
+        }
+        [IO.Compression.ZipFile]::CreateFromDirectory($setupStage, $setupZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+        Ok "$setupZip ($([math]::Round((Get-Item $setupZip).Length / 1KB)) KB)"
 
         # 6 -------------------------------------------------------------------------------
         Step 6 $total "Publishing $tag"
@@ -497,7 +511,9 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         Ok 'Release created'
         $uploadUrl = ($release.upload_url -replace '\{.*\}$', '') + '?name=' + [Uri]::EscapeDataString("$tag.zip")
         Invoke-RestMethod @api -Method Post -Uri $uploadUrl -ContentType 'application/zip' -InFile $zip | Out-Null
-        Ok 'Zip uploaded'
+        $uploadUrl = ($release.upload_url -replace '\{.*\}$', '') + '?name=' + [Uri]::EscapeDataString((Split-Path -Leaf $setupZip))
+        Invoke-RestMethod @api -Method Post -Uri $uploadUrl -ContentType 'application/zip' -InFile $setupZip | Out-Null
+        Ok 'Zips uploaded'
 
         Write-Host ''
         Line '='
