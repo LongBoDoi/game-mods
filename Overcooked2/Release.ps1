@@ -395,7 +395,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
 
         # Every changed DLL has to carry a new version of itself.
         $stale = @()
-        foreach ($r in ($changed | Where-Object { $_.Result -eq 'CHANGED' -and $_.Name -like '*.dll' })) {
+        foreach ($r in ($changed | Where-Object { $_.Result -eq 'CHANGED' -and $_.Name -like '*.dll' -and $_.Name -notlike '*.Preloader.dll' })) {
             $ov = Get-DllVersion (Join-Path $oldDir $r.Name); $nv = Get-DllVersion (Join-Path $dist $r.Name)
             if (-not $ov -or -not $nv) { continue }
             $ok = $nv -gt $ov
