@@ -6,8 +6,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("5.2.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("5.2.3.0")]
+[assembly: System.Reflection.AssemblyVersion("5.2.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("5.2.4.0")]
 
 namespace ChefSkills
 {
@@ -18,7 +18,7 @@ namespace ChefSkills
     /// dash, throw and firefighting speed for that player's chef for the rest of the level (see
     /// Patches.cs).
     /// </summary>
-    [BepInPlugin(Id, "Chef Skills", "5.2.3")]
+    [BepInPlugin(Id, "Chef Skills", "5.2.4")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("Overcooked2.exe")]
