@@ -233,13 +233,13 @@ namespace SlotPicker
                 respawn.m_startLocation = local;
             }
 
-            // Online the host owns every chef's position: each guest keeps steering its chefs toward
-            // the last position the host sent, and a chef standing still sends none. So the host
-            // announces the teleport the way the game's own respawn does (on the host or offline).
-            if (!SlotSync.IsGuest())
+            // The host (or offline) owns the position: the ground under the chef is read again, as
+            // the game's portals do. A guest's sync of the chef is put back in step with the host's.
+            if (SlotSync.IsGuest()) Resync.Ask(EntityOf(chef), chef);
+            else
             {
-                ServerWorldObjectSynchroniser sync = chef.GetComponent<ServerWorldObjectSynchroniser>();
-                if (sync != null) sync.ResumeAllClients(true);
+                GroundCast ground = chef.GetComponent<GroundCast>();
+                if (ground != null) ground.ForceUpdateNow();
             }
         }
 
@@ -279,6 +279,120 @@ namespace SlotPicker
                 Plugin.Log.LogDebug("Không tìm được nền dưới chỗ đứng: " + error.Message);
             }
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Guest: puts a moved chef's position sync back in step with the host, the way the game's
+    /// portals do: this PC pauses the chef's <see cref="ClientWorldObjectSynchroniser"/>, the host sends its
+    /// resume data (its exact position and parent), and the sync resumes from it once every answer
+    /// asked for has come in. The host only answers a PC that asked, so resume data never reaches a
+    /// sync that isn't paused (there it would start the chef's correction from an old position and
+    /// shove it off its spot, or out of the kitchen).
+    /// </summary>
+    internal static class Resync
+    {
+        private const float RetrySeconds = 1.5f;
+        private const float GiveUpSeconds = 6f;
+
+        private sealed class Wait
+        {
+            public uint Chef;
+            public ClientWorldObjectSynchroniser Sync;
+            public int Asked;
+            public int Got;
+            public float Since;
+            public float AskedAt;
+        }
+
+        private static readonly FieldInfo PausedField = AccessTools.Field(typeof(ClientWorldObjectSynchroniser), "m_bPaused");
+        private static readonly List<Wait> s_waits = new List<Wait>();
+
+        /// <summary>Some moved chef is still waiting for the host's position.</summary>
+        internal static bool Busy
+        {
+            get { return s_waits.Count > 0; }
+        }
+
+        internal static void Ask(uint chef, GameObject go)
+        {
+            ClientWorldObjectSynchroniser sync = go != null ? go.GetComponent<ClientWorldObjectSynchroniser>() : null;
+            if (chef == 0 || sync == null) return;
+            Wait wait = s_waits.Find(delegate(Wait w) { return w.Sync == sync; });
+            if (wait == null)
+            {
+                wait = new Wait { Chef = chef, Sync = sync, Since = Time.unscaledTime };
+                s_waits.Add(wait);
+                sync.Pause();
+            }
+            Send(wait);
+        }
+
+        private static void Send(Wait wait)
+        {
+            wait.Asked++;
+            wait.AskedAt = Time.unscaledTime;
+            SlotSync.AskResync(wait.Chef);
+        }
+
+        /// <summary>From the game: resume data arrived for a sync.</summary>
+        internal static void Received(ClientWorldObjectSynchroniser sync)
+        {
+            foreach (Wait wait in s_waits)
+                if (wait.Sync == sync) wait.Got++;
+        }
+
+        /// <summary>Every frame: resumes each sync whose answers are all in; asks again, or gives up, when none comes.</summary>
+        internal static void Tick()
+        {
+            for (int i = s_waits.Count - 1; i >= 0; i--)
+            {
+                Wait wait = s_waits[i];
+                try
+                {
+                    if (wait.Sync == null)
+                    {
+                        s_waits.RemoveAt(i);
+                        continue;
+                    }
+                    bool ready = wait.Sync.IsReadyToResume();
+                    float now = Time.unscaledTime;
+                    if (ready && wait.Got >= wait.Asked) wait.Sync.Resume();
+                    else if (now - wait.Since >= GiveUpSeconds)
+                    {
+                        Plugin.Log.LogWarning("Không nhận được vị trí của đầu bếp " + wait.Chef + " từ chủ phòng; tiếp tục với vị trí hiện có.");
+                        if (ready) wait.Sync.Resume();
+                        else if (PausedField != null) PausedField.SetValue(wait.Sync, false);
+                    }
+                    else
+                    {
+                        if (now - wait.AskedAt >= RetrySeconds) Send(wait);
+                        continue;
+                    }
+                }
+                catch (Exception error)
+                {
+                    Plugin.Log.LogError("Không đồng bộ lại được vị trí đầu bếp " + wait.Chef + ": " + error);
+                }
+                s_waits.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>Counts the resume data each chef's sync gets, for <see cref="Resync"/>.</summary>
+    [HarmonyPatch]
+    internal static class ResyncReceivedPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(ClientWorldObjectSynchroniser), "OnResumeDataReceived");
+            // The chef's own override doesn't call the base one.
+            yield return AccessTools.Method(typeof(ClientChefSynchroniser), "OnResumeDataReceived");
+        }
+
+        private static void Postfix(ClientWorldObjectSynchroniser __instance)
+        {
+            Resync.Received(__instance);
         }
     }
 }

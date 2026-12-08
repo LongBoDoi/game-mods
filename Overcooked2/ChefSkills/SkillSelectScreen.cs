@@ -68,30 +68,6 @@ namespace ChefSkills
                 object pauseKey = new object();
                 if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, true, pauseKey);
 
-                // Chef's Road (its own mod): the map, story and pre-level choices come before the skills,
-                // and, when the host picks another kitchen, the wait while it loads. Counted as open
-                // meanwhile, so the pause menu can't start a competing load.
-                IEnumerator road = RoadHooks.Intro();
-                _open = true;
-                while (true)
-                {
-                    bool more;
-                    _tick = Time.unscaledTime;
-                    try
-                    {
-                        more = road.MoveNext();
-                    }
-                    catch (Exception error)
-                    {
-                        Plugin.Log.LogError("Màn hình Con đường đầu bếp bị lỗi, màn này chơi như bình thường: " + error);
-                        RoadHooks.IntroFailed();
-                        more = false;
-                    }
-                    if (!more) break;
-                    yield return road.Current;
-                }
-                _open = false;
-
                 IEnumerator screen = Run();
                 while (true)
                 {
@@ -199,7 +175,15 @@ namespace ChefSkills
             {
                 // Keyboard: the Skip key may not exist, so holding Esc (the keyboard's Back) skips too;
                 // a tap of it still only undoes a lock-in, as B does on a pad.
-                bool down = slot.Skip.IsDown() || (slot.Capture == null && SpecialInput.IsKeyboard(slot.Player) && Input.GetKey(KeyCode.Escape));
+                // Not while choosing in the picker or setting a key: their BACK (Esc) and buttons are
+                // theirs, and the press that closes them must be let go before it can skip.
+                if (slot.Picker != null || slot.Capture != null)
+                {
+                    slot.SkipArmed = false;
+                    slot.SkipHeld = 0f;
+                    continue;
+                }
+                bool down = slot.Skip.IsDown() || (SpecialInput.IsKeyboard(slot.Player) && Input.GetKey(KeyCode.Escape));
                 if (!down)
                 {
                     slot.SkipArmed = true;
@@ -660,9 +644,10 @@ namespace ChefSkills
             }
             if (slot.Picker != null)
             {
-                // The special picker is open: every press goes to it. It stays open after a pick,
-                // so the group's other picks (and the other groups) can be made too, until the
-                // player closes it. A pick changes slot.Specials in place.
+                // The special picker is open: every press goes to it (its tab keys, Q / E or LB / RB,
+                // it reads itself; nothing else here uses them). It stays open after a pick, so the
+                // group's other picks (and the other groups) can be made too, until the player
+                // closes it. A pick changes slot.Specials in place.
                 Special picked = Special.None;
                 SkillPicker.Outcome outcome;
                 try
@@ -735,10 +720,10 @@ namespace ChefSkills
                     if (clash != Special.None)
                         Deny(slot, Lang.F("{0} IS TAKEN: ONE PER KITCHEN", "{0} ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT", SpecialCatalog.NameOf(clash)));
                     else if (SpecialCatalog.Enabled && SpecialCatalog.TwoActives(SpecialCatalog.Enforce(slot.Specials)) &&
-                             SpecialInput.SwitchNameFor(slot.Player) == null)
-                        // Without a switch key the second active could never be used.
-                        Deny(slot, Lang.T("TWO ACTIVES NEED A SWITCH KEY: SET ONE IN SETTINGS",
-                            "HAI KỸ NĂNG CHỦ ĐỘNG CẦN PHÍM ĐỔI: ĐẶT TRONG CÀI ĐẶT"));
+                             SpecialInput.SwitchNameFor(slot.Player) == null && SpecialInput.Skill2NameFor(slot.Player) == null)
+                        // Without a SKILL 2 or switch key the skill in slot 2 could never be used.
+                        Deny(slot, Lang.T("TWO ACTIVES NEED A SKILL 2 OR SWITCH KEY: SET ONE IN SETTINGS",
+                            "HAI KỸ NĂNG CHỦ ĐỘNG CẦN PHÍM KỸ NĂNG 2 HOẶC PHÍM ĐỔI: ĐẶT TRONG CÀI ĐẶT"));
                     else if (slot.FreePoints == 0)
                     {
                         PlaySound(GameOneShotAudioTag.UISelect);

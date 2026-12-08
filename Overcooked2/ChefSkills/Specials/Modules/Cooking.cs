@@ -623,6 +623,7 @@ namespace ChefSkills.Specials
         private static void Add(List<AimTarget> targets, HashSet<GameObject> seen, ChefState state, Component station)
         {
             if (station == null || !station.gameObject.activeInHierarchy || !seen.Add(station.gameObject)) return;
+            if (RivalNearer(state, station.transform.position)) return;
             Vector3 offset = station.transform.position - state.Position;
             offset.y = 0f;
             if (offset.magnitude <= 2.4f) targets.Add(AimTarget.ForObject(station.gameObject));
@@ -688,6 +689,8 @@ namespace ChefSkills.Specials
                 }
             }
             if (target == null) return state.Refuse(Lang.Both("NO BURNT POT IN REACH", "KHÔNG CÓ NỒI CHÁY GẦN ĐÂY"));
+            // Someone else's pot: they see who saved it.
+            if (target.gameObject != held) SpecialFx.BeamAll(state.Position, target.transform.position, Special.Rescue, 0.4f);
             Rescue(target);
             return true;
         }
@@ -751,6 +754,8 @@ namespace ChefSkills.Specials
                 count++;
             }
             if (count == 0) return state.Refuse(Lang.Both("NOTHING COOKING TO HOLD NEAR YOU", "KHÔNG CÓ GÌ ĐANG NẤU GẦN BẠN"));
+            // Its reach on every screen, so the cooks nearby see why their pots stopped.
+            SpecialFx.BurstAll(from, SpecialFx.ColourOf(Special.Simmer), SimmerReach, 0.6f);
             if (s_holds.Count > 16) ExpireHolds();
             SpecialFx.TextAll(state.Chef, Lang.BothF("{0} x{1}", "{0} x{1}", SpecialFx.NamePart(Special.Simmer), count.ToString()), Special.Simmer);
             return true;
@@ -762,11 +767,18 @@ namespace ChefSkills.Specials
             Vector3 from = state.RequestPosition, forward = Flat(state.RequestForward);
             Component target = null;
             float best = float.MaxValue;
+            bool rivals = false;
             foreach (Collider collider in Candidates(state, from, forward))
             {
                 Component station = collider.GetComponentInParent<ServerCookingStation>();
                 if (station == null) station = collider.GetComponentInParent<ServerMixingStation>();
                 if (station == null) continue;
+                // Versus: not the rivals' cooker (it burns three times as fast too).
+                if (RivalNearer(state, station.transform.position))
+                {
+                    rivals = true;
+                    continue;
+                }
                 float score = Score(state, from, forward, station, 2.4f);
                 if (score < best)
                 {
@@ -774,16 +786,46 @@ namespace ChefSkills.Specials
                     target = station;
                 }
             }
-            if (target == null) return state.Refuse(Lang.Both("NO COOKER OR MIXER IN FRONT", "KHÔNG CÓ BẾP HAY MÁY TRỘN TRƯỚC MẶT"));
-            OverclockUntil[target.gameObject.GetInstanceID()] = SpecialRuntime.Now + OverclockSeconds;
-            SpecialFx.BeamAll(from, target.transform.position, Special.Overclock, 0.5f);
-            Pulse(target.gameObject, Special.Overclock, "x3");
+            if (target == null)
+                return state.Refuse(rivals ? Lang.Both("THAT'S THE RIVALS' STATION", "ĐÓ LÀ BẾP CỦA ĐỐI THỦ") : Lang.Both("NO COOKER OR MIXER IN FRONT", "KHÔNG CÓ BẾP HAY MÁY TRỘN TRƯỚC MẶT"));
+            // A short warning on the station first: whoever cooks there sees it coming.
+            Component chosen = target;
+            Telegraph.WarnObject(state, chosen.gameObject, Special.Overclock, Telegraph.Friendly, null);
+            Telegraph.Schedule(state, Special.Overclock, Telegraph.Friendly,
+                delegate
+                {
+                    if (chosen == null || !chosen.gameObject.activeInHierarchy || RivalNearer(state, chosen.transform.position)) return Telegraph.Missed;
+                    return null;
+                },
+                delegate
+                {
+                    OverclockUntil[chosen.gameObject.GetInstanceID()] = SpecialRuntime.Now + OverclockSeconds;
+                    // On every machine for the whole run: its ring and icon, a clock filling up to
+                    // when it ends, and a word that says it burns faster too.
+                    SpecialFx.BurstAll(chosen.transform.position, Special.Overclock);
+                    SpecialFx.ChargeAll(chosen.gameObject, Special.Overclock, OverclockSeconds, Lang.Both("x3 COOK & BURN", "x3 NẤU & CHÁY"));
+                });
             return true;
         }
 
-        internal static void MarkOverclocked(Component station)
+        /// <summary>Versus: a chef of the other team stands nearer this spot than the caster (theirs, as SWEEP rules it).</summary>
+        private static bool RivalNearer(ChefState state, Vector3 at)
         {
-            Pulse(station.gameObject, Special.Overclock, "x3");
+            if (!OrdersModule.Versus) return false;
+            float mine = FlatOffset(state.Position, at);
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+            {
+                ChefState other = chefs[i];
+                if (other.Chef != null && other.Team != state.Team && FlatOffset(other.Position, at) < mine) return true;
+            }
+            return false;
+        }
+
+        private static float FlatOffset(Vector3 a, Vector3 b)
+        {
+            a.y = b.y;
+            return Vector3.Distance(a, b);
         }
 
         // FIRE BLAST: every fire within 6 m goes out now.
@@ -1279,7 +1321,6 @@ namespace ChefSkills.Specials
                     until > SpecialRuntime.Now)
                 {
                     CookingModule.StationCookScale = CookingModule.OverclockScale;
-                    CookingModule.MarkOverclocked(__instance);
                 }
             }
             catch (Exception error)
@@ -1308,7 +1349,6 @@ namespace ChefSkills.Specials
                     until > SpecialRuntime.Now)
                 {
                     CookingModule.StationMixScale = CookingModule.OverclockScale;
-                    CookingModule.MarkOverclocked(__instance);
                 }
             }
             catch (Exception error)

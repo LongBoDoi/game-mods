@@ -8,19 +8,15 @@ General	常规	一般
 Shows the spot screen before each level.	每关开始前显示选择站位界面。	每關開始前顯示選擇站位畫面。
 HOLD: LOBBY SPOTS FOR ALL	按住：全员回到大厅站位	按住：全員回到大廳站位
 HOLD: LOBBY SPOTS	按住：回到大厅站位	按住：回到大廳站位
-CHEF {0}: SPOT {1}	厨师 {0}：站位 {1}	廚師 {0}：站位 {1}
 WAITING FOR HOST...	正在等待主机……	等待主機……
 {0}/{1} READY	{0}/{1} 就绪	{0}/{1} 準備好了
 CHOOSE YOUR SPOT	选择站位	選擇站位
-READY!	准备就绪！	準備好了！
 CONFIRM	确认	確定
 UNDO	撤销	復原
 SWITCH CHEF	切换厨师	切換廚師
-HIDE	隐藏	隱藏
-SHOW SPOTS	显示站位	顯示站位
-SPOT {0}	站位 {0}	站位 {0}
+FREE	空位	空位
 CHOOSING...	选择中……	選擇中……
+READY!	准备就绪！	準備好了！
 WAITING FOR THE OTHERS...	正在等待其他人……	等待其他人……
 LOADING...	加载中……	載入中……
 NO MOD	无模组	未裝模組
-FREE	空位	空位

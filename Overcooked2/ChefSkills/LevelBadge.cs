@@ -70,7 +70,9 @@ namespace ChefSkills
         }
 
         internal readonly RectTransform Root;
-        private readonly Image _glow, _rim, _back;
+        // Made on first use: most badges never show a level 3 (the glow) or all three gems, and a
+        // picker grid holds dozens of badges, so unused parts are never built.
+        private Image _glow, _rim, _back;
         private readonly Image[] _gems;
         private readonly float _gem, _gap, _pad;
         private int _shown = -1;
@@ -82,15 +84,7 @@ namespace ChefSkills
             _gap = Mathf.Max(1f, gem * 0.12f);
             _pad = Mathf.Max(2f, gem * 0.3f);
             Root = Child("Level", parent, position, Vector2.zero);
-            _glow = AddImage(Child("Glow", Root, Vector2.zero, Vector2.zero), SpecialFx.Glow);
-            _rim = AddImage(Child("Rim", Root, Vector2.zero, Vector2.zero), SpecialFx.RoundBox);
-            _rim.type = Image.Type.Sliced;
-            _back = AddImage(Child("Back", Root, Vector2.zero, Vector2.zero), SpecialFx.RoundBox);
-            _back.type = Image.Type.Sliced;
-            _back.color = BackColour;
             _gems = new Image[SpecialCatalog.PassiveBudget];
-            for (int k = 0; k < _gems.Length; k++)
-                _gems[k] = AddImage(Child("Gem" + k, Root, Vector2.zero, new Vector2(gem, gem)), Gem);
             Show(0);
         }
 
@@ -101,6 +95,14 @@ namespace ChefSkills
             _shown = level;
             Root.gameObject.SetActive(level > 0);
             if (level <= 0) return;
+            if (_rim == null)
+            {
+                _rim = AddImage(Child("Rim", Root, Vector2.zero, Vector2.zero), SpecialFx.RoundBox);
+                _rim.type = Image.Type.Sliced;
+                _back = AddImage(Child("Back", Root, Vector2.zero, Vector2.zero), SpecialFx.RoundBox);
+                _back.type = Image.Type.Sliced;
+                _back.color = BackColour;
+            }
             int count = Mathf.Min(level, _gems.Length);
             Color colour = ColourOf(level);
             float width = count * _gem + (count - 1) * _gap + 2f * _pad;
@@ -111,12 +113,26 @@ namespace ChefSkills
             _rim.rectTransform.sizeDelta = new Vector2(width + 2f * rim, height + 2f * rim);
             _rim.color = colour;
             // Only a level 3 glows: the build-defining picks stand out at a glance.
-            _glow.gameObject.SetActive(level >= 3);
-            _glow.rectTransform.sizeDelta = new Vector2(width * 1.9f, height * 2.6f);
-            _glow.color = WithAlpha(colour, 0.6f);
+            if (level >= 3 && _glow == null)
+            {
+                _glow = AddImage(Child("Glow", Root, Vector2.zero, Vector2.zero), SpecialFx.Glow);
+                // Behind the rim, as if it had been made first.
+                _glow.rectTransform.SetAsFirstSibling();
+            }
+            if (_glow != null)
+            {
+                _glow.gameObject.SetActive(level >= 3);
+                _glow.rectTransform.sizeDelta = new Vector2(width * 1.9f, height * 2.6f);
+                _glow.color = WithAlpha(colour, 0.6f);
+            }
             float x = -(count - 1) * (_gem + _gap) / 2f;
             for (int k = 0; k < _gems.Length; k++)
             {
+                if (_gems[k] == null)
+                {
+                    if (k >= count) continue;
+                    _gems[k] = AddImage(Child("Gem" + k, Root, Vector2.zero, new Vector2(_gem, _gem)), Gem);
+                }
                 _gems[k].gameObject.SetActive(k < count);
                 _gems[k].rectTransform.anchoredPosition = new Vector2(x + k * (_gem + _gap), 0f);
                 _gems[k].color = Color.Lerp(colour, Color.white, 0.12f);

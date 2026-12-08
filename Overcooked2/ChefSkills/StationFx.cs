@@ -9,8 +9,8 @@ namespace ChefSkills
     /// board, sink, pot, mixing bowl, burning station or plate return while it works at that
     /// chef's rate (green when faster, red when slower: the skill card's colours), labelled with the
     /// skill and its percentage (CHOPPING +36%) in smaller letters than the specials' labels, stacked
-    /// with them over the same thing; and a flash for every chop stroke the level added (or took
-    /// away).
+    /// with them over the same thing; and a flash for every chop stroke the level added (green, with
+    /// a pop of sparks) or took away (a dull red ring, no sparks: something was lost, not won).
     ///
     /// Every machine sees the same thing. Chopping and washing are drawn by each machine from the
     /// chops and washing it already runs itself (ClientChopPatch, ClientWashPatch); cooking, slow
@@ -79,8 +79,8 @@ namespace ChefSkills
             Color colour = percent > 0 ? Faster : Slower;
             SpecialFx.Mark(board, colour, BoardRing, LabelHere(Skill.Chopping, percent), 0f, FxLabels.SkillLabelSize);
             // The stroke the level added, or the one it took away.
-            if (strokes > 1) SpecialFx.Burst(SpecialFx.SurfacePoint(board), Faster, 0.75f, 0.35f);
-            else if (strokes < 1) SpecialFx.Burst(SpecialFx.SurfacePoint(board), Slower, 0.55f, 0.3f);
+            if (strokes > 1) SpecialFx.Burst(SpecialFx.SurfacePoint(board), Faster, 0.75f, 0.45f, 5);
+            else if (strokes < 1) SpecialFx.Burst(SpecialFx.SurfacePoint(board), Slower, 0.55f, 0.3f, 0);
         }
 
         /// <summary>
@@ -95,7 +95,7 @@ namespace ChefSkills
             Color colour = percent > 0 ? Faster : Slower;
             SpecialFx.Mark(sink, colour, SinkRing, LabelHere(Skill.Washing, percent), 0f, FxLabels.SkillLabelSize);
             if (percent > 0 && SparkleDue(sink, Skill.Washing, SparkleEvery))
-                SpecialFx.Burst(SpecialFx.SurfacePoint(sink), Faster, 0.7f, 0.35f);
+                SpecialFx.Burst(SpecialFx.SurfacePoint(sink), Faster, 0.7f, 0.5f, 6);
         }
 
         // --- the host, for everyone -----------------------------------------------------------------

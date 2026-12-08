@@ -321,6 +321,22 @@ namespace ChefSkills
 
         private static Sprite s_keyCap;
 
+        /// <summary>The blank keycap drawn for keys the game has no picture of (9-sliced).</summary>
+        internal static Sprite KeyCapSprite
+        {
+            get { return KeyCap; }
+        }
+
+        /// <summary>The font a drawn keycap letters its key in: the game's body font (<paramref name="fallback"/> without it).</summary>
+        internal static Font KeyFont(Font fallback)
+        {
+            Font body = SpecialFx.BodyFont;
+            return body != null ? body : fallback;
+        }
+
+        /// <summary>A drawn keycap's lettering colour (the dark rim's brown).</summary>
+        internal static readonly Color KeyTextColour = new Color32(60, 45, 41, 255);
+
         /// <summary>
         /// A blank keycap in the game's keyboard-icon colours (dark rim, brown lip, light top),
         /// 9-sliced so it stretches to fit a key name: for keys the game draws no picture of.
@@ -380,8 +396,20 @@ namespace ChefSkills
         internal static void AddIcon(Transform row, Sprite icon, float size, string label, Font font)
 
         {
+            AddIconRect(row, icon, size, label, font, null);
+        }
+
+        /// <summary>
+        /// <see cref="AddIcon"/>, sized as it would be in a row so it can also stand on its own, and
+        /// with <paramref name="cap"/> in place of the keycap when there is no icon (null: the keycap).
+        /// </summary>
+        internal static RectTransform AddIconRect(Transform row, Sprite icon, float size, string label, Font font, Sprite cap)
+
+        {
             var go = new GameObject(icon != null ? "Icon" : "Key", typeof(RectTransform));
+            go.layer = row.gameObject.layer;
             go.transform.SetParent(row, false);
+            RectTransform root = (RectTransform)go.transform;
             Image image = go.AddComponent<Image>();
             image.raycastTarget = false;
             LayoutElement layout = go.AddComponent<LayoutElement>();
@@ -391,29 +419,115 @@ namespace ChefSkills
                 image.sprite = icon;
                 image.preserveAspect = true;
                 layout.preferredWidth = size;
-                return;
+                root.sizeDelta = new Vector2(size, size);
+                return root;
             }
-            image.sprite = KeyCap;
+            bool shoulder = cap != null;
+            image.sprite = shoulder ? cap : KeyCap;
             image.type = Image.Type.Sliced;
             var textObject = new GameObject("Label", typeof(RectTransform));
+            textObject.layer = go.layer;
             textObject.transform.SetParent(go.transform, false);
             RectTransform rect = (RectTransform)textObject.transform;
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
-            // Over the raised top, not the lip under it.
-            rect.offsetMin = new Vector2(0f, size * 0.2f);
-            rect.offsetMax = new Vector2(0f, -size * 0.1f);
+            // Over the raised top, not the lip under it (a shoulder button's lip is along its top).
+            rect.offsetMin = new Vector2(0f, shoulder ? size * 0.04f : size * 0.2f);
+            rect.offsetMax = new Vector2(0f, shoulder ? -size * 0.18f : -size * 0.1f);
             Text text = textObject.AddComponent<Text>();
             text.raycastTarget = false;
             text.supportRichText = false;
-            text.font = font;
-            text.fontSize = Mathf.RoundToInt(size * 0.5f);
-            text.color = new Color32(60, 45, 41, 255);
+            // The game's own keycap pictures (Esc, Ctrl, Enter) letter their keys in its plain body
+            // font, not the chunky header one: drawn caps match them, whatever font the row uses.
+            text.font = KeyFont(font);
+            text.fontSize = Mathf.RoundToInt(size * (shoulder ? 0.42f : 0.44f));
+            text.color = shoulder ? new Color(0.94f, 0.95f, 0.98f, 1f) : (Color)new Color32(60, 45, 41, 255);
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.text = label;
             layout.preferredWidth = Mathf.Max(size, text.preferredWidth + size * 0.6f);
+            root.sizeDelta = new Vector2(layout.preferredWidth, size);
+            return root;
+        }
+
+        private static Sprite s_shoulderCap;
+
+        /// <summary>
+        /// A blank controller shoulder button (LB, RT...) for when the game has no picture of it: a
+        /// dark grey pill, flatter along its bottom, with a lit lip along its top edge where a
+        /// bumper's curve catches the light. 9-sliced so it stretches to fit the name.
+        /// </summary>
+        private static Sprite ShoulderCap
+
+        {
+            get
+            {
+                if (s_shoulderCap != null) return s_shoulderCap;
+                const int size = 48;
+                Color rim = new Color32(22, 24, 30, 255), body = new Color32(58, 62, 74, 255), lip = new Color32(150, 156, 172, 255);
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float px = x + 0.5f, py = y + 0.5f;
+                        // Rounder along the top than the bottom, like a bumper.
+                        float radius = py > size / 2f ? 16f : 8f;
+                        float alpha = Mathf.Clamp01(0.5f - RoundRect(px, py, 0f, 0f, size, size, radius));
+                        float inBody = Mathf.Clamp01(0.5f - RoundRect(px, py, 3f, 3f, size - 3f, size - 3f, radius - 3f));
+                        float inLip = Mathf.Clamp01((py - (size - 12f)) / 4f) * inBody;
+                        Color colour = Color.Lerp(Color.Lerp(rim, body, inBody), lip, inLip * 0.8f);
+                        colour.a = alpha;
+                        pixels[y * size + x] = colour;
+                    }
+                texture.SetPixels(pixels);
+                texture.Apply(false, false);
+                s_shoulderCap = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect, new Vector4(16f, 16f, 16f, 16f));
+                s_shoulderCap.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                return s_shoulderCap;
+            }
+        }
+
+        /// <summary>
+        /// One controller button, by itself: the game's picture of it on this player's device, or a
+        /// shoulder-button cap with its name (LB, RT...).
+        /// </summary>
+        internal static RectTransform AddPadButton(Transform row, ControlPadInput.Button button, PlayerInputLookup.Player player,
+            float size, Font font)
+
+        {
+            return AddIconRect(row, PadIcon(button, player), size, SpecialInput.ButtonName(button), font, ShoulderCap);
+        }
+
+        /// <summary>
+        /// The key this player presses to go to the previous (<paramref name="right"/> false) or next
+        /// group of a tabbed panel: Q / E (U / O on the right half of a shared keyboard) as keycaps,
+        /// or the shoulder buttons LB / RB (a shared controller half: its trigger and shoulder).
+        /// A tab with no free key gets a hidden icon.
+        /// </summary>
+        internal static RectTransform AddTabIcon(Transform row, PlayerInputLookup.Player player, bool right, float size, Font font)
+
+        {
+            bool keyboard;
+            KeyCode keyLeft, keyRight;
+            ControlPadInput.Button buttonLeft, buttonRight;
+            SpecialInput.PadNav.Tabs(player, out keyboard, out keyLeft, out keyRight, out buttonLeft, out buttonRight);
+            RectTransform icon;
+            if (!keyboard)
+            {
+                ControlPadInput.Button button = right ? buttonRight : buttonLeft;
+                icon = AddPadButton(row, button, player, size, font);
+                icon.gameObject.SetActive(button != ControlPadInput.Button.Invalid);
+                return icon;
+            }
+            KeyCode key = right ? keyRight : keyLeft;
+            icon = AddIconRect(row, KeySprite(key.ToString()), size, KeyLabel(key.ToString()), font, null);
+            icon.gameObject.SetActive(key != KeyCode.None);
+            return icon;
         }
     }
 }

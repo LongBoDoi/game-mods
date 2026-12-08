@@ -1,0 +1,44 @@
+# The Last Frontier — "Greenvale Forest" (s_lf_greenvale), the first region. 34 x 24 tiles (1.2 m). Row 0 = north.
+# Zones: the trailhead bottom-left (the road from home with the travel sign, the cargo wagon, the 4 chef spawns),
+#   dense forest on both sides of a north-south stream crossed by one log bridge (row 12). Winding dirt paths link
+#   6 mushroom nodes, 3 berry bushes and 2 wood piles; one fishing spot on each bank (west row 6, east row 17).
+#   The hidden clearing top-right holds the rare mushroom (r) behind a one-tile gap in the trees (col 26 row 4),
+#   reached over grass, not a path. Supply crates (k q 5 g) are walled in at the bottom-right: spawners only.
+# Ground: .=grass ,=dirt _=wood :=stone ~=water (no floor: chefs fall in and respawn) 1-4=chef spawn
+# Frontier stations (counters/crates named LF|kind|id for the plugin): crates <loc>.<good>, marks (one each),
+#   auto (numbered in reading order). Props are blocked tiles with an invisible wall and a LF|prop marker;
+#   walkprops are walkable tiles with a prop marker (the log bridge).
+#!crates k=supply.mushroom q=supply.berries 5=supply.wood g=supply.fish
+#!marks Z=intake|cargo <=travel|homestead r=forage|mushroom.r1
+#!auto m=forage|mushroom.{:02d} b=forage|berries.{:02d} w=forage|wood.{:02d} f=fish|{:02d}
+#!props Y=tree A=pine %=bush "=cattails '=reeds *=flowers ;=mushrooms L=lamp ^=log
+#!walkprops /=log:wood
+#!zone trailhead 1 17 13 21
+#!zone stream 16 1 17 22
+#!zone clearing 27 2 31 5
+#!zone forest_west 1 1 15 16
+#!zone forest_east 18 1 32 21
+AYAYAAYAYAYYAYAAYAYAYAAYAYAYYAYAYA
+AYAY;YAYAAYA;YAY~~YA;YAYAYAYAYAYAY
+AY..m,,.A..%..AY~~Y..A.YAYA*...*YA
+AA.Y.,Y..A..,.Y"~~"..,..AAY.;.r.AY
+AY.A.,,,.;.,,.."~~'.,,,A........YA
+AA...Y.,..Y,.A."~~".,Y.%.YA*.;.*AA
+AYA.m..,,,,,..,,f~'.,..m.YAYAYAYAY
+AA..Y.,.A..,.Y."~~".,.A..,,,,..YAA
+AY.b..,.;.,,..A'~~'.,..Y.,.A.,.wYY
+AA..,,,,.Y.,..."~~".,,,,.,,,.,,.AA
+AYA.,.AY..,m.Y.'~~'..Y.A.Y.,.Y..YY
+AA..,..*.Y.,..A"~~".,,.m..A.,..bAA
+AY.,,,..,,,,,,,,//,,,..,,.,,,...YY
+AA.,.Y.A.;.A.Y."~~".,.A..Y.,.;.AAY
+AY.,.%..b.Y.,..'~~'..,.Y..,.,w..YA
+AA.,,,,,,.,,..Y"~~".,..A.,,,..Y.AA
+AY.,.Y...A.,m.A'~~'.,.%YY.,.AY.YYY
+AA.,...A..,,..Y"~f,.,..Y..,....YAA
+AY...Z.L.,..A.Y"~~'.,.Y.A.,.Y.AYAY
+A<,,,,,,,,,,,.A"~~".,.Y.,..AY.Y.AA
+AA.1234.*,.Y..A'~~'..Y.,.A..Y...YY
+AY.*..L...Y*A.Y"~~".,..Y.AYAYAYAYA
+AAYA;YAYYAYA;YAY~~"YAY%AYAYAYkq5gA
+AYAYAAYAYAYYAYAAYAYAYAAYAYAYYAYAYA

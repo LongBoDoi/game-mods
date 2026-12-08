@@ -95,7 +95,9 @@ namespace ChefSkills
         // 14: what a quirk frees depends on the level (LevelQuirks): the host writes its table with
         // each round (chefskills.quirks) and every machine checks every build against it.
         // 15: SpecialNet rides the game's own connection (SpecialNet protocol 7).
-        private const string Version = "15";
+        // 16: host-side wind-ups before specials that affect other players (Telegraph), the charge
+        // ring on Fx messages (E = 1), and Reroll's order-card warning.
+        private const string Version = "16";
         private const float TickSeconds = 0.5f;
         private const int LevelLimit = 5;
 
@@ -649,7 +651,7 @@ namespace ChefSkills
                     if (entry.Chefs == null || !(finished || entry.Ready)) continue;
                     // The host's rules apply: its MaxLevel, and no build spending more than it freed.
                     // Its specials under the host's rules, and the points its quirk frees.
-                    int[] specials = SpecialCatalog.Enforce(RoadHooks.TrimForLevel(entry.Specials));
+                    int[] specials = SpecialCatalog.Enforce(entry.Specials);
                     int[] levels = SkillStats.Enforce(entry.Levels, specials);
                     string who = member.m_SteamID.ToString(CultureInfo.InvariantCulture) + ":" +
                                  entry.Slot.ToString(CultureInfo.InvariantCulture);
@@ -666,7 +668,33 @@ namespace ChefSkills
 
         // --- reading and writing ----------------------------------------------------------------
 
+        // FindLobby's answer for the current frame (see TryLobby).
+        private static int s_lobbyFrame = -1;
+        private static bool s_lobbyFound;
+        private static SteamOnlineMultiplayerSessionCoordinator s_lobbyCoordinator;
+        private static CSteamID s_lobbyId;
+
+        /// <summary>
+        /// The game's Steam session and its lobby, worked out once per frame: finding them searches
+        /// the scene by tag, walks the game's managers and copies the member list, and the specials'
+        /// patches and every SpecialNet / RoadNet message ask many times a frame. Within a frame the
+        /// answer is at most one frame old, as <see cref="SpecialNet.IsServer"/> already accepts.
+        /// </summary>
         private static bool TryLobby(out SteamOnlineMultiplayerSessionCoordinator coordinator, out CSteamID lobby)
+        {
+            int frame = Time.frameCount;
+            if (frame != s_lobbyFrame)
+            {
+                // The frame is marked only after FindLobby returns: one that throws is tried again next call, as before.
+                s_lobbyFound = FindLobby(out s_lobbyCoordinator, out s_lobbyId);
+                s_lobbyFrame = frame;
+            }
+            coordinator = s_lobbyCoordinator;
+            lobby = s_lobbyId;
+            return s_lobbyFound;
+        }
+
+        private static bool FindLobby(out SteamOnlineMultiplayerSessionCoordinator coordinator, out CSteamID lobby)
         {
             coordinator = null;
             lobby = default(CSteamID);

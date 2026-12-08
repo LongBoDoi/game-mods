@@ -21,10 +21,22 @@ namespace ChefSkills
     ///
     /// Colours: each group of specials has its own (<see cref="ColourOf"/>), the same as its icon in
     /// the skill bar, so a ring's colour says what kind of special made it.
+    ///
+    /// Shapes: a burst is a flash, a double shockwave and a fan of sparks thrown up; a mark is a
+    /// glowing ring with spinning dashes inside and a ripple going out of it now and then (so a
+    /// held effect reads as alive from across the kitchen); a beam is a soft band with a bright
+    /// spark running along it. An active going off (<see cref="Announce"/>) adds a wide shockwave
+    /// and its icon popping up in a disc over the chef, its name under it. The effects' objects
+    /// are kept and reused, and their pictures made once.
     /// </summary>
     internal static class SpecialFx
     {
-        private enum Kind { Burst = 1, Mark = 2, Text = 3, Beam = 4 }
+        // Charge is drawn here only: on the wire a charge is a Burst (area) or a Mark (target) with E = ChargeFlag.
+        private enum Kind { Burst = 1, Mark = 2, Text = 3, Beam = 4, Charge = 5 }
+
+        // In a Burst or Mark message's E (unused before): a warning that fills up over G seconds.
+        // An older build ignores E and shows a plain burst or mark instead.
+        private const float ChargeFlag = 1f;
 
         private const int MaxEffects = 96;
         private const float RingLift = 0.04f;
@@ -36,8 +48,23 @@ namespace ChefSkills
             public Kind Kind;
             public GameObject Root;
             public RectTransform Rect;
+            public Canvas Canvas;
             public Image Image;
             public Image Inner;
+            /// <summary>Burst: the trailing shockwave; mark: the spinning dashes; beam: the running spark.</summary>
+            public Image Extra;
+            /// <summary>Mark: the ripple going out of it.</summary>
+            public Image Ping;
+            /// <summary>A charge (warning): the pie that fills up like a clock face over its life.</summary>
+            public Image Fill;
+            /// <summary>A mark drawn as a warning (Telegraph): filling pie, ring closing in, no spin.</summary>
+            public bool Charge;
+            /// <summary>Burst: the sparks, on a plane facing the camera (made with the first burst that has any).</summary>
+            public RectTransform SparkRoot;
+            public Image[] Sparks;
+            /// <summary>Each spark's speed across and up (metres a second) and its size (metres).</summary>
+            public Vector3[] SparkVel;
+            public int SparkCount;
             /// <summary>A mark's word, in the stack over what it marks.</summary>
             public FxLabels.Line Line;
             public Transform Follow;
@@ -51,6 +78,11 @@ namespace ChefSkills
         }
 
         private static readonly List<Effect> s_effects = new List<Effect>();
+        // Finished effects kept to be used again (a burst can go off several times a second).
+        private static readonly List<Effect> s_pool = new List<Effect>();
+        private const int MaxPooled = 48;
+        private const int MaxSparks = 16;
+        private const float SparkGravity = 9f;
         private static readonly Dictionary<string, Effect> s_marks = new Dictionary<string, Effect>();
         private static readonly Dictionary<string, float> s_sent = new Dictionary<string, float>();
 
@@ -64,7 +96,7 @@ namespace ChefSkills
 
         private static readonly List<Waiting> s_waiting = new List<Waiting>();
         private const float WaitSeconds = 1.5f;
-        private static Sprite s_disc, s_ring, s_glow;
+        private static Sprite s_disc, s_ring, s_glow, s_dashes, s_sparkle;
         private static Font s_font;
         private static Material s_onTop;
         private static Camera s_camera;
@@ -246,6 +278,43 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>Twelve white dashes round a circle (inside the <see cref="Ring"/>'s band): a held effect spinning.</summary>
+        internal static Sprite Dashes
+        {
+            get
+            {
+                if (s_dashes == null)
+                    s_dashes = MakeShape(128, delegate(float x, float y)
+                    {
+                        float r = Mathf.Sqrt(x * x + y * y);
+                        float band = Mathf.Clamp01((0.76f - r) * 40f) * Mathf.Clamp01((r - 0.6f) * 40f);
+                        float turn = (Mathf.Atan2(y, x) / (2f * Mathf.PI) + 1f) * 12f;
+                        float dash = Mathf.Clamp01((0.3f - Mathf.Abs(turn - Mathf.Floor(turn) - 0.5f)) * 24f);
+                        return band * dash;
+                    });
+                return s_dashes;
+            }
+        }
+
+        /// <summary>A white four-pointed sparkle with a soft middle.</summary>
+        internal static Sprite Sparkle
+        {
+            get
+            {
+                if (s_sparkle == null)
+                    s_sparkle = MakeShape(64, delegate(float x, float y)
+                    {
+                        float r = Mathf.Sqrt(x * x + y * y);
+                        float core = Mathf.Clamp01(1f - r * 2.2f);
+                        float ax = Mathf.Abs(x), ay = Mathf.Abs(y);
+                        float arms = Mathf.Max(Mathf.Clamp01(1f - ay * 9f) * Mathf.Clamp01(1f - ax),
+                            Mathf.Clamp01(1f - ax * 9f) * Mathf.Clamp01(1f - ay));
+                        return Mathf.Max(core * core, arms);
+                    });
+                return s_sparkle;
+            }
+        }
+
         /// <summary>The game's header font (falls back to Arial).</summary>
         internal static Font Font
         {
@@ -349,6 +418,28 @@ namespace ChefSkills
             return sprite;
         }
 
+        /// <summary>A sprite from the alpha at each point (x and y from -1 to 1 across it).</summary>
+        private static Sprite MakeShape(int size, Func<float, float, float> alpha)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float a = alpha((x + 0.5f - half) / half, (y + 0.5f - half) / half);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255f));
+                }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+            sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return sprite;
+        }
+
         private static Sprite MakeSprite(int size, Func<float, float> alpha)
         {
             var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
@@ -414,18 +505,71 @@ namespace ChefSkills
 
         // --- this machine -----------------------------------------------------------------------
 
-        /// <summary>A ring that spreads out on the floor and fades (something went off here).</summary>
+        /// <summary>
+        /// Something went off here: a flash and a ring that spreads out on the floor with a second
+        /// one behind it, and a few sparks thrown up (more for a wider burst), all fading.
+        /// </summary>
         internal static void Burst(Vector3 position, Color colour, float radius, float seconds)
+        {
+            Burst(position, colour, radius, seconds, Mathf.Clamp(Mathf.RoundToInt(radius * 4f), 3, 8));
+        }
+
+        /// <summary>The same with <paramref name="sparks"/> sparks (0 for none, at most 16).</summary>
+        internal static void Burst(Vector3 position, Color colour, float radius, float seconds, int sparks)
         {
             Effect effect = Make(Kind.Burst, "Burst", null, false);
             if (effect == null) return;
             effect.Image.sprite = Ring;
             effect.Inner.sprite = Glow;
+            effect.Extra.sprite = Ring;
+            effect.Extra.enabled = true;
+            effect.Image.color = colour;
+            effect.Inner.color = colour;
+            effect.Extra.color = Color.Lerp(colour, Color.white, 0.5f);
             effect.Position = position;
             effect.Colour = colour;
             effect.Radius = Mathf.Max(0.3f, radius);
             effect.End = effect.Start + Mathf.Max(0.15f, seconds);
+            Throw(effect, sparks);
             Place(effect);
+        }
+
+        /// <summary>Fans <paramref name="count"/> sparks up out of a burst (across the camera's view, so they read as up).</summary>
+        private static void Throw(Effect effect, int count)
+        {
+            count = Mathf.Min(count, MaxSparks);
+            effect.SparkCount = Mathf.Max(0, count);
+            if (count <= 0) return;
+            if (effect.SparkRoot == null)
+            {
+                var go = new GameObject("Sparks", typeof(RectTransform));
+                effect.SparkRoot = (RectTransform)go.transform;
+                effect.SparkRoot.SetParent(effect.Root.transform, false);
+                effect.SparkRoot.sizeDelta = Vector2.zero;
+                effect.Sparks = new Image[MaxSparks];
+                effect.SparkVel = new Vector3[MaxSparks];
+                for (int i = 0; i < MaxSparks; i++)
+                {
+                    effect.Sparks[i] = AddImage(effect.SparkRoot, "Spark", false);
+                    // Half sparkles, half soft dots.
+                    effect.Sparks[i].sprite = i % 2 == 0 ? Sparkle : Glow;
+                }
+            }
+            effect.SparkRoot.gameObject.SetActive(true);
+            Color spark = Color.Lerp(effect.Colour, Color.white, 0.4f);
+            // A wider burst throws them faster (further).
+            float speed = Mathf.Lerp(2.2f, 4.4f, Mathf.InverseLerp(0.5f, 2.6f, effect.Radius));
+            for (int i = 0; i < MaxSparks; i++)
+            {
+                Image image = effect.Sparks[i];
+                image.enabled = i < count;
+                if (i >= count) continue;
+                image.color = spark;
+                // Spread evenly over a fan, each a little off its place.
+                float angle = Mathf.Lerp(-1.1f, 1.1f, (i + UnityEngine.Random.value) / count);
+                float s = speed * UnityEngine.Random.Range(0.6f, 1.1f);
+                effect.SparkVel[i] = new Vector3(Mathf.Sin(angle) * s, Mathf.Cos(angle) * s, UnityEngine.Random.Range(0.16f, 0.3f));
+            }
         }
 
         internal static void Burst(Vector3 position, Special special)
@@ -446,8 +590,21 @@ namespace ChefSkills
         /// <summary>A mark whose label is <paramref name="labelSize"/> metres tall (FxLabels sizes).</summary>
         internal static void Mark(GameObject target, Color colour, float seconds, string label, float radius, float labelSize)
         {
+            MarkWith(target, colour, seconds, label, radius, labelSize, null);
+        }
+
+        /// <summary>The same with <paramref name="icon"/> (a special's picture) at the start of its label.</summary>
+        private static void MarkWith(GameObject target, Color colour, float seconds, string label, float radius, float labelSize, Sprite icon)
+        {
+            MarkWith(target, colour, seconds, label, radius, labelSize, icon, false);
+        }
+
+        /// <summary>The same, drawn as a warning that fills up over <paramref name="seconds"/> when <paramref name="charge"/>.</summary>
+        private static void MarkWith(GameObject target, Color colour, float seconds, string label, float radius, float labelSize, Sprite icon,
+            bool charge)
+        {
             if (target == null) return;
-            string key = target.GetInstanceID() + "/" + (label ?? "") + "/" + ColorUtility.ToHtmlStringRGB(colour);
+            string key = target.GetInstanceID() + "/" + (label ?? "") + "/" + ColorUtility.ToHtmlStringRGB(colour) + (charge ? "/charge" : "");
             Effect effect;
             float now = Time.unscaledTime;
             if (s_marks.TryGetValue(key, out effect) && effect.Root != null)
@@ -458,9 +615,17 @@ namespace ChefSkills
             effect = Make(Kind.Mark, "Mark", null, false);
             if (effect == null) return;
             if (!string.IsNullOrEmpty(label))
-                effect.Line = FxLabels.Hold(target, Vector3.zero, key, label, colour, seconds, labelSize);
+                effect.Line = FxLabels.Hold(target, Vector3.zero, key, label, colour, seconds, labelSize, icon);
             effect.Image.sprite = Ring;
             effect.Inner.sprite = Glow;
+            effect.Extra.sprite = Dashes;
+            effect.Ping.sprite = Ring;
+            effect.Extra.enabled = true;
+            effect.Ping.enabled = true;
+            effect.Image.color = colour;
+            effect.Inner.color = colour;
+            effect.Extra.color = Color.Lerp(colour, Color.white, 0.35f);
+            effect.Ping.color = colour;
             effect.Follow = target.transform;
             effect.Surface = SurfaceOf(target);
             effect.Renderers = target.GetComponentsInChildren<Renderer>();
@@ -471,13 +636,56 @@ namespace ChefSkills
                 : DefaultRadius(target);
             effect.End = now + seconds;
             effect.Key = key;
+            if (charge) StartCharge(effect, colour);
             s_marks[key] = effect;
+            Place(effect);
+        }
+
+        /// <summary>Turns a new mark or charge into a warning: the clock pie, and a ring closing in instead of the dashes.</summary>
+        private static void StartCharge(Effect effect, Color colour)
+        {
+            effect.Charge = true;
+            effect.Ping.enabled = false;
+            effect.Extra.sprite = Ring;
+            effect.Extra.enabled = true;
+            effect.Extra.color = Color.Lerp(colour, Color.white, 0.5f);
+            effect.Fill.sprite = Disc;
+            effect.Fill.color = colour;
+            effect.Fill.fillAmount = 0f;
+            effect.Fill.enabled = true;
+        }
+
+        /// <summary>
+        /// A warning on <paramref name="target"/> (this machine): its ring with the special's icon and
+        /// <paramref name="label"/>, a pie inside that fills up like a clock over
+        /// <paramref name="seconds"/> and a ring closing in on it, so the time left reads at a glance.
+        /// It follows the target. See <see cref="Telegraph"/>.
+        /// </summary>
+        internal static void Charge(GameObject target, Special special, float seconds, string label)
+        {
+            MarkWith(target, ColourOf(special), seconds, label, 0f, FxLabels.LabelSize, IconOf(special), true);
+        }
+
+        /// <summary>The same warning on the floor: a ring of <paramref name="radius"/> m around <paramref name="centre"/>.</summary>
+        internal static void Charge(Vector3 centre, float radius, Color colour, float seconds)
+        {
+            Effect effect = Make(Kind.Charge, "Charge", null, false);
+            if (effect == null) return;
+            effect.Image.sprite = Ring;
+            effect.Inner.sprite = Glow;
+            effect.Image.color = colour;
+            effect.Inner.color = colour;
+            effect.Position = centre;
+            effect.Colour = colour;
+            effect.Radius = Mathf.Max(0.3f, radius);
+            effect.End = effect.Start + Mathf.Max(0.15f, seconds);
+            StartCharge(effect, colour);
             Place(effect);
         }
 
         internal static void Mark(GameObject target, Special special, float seconds, string label)
         {
-            Mark(target, ColourOf(special), seconds, label, 0f);
+            MarkWith(target, ColourOf(special), seconds, label, 0f, FxLabels.LabelSize, IconOf(special));
         }
 
         /// <summary>Stops every mark on this target now.</summary>
@@ -503,7 +711,60 @@ namespace ChefSkills
         internal static void Text(Vector3 position, string text, Color colour)
         {
             if (string.IsNullOrEmpty(text)) return;
+            // SpecialRuntime names an active that just went off this way (its name and "!" over
+            // the chef): that gets the full show instead of a bare word.
+            if (s_activatedFrame == Time.frameCount && text == s_activatedName)
+            {
+                s_activatedFrame = -1;
+                // Over the chef, following them (the spot is only where they pressed the key, never
+                // an aim point); at that spot when the chef isn't known.
+                Announce(s_activatedChef, position - Vector3.up * 2.1f, s_activated, text);
+                return;
+            }
             FxLabels.Float(null, position, text, colour);
+        }
+
+        /// <summary>A word tied to a special: on a plate in its colour, with its icon in front.</summary>
+        internal static void Text(GameObject target, string text, Special special)
+        {
+            if (target == null || string.IsNullOrEmpty(text)) return;
+            FxLabels.Float(target, Vector3.zero, text, ColourOf(special), IconOf(special));
+        }
+
+        /// <summary>The same at <paramref name="position"/>.</summary>
+        internal static void Text(Vector3 position, string text, Special special)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            FxLabels.Float(null, position, text, ColourOf(special), IconOf(special));
+        }
+
+        /// <summary>
+        /// A special's big moment (this machine): a wide shockwave in its colour with a spray of
+        /// sparks on the floor at <paramref name="floor"/>, and its icon popping up in a disc over
+        /// <paramref name="chef"/> (or over the spot) with <paramref name="text"/> under it. Every
+        /// active going off shows this; a module can call it for another big moment.
+        /// </summary>
+        internal static void Announce(GameObject chef, Vector3 floor, Special special, string text)
+        {
+            Color colour = ColourOf(special);
+            // On top of SpecialRuntime's own smaller burst there: two shockwaves, one wide and slower.
+            Burst(floor, colour, 2.6f, 0.8f, 10);
+            if (!string.IsNullOrEmpty(text))
+                FxLabels.Badge(chef, floor + Vector3.up * 2.1f, text, colour, IconOf(special));
+        }
+
+        // The active that went off this frame (SpecialRuntime.Activated, just before it names it).
+        private static Special s_activated;
+        private static GameObject s_activatedChef;
+        private static string s_activatedName;
+        private static int s_activatedFrame = -1;
+
+        private static void NoteActivated(ChefState state, Special special)
+        {
+            s_activated = special;
+            s_activatedChef = state != null ? state.Chef : null;
+            s_activatedName = SpecialCatalog.NameOf(special) + "!";
+            s_activatedFrame = Time.frameCount;
         }
 
         /// <summary>A band along the floor from one place to another (a teleport, a pull, a throw), fading.</summary>
@@ -512,7 +773,12 @@ namespace ChefSkills
             Effect effect = Make(Kind.Beam, "Beam", null, false);
             if (effect == null) return;
             effect.Image.sprite = null;
-            effect.Inner.enabled = false;
+            effect.Inner.sprite = Glow;
+            effect.Extra.sprite = Glow;
+            effect.Extra.enabled = true;
+            effect.Image.color = colour;
+            effect.Inner.color = colour;
+            effect.Extra.color = Color.Lerp(colour, Color.white, 0.6f);
             effect.Position = from;
             effect.To = to;
             effect.Colour = colour;
@@ -555,7 +821,7 @@ namespace ChefSkills
             if (Throttled("T" + (id != 0 ? id.ToString() : target.GetInstanceID().ToString()) + "/" + text, 0.4f)) return;
             if (id == 0)
             {
-                Text(target, text, ColourOf(special));
+                Text(target, text, special);
                 return;
             }
             Send(Kind.Text, id, Top(target), Vector3.zero, 0f, special, text);
@@ -572,6 +838,28 @@ namespace ChefSkills
         internal static void BeamAll(Vector3 from, Vector3 to, Special special, float seconds)
         {
             Send(Kind.Beam, 0, from, to, seconds, special, null);
+        }
+
+        /// <summary>
+        /// <see cref="Charge(GameObject, Special, float, string)"/> on every machine (not throttled:
+        /// call it once per warning). The label goes over the network, so build it with Lang.Both.
+        /// </summary>
+        internal static void ChargeAll(GameObject target, Special special, float seconds, string label)
+        {
+            if (target == null) return;
+            uint id = SkillManager.EntityId(target);
+            if (id == 0)
+            {
+                Charge(target, special, seconds, label);
+                return;
+            }
+            Send(Kind.Mark, id, target.transform.position, new Vector3(0f, ChargeFlag, 0f), seconds, special, label);
+        }
+
+        /// <summary><see cref="Charge(Vector3, float, Color, float)"/> on every machine, in the special's colour.</summary>
+        internal static void ChargeAllAt(Vector3 centre, float radius, Special special, float seconds)
+        {
+            Send(Kind.Burst, 0, centre, new Vector3(radius, ChargeFlag, 0f), seconds, special, null);
         }
 
         private static bool Throttled(string key, float seconds)
@@ -682,6 +970,7 @@ namespace ChefSkills
             if (s_registered) return;
             s_registered = true;
             SpecialNet.Register(SpecialNet.Topic.Fx, OnMessage);
+            SpecialRuntime.Activated += NoteActivated;
         }
 
         private static void OnMessage(SpecialMessage message)
@@ -698,22 +987,32 @@ namespace ChefSkills
             switch (kind)
             {
                 case Kind.Burst:
-                    Burst(message.Vector1, colour, message.D > 0f ? message.D : 1.4f, message.G > 0f ? message.G : 0.5f);
+                    if (message.E > 0f) Charge(message.Vector1, message.D > 0f ? message.D : 1.4f, colour, message.G);
+                    else Burst(message.Vector1, colour, message.D > 0f ? message.D : 1.4f, message.G > 0f ? message.G : 0.5f);
                     break;
                 case Kind.Mark:
-                    if (target != null) Mark(target, colour, message.G, message.Text, message.D, LabelSizeOf(message));
+                    if (target != null)
+                        MarkWith(target, colour, message.G, message.Text, message.D, LabelSizeOf(message), IconOf(message), message.E > 0f);
                     // Something the host has only just made (an item out of a crate, a conjured
                     // pan): the game's own message creating it here can come a little after ours.
                     else if (message.Chef != 0) Wait(message, colour);
                     break;
                 case Kind.Text:
-                    if (target != null) Text(target, message.Text, colour);
-                    else Text(message.Vector1, message.Text, colour);
+                    if (string.IsNullOrEmpty(message.Text)) break;
+                    // A special's word gets its icon; a skill's (own colour) just its colour.
+                    if (target != null) FxLabels.Float(target, Vector3.zero, message.Text, colour, IconOf(message));
+                    else FxLabels.Float(null, message.Vector1, message.Text, colour, IconOf(message));
                     break;
                 case Kind.Beam:
                     Beam(message.Vector1, message.Vector2, colour, message.G);
                     break;
             }
+        }
+
+        /// <summary>The icon of the special an effect message is for; null for one in its own colour (a skill's).</summary>
+        private static Sprite IconOf(SpecialMessage message)
+        {
+            return (message.I & OwnColour) != 0 ? null : IconOf((Special)((message.I >> 8) & 0xFF));
         }
 
         private static void Wait(SpecialMessage message, Color colour)
@@ -735,7 +1034,9 @@ namespace ChefSkills
                 if (target == null) continue;
                 // Only what is left of it.
                 float seconds = waiting.Message.G - (now - (waiting.Until - WaitSeconds));
-                if (seconds > 0.1f) Mark(target, waiting.Colour, seconds, waiting.Message.Text, waiting.Message.D, LabelSizeOf(waiting.Message));
+                if (seconds > 0.1f)
+                    MarkWith(target, waiting.Colour, seconds, waiting.Message.Text, waiting.Message.D, LabelSizeOf(waiting.Message), IconOf(waiting.Message),
+                        waiting.Message.E > 0f);
             }
         }
 
@@ -811,22 +1112,82 @@ namespace ChefSkills
         {
             if (!SpecialRuntime.InLevel) return null;
             while (s_effects.Count >= MaxEffects) Remove(0);
-            var root = new GameObject("ChefSkillsFx_" + name, typeof(RectTransform));
+            Effect effect = null;
+            while (effect == null && s_pool.Count > 0)
+            {
+                effect = s_pool[s_pool.Count - 1];
+                s_pool.RemoveAt(s_pool.Count - 1);
+                // Gone with the scene it was made in.
+                if (effect.Root == null) effect = null;
+            }
+            if (effect == null) effect = Build();
+            else effect.Root.SetActive(true);
+            effect.Kind = kind;
+            effect.Start = effect.End = Time.unscaledTime;
+            effect.Follow = effect.Surface = null;
+            effect.Renderers = null;
+            effect.Line = null;
+            effect.Key = null;
+            effect.Radius = 0f;
+            effect.Charge = false;
+            Reset(effect.Fill, false);
+            effect.Canvas.sortingOrder = onTop ? 120 : 60;
+            Reset(effect.Ping, false);
+            Reset(effect.Inner, true);
+            Reset(effect.Image, true);
+            Reset(effect.Extra, false);
+            effect.SparkCount = 0;
+            if (effect.SparkRoot != null) effect.SparkRoot.gameObject.SetActive(false);
+            s_effects.Add(effect);
+            return effect;
+        }
+
+        /// <summary>A new effect's objects: a world canvas with its pictures, back to front.</summary>
+        private static Effect Build()
+        {
+            var root = new GameObject("ChefSkillsFx", typeof(RectTransform));
             Canvas canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = onTop ? 120 : 60;
             var rect = (RectTransform)root.transform;
             rect.sizeDelta = new Vector2(100f, 100f);
             rect.localScale = Vector3.one / UnitsPerMetre;
-
-            var effect = new Effect { Kind = kind, Root = root, Rect = rect, Start = Time.unscaledTime };
-            if (kind != Kind.Text)
-            {
-                effect.Inner = AddImage(root.transform, "Inner", false);
-                effect.Image = AddImage(root.transform, "Ring", false);
-            }
-            s_effects.Add(effect);
+            var effect = new Effect { Root = root, Rect = rect, Canvas = canvas };
+            effect.Ping = AddImage(root.transform, "Ping", false);
+            effect.Inner = AddImage(root.transform, "Inner", false);
+            effect.Fill = AddImage(root.transform, "Fill", false);
+            effect.Fill.type = Image.Type.Filled;
+            effect.Fill.fillMethod = Image.FillMethod.Radial360;
+            effect.Fill.fillOrigin = (int)Image.Origin360.Top;
+            effect.Fill.fillClockwise = true;
+            effect.Image = AddImage(root.transform, "Ring", false);
+            effect.Extra = AddImage(root.transform, "Extra", false);
             return effect;
+        }
+
+        private static void Reset(Image image, bool enabled)
+        {
+            image.enabled = enabled;
+            image.sprite = null;
+            image.rectTransform.anchoredPosition = Vector2.zero;
+            image.rectTransform.localScale = Vector3.one;
+        }
+
+        /// <summary>A picture <paramref name="metres"/> across (pictures are 100 canvas units; sized by scale, which needs no rebuild).</summary>
+        private static void Size(Image image, float metres)
+        {
+            float s = metres * UnitsPerMetre / 100f;
+            image.rectTransform.localScale = new Vector3(s, s, 1f);
+        }
+
+        private static void Size(Image image, float width, float length)
+        {
+            image.rectTransform.localScale = new Vector3(width * UnitsPerMetre / 100f, length * UnitsPerMetre / 100f, 1f);
+        }
+
+        /// <summary>Fades a picture (its colour stays; the alpha goes on its renderer, so it needs no rebuild).</summary>
+        private static void Fade(Image image, float alpha)
+        {
+            image.canvasRenderer.SetAlpha(Mathf.Clamp01(alpha));
         }
 
         private static Image AddImage(Transform parent, string name, bool onTop)
@@ -850,7 +1211,7 @@ namespace ChefSkills
             UpdateEffects(hide);
             // After the rings, which keep their labels' time. The words are drawn over the screen,
             // so they also give way to whatever the game puts over its kitchen icons.
-            FxLabels.Update(hide || SpecialHud.KitchenUiHidden() || SkillSelectScreen.IsOpen || RoadHooks.ScreenOpen());
+            FxLabels.Update(hide || SpecialHud.KitchenUiHidden() || SkillSelectScreen.IsOpen);
         }
 
         private static void UpdateEffects(bool hide)
@@ -858,9 +1219,19 @@ namespace ChefSkills
             if (s_effects.Count == 0) return;
             float now = Time.unscaledTime;
             Camera camera = GameCamera();
+            // A warning clock counts kitchen time: it holds still while the game is paused, like the
+            // wind-up it shows (Telegraph lands on SpecialRuntime.Now, which stops in a pause).
+            bool paused = TimeManager.IsPaused(TimeManager.PauseLayer.Main);
+            float dt = Time.unscaledDeltaTime;
             for (int i = s_effects.Count - 1; i >= 0; i--)
             {
                 Effect effect = s_effects[i];
+                if (paused && (effect.Charge || effect.Kind == Kind.Charge))
+                {
+                    effect.Start += dt;
+                    effect.End += dt;
+                    if (effect.Line != null) effect.Line.End = effect.End;
+                }
                 if (effect.Root == null || now >= effect.End || (effect.Kind == Kind.Mark && effect.Follow == null))
                 {
                     Remove(i);
@@ -883,21 +1254,23 @@ namespace ChefSkills
             float life = Mathf.Max(0.01f, effect.End - effect.Start);
             float t = Mathf.Clamp01((now - effect.Start) / life);
             Transform root = effect.Root.transform;
-            Color colour = effect.Colour;
             switch (effect.Kind)
             {
                 case Kind.Burst:
                 {
                     root.position = effect.Position + Vector3.up * RingLift;
                     root.rotation = Quaternion.Euler(90f, 0f, 0f);
-                    float size = effect.Radius * 2f * Mathf.Lerp(0.25f, 1f, 1f - (1f - t) * (1f - t)) * UnitsPerMetre;
-                    effect.Image.rectTransform.sizeDelta = new Vector2(size, size);
-                    effect.Inner.rectTransform.sizeDelta = new Vector2(size, size);
-                    colour.a = 1f - t;
-                    effect.Image.color = colour;
-                    Color glow = effect.Colour;
-                    glow.a = 0.45f * (1f - t);
-                    effect.Inner.color = glow;
+                    float across = effect.Radius * 2f;
+                    float ease = 1f - (1f - t) * (1f - t) * (1f - t);
+                    // A flash, the shockwave, and a second, brighter one just behind it.
+                    Size(effect.Inner, across * Mathf.Lerp(0.45f, 1.05f, ease));
+                    Fade(effect.Inner, 0.5f * (1f - t) * (1f - t));
+                    Size(effect.Image, across * Mathf.Lerp(0.2f, 1f, ease));
+                    Fade(effect.Image, 1f - t);
+                    float late = Mathf.Clamp01((t - 0.15f) / 0.85f);
+                    Size(effect.Extra, across * Mathf.Lerp(0.15f, 0.75f, 1f - (1f - late) * (1f - late) * (1f - late)));
+                    Fade(effect.Extra, t > 0.15f ? 0.7f * (1f - late) : 0f);
+                    if (effect.SparkCount > 0) PlaceSparks(effect, now - effect.Start, t, camera);
                     break;
                 }
                 case Kind.Mark:
@@ -909,21 +1282,38 @@ namespace ChefSkills
                         ? at.y
                         : bounds.min.y;
                     root.position = new Vector3(at.x, floor + RingLift, at.z);
-                    root.rotation = Quaternion.Euler(90f, (now * 60f) % 360f, 0f);
+                    // The dashes inside turn with it, so it reads as working (a warning's clock stays still).
+                    root.rotation = Quaternion.Euler(90f, effect.Charge ? 0f : (now * 60f) % 360f, 0f);
                     // Pops in, then breathes; fades over its last quarter second.
                     float age = now - effect.Start;
                     float pop = age < 0.2f ? Mathf.Lerp(1.5f, 1f, age / 0.2f) : 1f + 0.06f * Mathf.Sin(age * 6f);
-                    float size = effect.Radius * 2f * pop * UnitsPerMetre;
-                    effect.Image.rectTransform.sizeDelta = new Vector2(size, size);
-                    effect.Inner.rectTransform.sizeDelta = new Vector2(size, size);
+                    float across = effect.Radius * 2f * pop;
                     float fade = Mathf.Clamp01((effect.End - now) / 0.25f);
-                    colour.a = 0.95f * fade;
-                    effect.Image.color = colour;
-                    Color glow = effect.Colour;
-                    glow.a = 0.3f * fade;
-                    effect.Inner.color = glow;
+                    Size(effect.Image, across);
+                    Fade(effect.Image, 0.95f * fade);
+                    Size(effect.Inner, across * 1.1f);
+                    Fade(effect.Inner, (0.26f + 0.08f * Mathf.Sin(age * 4f)) * fade);
+                    Size(effect.Extra, across);
+                    Fade(effect.Extra, 0.8f * fade);
+                    // A ripple going out every 1.4 s (less far on a counter top, to keep off the next one).
+                    float ripple = (age % 1.4f) / 1.4f;
+                    Size(effect.Ping, across * Mathf.Lerp(1f, effect.Surface != null ? 1.3f : 1.55f, ripple));
+                    Fade(effect.Ping, 0.5f * (1f - ripple) * (1f - ripple) * fade);
+                    if (effect.Charge) PlaceCharge(effect, across, t, fade);
                     // Its word (in the stack over the thing, FxLabels) lasts as long as the ring.
                     if (effect.Line != null) effect.Line.End = effect.End;
+                    break;
+                }
+                case Kind.Charge:
+                {
+                    root.position = effect.Position + Vector3.up * RingLift;
+                    root.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    float across = effect.Radius * 2f;
+                    Size(effect.Image, across);
+                    Fade(effect.Image, 0.95f);
+                    Size(effect.Inner, across * 1.05f);
+                    Fade(effect.Inner, 0.15f + 0.15f * t);
+                    PlaceCharge(effect, across, t, 1f);
                     break;
                 }
                 case Kind.Beam:
@@ -934,11 +1324,45 @@ namespace ChefSkills
                     float length = Mathf.Max(0.1f, flat.magnitude);
                     root.position = (from + to) * 0.5f + Vector3.up * (RingLift + 0.02f);
                     root.rotation = Quaternion.LookRotation(Vector3.down, flat.sqrMagnitude > 1e-4f ? flat.normalized : Vector3.forward);
-                    effect.Image.rectTransform.sizeDelta = new Vector2(0.28f * (1f - 0.5f * t) * UnitsPerMetre, length * UnitsPerMetre);
-                    colour.a = 0.85f * (1f - t);
-                    effect.Image.color = colour;
+                    // A soft wide band, the bright core, and a spark running from the start to the end.
+                    Size(effect.Inner, 0.95f * (1f - 0.3f * t), length + 0.7f);
+                    Fade(effect.Inner, 0.4f * (1f - t));
+                    Size(effect.Image, 0.28f * (1f - 0.5f * t), length);
+                    Fade(effect.Image, 0.85f * (1f - t));
+                    float run = Mathf.Clamp01(t / 0.6f);
+                    effect.Extra.rectTransform.anchoredPosition = new Vector2(0f, (run - 0.5f) * length * UnitsPerMetre);
+                    Size(effect.Extra, 0.8f);
+                    Fade(effect.Extra, t < 0.6f ? 0.95f : 0.95f * (1f - (t - 0.6f) / 0.4f));
                     break;
                 }
+            }
+        }
+
+        /// <summary>A warning's clock: the pie filled to <paramref name="t"/>, and a ring closing in that meets the edge when it is full.</summary>
+        private static void PlaceCharge(Effect effect, float across, float t, float fade)
+        {
+            effect.Fill.fillAmount = t;
+            Size(effect.Fill, across * 0.96f);
+            Fade(effect.Fill, (0.3f + 0.25f * t) * fade);
+            Size(effect.Extra, across * Mathf.Lerp(1.9f, 1f, t * t));
+            Fade(effect.Extra, (0.25f + 0.7f * t) * fade);
+        }
+
+        /// <summary>The sparks <paramref name="age"/> seconds after they were thrown: flying up, falling, shrinking and fading.</summary>
+        private static void PlaceSparks(Effect effect, float age, float t, Camera camera)
+        {
+            Transform sparks = effect.SparkRoot;
+            sparks.position = effect.Position + Vector3.up * 0.15f;
+            sparks.rotation = camera != null ? camera.transform.rotation : Quaternion.identity;
+            float alpha = 1f - t * t;
+            for (int i = 0; i < effect.SparkCount; i++)
+            {
+                Vector3 v = effect.SparkVel[i];
+                Image image = effect.Sparks[i];
+                image.rectTransform.anchoredPosition =
+                    new Vector2(v.x * age, v.y * age - 0.5f * SparkGravity * age * age) * UnitsPerMetre;
+                Size(image, v.z * (1f - 0.6f * t));
+                Fade(image, alpha);
             }
         }
 
@@ -952,7 +1376,16 @@ namespace ChefSkills
                 if (s_marks.TryGetValue(effect.Key, out current) && current == effect) s_marks.Remove(effect.Key);
             }
             if (effect.Line != null) effect.Line.End = 0f;
-            if (effect.Root != null) Object.Destroy(effect.Root);
+            effect.Line = null;
+            effect.Follow = null;
+            effect.Renderers = null;
+            if (effect.Root == null) return;
+            if (s_pool.Count < MaxPooled)
+            {
+                effect.Root.SetActive(false);
+                s_pool.Add(effect);
+            }
+            else Object.Destroy(effect.Root);
         }
 
         /// <summary>Removes every effect (the level ended).</summary>
@@ -960,6 +1393,11 @@ namespace ChefSkills
         {
             for (int i = s_effects.Count - 1; i >= 0; i--) Remove(i);
             s_effects.Clear();
+            for (int i = 0; i < s_pool.Count; i++)
+                if (s_pool[i].Root != null) Object.Destroy(s_pool[i].Root);
+            s_pool.Clear();
+            s_activatedChef = null;
+            s_activatedFrame = -1;
             s_marks.Clear();
             s_sent.Clear();
             s_waiting.Clear();

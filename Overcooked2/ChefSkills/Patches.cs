@@ -123,7 +123,7 @@ namespace ChefSkills
 
         private static bool Prefix(PauseMenuManager __instance)
         {
-            if (!SkillSelectScreen.IsOpen && !RoadHooks.ScreenOpen()) return true;
+            if (!SkillSelectScreen.IsOpen) return true;
             ILogicalButton[] buttons = StartButtonsField != null ? StartButtonsField.GetValue(__instance) as ILogicalButton[] : null;
             if (buttons != null)
                 foreach (ILogicalButton button in buttons)
@@ -138,7 +138,7 @@ namespace ChefSkills
     {
         private static void Postfix(ref bool __result)
         {
-            if (SkillSelectScreen.IsOpen || RoadHooks.ScreenOpen()) __result = false;
+            if (SkillSelectScreen.IsOpen) __result = false;
         }
     }
 

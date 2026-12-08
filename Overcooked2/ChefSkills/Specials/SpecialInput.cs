@@ -31,7 +31,8 @@ namespace ChefSkills
     internal enum CaptureTarget { Skill, Details, Switch, Skill2 }
 
     /// <summary>
-    /// The skill key (uses a chef's active special) and the skill info key (shows or hides that
+    /// The skill key (uses the active in SLOT 1 of a chef's skill bar), the skill 2 key (SLOT 2),
+    /// the switch key (the two actives trade slots) and the skill info key (shows or hides that
     /// player's skill details in a level). Each has a keyboard key (<c>[Controls] SkillKey</c>,
     /// <c>DetailsKey</c>) and a controller button (<c>SkillButton</c>, <c>DetailsButton</c>), so
     /// players on the keyboard and on controllers keep their own. Any key or button works,
@@ -63,7 +64,7 @@ namespace ChefSkills
         private static ConfigEntry<int> s_inputLayout;
         private static ConfigEntry<bool> s_switchAfterUse;
 
-        /// <summary>After using one of two actives, select the other one by itself.</summary>
+        /// <summary>With two actives: after the one in SLOT 1 is used, the two trade slots by themselves.</summary>
         internal static bool SwitchAfterUse
         {
             get { return s_switchAfterUse != null && s_switchAfterUse.Value; }
@@ -141,18 +142,18 @@ namespace ChefSkills
         internal static void Bind(ConfigFile config)
         {
             s_key = config.Bind(Lang.Key("Controls", "Điều khiển"), "SkillKey", KeyCode.None, new ConfigDescription(
-                Lang.T("Keyboard: the key that uses your active special (any key). None = the game's EMOTE key. " +
+                Lang.T("Keyboard: the key that uses the active special in SLOT 1 of your skill bar (any key). None = the game's EMOTE key. " +
                     "Press Rebind, then the key; Backspace clears it. Also set on the skill screen's SKILL KEY row.",
-                    "Bàn phím: phím dùng kỹ năng chủ động của bạn (phím nào cũng được). None = phím BIỂU CẢM của game. " +
+                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng của bạn (phím nào cũng được). None = phím BIỂU CẢM của game. " +
                     "Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím. Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill key (keyboard)", "Phím kỹ năng (bàn phím)"), ObjToStr = FormatSkillKey, Order = 0, CategoryOrder = 20 }));
             s_button = config.Bind(Lang.Key("Controls", "Điều khiển"), "SkillButton", DefaultSkillButton, new ConfigDescription(
-                Lang.T("Controller: the button that uses your selected active special (any button: shoulders, triggers, d-pad and stick clicks too). " +
+                Lang.T("Controller: the button that uses the active special in SLOT 1 of your skill bar (any button: shoulders, triggers, d-pad and stick clicks too). " +
                     "Default RB (LB on the left half of a shared controller; another free button if the game uses it, e.g. to switch chefs alone). " +
                     "Emote = the game's EMOTE button (Y). Each player's own controller is read. " +
                     "Also set on the skill screen's SKILL KEY row by pressing the button.",
-                    "Tay cầm: nút dùng kỹ năng chủ động đang chọn (nút nào cũng được: cả vai, cò, d-pad và bấm cần analog). " +
+                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng của bạn (nút nào cũng được: cả vai, cò, d-pad và bấm cần analog). " +
                     "Mặc định RB (LB ở nửa trái của tay cầm dùng chung; một nút trống khác nếu game đã dùng nút đó, ví dụ để đổi đầu bếp khi chơi một mình). " +
                     "Emote = nút BIỂU CẢM của game (Y). Mỗi người chơi dùng tay cầm của riêng mình. " +
                     "Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng bằng cách bấm nút."),
@@ -174,18 +175,18 @@ namespace ChefSkills
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill info button (controller)", "Nút xem kỹ năng (tay cầm)"), ObjToStr = FormatDetailsButton, Order = -9, CategoryOrder = 20 }));
 
             s_switchButton = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchButton", DefaultSwitchButton, new ConfigDescription(
-                Lang.T("Controller: the button that switches between your two active specials. Default RT (LT on the left half " +
+                Lang.T("Controller: the button that makes your two active specials trade slots on the skill bar (SLOT 1 and SLOT 2). Default RT (LT on the left half " +
                     "of a shared controller; another free button if the game uses it). None = no button. " +
                     "Also set on the skill screen's SWITCH KEY row by pressing the button.",
-                    "Tay cầm: nút đổi qua lại giữa hai kỹ năng chủ động của bạn. Mặc định RT (LT ở nửa trái " +
+                    "Tay cầm: nút đổi chỗ hai kỹ năng chủ động của bạn trên thanh kỹ năng (Ô 1 và Ô 2). Mặc định RT (LT ở nửa trái " +
                     "của tay cầm dùng chung; một nút trống khác nếu game đã dùng nút đó). None = không có nút. " +
                     "Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch button (controller)", "Nút đổi (tay cầm)"), ObjToStr = FormatSwitchButton, Order = -6, CategoryOrder = 20 }));
             s_switchKey = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchKey", KeyCode.None, new ConfigDescription(
-                Lang.T("Keyboard: the key that switches between your two active specials. None = the first of Q, R, F, Z, X, C, G " +
+                Lang.T("Keyboard: the key that makes your two active specials trade slots on the skill bar (SLOT 1 and SLOT 2). None = the first of Q, R, F, Z, X, C, G " +
                     "the game doesn't use. Also set on the skill screen's SWITCH KEY row.",
-                    "Bàn phím: phím đổi qua lại giữa hai kỹ năng chủ động của bạn. None = phím đầu tiên trong Q, R, F, Z, X, C, G " +
+                    "Bàn phím: phím đổi chỗ hai kỹ năng chủ động của bạn trên thanh kỹ năng (Ô 1 và Ô 2). None = phím đầu tiên trong Q, R, F, Z, X, C, G " +
                     "mà game không dùng. Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (keyboard)", "Phím đổi (bàn phím)"), ObjToStr = FormatSwitchKey, Order = -4, CategoryOrder = 20 }));
@@ -197,19 +198,21 @@ namespace ChefSkills
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (right-hand keyboard player)", "Phím đổi (người chơi bên phải bàn phím)"), ObjToStr = FormatSwitchKeyRight, Order = -5, CategoryOrder = 20 }));
             s_button2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Button", DefaultSkill2Button, new ConfigDescription(
-                Lang.T("Controller: the button that uses your other active special (the one the Skill button isn't on) directly, without switching to it. " +
-                    "Default LB (RB on the left half of a shared controller; another free button if the game or your other " +
-                    "buttons use it). None = no button. Keep the Switch button to change which special the Skill button uses.",
-                    "Tay cầm: nút dùng thẳng kỹ năng chủ động còn lại của bạn (cái nút kỹ năng không dùng), không cần đổi qua. " +
-                    "Mặc định LB (RB ở nửa trái của tay cầm dùng chung; một nút trống khác nếu game hoặc các nút khác của bạn đã dùng). " +
-                    "None = không có nút. Vẫn giữ nút đổi để chọn kỹ năng cho nút kỹ năng."),
+                Lang.T("Controller: the button that uses the active special in SLOT 2 of your skill bar (the Skill button uses SLOT 1; " +
+                    "the Switch button makes the two trade slots). Default LB (on the left half of a shared controller, where the Skill " +
+                    "button is LB, the next free button there; another free button too if the game or your other buttons use it). None = no button.",
+                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng của bạn (nút kỹ năng dùng Ô 1; nút đổi cho hai kỹ năng đổi chỗ). " +
+                    "Mặc định LB (ở nửa trái của tay cầm dùng chung, nơi nút kỹ năng là LB, là nút trống kế tiếp ở nửa đó; cũng là một nút trống khác " +
+                    "nếu game hoặc các nút khác của bạn đã dùng). None = không có nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 button (controller)", "Nút kỹ năng 2 (tay cầm)"), ObjToStr = FormatSkill2Button, Order = -3, CategoryOrder = 20 }));
             s_key2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Key", KeyCode.None, new ConfigDescription(
-                Lang.T("Keyboard: the key that uses your other active special (the one the Skill key isn't on) directly, without switching to it (any key; " +
-                    "pick one yourself). None = no key. Press Rebind, then the key; Backspace clears it.",
-                    "Bàn phím: phím dùng thẳng kỹ năng chủ động còn lại của bạn (cái phím kỹ năng không dùng), không cần đổi qua (phím nào cũng được; " +
-                    "tự chọn). None = không có phím. Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím."),
+                Lang.T("Keyboard: the key that uses the active special in SLOT 2 of your skill bar (the Skill key uses SLOT 1; the Switch key " +
+                    "makes the two trade slots) (any key; pick one yourself). None = no key: reach SLOT 2 with the Switch key. " +
+                    "Not for the right-hand player of a shared keyboard. Press Rebind, then the key; Backspace clears it.",
+                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng của bạn (phím kỹ năng dùng Ô 1; phím đổi cho hai kỹ năng đổi chỗ) " +
+                    "(phím nào cũng được; tự chọn). None = không có phím: dùng phím đổi để đưa Ô 2 sang Ô 1. " +
+                    "Không áp dụng cho người chơi bên phải của bàn phím dùng chung. Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 key (keyboard)", "Phím kỹ năng 2 (bàn phím)"), ObjToStr = FormatSkill2Key, Order = -2, CategoryOrder = 20 }));
             s_inputLayout = config.Bind(Lang.Key("Controls", "Điều khiển"), "InputLayout", 0, new ConfigDescription(
@@ -218,8 +221,8 @@ namespace ChefSkills
                 null,
                 new ConfigurationManagerAttributes { Browsable = false, CategoryOrder = 20 }));
             s_switchAfterUse = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchAfterUse", false, new ConfigDescription(
-                Lang.T("With two actives: after using one, the SKILL KEY moves to the other by itself.",
-                    "Có hai kỹ năng chủ động: dùng xong một cái, PHÍM KỸ NĂNG tự chuyển sang cái kia."),
+                Lang.T("With two actives: after the one in SLOT 1 is used, the two trade slots by themselves, so the SKILL KEY uses the other next.",
+                    "Có hai kỹ năng chủ động: dùng xong kỹ năng ở Ô 1, hai kỹ năng tự đổi chỗ, nên PHÍM KỸ NĂNG dùng cái kia lần sau."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch after use", "Tự đổi sau khi dùng"), Order = -7, CategoryOrder = 20 }));
             MigrateLayout();
@@ -599,7 +602,7 @@ namespace ChefSkills
 
         // --- the skill key -----------------------------------------------------------------------
 
-        /// <summary>Is this local chef's skill button held now?</summary>
+        /// <summary>Is this local chef's skill button (SLOT 1) held now?</summary>
         internal static bool IsDown(ChefState state)
         {
             if (state == null || state.Controls == null || state.Provider == null) return false;
@@ -641,7 +644,7 @@ namespace ChefSkills
 
         // --- the skill 2 key ---------------------------------------------------------------------
 
-        /// <summary>Is this local chef's skill 2 key (or button) held now?</summary>
+        /// <summary>Is this local chef's skill 2 key (or button, SLOT 2) held now? Never for the right-hand keyboard player.</summary>
         internal static bool IsSkill2Down(ChefState state)
         {
             if (state == null || state.Provider == null) return false;
@@ -669,7 +672,7 @@ namespace ChefSkills
 
         // --- the switch key ----------------------------------------------------------------------
 
-        /// <summary>Is this local chef's switch key (or button) held now?</summary>
+        /// <summary>Is this local chef's switch key (or button: the two actives trade slots) held now?</summary>
         internal static bool IsSwitchDown(ChefState state)
         {
             if (state == null || state.Provider == null) return false;
@@ -874,7 +877,10 @@ namespace ChefSkills
         internal sealed class PadNav
         {
             private readonly PlayerInputLookup.Player _player;
-            private readonly bool[] _was = new bool[6];
+            private readonly bool[] _was = new bool[Count];
+            // This frame's readings, kept to save two arrays a frame.
+            private readonly bool[] _pressed = new bool[Count];
+            private readonly bool[] _down = new bool[Count];
             private bool _primed;
 
             internal PadNav(PlayerInputLookup.Player player)
@@ -883,44 +889,161 @@ namespace ChefSkills
             }
 
             internal const int Up = 0, Down = 1, Left = 2, Right = 3, Select = 4, Cancel = 5;
+            /// <summary>The picker's group tabs: LB / RB on a controller, Q / E on the keyboard (U / O for the right-hand player of a shared one).</summary>
+            internal const int TabLeft = 6, TabRight = 7;
+            private const int Count = 8;
 
-            /// <summary>Call once a frame: which of the six were just pressed.</summary>
+            /// <summary>Call once a frame: which of the eight were just pressed.</summary>
             internal bool[] Poll()
             {
-                var pressed = new bool[6];
-                var down = new bool[6];
+                bool[] pressed = _pressed;
+                bool[] down = _down;
+                Array.Clear(pressed, 0, Count);
+                Array.Clear(down, 0, Count);
                 bool keyboard;
                 PadSide side;
                 ControlPadInput.PadNum pad;
-                if (!Device(_player, out keyboard, out side, out pad) || keyboard || pad == ControlPadInput.PadNum.Invalid || side != PadSide.Both)
-                    return pressed;
-                try
+                if (!Device(_player, out keyboard, out side, out pad)) return pressed;
+                TabChoice tabs = TabsFor(_player, keyboard, side);
+                if (keyboard)
                 {
-                    PCPadInputProvider provider = Singleton<PCPadInputProvider>.Get();
-                    if (provider == null) return pressed;
-                    float stickY = provider.GetValue(pad, ControlPadInput.Value.LStickY);
-                    float stickX = provider.GetValue(pad, ControlPadInput.Value.LStickX);
-                    float dpadY = provider.GetValue(pad, ControlPadInput.Value.DPadY);
-                    float dpadX = provider.GetValue(pad, ControlPadInput.Value.DPadX);
-                    down[Up] = provider.IsDown(pad, ControlPadInput.Button.DPadUp) || stickY < -0.75f || dpadY < -0.75f;
-                    down[Down] = provider.IsDown(pad, ControlPadInput.Button.DPadDown) || stickY > 0.75f || dpadY > 0.75f;
-                    down[Left] = provider.IsDown(pad, ControlPadInput.Button.DPadLeft) || stickX < -0.75f || dpadX < -0.75f;
-                    down[Right] = provider.IsDown(pad, ControlPadInput.Button.DPadRight) || stickX > 0.75f || dpadX > 0.75f;
-                    down[Select] = provider.IsDown(pad, ControlPadInput.Button.A);
-                    down[Cancel] = provider.IsDown(pad, ControlPadInput.Button.B);
+                    // Only the tabs: the rest of the keyboard comes through the game's menu buttons.
+                    down[TabLeft] = tabs.KeyLeft != KeyCode.None && Input.GetKey(tabs.KeyLeft);
+                    down[TabRight] = tabs.KeyRight != KeyCode.None && Input.GetKey(tabs.KeyRight);
                 }
-                catch (Exception)
+                else
                 {
-                    return pressed;
+                    if (pad == ControlPadInput.PadNum.Invalid) return pressed;
+                    try
+                    {
+                        PCPadInputProvider provider = Singleton<PCPadInputProvider>.Get();
+                        if (provider == null) return pressed;
+                        if (side == PadSide.Both)
+                        {
+                            float stickY = provider.GetValue(pad, ControlPadInput.Value.LStickY);
+                            float stickX = provider.GetValue(pad, ControlPadInput.Value.LStickX);
+                            float dpadY = provider.GetValue(pad, ControlPadInput.Value.DPadY);
+                            float dpadX = provider.GetValue(pad, ControlPadInput.Value.DPadX);
+                            down[Up] = provider.IsDown(pad, ControlPadInput.Button.DPadUp) || stickY < -0.75f || dpadY < -0.75f;
+                            down[Down] = provider.IsDown(pad, ControlPadInput.Button.DPadDown) || stickY > 0.75f || dpadY > 0.75f;
+                            down[Left] = provider.IsDown(pad, ControlPadInput.Button.DPadLeft) || stickX < -0.75f || dpadX < -0.75f;
+                            down[Right] = provider.IsDown(pad, ControlPadInput.Button.DPadRight) || stickX > 0.75f || dpadX > 0.75f;
+                            down[Select] = provider.IsDown(pad, ControlPadInput.Button.A);
+                            down[Cancel] = provider.IsDown(pad, ControlPadInput.Button.B);
+                        }
+                        down[TabLeft] = tabs.Left != ControlPadInput.Button.Invalid && provider.IsDown(pad, tabs.Left);
+                        down[TabRight] = tabs.Right != ControlPadInput.Button.Invalid && provider.IsDown(pad, tabs.Right);
+                    }
+                    catch (Exception)
+                    {
+                        return pressed;
+                    }
                 }
                 // The first reading only learns what is already held (the press that opened the menu).
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < Count; i++)
                 {
                     pressed[i] = _primed && down[i] && !_was[i];
                     _was[i] = down[i];
                 }
                 _primed = true;
                 return pressed;
+            }
+
+            // The tab buttons to try, in order, on a whole controller and on each half of a shared
+            // one (a half has one shoulder: its trigger is the other tab).
+            private static readonly ControlPadInput.Button[] WholeTabChoices =
+            {
+                ControlPadInput.Button.LB, ControlPadInput.Button.RB, ControlPadInput.Button.LTrigger, ControlPadInput.Button.RTrigger,
+            };
+            private static readonly ControlPadInput.Button[] LeftTabChoices =
+            {
+                ControlPadInput.Button.LTrigger, ControlPadInput.Button.LB, ControlPadInput.Button.Back, ControlPadInput.Button.LeftAnalog,
+            };
+            private static readonly ControlPadInput.Button[] RightTabChoices =
+            {
+                ControlPadInput.Button.RB, ControlPadInput.Button.RTrigger, ControlPadInput.Button.RightAnalog,
+            };
+
+            private sealed class TabChoice
+            {
+                internal float At;
+                internal bool Keyboard;
+                internal PadSide Side;
+                internal KeyCode KeyLeft, KeyRight;
+                internal ControlPadInput.Button Left, Right;
+            }
+
+            private static readonly Dictionary<PlayerInputLookup.Player, TabChoice> s_tabs =
+                new Dictionary<PlayerInputLookup.Player, TabChoice>();
+
+            /// <summary>
+            /// This player's tab keys, worked out again now and then (it reads the game's bindings):
+            /// never one of their menu buttons (SELECT, BACK, HIDE, pause) or their LOCK IN button,
+            /// on the keyboard always Q / E (U / O). Invalid when no controller button is free.
+            /// </summary>
+            private static TabChoice TabsFor(PlayerInputLookup.Player player, bool keyboard, PadSide side)
+            {
+                TabChoice choice;
+                if (!s_tabs.TryGetValue(player, out choice))
+                {
+                    choice = new TabChoice { At = -100f };
+                    s_tabs[player] = choice;
+                }
+                if (choice.Keyboard == keyboard && choice.Side == side && Time.unscaledTime - choice.At < 1f) return choice;
+                choice.At = Time.unscaledTime;
+                choice.Keyboard = keyboard;
+                choice.Side = side;
+                choice.KeyLeft = choice.KeyRight = KeyCode.None;
+                choice.Left = choice.Right = ControlPadInput.Button.Invalid;
+                if (keyboard)
+                {
+                    // Always Q / E (U / O): the kitchen's keys do nothing on the skill screen, and a press
+                    // that is also the menu's SELECT or BACK acts as that (SkillPicker.HandleInput).
+                    choice.KeyLeft = side == PadSide.Right ? KeyCode.U : KeyCode.Q;
+                    choice.KeyRight = side == PadSide.Right ? KeyCode.O : KeyCode.E;
+                    return choice;
+                }
+                HashSet<ControlPadInput.Button> used = MenuButtons(player);
+                used.Add(LockInPadButton(player));
+                var free = new List<ControlPadInput.Button>();
+                foreach (ControlPadInput.Button button in side == PadSide.Left ? LeftTabChoices
+                    : side == PadSide.Right ? RightTabChoices : WholeTabChoices)
+                    if (!used.Contains(button)) free.Add(button);
+                // Just one free: it goes to the next group (the tabs go round, so that reaches them all).
+                if (free.Count >= 2) choice.Left = free[0];
+                if (free.Count >= 1) choice.Right = free[free.Count >= 2 ? 1 : 0];
+                return choice;
+            }
+
+            /// <summary>
+            /// The tab keys as this player presses them: keyboard keys (<paramref name="keyboard"/> true,
+            /// keyLeft/keyRight set) or controller buttons (buttonLeft/buttonRight set). A tab with no
+            /// free key is KeyCode.None / Button.Invalid (the mouse still clicks the groups).
+            /// </summary>
+            internal static void Tabs(PlayerInputLookup.Player player, out bool keyboard, out KeyCode keyLeft, out KeyCode keyRight,
+                out ControlPadInput.Button buttonLeft, out ControlPadInput.Button buttonRight)
+            {
+                PadSide side;
+                ControlPadInput.PadNum pad;
+                if (!Device(player, out keyboard, out side, out pad)) side = PadSide.Both;
+                TabChoice tabs = TabsFor(player, keyboard, side);
+                keyLeft = tabs.KeyLeft;
+                keyRight = tabs.KeyRight;
+                buttonLeft = tabs.Left;
+                buttonRight = tabs.Right;
+            }
+
+            /// <summary>The tab keys' names ("Q" / "E", "LB" / "RB"; "" for a tab with no key).</summary>
+            internal static void TabNames(PlayerInputLookup.Player player, out string left, out string right)
+            {
+                bool keyboard;
+                KeyCode keyLeft, keyRight;
+                ControlPadInput.Button buttonLeft, buttonRight;
+                Tabs(player, out keyboard, out keyLeft, out keyRight, out buttonLeft, out buttonRight);
+                left = keyboard ? (keyLeft != KeyCode.None ? KeyName(keyLeft) : "")
+                    : buttonLeft != ControlPadInput.Button.Invalid ? ButtonName(buttonLeft) : "";
+                right = keyboard ? (keyRight != KeyCode.None ? KeyName(keyRight) : "")
+                    : buttonRight != ControlPadInput.Button.Invalid ? ButtonName(buttonRight) : "";
             }
         }
 

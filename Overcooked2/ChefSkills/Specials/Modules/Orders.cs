@@ -65,6 +65,8 @@ namespace ChefSkills.Specials
         internal const float RerollAddDelay = 0.5f;
         // An order younger than this may not have reached every client yet: Reroll leaves it.
         private const float RerollMinAge = 1f;
+        // Reroll's warning: the oldest card shakes this long before it goes (teammates may be cooking it).
+        internal const float RerollWarnSeconds = 0.8f;
         // The game sends 6 bits of tip; the score itself carries the full amount.
         private const int MaxTipShown = 63;
 
@@ -135,6 +137,17 @@ namespace ChefSkills.Specials
         private static readonly float[] s_rerollAt = new float[2];
         private static readonly OrderDefinitionNode[] s_rerollAvoid = new OrderDefinitionNode[2];
         private static readonly ChefState[] s_rerollChef = new ChefState[2];
+        // Host: the game's own next order waits until then (a Reroll is winding up), so the card
+        // that comes after the rerolled one is its replacement on every bar.
+        private static readonly float[] s_rerollHold = new float[2];
+        // Every machine: the card Reroll warned about (short ID, -1 = none) and until when that holds;
+        // the IDs on the bar at the warning; the replacement is looked for until s_rerollNewUntil.
+        private static readonly int[] s_rerollCard = { -1, -1 };
+        private static readonly float[] s_rerollCardUntil = new float[2];
+        private static readonly List<int>[] s_rerollSeen = { new List<int>(), new List<int>() };
+        private static readonly float[] s_rerollNewUntil = new float[2];
+        // Every machine: short-lived marks on order cards (Reroll, Sweet Talk, Time Out).
+        private static readonly List<CardFlash> s_flashes = new List<CardFlash>();
         // The gold frame on the bounty order's widget (every machine).
         private static readonly GameObject[] s_bountyFrame = new GameObject[2];
         private static readonly Component[] s_bountyWidget = new Component[2];
@@ -209,7 +222,7 @@ namespace ChefSkills.Specials
             SpecialNet.Register(TopicSweetTalk, OnSweetTalk);
             SpecialNet.Register(TopicSkip, OnSkipUsed);
 
-            SpecialRuntime.RegisterActive(Special.Reroll, new ActiveHandler { Execute = ExecuteReroll });
+            SpecialRuntime.RegisterActive(Special.Reroll, new ActiveHandler { Execute = ExecuteReroll, OnActivated = OnRerollActivated });
             SpecialRuntime.RegisterActive(Special.TimeOut, new ActiveHandler
             {
                 Execute = ExecuteTimeOut, OnActivated = OnTimeOutActivated, Duration = TimeOutSeconds
@@ -244,6 +257,11 @@ namespace ChefSkills.Specials
                 s_rerollAt[i] = 0f;
                 s_rerollAvoid[i] = null;
                 s_rerollChef[i] = null;
+                s_rerollHold[i] = 0f;
+                s_rerollCard[i] = -1;
+                s_rerollCardUntil[i] = 0f;
+                s_rerollSeen[i].Clear();
+                s_rerollNewUntil[i] = 0f;
                 if (s_bountyFrame[i] != null) Object.Destroy(s_bountyFrame[i]);
                 s_bountyFrame[i] = null;
                 s_bountyWidget[i] = null;
@@ -252,6 +270,7 @@ namespace ChefSkills.Specials
                 DestroyGhost(i);
                 s_maitreTextAt[i] = 0f;
             }
+            for (int i = s_flashes.Count - 1; i >= 0; i--) EndFlash(i);
             CookedAt.Clear();
             PlateCookedAt.Clear();
             CtxOrderLine.Clear();
@@ -533,6 +552,7 @@ namespace ChefSkills.Specials
             // then the game's own next-order timer is held, so it can't fill the gap first.
             for (int t = 0; t < 2; t++)
             {
+                if (now < s_rerollHold[t]) HoldNextOrder(ServerController(TeamAt(t)));
                 if (s_rerollOwed[t] <= 0) continue;
                 ServerOrderControllerBase controller = ServerController(TeamAt(t));
                 if (controller == null)
@@ -542,8 +562,7 @@ namespace ChefSkills.Specials
                 }
                 if (now < s_rerollAt[t])
                 {
-                    if (ServerTimerUntilOrder != null && (float)ServerTimerUntilOrder.GetValue(controller) < 1f)
-                        ServerTimerUntilOrder.SetValue(controller, 1f);
+                    HoldNextOrder(controller);
                     continue;
                 }
                 while (s_rerollOwed[t] > 0)
@@ -613,6 +632,13 @@ namespace ChefSkills.Specials
                     if (sendThis) SendBounty(t);
                 }
             }
+        }
+
+        /// <summary>Host: the game's next order waits at least a second more.</summary>
+        private static void HoldNextOrder(ServerOrderControllerBase controller)
+        {
+            if (controller != null && ServerTimerUntilOrder != null && (float)ServerTimerUntilOrder.GetValue(controller) < 1f)
+                ServerTimerUntilOrder.SetValue(controller, 1f);
         }
 
         private static void SendBounty(int t)
@@ -762,6 +788,8 @@ namespace ChefSkills.Specials
             public Color Colour;
             public bool Strong;
             public float Born;
+            // Tags stacked under the card: 1 = below another mark's tag (a flash on the bounty card).
+            public int Row;
         }
 
         /// <summary>Destroys the mark's back half along with its front.</summary>
@@ -794,6 +822,14 @@ namespace ChefSkills.Specials
             catch (Exception e)
             {
                 SpecialRuntime.Fail("FortuneTeller.Ghost", e);
+            }
+            try
+            {
+                UpdateFlashes(menu);
+            }
+            catch (Exception e)
+            {
+                SpecialRuntime.Fail("Orders.CardFlash", e);
             }
         }
 
@@ -1054,7 +1090,7 @@ namespace ChefSkills.Specials
             mark.TagText.fontSize = Mathf.RoundToInt(height * 0.62f);
             float width = Mathf.Min(mark.TagText.preferredWidth + height, max.x - min.x + 2f * hug);
             float scale = (1f + 0.04f * pulse) * (age < 0.45f ? pop * 0.5f + 0.5f : 1f);
-            var centre = new Vector2((min.x + max.x) * 0.5f, min.y - hug - 4f - height * 0.5f);
+            var centre = new Vector2((min.x + max.x) * 0.5f, min.y - hug - 4f - height * 0.5f - mark.Row * (height + 4f));
             SetBox(mark.Tag, bar, centre - new Vector2(width, height) * 0.5f, centre + new Vector2(width, height) * 0.5f);
             mark.Tag.localScale = new Vector3(scale, scale, 1f);
         }
@@ -1126,6 +1162,182 @@ namespace ChefSkills.Specials
             return null;
         }
 
+        // --- short marks on order cards (every machine) ------------------------------------------
+
+        // How long a rerolled card takes to fade out.
+        private const float RerollOutSeconds = 0.5f;
+
+        private sealed class CardFlash
+        {
+            public CardMark Mark;
+            public float Until;   // SpecialRuntime.Now: stands still while the game is paused
+            public bool Shake;
+            // A rerolled card on its way out: since when, and what fades it with its mark.
+            public float LeftAt;
+            public CanvasGroup CardGroup, MarkGroup;
+        }
+
+        /// <summary>
+        /// The card's own colour (the game tints every tile with it each frame): a pulse towards
+        /// <c>colour</c>, or with <c>fade</c> a turn to it while the card fades out (a death animation).
+        /// </summary>
+        private sealed class CardTint : WidgetAnimation
+        {
+            private readonly Color m_colour;
+            private readonly float m_seconds;
+            private readonly bool m_fade;
+            private float m_time;
+
+            public CardTint(Color colour, float seconds, bool fade)
+            {
+                m_colour = colour;
+                m_seconds = Mathf.Max(0.05f, seconds);
+                m_fade = fade;
+            }
+
+            public override void Advance(float deltaTime)
+            {
+                m_time += deltaTime;
+            }
+
+            public override bool IsFinished()
+            {
+                return m_time >= m_seconds;
+            }
+
+            public override Color GetColourModifier()
+            {
+                float k = Mathf.Clamp01(m_time / m_seconds);
+                if (m_fade)
+                {
+                    Color gone = Color.Lerp(Color.white, m_colour, Mathf.Clamp01(k * 3f));
+                    gone.a = 1f - k * k;
+                    return gone;
+                }
+                return Color.Lerp(Color.white, m_colour, 0.7f * (0.5f - 0.5f * Mathf.Cos(m_time * 16f)));
+            }
+        }
+
+        private static int ShortIdOf(object activeOrder)
+        {
+            if (ActiveOrderId == null) return -1;
+            return (int)(((OrderID)ActiveOrderId.GetValue(activeOrder)).m_id & 0xFF);
+        }
+
+        /// <summary>
+        /// Frames one card on <paramref name="team"/>'s bar in the special's colour with a tag under
+        /// it for <paramref name="seconds"/>, its tiles pulsing in that colour, and with
+        /// <paramref name="shake"/> wobbling. False if the card isn't on this bar (or built) yet.
+        /// </summary>
+        private static bool Flash(TeamID team, int shortId, Special special, string tag, float seconds, bool shake)
+        {
+            if (shortId < 0) return false;
+            Component widget = BountyWidget(team, shortId);
+            if (widget == null) return false;
+            for (int i = s_flashes.Count - 1; i >= 0; i--)
+                if (s_flashes[i].Mark.Widget == widget) EndFlash(i);
+            // Long marks (Time Out) stay quiet: outline and tag only, a short tint.
+            CardMark mark = MakeMark(widget, "ChefSkillsFlash", SpecialFx.ColourOf(special), seconds < TimeOutSeconds, tag, new Color(0.06f, 0.06f, 0.08f, 1f));
+            if (mark == null) return false;
+            mark.Row = widget == s_bountyWidget[Idx(team)] ? 1 : 0;
+            s_flashes.Add(new CardFlash { Mark = mark, Until = SpecialRuntime.Now + seconds, Shake = shake });
+            var recipe = widget as RecipeWidgetUIController;
+            // Never over the game's own animation (a card popping in).
+            if (recipe != null && !recipe.IsPlayingAnimation()) recipe.PlayAnimation(new CardTint(mark.Colour, Mathf.Min(seconds, 1.2f), false));
+            return true;
+        }
+
+        private static void EndFlash(int index)
+        {
+            CardFlash flash = s_flashes[index];
+            s_flashes.RemoveAt(index);
+            if (flash.Shake && flash.Mark.Widget != null) flash.Mark.Widget.transform.localRotation = Quaternion.identity;
+            DestroyMark(flash.Mark);
+        }
+
+        private static void UpdateFlashes(bool menu)
+        {
+            float now = SpecialRuntime.Now;
+            for (int i = s_flashes.Count - 1; i >= 0; i--)
+            {
+                CardFlash flash = s_flashes[i];
+                if (flash.Mark.Widget == null || flash.Mark.Front == null || now >= flash.Until)
+                {
+                    EndFlash(i);
+                    continue;
+                }
+                if (flash.Shake)
+                    flash.Mark.Widget.transform.localRotation = menu ? Quaternion.identity : Quaternion.Euler(0f, 0f, 4f * Mathf.Sin(Time.unscaledTime * 38f));
+                PlaceMark(flash.Mark, menu);
+                if (flash.CardGroup != null)
+                {
+                    // Gone a little before the death animation ends: the game shows its last frame untinted.
+                    float k = Mathf.Clamp01((now - flash.LeftAt) / (RerollOutSeconds * 0.8f));
+                    flash.CardGroup.alpha = 1f - k;
+                    if (flash.MarkGroup != null) flash.MarkGroup.alpha = 1f - k;
+                    float scale = 1f - 0.25f * k;
+                    flash.Mark.Widget.transform.localScale = new Vector3(scale, scale, 1f);
+                }
+            }
+
+            // Reroll's replacement: the first card that wasn't on the bar at the warning.
+            for (int t = 0; t < 2; t++)
+            {
+                if (now >= s_rerollNewUntil[t]) continue;
+                IList orders = ClientOrders(TeamAt(t));
+                for (int i = 0; orders != null && i < orders.Count; i++)
+                {
+                    int id = ShortIdOf(orders[i]);
+                    if (id < 0 || s_rerollSeen[t].Contains(id)) continue;
+                    // Its tiles may not be built yet: then next frame.
+                    if (Flash(TeamAt(t), id, Special.Reroll, Lang.T("NEW ORDER!", "MÓN MỚI!"), 1.6f, false)) s_rerollNewUntil[t] = 0f;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every machine, once the host took a Reroll: the team's oldest card (the one the host
+        /// picked: the list is in the order the orders came) shakes and pulses until it goes.
+        /// </summary>
+        private static void OnRerollActivated(ChefState chef)
+        {
+            if (s_clientFlow == null) FindFlowsSoon();
+            TeamID team = TeamOf(chef);
+            int t = Idx(team);
+            IList orders = ClientOrders(team);
+            if (orders == null || orders.Count == 0 || ActiveOrderId == null) return;
+            s_rerollSeen[t].Clear();
+            for (int i = 0; i < orders.Count; i++) s_rerollSeen[t].Add(ShortIdOf(orders[i]));
+            s_rerollCard[t] = s_rerollSeen[t][0];
+            // Until the removal can still come (a full bar waits for nothing more: it removes first).
+            s_rerollCardUntil[t] = SpecialRuntime.Now + RerollWarnSeconds + 2f;
+            s_rerollNewUntil[t] = 0f;
+            Flash(team, s_rerollCard[t], Special.Reroll, Lang.T("REROLL!", "ĐỔI MÓN!"), RerollWarnSeconds + 2f, true);
+        }
+
+        /// <summary>Every machine: the warned card is going; it stops shaking, and its replacement is looked for.</summary>
+        private static void RerollLeaving(TeamID team, int shortId)
+        {
+            int t = Idx(team);
+            s_rerollCard[t] = -1;
+            s_rerollNewUntil[t] = SpecialRuntime.Now + RerollAddDelay + 2.5f;
+            Component widget = BountyWidget(team, shortId);
+            for (int i = 0; i < s_flashes.Count; i++)
+            {
+                CardFlash flash = s_flashes[i];
+                if (flash.Mark.Widget != widget || widget == null) continue;
+                flash.Shake = false;
+                widget.transform.localRotation = Quaternion.identity;
+                // Fades with the card (the card is destroyed after its death animation).
+                flash.Until = SpecialRuntime.Now + RerollOutSeconds + 0.5f;
+                flash.LeftAt = SpecialRuntime.Now;
+                flash.CardGroup = widget.GetComponent<CanvasGroup>() ?? widget.gameObject.AddComponent<CanvasGroup>();
+                flash.MarkGroup = flash.Mark.Front.GetComponent<CanvasGroup>();
+                flash.Mark.Strong = false; // no halo behind a card that is leaving
+            }
+        }
+
         // --- messages (every machine) ------------------------------------------------------------
 
         private static int TeamIndex(SpecialMessage message)
@@ -1137,18 +1349,24 @@ namespace ChefSkills.Specials
         {
             if (!SpecialRuntime.InLevel) return;
             if (s_clientFlow == null) FindFlowsSoon();
-            ClientOrderControllerBase controller = ClientController(TeamAt(TeamIndex(message)));
+            int t = TeamIndex(message);
+            ClientOrderControllerBase controller = ClientController(TeamAt(t));
             if (controller == null || ClientActiveOrders == null || ClientGui == null || ActiveOrderId == null) return;
             IList orders = ClientActiveOrders.GetValue(controller) as IList;
             RecipeFlowGUI gui = ClientGui.GetValue(controller) as RecipeFlowGUI;
             if (orders == null) return;
+            // The card Reroll warned about: it fades out in Reroll's colour (not the red "failed"
+            // drop), and the next card to come is its replacement.
+            bool reroll = message.I == s_rerollCard[t] && SpecialRuntime.Now < s_rerollCardUntil[t];
             for (int i = 0; i < orders.Count; i++)
             {
                 OrderID id = (OrderID)ActiveOrderId.GetValue(orders[i]);
                 if ((int)(id.m_id & 0xFF) != message.I) continue;
-                // The failure animation also frees the widget's table on the bar.
+                if (reroll) RerollLeaving(TeamAt(t), message.I);
+                // Any death animation also frees the widget's table on the bar.
                 if (gui != null && ActiveOrderToken != null)
-                    gui.RemoveElement((RecipeFlowGUI.ElementToken)ActiveOrderToken.GetValue(orders[i]), new RecipeFailureAnimation());
+                    gui.RemoveElement((RecipeFlowGUI.ElementToken)ActiveOrderToken.GetValue(orders[i]),
+                        reroll ? (WidgetAnimation)new CardTint(SpecialFx.ColourOf(Special.Reroll), RerollOutSeconds, true) : new RecipeFailureAnimation());
                 orders.RemoveAt(i);
                 return;
             }
@@ -1226,9 +1444,36 @@ namespace ChefSkills.Specials
                 if (orders[i].Lifetime - orders[i].Remaining >= RerollMinAge) target = orders[0];
             if (target == null) return chef.Refuse(Lang.Both("WAIT FOR THE ORDER", "ĐỢI CÓ MÓN ĐÃ"));
 
-            bool wasFull = ServerFull(controller);
+            // A moment's warning first: the card shakes on every bar (OnRerollActivated), its dish
+            // charges over the pass, and the game's own next order waits so the next card is the
+            // replacement. Then, if the order is still there, it goes.
             OrderDefinitionNode old = target.RecipeListEntry != null ? target.RecipeListEntry.m_order : null;
             uint id = target.ID.m_id;
+            List<PlateStation> passes = PassesOf(team);
+            if (passes.Count > 0)
+                Telegraph.WarnObject(chef, passes[0].gameObject, Special.Reroll, RerollWarnSeconds,
+                    Lang.BothF("{0}: {1}?", "{0}: {1}?", SpecialFx.NamePart(Special.Reroll), OrderName(old)));
+            s_rerollHold[t] = SpecialRuntime.Now + RerollWarnSeconds + 0.2f;
+            Telegraph.Schedule(chef, Special.Reroll, RerollWarnSeconds,
+                delegate
+                {
+                    // Served (or otherwise gone) during the warning: nothing to reroll.
+                    List<ServerOrderData> now = ServerOrders(ServerController(team));
+                    if (now == null) return "";
+                    for (int i = 0; i < now.Count; i++)
+                        if (now[i].ID.m_id == id) return null;
+                    return Telegraph.Missed;
+                },
+                delegate { ApplyReroll(chef, team, id, old); });
+            return true;
+        }
+
+        /// <summary>Host, after the warning: the order goes and a new one comes (at once, or once the removal reached everyone on a full bar).</summary>
+        private static void ApplyReroll(ChefState chef, TeamID team, uint id, OrderDefinitionNode old)
+        {
+            int t = Idx(team);
+            ServerOrderControllerBase controller = ServerController(team);
+            bool wasFull = ServerFull(controller);
             TakeDecoy(t, id);
             ServerRemoveOrder(team, id);
             SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("{0}: {1}", "{0}: {1}", SpecialFx.NamePart(Special.Reroll), OrderName(old)), Special.Reroll);
@@ -1236,13 +1481,12 @@ namespace ChefSkills.Specials
             {
                 // Room on every bar: the new order can go out at once.
                 AddReplacement(controller, team, old, chef);
-                return true;
+                return;
             }
             s_rerollOwed[t]++;
             s_rerollAt[t] = SpecialRuntime.Now + RerollAddDelay;
             s_rerollAvoid[t] = old;
             s_rerollChef[t] = chef;
-            return true;
         }
 
         /// <summary>
@@ -1348,7 +1592,9 @@ namespace ChefSkills.Specials
             if (!SpecialRuntime.InLevel) return;
             if (s_clientFlow == null) FindFlowsSoon();
             var widget = BountyWidget(TeamAt(TeamIndex(message)), message.I) as RecipeWidgetUIController;
-            if (widget != null) widget.SetTimePropRemaining(Mathf.Clamp01(message.B));
+            if (widget == null) return;
+            widget.SetTimePropRemaining(Mathf.Clamp01(message.B));
+            Flash(TeamAt(TeamIndex(message)), message.I, Special.SweetTalk, Lang.T("MORE TIME!", "THÊM GIỜ!"), 1.6f, false);
         }
 
         // --- Skip the Line --------------------------------------------------------------------------
@@ -1426,6 +1672,11 @@ namespace ChefSkills.Specials
                 SpecialFx.Mark(pass.gameObject, Special.TimeOut, TimeOutSeconds, SpecialCatalog.NameOf(Special.TimeOut));
                 SpecialFx.Burst(pass.transform.position, Special.TimeOut);
             }
+            // The cards on the bar now (one added during the Time Out isn't marked).
+            TeamID team = TeamOf(chef);
+            IList orders = ClientOrders(team);
+            for (int i = 0; orders != null && i < orders.Count; i++)
+                Flash(team, ShortIdOf(orders[i]), Special.TimeOut, Lang.T("CLOCK STOPPED", "DỪNG GIỜ"), TimeOutSeconds, false);
         }
 
         internal static bool TimeOutActive(TeamID team)

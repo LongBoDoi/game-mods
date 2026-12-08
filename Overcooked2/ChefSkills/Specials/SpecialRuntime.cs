@@ -101,8 +101,18 @@ namespace ChefSkills
         /// <see cref="SpecialCatalog.ActiveSlots"/>). Every machine keeps them, from the host's confirmations.
         /// </summary>
         public readonly ActiveTimer[] Timing = { new ActiveTimer(), new ActiveTimer() };
-        /// <summary>The player's machine: the active slot the SKILL KEY uses (the SWITCH KEY flips it).</summary>
-        internal int Selected;
+        /// <summary>
+        /// The player's machine: the two actives have traded places on the skill bar (the SWITCH
+        /// KEY flips it), so SLOT 1 (the SKILL KEY) holds active 2 and SLOT 2 (the SKILL 2 KEY)
+        /// active 1. Only the bar and the keys follow it: <see cref="Timing"/> stays with the
+        /// loadout slot. Back to false whenever the chef's actives change (see <see cref="CheckSwap"/>).
+        /// </summary>
+        internal bool Swapped;
+        // The actives Swapped was set for: a new pick or a reorder puts them back in picker order.
+        private Special _swapFirst, _swapSecond;
+        /// <summary>The player's machine: the loadout slot last pressed (-1: none), and when (Time.unscaledTime).</summary>
+        internal int PressedSlot = -1;
+        internal float PressedAt = -10f;
         /// <summary>
         /// The active being used right now (in its Execute, Predict, OnActivated) and its slot:
         /// handlers read this, never "the" active, as a chef can have two.
@@ -273,16 +283,53 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// The slot the SKILL KEY uses: the selected one, or the only one filled (a chef with just
-        /// active 2 uses that).
+        /// The loadout slot (0 = active 1, 1 = active 2) sitting in skill bar slot
+        /// <paramref name="key"/> (0 = SLOT 1, fired by the SKILL KEY; 1 = SLOT 2, fired by the
+        /// SKILL 2 KEY), or -1 when that bar slot is empty. A chef with one active has it in SLOT 1.
+        /// </summary>
+        public int SlotOnKey(int key)
+        {
+            bool first = ActiveAt(0) != Special.None, second = ActiveAt(1) != Special.None;
+            if (!first || !second)
+            {
+                if (key != 0) return -1;
+                return first ? 0 : second ? 1 : -1;
+            }
+            if (key != 0 && key != 1) return -1;
+            return (key == 0) != Swapped ? 0 : 1;
+        }
+
+        /// <summary>The skill bar slot (0 = SLOT 1, 1 = SLOT 2) holding loadout slot <paramref name="slot"/>, or -1.</summary>
+        public int KeyOf(int slot)
+        {
+            if (slot < 0) return -1;
+            if (SlotOnKey(0) == slot) return 0;
+            return SlotOnKey(1) == slot ? 1 : -1;
+        }
+
+        /// <summary>
+        /// After the loadout was read: when the actives are not the ones <see cref="Swapped"/> was
+        /// set for (a new level's chef, a re-pick, a reorder in the picker, a sync update), they go
+        /// back to picker order, ACTIVE 1 in SLOT 1.
+        /// </summary>
+        internal void CheckSwap()
+        {
+            Special first = ActiveAt(0), second = ActiveAt(1);
+            if (first == _swapFirst && second == _swapSecond) return;
+            _swapFirst = first;
+            _swapSecond = second;
+            Swapped = false;
+        }
+
+        /// <summary>
+        /// The loadout slot in SLOT 1, the one the SKILL KEY uses (0 when the chef has no active).
         /// </summary>
         public int SelectedSlot
         {
             get
             {
-                if (ActiveAt(Selected) != Special.None) return Selected;
-                int other = 1 - Selected;
-                return ActiveAt(other) != Special.None ? other : Selected;
+                int slot = SlotOnKey(0);
+                return slot >= 0 ? slot : 0;
             }
         }
 
@@ -308,8 +355,6 @@ namespace ChefSkills
 
         public bool Has(Special special)
         {
-            // Chef's Road relics: team-wide copies of passives every chef counts as holding.
-            if (RoadHooks.Grants(special)) return true;
             for (int i = 0; i < Loadout.Length; i++)
                 if (Loadout[i] == (int)special) return true;
             return false;
@@ -868,6 +913,7 @@ namespace ChefSkills
                 state.Local = state.Provider != null && state.Provider.IsLocallyControlled();
                 int[] loadout = allowed ? Plugin.Skills.SpecialsOf(chef) : null;
                 state.Loadout = loadout != null ? (int[])loadout.Clone() : SpecialCatalog.Empty();
+                state.CheckSwap();
             }
             // A player on this machine with two chefs plays alone: the game's chef switch is then in
             // use, so the skill and switch buttons keep off it (SpecialInput).
@@ -898,10 +944,11 @@ namespace ChefSkills
         internal const float ActiveLockout = 0.5f;
 
         /// <summary>
-        /// A local player's keys: SWITCH changes which active the SKILL KEY uses; a SKILL press
-        /// uses it, or, for one with targets, starts choosing one (used when the key is let go;
-        /// see <see cref="SpecialAim"/>). The SKILL 2 KEY uses the other active (the one SKILL isn't on),
-        /// so the two keys follow a switch, and leaves the selection alone.
+        /// A local player's keys. The skill bar has two fixed active slots: the SKILL KEY fires
+        /// whatever sits in SLOT 1 and the SKILL 2 KEY whatever sits in SLOT 2; SWITCH makes the
+        /// two actives trade slots (<see cref="ChefState.Swapped"/>). A press uses the active, or,
+        /// for one with targets, starts choosing one, held and let go on that same key (see
+        /// <see cref="SpecialAim"/>).
         /// </summary>
         private static void ReadActivation(ChefState state)
         {
@@ -918,36 +965,43 @@ namespace ChefSkills
             {
                 // Switching is free and instant; while aiming it cancels the aim (nothing was used).
                 if (state.Aim != null) SpecialAim.Cancel(state);
-                state.Selected = 1 - state.SelectedSlot;
+                state.Swapped = !state.Swapped;
                 SpecialHud.Switched(state);
-                // A press in the same frame uses the newly selected one.
+                // A press in the same frame uses what now sits in that slot.
             }
             if (state.Aim != null)
             {
                 SpecialAim.Hold(state, state.Aim.Second ? down2 : down);
                 return;
             }
-            if (pressed) TryUse(state, state.SelectedSlot, false);
-            else if (pressed2) TryUse(state, 1 - state.SelectedSlot, true);
+            if (pressed) TryUse(state, 0);
+            else if (pressed2) TryUse(state, 1);
         }
 
-        /// <summary>A key for the active in <paramref name="slot"/> was pressed: use it, or start choosing its target.</summary>
-        private static void TryUse(ChefState state, int slot, bool second)
+        /// <summary>
+        /// The key of skill bar slot <paramref name="key"/> (0 = SKILL, 1 = SKILL 2) was pressed: use
+        /// the active sitting there, or start choosing its target. An empty slot does nothing.
+        /// </summary>
+        private static void TryUse(ChefState state, int key)
         {
-            Special active = state.ActiveAt(slot);
+            int slot = state.SlotOnKey(key);
+            Special active = slot >= 0 ? state.ActiveAt(slot) : Special.None;
             if (active == Special.None) return;
             if (!CanUseNow(state)) return;
+            state.PressedSlot = slot;
+            state.PressedAt = Time.unscaledTime;
             ActiveTimer timing = state.Timing[slot];
             if (s_now < timing.CooldownUntil || s_now < state.PendingUntil || s_now < state.LockoutUntil)
             {
                 SpecialHud.Deny(state, s_now < state.PendingUntil || (s_now < state.LockoutUntil && s_now >= timing.CooldownUntil)
-                    ? null : Lang.Both("NOT READY", "CHƯA HỒI CHIÊU XONG"));
+                    ? null : Lang.Both("NOT READY", "CHƯA HỒI CHIÊU XONG"), slot);
                 return;
             }
             ActiveHandler handler;
             if (s_actives.TryGetValue(active, out handler) && handler.Targets != null && SpecialAim.Begin(state, active, handler.Targets))
             {
-                state.Aim.Second = second;
+                // Held and let go on the key that opened it.
+                state.Aim.Second = key == 1;
                 return;
             }
             Fire(state, active, null);
@@ -1153,8 +1207,13 @@ namespace ChefSkills
             if (state.Local)
             {
                 SpecialHud.Used(state, special);
-                if (SpecialInput.SwitchAfterUse && SpecialCatalog.TwoActives(state.Loadout) && state.SlotOf(special) >= 0)
-                    state.Selected = 1 - state.SlotOf(special);
+                // Switch after use: the one just used leaves SLOT 1, so the SKILL KEY fires the other
+                // next (one used from SLOT 2 stays put: swapping would bring it back under SKILL).
+                if (SpecialInput.SwitchAfterUse && SpecialCatalog.TwoActives(state.Loadout) && state.KeyOf(state.SlotOf(special)) == 0)
+                {
+                    state.Swapped = !state.Swapped;
+                    SpecialHud.Switched(state);
+                }
             }
             // Everyone sees that a special went off, and whose, at the same spot.
             Vector3 at = message.G > 0.5f && Vector3.Distance(message.Vector2, state.Position) < 12f ? message.Vector2 : state.Position;
@@ -1167,7 +1226,7 @@ namespace ChefSkills
             ChefState state = StateById(message.Chef);
             if (state == null) return;
             state.PendingUntil = 0f;
-            if (state.Local) SpecialHud.Deny(state, message.Text);
+            if (state.Local) SpecialHud.Deny(state, message.Text, state.SlotOf((Special)message.I));
         }
 
         /// <summary>

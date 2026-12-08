@@ -408,8 +408,9 @@ namespace ChefSkills.Specials
                 Mine mine = Of(chef);
                 if (mine.ZenCharged)
                     SpecialFx.Mark(chef.Chef, ColourOf(ChargeOf(chef)), 0.45f, null, 0.8f);
-                if (HexLeft(mine) > 0)
-                    SpecialFx.Mark(chef.Chef, ColourOf(Special.Hex), 0.45f, Lang.T("HEXED", "BỊ NGUYỀN"), 0.65f);
+                // For as long as any of it is left (chops or washing): the hex's ring and icon.
+                if (HexLeft(mine) > 0 || HexWashing(mine, false))
+                    SpecialFx.Mark(chef.Chef, Special.Hex, 0.45f, Lang.T("HEXED", "BỊ NGUYỀN"));
                 if (!chef.Has(Special.Inspiring)) continue;
                 for (int j = 0; j < chefs.Count; j++)
                 {
@@ -1660,12 +1661,31 @@ namespace ChefSkills.Specials
                 }
             }
             if (target == null) return state.Refuse(lonely ? Lang.BothF("{0} IGNORES IT", "{0} PHỚT LỜ", SpecialFx.NamePart(Special.LoneWolf)) : Lang.Both("NO CHEF IN FRONT", "KHÔNG CÓ ĐẦU BẾP TRƯỚC MẶT"));
+            // Wind-up: the target sees it coming (a ring filling under them, a beam from the caster)
+            // and can step out of reach before it lands.
+            ChefState victim = target;
+            Telegraph.WarnChef(state, victim, Special.Hex, Telegraph.Hostile, null);
+            Telegraph.Schedule(state, Special.Hex, Telegraph.Hostile,
+                delegate
+                {
+                    if (!Telegraph.Standing(state) || !Telegraph.Standing(victim)) return Telegraph.Missed;
+                    if (victim.Team == state.Team && victim.Has(Special.LoneWolf)) return Telegraph.Missed;
+                    if (FlatDistance(state.Position, victim.Position) > HexRange + AimSlack + 1f) return Telegraph.Missed;
+                    return null;
+                },
+                delegate { LandHex(state, victim); });
+            return true;
+        }
+
+        // Host, when the wind-up is over: the hex takes hold on every machine.
+        private static void LandHex(ChefState state, ChefState target)
+        {
             // B = seconds of washing it swallows, C = when it started (the host's level time).
             if (target.Id == 0) ApplyHex(target, HexStrokes, HexWashSeconds, 0f);
             else SpecialNet.SendToAll(new SpecialMessage { Topic = TopicHex, Chef = target.Id, I = HexStrokes, D = state.Id,
                 B = HexWashSeconds, C = SpecialRuntime.LevelTime });
-            SpecialFx.BeamAll(from, target.Position, Special.Hex, 0.6f);
-            return true;
+            SpecialFx.BeamAll(state.Position, target.Position, Special.Hex, 0.4f);
+            SpecialFx.BurstAll(target.Position, Special.Hex);
         }
 
         /// <param name="late">How long ago the host cast it (a message's trip; at most half a second counts).</param>
@@ -1794,6 +1814,8 @@ namespace ChefSkills.Specials
             // Only the chef's own board.
             if (tunnel && !TunnelAllows(Of(state), board.gameObject, false)) return state.Refuse(Lang.Both("NOT YOUR BOARD", "KHÔNG PHẢI THỚT CỦA BẠN"));
             if (!Finish(board, ItemOn(board), state)) return state.Refuse(Lang.Both("NOTHING TO CHOP", "KHÔNG CÓ GÌ ĐỂ THÁI"));
+            // Whoever works that board sees who finished it.
+            SpecialFx.BeamAll(state.Position, board.transform.position, Special.PowerChop, 0.4f);
             SpecialFx.BurstAll(board.transform.position, Special.PowerChop);
             SpecialFx.TextAll(board.gameObject, Lang.Both("CHOPPED!", "THÁI XONG!"), Special.PowerChop);
             return true;
@@ -1850,6 +1872,7 @@ namespace ChefSkills.Specials
             ServerPlateReturnStation bestRack = SinkRack != null ? SinkRack.GetValue(best) as ServerPlateReturnStation : null;
             // The game's own "wash the whole stack" (clean plates onto the rack, clients told).
             best.WashAllPlates();
+            SpecialFx.BeamAll(state.Position, best.transform.position, Special.WashBurst, 0.4f);
             SpecialFx.BurstAll(best.transform.position, Special.WashBurst);
             SpecialFx.TextAll(bestRack != null ? bestRack.gameObject : best.gameObject, Lang.BothF("CLEAN x{0}", "SẠCH x{0}", plates.ToString()), Special.WashBurst);
             return true;

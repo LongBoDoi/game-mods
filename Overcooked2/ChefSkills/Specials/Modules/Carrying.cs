@@ -37,6 +37,9 @@ namespace ChefSkills.Specials
         internal const ushort TopicPickpocket = (ushort)((int)Special.Pickpocket * 10 + 0);
         // Host -> all: Chef = chef that refused raw meat or fish, I = what it refused (entity, 0 = none).
         internal const ushort TopicVegetarian = (ushort)((int)Special.Vegetarian * 10 + 0);
+        // Host -> all: Chef = giver, I = item (entity), A = receiver chef, G = seconds in the air.
+        // A pass (Air Mail, Hand-Off, Pickpocket) starting: every machine flies the item's model.
+        internal const ushort TopicPassFlight = (ushort)((int)Special.AirMail * 10 + 1);
 
         private const int PocketSize = 2;
         private const float TelekinesisRange = 6f;
@@ -51,6 +54,11 @@ namespace ChefSkills.Specials
         private const int SweepMost = 3;
         private const float HandOffArc = 30f;
         private const float PickpocketRange = 3f;
+        // Item passes between hands (AIR MAIL, HAND-OFF, PICKPOCKET): how long the item is "in the
+        // air" before it lands, and how far the chefs may drift apart meanwhile (a dash carries on).
+        private const float HandOffFlight = 0.3f;
+        private const float PickpocketFlight = 0.35f;
+        private const float PassDrift = 2.5f;
         private const float TossCatchRadius = 1.8f;
         private const float TossCatchRadiusWide = 2.5f;
         private const float TossForce = 1f;            // of the chef's own throw force (times THROWING)
@@ -133,6 +141,7 @@ namespace ChefSkills.Specials
             SpecialNet.Register(TopicHandOffDenied, OnHandOffDenied);
             SpecialNet.Register(TopicPickpocket, OnPickpocketRequest);
             SpecialNet.Register(TopicVegetarian, OnVegetarianDenied);
+            SpecialNet.Register(TopicPassFlight, OnPassFlight);
 
             SpecialRuntime.Tick += OnTick;
             SpecialRuntime.LevelStarted += Clear;
@@ -658,6 +667,7 @@ namespace ChefSkills.Specials
             s_stashed.Clear();
             s_scratch.Clear();
             s_flights.Clear();
+            for (int i = s_passFlights.Count - 1; i >= 0; i--) Land(i);
             s_deniedAt.Clear();
             s_nextTick = 0f;
             WaiterPatch.Reentered = false;
@@ -667,6 +677,7 @@ namespace ChefSkills.Specials
         {
             bool server = SpecialNet.IsServer;
             if (server && s_flights.Count > 0) UpdateFlights();
+            if (s_passFlights.Count > 0) UpdatePassFlights();
             if (s_stashed.Count == 0) return;
             if (SpecialRuntime.Now < s_nextTick) return;
             s_nextTick = SpecialRuntime.Now + TickSeconds;
@@ -1007,11 +1018,16 @@ namespace ChefSkills.Specials
                 return null;
             }, out refusal);
             if (mate == null) return state.Refuse(refusal);
-            // (Transfer itself tells a Vegetarian teammate why they got nothing.)
-            if (!Transfer(mine, ServerCarrier(mate), mate)) return state.Refuse(Lang.Both("CAN'T SEND THAT", "KHÔNG GỬI ĐƯỢC"));
-            SpecialFx.BeamAll(state.Position, mate.Position, Special.AirMail, 0.6f);
-            SpecialFx.MarkAll(item, Special.AirMail, 0.8f, null);
-            SpecialFx.TextAll(mate.Chef, SpecialFx.NameBoth(Special.AirMail), Special.AirMail);
+            if (mate.Has(Special.Vegetarian) && IsRawMeat(item))
+            {
+                DenyVegetarian(mate, item);
+                return state.Refuse(Lang.Both("CAN'T SEND THAT", "KHÔNG GỬI ĐƯỢC"));
+            }
+            // It flies for a moment (the teammate sees it coming and keeps their hands free), then
+            // lands if both hands are still right.
+            SpecialFx.ChargeAll(mate.Chef, Special.AirMail, Telegraph.Friendly, Telegraph.Incoming);
+            Pass(state, mate, item, Special.AirMail, Telegraph.Friendly, AirMailRange + AirMailSlack + PassDrift, true,
+                null, null, SpecialFx.NameBoth(Special.AirMail));
             return true;
         }
 
@@ -1482,14 +1498,178 @@ namespace ChefSkills.Specials
             // Give only: a hand-off never takes from a teammate (that was too easy to do by accident).
             GameObject item = mine.InspectCarriedItem();
             if (item == null) return;
-            if (theirs.InspectCarriedItem() != null || !Transfer(mine, theirs, mate))
+            // One in the air already: a second press doesn't restart it.
+            if (Telegraph.IsPending(state, Special.HandOff)) return;
+            bool meat = mate.Has(Special.Vegetarian) && IsRawMeat(item);
+            if (meat) DenyVegetarian(mate, item);
+            if (meat || theirs.InspectCarriedItem() != null)
             {
                 DenyHandOff(state, Lang.Both("CAN'T HAND OFF", "KHÔNG TRAO ĐƯỢC"));
                 return;
             }
-            SpecialFx.BeamAll(state.Position, mate.Position, Special.HandOff, 0.5f);
-            SpecialFx.MarkAll(item, Special.HandOff, 0.8f, null);
-            SpecialFx.TextAll(mate.Chef, SpecialFx.NameBoth(Special.HandOff), Special.HandOff);
+            SpecialFx.ChargeAll(mate.Chef, Special.HandOff, HandOffFlight, Telegraph.Incoming);
+            Pass(state, mate, item, Special.HandOff, HandOffFlight, HandOffRange + 1.2f + PassDrift, true,
+                null, null, SpecialFx.NameBoth(Special.HandOff));
+        }
+
+        /// <summary>
+        /// Host: <paramref name="item"/> goes from the giver's hands to the receiver's, seen on every
+        /// machine as a flight: a ring fills on the item (still in the giver's hands, with
+        /// <paramref name="itemWord"/>) while a spark runs along the floor to the receiver. When it
+        /// lands (<paramref name="seconds"/> later) the item moves only if the giver still holds it,
+        /// the receiver's hands are still empty and both are still in play and within
+        /// <paramref name="reach"/>; then it vanishes from the giver with a burst (and
+        /// <paramref name="giverWord"/> over them) and pops into the receiver's hands with
+        /// <paramref name="receiverWord"/>. Words are Lang.Both, null for none. The one who used the
+        /// special (the giver when <paramref name="giverIsCaster"/>, else the receiver) gets MISSED!
+        /// otherwise; a newer pass of theirs replaces this one.
+        /// </summary>
+        private static void Pass(ChefState giver, ChefState receiver, GameObject item, Special special, float seconds, float reach,
+            bool giverIsCaster, string itemWord, string giverWord, string receiverWord)
+        {
+            ChefState caster = giverIsCaster ? giver : receiver;
+            SpecialFx.ChargeAll(item, special, seconds, itemWord);
+            // The spark runs along the first 60% of a beam (SpecialFx's Beam): it reaches the receiver as the item lands.
+            SpecialFx.BeamAll(giver.Position, receiver.Position, special, seconds / 0.6f);
+            uint entity = EntityOf(item);
+            if (entity != 0)
+                SpecialNet.SendToAll(new SpecialMessage
+                {
+                    Topic = TopicPassFlight, Chef = giver.Id, I = (int)entity, A = receiver.Id, G = seconds
+                });
+            Telegraph.Schedule(caster, special, seconds,
+                delegate
+                {
+                    if (!Telegraph.Standing(giver) || !Telegraph.Standing(receiver)) return Telegraph.Missed;
+                    // Hand-Off and Air Mail: neither may be mid-chop or mid-wash (as when asked).
+                    if (giverIsCaster && (Busy(giver) || Busy(receiver))) return Telegraph.Missed;
+                    ServerPlayerAttachmentCarrier from = ServerCarrier(giver), to = ServerCarrier(receiver);
+                    if (item == null || from == null || to == null || from.InspectCarriedItem() != item || to.InspectCarriedItem() != null)
+                        return Telegraph.Missed;
+                    Vector3 offset = receiver.Position - giver.Position;
+                    offset.y = 0f;
+                    return offset.magnitude > reach ? Telegraph.Missed : null;
+                },
+                delegate
+                {
+                    Vector3 from = giver.Position;
+                    // (Transfer itself tells a Vegetarian receiver why they got nothing.)
+                    if (!Transfer(ServerCarrier(giver), ServerCarrier(receiver), receiver))
+                    {
+                        SpecialFx.TextAll(caster.Chef, Telegraph.Missed, special);
+                        return;
+                    }
+                    // A flown item already left the giver's hands at the start (OnPassFlight).
+                    if (entity == 0) Telegraph.Vanish(from, special);
+                    if (giverWord != null) SpecialFx.TextAll(giver.Chef, giverWord, special);
+                    SpecialFx.MarkAll(item, special, 1f, null);
+                    Telegraph.Appear(receiver.Chef, special, receiverWord);
+                });
+        }
+
+        // --- item passes, seen in the air --------------------------------------------------------
+
+        /// <summary>
+        /// A pass's item as every machine sees it: a copy of its model flies on an arc from the
+        /// giver's hands to the same spot in the receiver's while the real one is hidden. When the
+        /// copy lands the real one shows again: by then the host has moved it into the receiver's
+        /// hands (or, on a miss, it never left the giver's). Purely visual; nothing here moves items.
+        /// </summary>
+        private sealed class PassFlight
+        {
+            public GameObject Item, Copy;
+            public ChefState Receiver;
+            public Vector3 From, Hold;
+            public float Start, Seconds;
+            public readonly List<Renderer> Hidden = new List<Renderer>();
+        }
+
+        private static readonly List<PassFlight> s_passFlights = new List<PassFlight>();
+
+        private static void OnPassFlight(SpecialMessage message)
+        {
+            if (!SpecialRuntime.InLevel) return;
+            GameObject item = EntityObject((uint)message.I);
+            ChefState giver = SpecialRuntime.StateById(message.Chef);
+            ChefState receiver = SpecialRuntime.StateById((uint)message.A);
+            if (item == null || giver == null || giver.Chef == null || receiver == null || receiver.Chef == null) return;
+            for (int i = s_passFlights.Count - 1; i >= 0; i--)
+                if (s_passFlights[i].Item == item) Land(i);
+            var flight = new PassFlight
+            {
+                Item = item, Receiver = receiver, From = item.transform.position, Start = SpecialRuntime.Now,
+                Seconds = Mathf.Clamp(message.G, 0.1f, 1.5f),
+                // Where it sits in the giver's hands, to land at the same place in the receiver's.
+                Hold = giver.Chef.transform.InverseTransformPoint(item.transform.position),
+            };
+            flight.Copy = CopyModel(item, flight.Hidden);
+            if (flight.Copy != null) s_passFlights.Add(flight);
+        }
+
+        /// <summary>A copy of what the item draws (its meshes, with their materials); the item's own meshes are hidden into <paramref name="hidden"/>.</summary>
+        private static GameObject CopyModel(GameObject item, List<Renderer> hidden)
+        {
+            var copy = new GameObject("ChefSkillsPassCopy");
+            Transform root = copy.transform;
+            root.position = item.transform.position;
+            root.rotation = item.transform.rotation;
+            foreach (MeshRenderer renderer in item.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (renderer == null || !renderer.enabled) continue;
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                if (filter == null || filter.sharedMesh == null) continue;
+                var part = new GameObject("Part");
+                part.layer = renderer.gameObject.layer;
+                part.transform.SetParent(root, false);
+                part.transform.position = renderer.transform.position;
+                part.transform.rotation = renderer.transform.rotation;
+                part.transform.localScale = renderer.transform.lossyScale;
+                part.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                MeshRenderer drawn = part.AddComponent<MeshRenderer>();
+                drawn.sharedMaterials = renderer.sharedMaterials;
+                drawn.shadowCastingMode = renderer.shadowCastingMode;
+                renderer.enabled = false;
+                hidden.Add(renderer);
+            }
+            if (hidden.Count > 0) return copy;
+            Object.Destroy(copy);
+            return null;
+        }
+
+        private static void UpdatePassFlights()
+        {
+            float now = SpecialRuntime.Now;
+            for (int i = s_passFlights.Count - 1; i >= 0; i--)
+            {
+                PassFlight flight = s_passFlights[i];
+                float t = (now - flight.Start) / flight.Seconds;
+                if (t >= 1f || flight.Copy == null || flight.Item == null || flight.Receiver.Chef == null)
+                {
+                    Land(i);
+                    continue;
+                }
+                Vector3 to = flight.Receiver.Chef.transform.TransformPoint(flight.Hold);
+                float eased = t * t * (3f - 2f * t);
+                Vector3 at = Vector3.Lerp(flight.From, to, eased);
+                // A lob: higher the further it goes.
+                at.y += Mathf.Sin(t * Mathf.PI) * Mathf.Clamp(Vector3.Distance(flight.From, to) * 0.3f, 0.5f, 2f);
+                Transform root = flight.Copy.transform;
+                root.position = at;
+                root.rotation = Quaternion.AngleAxis(t * 360f, Vector3.up) * flight.Item.transform.rotation;
+                float grow = 1f + 0.2f * Mathf.Sin(t * Mathf.PI);
+                root.localScale = new Vector3(grow, grow, grow);
+            }
+        }
+
+        /// <summary>The copy has landed (or the level ended): it goes, and the real item shows again.</summary>
+        private static void Land(int index)
+        {
+            PassFlight flight = s_passFlights[index];
+            s_passFlights.RemoveAt(index);
+            if (flight.Copy != null) Object.Destroy(flight.Copy);
+            // Only what this flight hid and nothing has turned back on since.
+            foreach (Renderer renderer in flight.Hidden)
+                if (renderer != null && !renderer.enabled) renderer.enabled = true;
         }
 
         private static void DenyHandOff(ChefState state, string reason)
@@ -1536,10 +1716,19 @@ namespace ChefSkills.Specials
                 SpecialFx.TextAll(victim.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.StickyFingers)), Special.StickyFingers);
                 return;
             }
-            if (!Transfer(theirs, mine, state)) return;
-            SpecialFx.BeamAll(victim.Position, state.Position, Special.Pickpocket, 0.6f);
-            SpecialFx.MarkAll(item, Special.Pickpocket, 1f, null);
-            SpecialFx.TextAll(victim.Chef, Lang.Both("PICKPOCKETED!", "BỊ MÓC TÚI!"), Special.Pickpocket);
+            if (Telegraph.IsPending(state, Special.Pickpocket)) return;
+            if (state.Has(Special.Vegetarian) && IsRawMeat(item))
+            {
+                DenyVegetarian(state, item);
+                return;
+            }
+            // The victim sees it go: "PICKPOCKET!" with the icon on the item in their hands, a spark
+            // running to the thief; on landing "PICKPOCKETED!" over them, and the item (still ringed)
+            // pops into the thief's hands under the special's name: what was taken, and by whom.
+            // Teams and Sticky Fingers can't change mid-level, so the landing re-checks hands, play and reach.
+            Pass(victim, state, item, Special.Pickpocket, PickpocketFlight, PickpocketRange + PassDrift * 2f, false,
+                Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Pickpocket)), Lang.Both("PICKPOCKETED!", "BỊ MÓC TÚI!"),
+                SpecialFx.NameBoth(Special.Pickpocket));
         }
 
         // --- VEGETARIAN ---------------------------------------------------------------------------

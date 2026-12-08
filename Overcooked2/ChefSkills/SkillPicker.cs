@@ -8,25 +8,33 @@ namespace ChefSkills
 {
     /// <summary>
     /// The special picker: CHOOSE SKILLS on a card (or a click on one of the card's special icons)
-    /// opens it. Along the top are the three groups of picks, ACTIVES (two slots), PASSIVES (three,
-    /// with the level budget as gem sockets) and QUIRK (one), each slot drawn in its own style
-    /// (see <see cref="SlotIcon"/>); under them, every choice for the group in focus is a tile
-    /// (icon and name) in a grid, grouped by category under headers; a strip at the bottom tells
-    /// what the highlighted one does and whether it can be picked (one per kitchen and taken, too
-    /// heavy, the group full, or clashing with another pick), and under it the keys.
+    /// opens it. Along the top are the three groups of picks as tabs, ACTIVES (two slots, each
+    /// marked with the key that fires it in the kitchen), PASSIVES (three, with the level budget as
+    /// gem sockets) and QUIRK (one), each slot drawn in its own style (see <see cref="SlotIcon"/>),
+    /// with the tab keys drawn at the strip's ends and a glowing line under the group in focus;
+    /// under them, every choice for that group is a tile (icon and name) in a grid, grouped by
+    /// category under headers; a strip at the bottom tells what the highlighted one does and
+    /// whether it can be picked (one per kitchen and taken, too heavy, the group full, or clashing
+    /// with another pick), and under it the keys.
     ///
-    /// A group is picked as a whole, not slot by slot: in the grid, SELECT on a tile adds it to the
-    /// group's first free slot, and SELECT on one already picked takes it out (the rest move up),
-    /// so both actives or all three passives are chosen without leaving the grid. The quirk is a
-    /// single choice: SELECT swaps it. On the groups, LEFT / RIGHT move between them, DOWN or
-    /// SELECT goes into the grid, BACK closes. In the grid, the directions move (UP from the top
-    /// row goes back to the groups), BACK goes back to the groups. The mouse can point, click a
-    /// group or a tile, and scroll; a right click closes.
+    /// It opens straight into the grid of the group in focus. The directions move the highlight
+    /// in the grid (they stop at its edges: nothing wraps round); the tab keys (Q / E on the
+    /// keyboard, U / O for the right-hand player of a shared one, LB / RB on a controller, or a
+    /// shared controller half's trigger and shoulder) switch to the previous / next group from
+    /// anywhere; BACK closes. A group is picked as a whole, not slot by slot: SELECT on a tile adds
+    /// it to the group's first free slot (it flies up into it), and SELECT on one already picked
+    /// takes it out (the rest move up), so both actives or all three passives are chosen without
+    /// leaving the grid. The quirk is a single choice: SELECT swaps it. The mouse can point, click
+    /// a group, a tab key or a tile, and scroll; a right click closes.
     ///
     /// One per local player. With one player on this machine it opens as a dialog over the dimmed
     /// screen; with several, each player's picker stays in their own lane of the screen, over their
     /// own card, so the others can keep choosing while it is open. Built on the skill screen's
     /// canvas with the game's dialog art, like the rest of the screen.
+    ///
+    /// Each group's tiles are built once per picker: the group in focus as it opens, the others a
+    /// few tiles a frame after that, and a switch only shows one grid and hides another. A tile is
+    /// only redrawn when what it shows changes.
     /// </summary>
     internal sealed class SkillPicker
     {
@@ -48,6 +56,9 @@ namespace ChefSkills
         private const float TileHeight = 118f;
         private const float TileGap = 10f;
         private const float DiscSize = 66f;
+        // A tile's name: as big as fits its box, from NameMax down to NameMin.
+        private const int NameMax = 15, NameMin = 10;
+        private const float NameHeight = 36f;
         // A category's header: its title and the line under it (SectionTitle tall), then room for
         // the badge on a tile's top edge and the highlighted tile's grow to clear that line.
         private const float SectionTitle = 30f;
@@ -65,6 +76,13 @@ namespace ChefSkills
         private const float StripIcon = 54f;
         // The passive budget's gem sockets in the PASSIVES header.
         private const float MeterGem = 17f;
+        // The tab keys at the strip's ends: the room kept for each, and how big it is.
+        private const float BumperRoom = 52f;
+        private const float BumperSize = 36f;
+        // Tiles built a frame for the groups not shown yet.
+        private const int TilesPerFrame = 10;
+        // A pick's flight from its tile up into its slot.
+        private const float FlySeconds = 0.3f;
 
         private static readonly Color PanelTint = new Color(0.3f, 0.4f, 0.52f, 1f);
         private static readonly Color TileColour = new Color(0.08f, 0.11f, 0.18f, 0.82f);
@@ -79,34 +97,59 @@ namespace ChefSkills
         private static readonly Color NoneColour = new Color(0.45f, 0.5f, 0.6f, 1f);
         private static readonly Color GroupColour = new Color(0.05f, 0.08f, 0.13f, 0.72f);
         private static readonly Color BoxColour = new Color(0.1f, 0.14f, 0.22f, 0.85f);
+        private static readonly Color InkColour = new Color(0.08f, 0.08f, 0.1f, 1f);
 
         // The groups along the top, left to right.
         internal const int Actives = 0, Passives = 1, Quirks = 2, GroupCount = 3;
 
+        // What a tile's badge says (see Render).
+        private const int BadgeNone = 0, BadgeMine = 1, BadgeTaken = 2, BadgeOff = 3, BadgeNeeds = 4, BadgeClash = 5;
+
         private static readonly List<SkillPicker> s_open = new List<SkillPicker>();
         private static GameObject s_dim;
         private static bool s_padNoticeLogged;
+        // A tile name's font size, by the name: measured once, not every time a tile is made.
+        private static readonly Dictionary<string, int> s_nameSizes = new Dictionary<string, int>();
+        private static TextGenerator s_measure;
+        private static Sprite s_check;
 
         private sealed class Tile
         {
             public Special Special;
             public RectTransform Root;
-            public Image Back, Frame, Disc, Picture;
-            public Text Glyph, Name, Badge;
+            public Image Back, Frame, Check;
+            public Text Badge;
             public Image BadgeBack;
             public CanvasGroup Group;
             public Vector2 Position; // top-left in content space (y down, positive)
             public int Row;
+            // What the tile shows now (see Render): it is only redrawn when this changes.
+            public int State = -1;
+            public bool Shaking;
+        }
+
+        /// <summary>One group's grid: its tiles (built once per picker), where it was scrolled to and what was highlighted.</summary>
+        private sealed class Grid
+        {
+            public RectTransform Content;
+            public readonly List<Tile> Tiles = new List<Tile>();
+            public List<Special> Choices;
+            public int Built;
+            public float Width = -1f, Height;
+            public int Cursor = -1;
+            public float Scroll;
         }
 
         /// <summary>One slot in a group along the top: the pick in the slot's style, and its name.</summary>
         private sealed class SlotBox
         {
             public int Slot;
-            public RectTransform Root;
+            public RectTransform Root, Holder;
             public Image Back, Frame;
             public SlotIcon Icon;
             public Text Name;
+            // An active's key (SKILL, SKILL 2): in full, and short for a narrow panel (null: the same).
+            public GameObject KeyLong, KeyShort;
             public int Shown = -1;
             public float PunchAt = -10f;
         }
@@ -121,28 +164,35 @@ namespace ChefSkills
             public LevelMeter Meter;
             public SlotBox[] Boxes;
             public float PunchAt = -10f;
+            public int ShownCount = -1;
+            // Its share of the strip (0..1), for the line under the group in focus.
+            public float From, To;
+            public Color Colour;
         }
 
         internal readonly PlayerInputLookup.Player Player;
         /// <summary>The player plays alone with two chefs: a quirk then applies to both.</summary>
         internal bool Solo;
         private readonly GameArt _art;
-        private readonly RectTransform _panel, _viewport, _content;
+        private readonly RectTransform _panel, _viewport, _strip;
         private readonly Sprite _panelSprite;
-        private readonly List<Tile> _tiles = new List<Tile>();
+        private readonly Grid[] _grids;
+        // The focused group's grid: its content and tiles.
+        private RectTransform _content;
+        private List<Tile> _tiles;
         private readonly GroupBox[] _groups;
-        private readonly RectTransform _stripLegend, _gridLegend;
+        private readonly RectTransform _legend;
         private readonly Image _footIcon, _footDisc;
         private readonly LevelBadge _footLevel;
         private readonly Text _footGlyph, _footName, _footTag, _footText, _footStatus;
         private readonly Text _titleText, _ownerText;
         private bool _narrow;
         private readonly float _openedAt;
-        // The group in focus, and whether the grid (rather than the groups along the top) has the focus.
+        private readonly float _canvasScale;
+        // The group in focus.
         private int _group;
-        private bool _inGrid;
         private int _cursor;
-        private float _scroll, _scrollTarget, _contentHeight;
+        private float _scroll, _scrollTarget;
         private float _shownWidth = -1f;
         private Vector3 _lastMouse;
         // The mouse only points and clicks once it has really moved (or opened the picker): a
@@ -150,11 +200,42 @@ namespace ChefSkills
         private bool _mouseMode;
         private Vector3 _mouseAnchor;
         private readonly SpecialInput.PadNav _pad;
+        // This frame's presses (the PadNav indices), kept to save an array a frame.
+        private readonly bool[] _keys = new bool[8];
         private float _deniedAt = -10f;
         private int _deniedTile = -1;
         // The part of the screen this picker keeps to, when several players share the screen.
         private bool _hasLane;
         private float _laneLeft, _laneRight;
+        // The tab keys at the strip's ends (previous, next) and when each was last pressed.
+        private readonly RectTransform[] _bumpers = new RectTransform[2];
+        private readonly float[] _bumperPunch = { -10f, -10f };
+        // Which tab keys the player has (a tab with no free key has no icon).
+        private readonly bool[] _bumperKeyed = new bool[2];
+        // The glowing line under the group in focus, sliding from one to the next.
+        private readonly RectTransform _tabLine;
+        private readonly Image _tabLineImage, _tabGlow;
+        private float _lineFrom = -1f, _lineTo = -1f;
+        // The highlight gliding from tile to tile: a frame over the tiles and a glow behind them.
+        private readonly RectTransform _cursorFrame, _cursorGlow;
+        private readonly Image _cursorFrameImage, _cursorGlowImage;
+        private Vector2 _glide;
+        private bool _glideSnap = true;
+        private float _pickedAt = -10f;
+        // A pick flying up into its slot.
+        private readonly RectTransform _flyer;
+        private readonly Image _flyDisc, _flyIcon;
+        private readonly Text _flyGlyph;
+        private SlotBox _flyBox;
+        private float _flyAt;
+        private Vector3 _flyFrom;
+        // The key names on actives' tiles (SKILL, SKILL 2), and what the details strip last showed.
+        private readonly string[] _activeKeys = new string[2];
+        private int _detailsKey = int.MinValue;
+        private Color _detailsColour;
+        // What the tiles were last worked out from, and when to work them out again anyway.
+        private int _tilesKey = int.MinValue;
+        private float _tilesRefreshAt;
 
         private SkillPicker(Transform canvas, GameArt art, PlayerInputLookup.Player player, string owner, SpecialSlot slot,
             int[] loadout, bool shared)
@@ -166,6 +247,8 @@ namespace ChefSkills
             _lastMouse = Input.mousePosition;
             _mouseAnchor = _lastMouse;
             _pad = new SpecialInput.PadNav(player);
+            _activeKeys[0] = SpecialInput.NameFor(player);
+            _activeKeys[1] = SpecialInput.Skill2NameFor(player);
 
             // One player on this machine: the picker is a dialog over a dimmed screen. With several,
             // the others are still choosing, so nothing is dimmed.
@@ -198,6 +281,8 @@ namespace ChefSkills
             title.offsetMax = new Vector2(-SidePad, -Pad + 6f);
             _titleText = AddText(title, Header, 44, TitleColour, TextAnchor.MiddleLeft, TitleFor(_group));
             AddShadow(_titleText.gameObject);
+            // The canvas's scale, for measuring tile names as they will be drawn.
+            _canvasScale = _titleText.pixelsPerUnit > 0f ? _titleText.pixelsPerUnit : 1f;
             if (!string.IsNullOrEmpty(owner))
             {
                 // Its own object: a GameObject can hold only one Text.
@@ -207,37 +292,92 @@ namespace ChefSkills
                 AddShadow(_ownerText.gameObject);
             }
 
-            // The groups, side by side under the header, each as wide as its share of the slots.
-            // They keep half a gap in from their share of the row, so the row is widened by that
-            // much either side.
-            RectTransform strip = Child("Groups", _panel);
-            strip.anchorMin = new Vector2(0f, 1f);
-            strip.anchorMax = new Vector2(1f, 1f);
-            strip.pivot = new Vector2(0.5f, 1f);
-            strip.offsetMin = new Vector2(SidePad - GroupGap / 2f, -Pad - HeaderHeight - StripHeight);
-            strip.offsetMax = new Vector2(-SidePad + GroupGap / 2f, -Pad - HeaderHeight);
+            // The groups, side by side under the header, each as wide as its share of the slots,
+            // between the tab keys. They keep half a gap in from their share of the row, so the
+            // row is widened by that much either side.
+            _strip = Child("Groups", _panel);
+            _strip.anchorMin = new Vector2(0f, 1f);
+            _strip.anchorMax = new Vector2(1f, 1f);
+            _strip.pivot = new Vector2(0.5f, 1f);
+            _strip.offsetMin = new Vector2(SidePad - GroupGap / 2f + BumperRoom, -Pad - HeaderHeight - StripHeight);
+            _strip.offsetMax = new Vector2(-SidePad + GroupGap / 2f - BumperRoom, -Pad - HeaderHeight);
             _groups = new GroupBox[GroupCount];
             int before = 0;
             for (int g = 0; g < GroupCount; g++)
             {
-                _groups[g] = MakeGroup(strip, g, before, SpecialCatalog.SlotCount);
+                _groups[g] = MakeGroup(_strip, g, before, SpecialCatalog.SlotCount);
                 before += SlotsOf(g).Length;
             }
 
-            // The grid, scrolled inside a masked viewport.
+            // The line under the group in focus, with a soft glow round it.
+            _tabLine = Child("TabLine", _strip);
+            _tabLine.anchorMin = _tabLine.anchorMax = new Vector2(0f, 0f);
+            _tabLine.offsetMin = new Vector2(GroupGap / 2f + 14f, -9f);
+            _tabLine.offsetMax = new Vector2(-GroupGap / 2f - 14f, -4f);
+            RectTransform tabGlow = Child("Glow", _tabLine);
+            Stretch(tabGlow);
+            tabGlow.offsetMin = new Vector2(-24f, -12f);
+            tabGlow.offsetMax = new Vector2(24f, 12f);
+            _tabGlow = tabGlow.gameObject.AddComponent<Image>();
+            _tabGlow.raycastTarget = false;
+            _tabGlow.sprite = SpecialFx.Glow;
+            _tabLineImage = _tabLine.gameObject.AddComponent<Image>();
+            _tabLineImage.raycastTarget = false;
+            _tabLineImage.sprite = SpecialFx.RoundBox;
+            _tabLineImage.type = Image.Type.Sliced;
+            ShowTabColour();
+
+            // The tab keys, like a console's tab bar: [LB] ACTIVES | PASSIVES | QUIRK [RB].
+            for (int i = 0; i < 2; i++)
+            {
+                _bumpers[i] = GameArt.AddTabIcon(_panel, player, i == 1, BumperSize, Header);
+                _bumpers[i].anchorMin = _bumpers[i].anchorMax = new Vector2(i, 1f);
+                _bumpers[i].pivot = new Vector2(0.5f, 0.5f);
+                _bumperKeyed[i] = _bumpers[i].gameObject.activeSelf;
+            }
+            PlaceBumpers(BumperRoom);
+
+            // The grids, one per group, scrolled inside a masked viewport.
             _viewport = Child("Grid", _panel);
             _viewport.anchorMin = Vector2.zero;
             _viewport.anchorMax = Vector2.one;
             _viewport.offsetMin = new Vector2(SidePad - 6f, Pad + LegendHeight + FooterHeight);
             _viewport.offsetMax = new Vector2(-SidePad + 6f, -Pad - HeaderHeight - StripHeight - StripGap);
             _viewport.gameObject.AddComponent<RectMask2D>();
-            _content = Child("Content", _viewport);
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.offsetMin = Vector2.zero;
-            _content.offsetMax = Vector2.zero;
-            BuildTiles(loadout);
+            _grids = new Grid[GroupCount];
+            for (int g = 0; g < GroupCount; g++)
+            {
+                var grid = new Grid();
+                grid.Content = Child("Content" + g, _viewport);
+                grid.Content.anchorMin = new Vector2(0f, 1f);
+                grid.Content.anchorMax = new Vector2(1f, 1f);
+                grid.Content.pivot = new Vector2(0.5f, 1f);
+                grid.Content.offsetMin = Vector2.zero;
+                grid.Content.offsetMax = Vector2.zero;
+                grid.Content.gameObject.SetActive(false);
+                // No "none" tile: SELECT on a pick takes it out instead.
+                grid.Choices = new List<Special>();
+                foreach (Special choice in SpecialCatalog.Choices(FirstSlotOf(g)))
+                    if (choice != Special.None) grid.Choices.Add(choice);
+                _grids[g] = grid;
+            }
+
+            // The highlight: a glow (moved into the grid in focus, behind its tiles) and a frame over them.
+            _cursorGlow = Child("CursorGlow", _viewport);
+            _cursorGlow.anchorMin = _cursorGlow.anchorMax = new Vector2(0.5f, 1f);
+            _cursorGlow.sizeDelta = new Vector2(TileWidth + 54f, TileHeight + 54f);
+            _cursorGlowImage = _cursorGlow.gameObject.AddComponent<Image>();
+            _cursorGlowImage.raycastTarget = false;
+            _cursorGlowImage.sprite = SpecialFx.RoundHalo;
+            _cursorGlowImage.type = Image.Type.Sliced;
+            _cursorFrame = Child("Cursor", _viewport);
+            _cursorFrame.anchorMin = _cursorFrame.anchorMax = new Vector2(0.5f, 1f);
+            _cursorFrame.sizeDelta = new Vector2(TileWidth * 1.08f + 12f, TileHeight * 1.08f + 12f);
+            _cursorFrameImage = _cursorFrame.gameObject.AddComponent<Image>();
+            _cursorFrameImage.raycastTarget = false;
+            _cursorFrameImage.sprite = SpecialFx.RoundFrame;
+            _cursorFrameImage.type = Image.Type.Sliced;
+            ShowGrid(loadout);
 
             // Footer: the highlighted choice.
             RectTransform foot = Child("Details", _panel);
@@ -276,9 +416,24 @@ namespace ChefSkills
             _footText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _footStatus = FootText(foot, "Status", 20, CurrentColour, 128f, 26f, Header);
 
-            // The keys, inside the panel under the details: one set for the slots, one for the grid.
-            _stripLegend = MakeLegend(true);
-            _gridLegend = MakeLegend(false);
+            // The keys, inside the panel under the details.
+            _legend = MakeLegend();
+
+            // Last, so it flies over everything else on the panel.
+            _flyer = Child("Flyer", _panel);
+            _flyer.sizeDelta = new Vector2(DiscSize, DiscSize);
+            _flyDisc = _flyer.gameObject.AddComponent<Image>();
+            _flyDisc.raycastTarget = false;
+            _flyDisc.sprite = SpecialFx.Disc;
+            RectTransform flyPicture = Child("Picture", _flyer);
+            flyPicture.sizeDelta = new Vector2(DiscSize * 0.9f, DiscSize * 0.9f);
+            _flyIcon = flyPicture.gameObject.AddComponent<Image>();
+            _flyIcon.raycastTarget = false;
+            _flyIcon.preserveAspect = true;
+            RectTransform flyGlyph = Child("Glyph", _flyer);
+            flyGlyph.sizeDelta = new Vector2(DiscSize, DiscSize);
+            _flyGlyph = AddText(flyGlyph, Header, 26, Color.white, TextAnchor.MiddleCenter, "");
+            _flyer.gameObject.SetActive(false);
 
             s_open.Add(this);
             s_open.Sort(delegate(SkillPicker a, SkillPicker b) { return ((int)a.Player).CompareTo((int)b.Player); });
@@ -383,7 +538,8 @@ namespace ChefSkills
 
         /// <summary>
         /// What a frame of input did. Picked: the loadout changed (a pick added, swapped or taken
-        /// out); the picker stays open. Returned: went back from the grid to the groups.
+        /// out); the picker stays open. Returned is no longer used (the picker has no level to go
+        /// back to: BACK closes it).
         /// </summary>
         internal enum Outcome { None, Moved, Picked, Refused, Returned, Closed }
 
@@ -399,66 +555,64 @@ namespace ChefSkills
             if (_panel == null) return Outcome.Closed;
             // The player's own pad, read directly as well: the menu buttons can be used up by
             // something else first, and this keeps a controller working whatever happens to them.
+            // It is also the only way to the tab keys (for the keyboard too: Q / E aren't menu buttons).
             bool[] pad = _pad.Poll();
             // The press that opened it.
             if (Time.unscaledTime - _openedAt < 0.05f) return Outcome.None;
 
-            var game = new[]
+            bool[] keys = _keys;
+            keys[SpecialInput.PadNav.Up] = up.JustPressed();
+            keys[SpecialInput.PadNav.Down] = down.JustPressed();
+            keys[SpecialInput.PadNav.Left] = left.JustPressed();
+            keys[SpecialInput.PadNav.Right] = right.JustPressed();
+            keys[SpecialInput.PadNav.Select] = select.JustPressed();
+            keys[SpecialInput.PadNav.Cancel] = cancel.JustPressed();
+            keys[SpecialInput.PadNav.TabLeft] = false;
+            keys[SpecialInput.PadNav.TabRight] = false;
+            for (int i = 0; i < keys.Length && i < pad.Length; i++)
             {
-                up.JustPressed(), down.JustPressed(), left.JustPressed(), right.JustPressed(), select.JustPressed(),
-                cancel.JustPressed(),
-            };
-            for (int i = 0; i < game.Length && i < pad.Length; i++)
-            {
-                if (pad[i] && !game[i] && !s_padNoticeLogged)
+                if (i < SpecialInput.PadNav.TabLeft && pad[i] && !keys[i] && !s_padNoticeLogged)
                 {
                     s_padNoticeLogged = true;
                     Plugin.Log.LogInfo("Bảng chọn kỹ năng: nút menu của tay cầm không tới được (nơi khác đã dùng); đọc thẳng từ tay cầm.");
                 }
-                game[i] |= pad[i];
+                keys[i] |= pad[i];
             }
-            bool goUp = game[SpecialInput.PadNav.Up], goDown = game[SpecialInput.PadNav.Down];
-            bool goLeft = game[SpecialInput.PadNav.Left], goRight = game[SpecialInput.PadNav.Right];
-            bool choose = game[SpecialInput.PadNav.Select];
-            bool back = game[SpecialInput.PadNav.Cancel];
+            bool goUp = keys[SpecialInput.PadNav.Up], goDown = keys[SpecialInput.PadNav.Down];
+            bool goLeft = keys[SpecialInput.PadNav.Left], goRight = keys[SpecialInput.PadNav.Right];
+            bool choose = keys[SpecialInput.PadNav.Select];
+            bool back = keys[SpecialInput.PadNav.Cancel];
+            int tab = (keys[SpecialInput.PadNav.TabRight] ? 1 : 0) - (keys[SpecialInput.PadNav.TabLeft] ? 1 : 0);
 
-            if (back)
+            Vector3 mouse = Input.mousePosition;
+            if (tab != 0 && !choose && !back)
             {
-                if (!_inGrid) return Outcome.Closed;
-                _inGrid = false;
-                return Outcome.Returned;
+                // A tab press on a frame that also brought SELECT or BACK is that menu button instead.
+                TabTo(tab, loadout);
+                _mouseMode = false;
+                _mouseAnchor = mouse;
+                return Outcome.Moved;
             }
+            if (back) return Outcome.Closed;
 
             int before = _cursor;
             int groupBefore = _group;
-            bool gridBefore = _inGrid;
             bool pick = false;
-            if (!_inGrid)
+            if (_tiles.Count > 0)
             {
-                // On the groups: LEFT / RIGHT pick the group, DOWN or SELECT go into its choices.
-                if (goLeft) SetGroup((_group + GroupCount - 1) % GroupCount, loadout);
-                if (goRight) SetGroup((_group + 1) % GroupCount, loadout);
-                if (goDown || choose) EnterGrid(loadout);
-            }
-            else
-            {
+                // The directions stop at the grid's edges (UP on the top row, DOWN on the last).
                 if (goLeft) MoveFlat(-1);
                 if (goRight) MoveFlat(1);
-                if (goUp)
-                {
-                    // From the top row, back up to the groups.
-                    if (_tiles[_cursor].Row == 0) _inGrid = false;
-                    else MoveRow(-1);
-                }
+                if (goUp) MoveRow(-1);
                 if (goDown) MoveRow(1);
+                if (_cursor != before) ScrollToCursor(false);
                 pick = choose;
             }
 
             // The mouse: once it has moved (or it opened the picker), pointing at a tile moves the
-            // highlight, a click on a group puts it in focus, a click on a tile picks it (or takes
-            // it out), and a right click or a click outside closes. Keys and buttons hand control
-            // back until it moves again. The wheel always scrolls.
-            Vector3 mouse = Input.mousePosition;
+            // highlight, a click on a group or a tab key puts that group in focus, a click on a tile
+            // picks it (or takes it out), and a right click or a click outside closes. Keys and
+            // buttons hand control back until it moves again. The wheel always scrolls.
             bool keyed = goUp || goDown || goLeft || goRight || choose;
             if (keyed)
             {
@@ -472,23 +626,17 @@ namespace ChefSkills
             if (_mouseMode && !keyed)
             {
                 int under = TileUnder(mouse);
-                int group = GroupUnder(mouse);
-                if (under >= 0 && mouseMoved)
-                {
-                    _cursor = under;
-                    _inGrid = true;
-                }
+                // Pointing doesn't scroll: the grid moving under a still pointer would move the highlight again.
+                if (under >= 0 && mouseMoved) _cursor = under;
                 if (Input.GetMouseButtonDown(0))
                 {
-                    if (group >= 0)
-                    {
-                        SetGroup(group, loadout);
-                        _inGrid = false;
-                    }
+                    int group = GroupUnder(mouse);
+                    int bumper = BumperUnder(mouse);
+                    if (group >= 0) SetGroup(group, loadout);
+                    else if (bumper >= 0) TabTo(bumper == 0 ? -1 : 1, loadout);
                     else if (under >= 0)
                     {
                         _cursor = under;
-                        _inGrid = true;
                         pick = true;
                     }
                     else if (!inPanel && s_open.Count == 1) return Outcome.Closed;
@@ -498,8 +646,6 @@ namespace ChefSkills
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f && inPanel) _scrollTarget = Mathf.Clamp(_scrollTarget - wheel * 90f, 0f, MaxScroll());
 
-            if (_cursor != before) ScrollToCursor(false);
-
             if (pick && _cursor < _tiles.Count)
             {
                 Special candidate = _tiles[_cursor].Special;
@@ -507,19 +653,22 @@ namespace ChefSkills
                 Outcome outcome = Choose(loadout, _group, candidate, taken, out target);
                 if (outcome == Outcome.Refused)
                 {
+                    if (_deniedTile >= 0 && _deniedTile < _tiles.Count) PlaceTile(_tiles[_deniedTile], 0f);
                     _deniedAt = Time.unscaledTime;
                     _deniedTile = _cursor;
                 }
                 else if (target >= 0)
                 {
-                    // Added: the grid keeps the focus, so the group's other picks can be made straight away.
-                    _groups[_group].Boxes[BoxIndexOf(target)].PunchAt = Time.unscaledTime;
+                    // Added: it flies up into its slot; the grid keeps the focus, so the group's
+                    // other picks can be made straight away.
+                    Fly(_tiles[_cursor], _groups[_group].Boxes[BoxIndexOf(target)], candidate);
                     picked = candidate;
                 }
                 else _groups[_group].PunchAt = Time.unscaledTime;
+                _pickedAt = Time.unscaledTime;
                 return outcome;
             }
-            return _cursor != before || _group != groupBefore || _inGrid != gridBefore ? Outcome.Moved : Outcome.None;
+            return _cursor != before || _group != groupBefore ? Outcome.Moved : Outcome.None;
         }
 
         // --- the groups ---------------------------------------------------------------------------
@@ -651,24 +800,56 @@ namespace ChefSkills
                 : group == Passives ? Lang.T("PASSIVES", "BỊ ĐỘNG") : SpecialCatalog.SlotNames[(int)SpecialSlot.Quirk];
         }
 
+        /// <summary>A tab key: the previous (<paramref name="step"/> -1) or next group, round the three.</summary>
+        private void TabTo(int step, int[] loadout)
+        {
+            _bumperPunch[step < 0 ? 0 : 1] = Time.unscaledTime;
+            SetGroup((_group + step + GroupCount) % GroupCount, loadout);
+        }
+
         /// <summary>Puts another group in focus: the grid then shows that group's choices.</summary>
         private void SetGroup(int group, int[] loadout)
         {
             if (group == _group) return;
+            Grid old = _grids[_group];
+            old.Cursor = _cursor;
+            old.Scroll = _scrollTarget;
+            if (_deniedTile >= 0 && _deniedTile < _tiles.Count) PlaceTile(_tiles[_deniedTile], 0f);
+            _deniedTile = -1;
+            old.Content.gameObject.SetActive(false);
             _group = group;
             _titleText.text = TitleFor(group);
             _groups[group].PunchAt = Time.unscaledTime;
-            BuildTiles(loadout);
+            ShowTabColour();
+            ShowGrid(loadout);
         }
 
-        /// <summary>Into the grid, on the group's first pick.</summary>
-        private void EnterGrid(int[] loadout)
+        /// <summary>
+        /// Shows the focused group's grid, built in full if the frames after opening haven't got to
+        /// it yet, on the tile it was left on (first time: the group's first pick).
+        /// </summary>
+        private void ShowGrid(int[] loadout)
         {
-            // A group with nothing to choose (every choice turned off) has no grid to go into.
-            if (_tiles.Count == 0) return;
-            _inGrid = true;
-            _cursor = FirstPickedTile(loadout);
-            ScrollToCursor(false);
+            Grid grid = _grids[_group];
+            BuildSome(grid, int.MaxValue);
+            _tiles = grid.Tiles;
+            _content = grid.Content;
+            _content.gameObject.SetActive(true);
+            float width = _viewport.rect.width;
+            if (width > 1f && Mathf.Abs(width - grid.Width) > 0.5f) LayoutTiles(grid, width);
+            _cursor = grid.Cursor >= 0 && grid.Cursor < _tiles.Count ? grid.Cursor : FirstPickedTile(loadout);
+            _scroll = _scrollTarget = grid.Scroll;
+            ScrollToCursor(true);
+            _content.anchoredPosition = new Vector2(0f, _scroll);
+            _cursorGlow.SetParent(_content, false);
+            _cursorGlow.SetAsFirstSibling();
+            // The frame sits behind the tiles too, just outside the highlighted one's edge, so it
+            // never covers that tile's own badge, tick or key (nor a neighbour).
+            _cursorFrame.SetParent(_content, false);
+            _cursorFrame.SetSiblingIndex(1);
+            _glideSnap = true;
+            _detailsKey = int.MinValue;
+            _tilesKey = int.MinValue;
         }
 
         /// <summary>The tile of the group's first pick (0 when it has none).</summary>
@@ -692,19 +873,20 @@ namespace ChefSkills
             return SpecialCatalog.Fits(loadout, (SpecialSlot)target, candidate);
         }
 
+        /// <summary>Left/right: the previous/next tile, stopping at the first and the last.</summary>
         private void MoveFlat(int step)
         {
-            _cursor = (_cursor + step + _tiles.Count) % _tiles.Count;
+            int next = _cursor + step;
+            if (next >= 0 && next < _tiles.Count) _cursor = next;
         }
 
-        /// <summary>Up/down: the tile in the row above/below nearest the current one's column.</summary>
+        /// <summary>Up/down: the tile in the row above/below nearest the current one's column (none past the top or the bottom).</summary>
         private void MoveRow(int step)
         {
             Tile here = _tiles[_cursor];
             int lastRow = _tiles[_tiles.Count - 1].Row;
             int target = here.Row + step;
-            if (target < 0) target = lastRow;
-            if (target > lastRow) target = 0;
+            if (target < 0 || target > lastRow) return;
             int best = -1;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < _tiles.Count; i++)
@@ -737,14 +919,22 @@ namespace ChefSkills
             return -1;
         }
 
+        private int BumperUnder(Vector3 mouse)
+        {
+            for (int i = 0; i < _bumpers.Length; i++)
+                if (_bumpers[i] != null && _bumpers[i].gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_bumpers[i], mouse, null))
+                    return i;
+            return -1;
+        }
+
         private float MaxScroll()
         {
-            return Mathf.Max(0f, _contentHeight - _viewport.rect.height);
+            return Mathf.Max(0f, _grids[_group].Height - _viewport.rect.height);
         }
 
         private void ScrollToCursor(bool instant)
         {
-            if (_tiles.Count == 0 || _viewport == null) return;
+            if (_tiles.Count == 0 || _viewport == null || _cursor >= _tiles.Count) return;
             float view = _viewport.rect.height;
             if (view <= 1f) view = PanelHeight - 2f * Pad - HeaderHeight - StripHeight - StripGap - FooterHeight - LegendHeight;
             Tile tile = _tiles[_cursor];
@@ -762,7 +952,9 @@ namespace ChefSkills
 
         private void Fit(bool narrow)
         {
-            FitLegend(_inGrid ? _gridLegend : _stripLegend);
+            FitLegend(_legend);
+            // The strip's width changed: place the tab line again (its inset depends on it).
+            _lineFrom = _lineTo = -1f;
             if (narrow == _narrow) return;
             _narrow = narrow;
             _titleText.fontSize = narrow ? 30 : 44;
@@ -774,6 +966,30 @@ namespace ChefSkills
                 RectTransform rect = text.rectTransform;
                 rect.offsetMin = new Vector2(narrow ? 20f : 160f, rect.offsetMin.y);
             }
+            // The tab keys go (the legend still shows them) and the slots' icons shrink, so six
+            // slots still fit across.
+            float room = narrow ? 0f : BumperRoom;
+            _strip.offsetMin = new Vector2(SidePad - GroupGap / 2f + room, _strip.offsetMin.y);
+            _strip.offsetMax = new Vector2(-SidePad + GroupGap / 2f - room, _strip.offsetMax.y);
+            for (int i = 0; i < _bumpers.Length; i++) _bumpers[i].gameObject.SetActive(!narrow && _bumperKeyed[i]);
+            foreach (GroupBox group in _groups)
+                foreach (SlotBox box in group.Boxes)
+                {
+                    float iconScale = narrow ? 0.8f : 1f;
+                    box.Holder.localScale = new Vector3(iconScale, iconScale, 1f);
+                    if (box.KeyShort == null) continue;
+                    box.KeyShort.SetActive(narrow);
+                    box.KeyLong.SetActive(!narrow);
+                }
+        }
+
+        /// <summary>The tab keys in the middle of the room kept for them at the strip's ends.</summary>
+        private void PlaceBumpers(float room)
+        {
+            float x = SidePad - GroupGap / 2f + room / 2f;
+            float y = -Pad - HeaderHeight - StripHeight / 2f;
+            _bumpers[0].anchoredPosition = new Vector2(x, y);
+            _bumpers[1].anchoredPosition = new Vector2(-x, y);
         }
 
         /// <summary>
@@ -796,36 +1012,47 @@ namespace ChefSkills
         {
             if (_panel == null) return;
             float now = Time.unscaledTime;
+            float step = Time.unscaledDeltaTime;
+            // The groups not shown yet, a few tiles a frame, so a first switch to them is instant too.
+            if (now - _openedAt > 0.05f) BuildPending();
+
             float width = _viewport.rect.width;
             if (width > 1f && Mathf.Abs(width - _shownWidth) > 0.5f)
             {
                 _shownWidth = width;
                 Fit(_panel.sizeDelta.x < NarrowWidth);
-                LayoutTiles(width);
+            }
+            Grid grid = _grids[_group];
+            if (width > 1f && Mathf.Abs(width - grid.Width) > 0.5f)
+            {
+                LayoutTiles(grid, width);
                 ScrollToCursor(true);
+                _glideSnap = true;
             }
 
             // Opens with a little pop, like the game's dialogs.
             float open = Mathf.Clamp01((now - _openedAt) / 0.22f);
-            float scale = Mathf.LerpUnclamped(0.9f, 1f, EaseOutBack(open));
-            _panel.localScale = new Vector3(scale, scale, 1f);
-
-            _scroll = Mathf.Lerp(_scroll, _scrollTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 16f));
-            _content.anchoredPosition = new Vector2(0f, _scroll);
-
-            if (_stripLegend.gameObject.activeSelf == _inGrid || _gridLegend.gameObject.activeSelf != _inGrid)
+            if (open < 1f || _panel.localScale.x != 1f)
             {
-                _stripLegend.gameObject.SetActive(!_inGrid);
-                _gridLegend.gameObject.SetActive(_inGrid);
-                FitLegend(_inGrid ? _gridLegend : _stripLegend);
+                float scale = Mathf.LerpUnclamped(0.9f, 1f, EaseOutBack(open));
+                _panel.localScale = new Vector3(scale, scale, 1f);
             }
+
+            float scrollBefore = _scroll;
+            _scroll = Mathf.Lerp(_scroll, _scrollTarget, 1f - Mathf.Exp(-step * 16f));
+            if (Mathf.Abs(_scroll - _scrollTarget) < 0.25f) _scroll = _scrollTarget;
+            if (_scroll != scrollBefore || _content.anchoredPosition.y != _scroll) _content.anchoredPosition = new Vector2(0f, _scroll);
 
             float pulse = 0.5f + 0.5f * Mathf.Sin(now * 5f);
             float denied = now - _deniedAt;
-            Special cursorSpecial = _inGrid && _cursor < _tiles.Count ? _tiles[_cursor].Special : Special.None;
+            bool hasCursor = _cursor < _tiles.Count;
+            Special cursorSpecial = hasCursor ? _tiles[_cursor].Special : Special.None;
             int target = TargetSlot(loadout);
             int holding = SlotHolding(loadout, cursorSpecial);
             bool cursorFits = holding < 0 && Allowed(cursorSpecial, loadout, taken, target);
+
+            RenderTabs(now, step);
+            RenderFlight(now);
 
             for (int g = 0; g < _groups.Length; g++)
             {
@@ -833,14 +1060,13 @@ namespace ChefSkills
                 bool focus = g == _group;
                 group.Back.color = focus ? Color.Lerp(GroupColour, TileCursorColour, 0.45f) : GroupColour;
                 group.Frame.enabled = focus;
-                // Bright and pulsing while the groups have the focus; steady while its grid has it.
-                group.Frame.color = focus && !_inGrid ? Color.Lerp(CursorFrame, Color.white, 0.35f * pulse) : WithAlpha(CursorFrame, 0.6f);
-                float grow = focus && !_inGrid ? 1.02f : 1f;
-                group.Root.localScale = Punch(now - group.PunchAt, 0.05f) * grow;
+                group.Frame.color = Color.Lerp(WithAlpha(group.Colour, 0.75f), Color.white, 0.2f * pulse);
+                group.Root.localScale = Punch(now - group.PunchAt, 0.05f);
 
                 int count = PickedIn(loadout, g);
-                if (group.Count != null)
+                if (group.Count != null && count != group.ShownCount)
                 {
+                    group.ShownCount = count;
                     int slots = SlotsOf(g).Length;
                     group.Count.text = count + "/" + slots;
                     group.Count.color = count == slots ? CurrentColour : MutedColour;
@@ -856,57 +1082,224 @@ namespace ChefSkills
                 foreach (SlotBox box in group.Boxes)
                 {
                     int pickHere = (int)CurrentIn(loadout, (SpecialSlot)box.Slot);
-                    if (box.Shown != pickHere)
+                    // A slot a pick is flying into shows it as it lands.
+                    if (box.Shown != pickHere && box != _flyBox)
                     {
                         if (box.Shown != -1) box.PunchAt = now;
                         box.Shown = pickHere;
                         ShowBox(box, (Special)pickHere);
                     }
-                    // In the grid, the slot the highlighted tile would go into (or comes out of) is marked.
-                    bool into = focus && _inGrid && cursorSpecial != Special.None &&
+                    // The slot the highlighted tile would go into (or comes out of) is marked.
+                    bool into = focus && cursorSpecial != Special.None &&
                                 (box.Slot == holding || (holding < 0 && cursorFits && box.Slot == target));
                     box.Frame.enabled = into;
                     if (into) box.Frame.color = box.Slot == holding ? WithAlpha(BlockedColour, 0.5f + 0.5f * pulse)
                         : WithAlpha(CurrentColour, 0.45f + 0.55f * pulse);
-                    box.Root.localScale = Punch(now - box.PunchAt, 0.1f);
+                    box.Root.localScale = Punch(now - box.PunchAt, 0.14f);
+                    box.Icon.Tick(now);
                 }
             }
 
+            // The tiles only change with the picks, what others hold, the highlight and the group;
+            // a slow refresh catches the rest (a level's quirk numbers arriving from the host).
+            // Enum lookups box on this Mono, so skipping them on a still frame saves garbage too.
+            int tilesKey = _group * 31 + _cursor;
+            if (loadout != null)
+                for (int i = 0; i < loadout.Length; i++) tilesKey = tilesKey * 31 + loadout[i];
+            if (taken != null)
+                foreach (Special other in taken) tilesKey += ((int)other + 1) * 7919;
+            if (tilesKey != _tilesKey || now >= _tilesRefreshAt)
+            {
+                _tilesKey = tilesKey;
+                _tilesRefreshAt = now + 0.5f;
+                ShowTiles(loadout, taken, target);
+            }
+            if (_deniedTile >= 0 && _deniedTile < _tiles.Count)
+            {
+                Tile shaken = _tiles[_deniedTile];
+                if (denied < 0.35f)
+                {
+                    PlaceTile(shaken, Mathf.Sin(denied / 0.35f * Mathf.PI * 6f) * 6f * (1f - denied / 0.35f));
+                    shaken.Shaking = true;
+                }
+                else if (shaken.Shaking)
+                {
+                    PlaceTile(shaken, 0f);
+                    shaken.Shaking = false;
+                }
+            }
+            RenderCursor(now, step, pulse);
+            ShowDetails(cursorSpecial, loadout, taken, target, now);
+        }
+
+        /// <summary>Works out each tile's state and redraws the ones whose state changed.</summary>
+        private void ShowTiles(int[] loadout, HashSet<Special> taken, int target)
+        {
             for (int i = 0; i < _tiles.Count; i++)
             {
                 Tile tile = _tiles[i];
-                bool cursor = _inGrid && i == _cursor;
                 int mineAt = SlotHolding(loadout, tile.Special);
                 bool mine = mineAt >= 0;
-                bool isTaken = taken != null && taken.Contains(tile.Special);
                 bool allowed = mine || Allowed(tile.Special, loadout, taken, target);
-
-                tile.Group.alpha = allowed ? 1f : 0.42f;
-                tile.Back.color = cursor ? TileCursorColour : mine ? Color.Lerp(TileColour, CurrentColour, 0.16f) : TileColour;
-                tile.Frame.enabled = cursor || mine;
-                tile.Frame.color = cursor ? Color.Lerp(CursorFrame, Color.white, 0.35f * pulse) : CurrentColour;
-
-                float shake = 0f;
-                if (i == _deniedTile && denied < 0.35f) shake = Mathf.Sin(denied / 0.35f * Mathf.PI * 6f) * 6f * (1f - denied / 0.35f);
-                float grow = cursor ? 1.08f : 1f;
-                tile.Root.localScale = new Vector3(grow, grow, 1f);
-                tile.Root.anchoredPosition = new Vector2(tile.Position.x + TileWidth / 2f + shake, -tile.Position.y - TileHeight / 2f);
-
-                // An active says which of the two it is (the SKILL KEY uses ACTIVE 1).
-                string badge = mine ? (_group == Actives ? SpecialCatalog.SlotNames[mineAt] : Lang.T("PICKED", "ĐÃ CHỌN"))
-                    : isTaken ? Lang.T("TAKEN", "ĐÃ BỊ LẤY")
-                    : LevelQuirks.Off(tile.Special) ? Lang.T("NOT HERE", "KHÔNG DÙNG")
-                    : target < 0 ? null
-                    : !allowed && SpecialCatalog.OverBudget(loadout, (SpecialSlot)target, tile.Special) ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
-                    : !allowed ? Lang.T("CLASH", "KỴ NHAU") : null;
-                tile.BadgeBack.gameObject.SetActive(badge != null);
-                if (badge != null)
+                int badge = mine ? BadgeMine
+                    : taken != null && taken.Contains(tile.Special) ? BadgeTaken
+                    : LevelQuirks.Off(tile.Special) ? BadgeOff
+                    : target < 0 || allowed ? BadgeNone
+                    : SpecialCatalog.OverBudget(loadout, (SpecialSlot)target, tile.Special) ? BadgeNeeds : BadgeClash;
+                bool cursor = i == _cursor;
+                int state = (cursor ? 1 : 0) | (allowed ? 2 : 0) | (badge << 2) | ((mineAt + 1) << 5);
+                if (state != tile.State)
                 {
-                    tile.Badge.text = badge;
-                    tile.BadgeBack.color = mine ? CurrentColour : BlockedColour;
+                    tile.State = state;
+                    ShowTile(tile, cursor, allowed, badge, mineAt);
                 }
             }
-            ShowDetails(cursorSpecial, loadout, taken, target, now);
+        }
+
+        /// <summary>The line under the group in focus slides to it; the tab keys pop when pressed.</summary>
+        private void RenderTabs(float now, float step)
+        {
+            GroupBox focus = _groups[_group];
+            if (_lineFrom != focus.From || _lineTo != focus.To)
+            {
+                float k = _lineFrom < 0f ? 1f : 1f - Mathf.Exp(-step * 18f);
+                _lineFrom = Mathf.Lerp(_lineFrom, focus.From, k);
+                _lineTo = Mathf.Lerp(_lineTo, focus.To, k);
+                if (Mathf.Abs(_lineFrom - focus.From) < 0.0005f && Mathf.Abs(_lineTo - focus.To) < 0.0005f)
+                {
+                    _lineFrom = focus.From;
+                    _lineTo = focus.To;
+                }
+                _tabLine.anchorMin = new Vector2(_lineFrom, 0f);
+                _tabLine.anchorMax = new Vector2(_lineTo, 0f);
+                // Inset from the group's edges, but never so far that the line turns inside out.
+                float inset = Mathf.Min(GroupGap / 2f + 14f, (_lineTo - _lineFrom) * _strip.rect.width / 4f);
+                _tabLine.offsetMin = new Vector2(inset, -9f);
+                _tabLine.offsetMax = new Vector2(-inset, -4f);
+            }
+            for (int i = 0; i < _bumpers.Length; i++)
+                _bumpers[i].localScale = Punch(now - _bumperPunch[i], 0.3f);
+        }
+
+        /// <summary>The line under the tabs in the focused group's colour.</summary>
+        private void ShowTabColour()
+        {
+            Color colour = _groups[_group].Colour;
+            _tabLineImage.color = Color.Lerp(colour, Color.white, 0.25f);
+            _tabGlow.color = WithAlpha(colour, 0.4f);
+        }
+
+        /// <summary>The highlight glides to the tile in focus (a pop on a pick); none on an empty grid.</summary>
+        private void RenderCursor(float now, float step, float pulse)
+        {
+            bool show = _cursor < _tiles.Count;
+            if (_cursorFrame.gameObject.activeSelf != show)
+            {
+                _cursorFrame.gameObject.SetActive(show);
+                _cursorGlow.gameObject.SetActive(show);
+            }
+            if (!show) return;
+            Tile tile = _tiles[_cursor];
+            var at = new Vector2(tile.Position.x + TileWidth / 2f, -tile.Position.y - TileHeight / 2f);
+            if (_glideSnap)
+            {
+                _glide = at;
+                _glideSnap = false;
+            }
+            else if (_glide != at)
+            {
+                _glide = Vector2.Lerp(_glide, at, 1f - Mathf.Exp(-step * 22f));
+                if ((_glide - at).sqrMagnitude < 0.04f) _glide = at;
+            }
+            _cursorGlow.anchoredPosition = _glide;
+            _cursorFrame.anchoredPosition = _glide;
+            _cursorFrame.localScale = Punch(now - _pickedAt, 0.12f);
+            _cursorFrameImage.color = Color.Lerp(CursorFrame, Color.white, 0.35f * pulse);
+            _cursorGlowImage.color = WithAlpha(CursorFrame, 0.16f + 0.14f * pulse);
+        }
+
+        /// <summary>A pick on its way up to its slot: an arc, shrinking to the slot icon's size.</summary>
+        private void RenderFlight(float now)
+        {
+            if (_flyBox == null) return;
+            float t = (now - _flyAt) / FlySeconds;
+            if (t >= 1f || _flyBox.Icon.Root == null)
+            {
+                _flyBox = null;
+                _flyer.gameObject.SetActive(false);
+                return;
+            }
+            float eased = t * t * (3f - 2f * t);
+            Vector3 at = Vector3.Lerp(_flyFrom, _flyBox.Icon.Root.position, eased);
+            at.y += Mathf.Sin(t * Mathf.PI) * 70f * _panel.lossyScale.y;
+            _flyer.position = at;
+            // A pop as it leaves the tile, then down to the slot's icon size.
+            float size = Mathf.Lerp(1.15f, StripIcon / DiscSize, eased) + 0.15f * Mathf.Sin(Mathf.Min(1f, t * 3f) * Mathf.PI);
+            _flyer.localScale = new Vector3(size, size, 1f);
+        }
+
+        /// <summary>Sends <paramref name="special"/> flying from its tile up into <paramref name="box"/>.</summary>
+        private void Fly(Tile tile, SlotBox box, Special special)
+        {
+            // A flight still on its way lands at once.
+            _flyBox = box;
+            _flyAt = Time.unscaledTime;
+            _flyFrom = tile.Root.position;
+            _flyDisc.color = SpecialFx.ColourOf(special);
+            SpecialFx.ShowIcon(_flyIcon, _flyGlyph, special);
+            _flyer.position = _flyFrom;
+            _flyer.gameObject.SetActive(true);
+            _flyer.SetAsLastSibling();
+        }
+
+        /// <summary>Redraws a tile whose state changed: dimmed when it can't be picked, its pick mark and badge.</summary>
+        private void ShowTile(Tile tile, bool cursor, bool allowed, int badge, int mineAt)
+        {
+            bool mine = badge == BadgeMine;
+            tile.Group.alpha = allowed ? 1f : 0.42f;
+            tile.Back.color = cursor ? TileCursorColour : mine ? Color.Lerp(TileColour, CurrentColour, 0.16f) : TileColour;
+            float grow = cursor ? 1.08f : 1f;
+            tile.Root.localScale = new Vector3(grow, grow, 1f);
+            if (mine && tile.Frame == null)
+            {
+                tile.Frame = Sliced(tile.Root, "Frame", SpecialFx.RoundFrame, 3f);
+                tile.Frame.color = CurrentColour;
+                tile.Frame.rectTransform.SetSiblingIndex(1);
+            }
+            if (tile.Frame != null) tile.Frame.enabled = mine;
+            // Picked: a tick on the corner, not a word.
+            if (mine && tile.Check == null) tile.Check = MakeCheck(tile.Root);
+            if (tile.Check != null) tile.Check.gameObject.SetActive(mine);
+
+            // An active says which key fires it; the rest say why they can't be picked.
+            string text = mine ? (_group == Actives ? ActiveLabel(mineAt) : null)
+                : badge == BadgeTaken ? Lang.T("TAKEN", "ĐÃ BỊ LẤY")
+                : badge == BadgeOff ? Lang.T("NOT HERE", "KHÔNG DÙNG")
+                : badge == BadgeNeeds ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
+                : badge == BadgeClash ? Lang.T("CLASH", "KỴ NHAU") : null;
+            if (text != null && tile.BadgeBack == null) MakeBadge(tile);
+            if (tile.BadgeBack == null) return;
+            tile.BadgeBack.gameObject.SetActive(text != null);
+            if (text == null) return;
+            tile.Badge.text = text;
+            tile.BadgeBack.color = mine ? CurrentColour : BlockedColour;
+            // As wide as its words; the tick stays on top where a long one reaches the corner.
+            tile.BadgeBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(TileWidth - 14f, tile.Badge.preferredWidth + 16f), 20f);
+            if (mine) tile.Check.transform.SetAsLastSibling();
+        }
+
+        /// <summary>An active's slot on its tile: the key that fires it in the kitchen, or ACTIVE 1 / 2.</summary>
+        private string ActiveLabel(int slot)
+        {
+            int index = slot == SpecialCatalog.ActiveSlots[0] ? 0 : 1;
+            string key = _activeKeys[index];
+            return key != null && key.Length <= 6 ? key : SpecialCatalog.SlotNames[slot];
+        }
+
+        /// <summary>Puts a tile at its place in the grid, <paramref name="shake"/> to the side.</summary>
+        private static void PlaceTile(Tile tile, float shake)
+        {
+            tile.Root.anchoredPosition = new Vector2(tile.Position.x + TileWidth / 2f + shake, -tile.Position.y - TileHeight / 2f);
         }
 
         private void ShowBox(SlotBox box, Special pick)
@@ -919,16 +1312,34 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// The details strip: in the grid, the highlighted tile and whether it can be picked; on
-        /// the groups, the focused group and what is in it.
+        /// The details strip: the highlighted tile and whether it can be picked (on a group with
+        /// nothing to choose, the group and what is in it). Its words only change with what they
+        /// describe; only a refused pick's flash runs every frame.
         /// </summary>
         private void ShowDetails(Special special, int[] loadout, HashSet<Special> taken, int target, float now)
         {
-            if (!_inGrid)
+            int key = (int)special;
+            key = key * 31 + _group;
+            key = key * 31 + target;
+            key = key * 31 + (_tiles.Count > 0 ? 1 : 0);
+            key = key * 31 + (_narrow ? 1 : 0);
+            key = key * 31 + (taken != null && taken.Contains(special) ? 1 : 0);
+            if (loadout != null)
+                for (int i = 0; i < loadout.Length; i++) key = key * 31 + loadout[i];
+            if (key != _detailsKey)
             {
-                ShowGroupDetails(loadout);
-                return;
+                _detailsKey = key;
+                if (_tiles.Count == 0) ShowGroupDetails(loadout);
+                else ShowSpecialDetails(special, loadout, taken, target);
             }
+            Color colour = _detailsColour;
+            float denied = now - _deniedAt;
+            if (denied < 0.4f) colour = Color.Lerp(BlockedColour, Color.white, 0.5f * Mathf.Sin(denied / 0.4f * Mathf.PI));
+            _footStatus.color = colour;
+        }
+
+        private void ShowSpecialDetails(Special special, int[] loadout, HashSet<Special> taken, int target)
+        {
             SpecialInfo info = SpecialCatalog.Info(special);
             _footDisc.color = special == Special.None ? NoneColour : SpecialFx.ColourOf(special);
             SpecialFx.ShowIcon(_footIcon, _footGlyph, special);
@@ -984,13 +1395,11 @@ namespace ChefSkills
                     : Lang.T("SELECT TO ADD", "SELECT ĐỂ THÊM");
                 colour = MutedColour;
             }
-            float denied = now - _deniedAt;
-            if (denied < 0.4f) colour = Color.Lerp(BlockedColour, Color.white, 0.5f * Mathf.Sin(denied / 0.4f * Mathf.PI));
             _footStatus.text = status;
-            _footStatus.color = colour;
+            _detailsColour = colour;
         }
 
-        /// <summary>On the groups: the group's name, what is in it, and what it is for.</summary>
+        /// <summary>A group with nothing to choose (every choice turned off): its name, what is in it, and what it is for.</summary>
         private void ShowGroupDetails(int[] loadout)
         {
             int[] slots = SlotsOf(_group);
@@ -1005,7 +1414,7 @@ namespace ChefSkills
             }
             _footDisc.color = first == Special.None ? NoneColour : Color.Lerp(SlotIcon.ColourOf(FirstSlotOf(_group)), Color.black, 0.25f);
             SpecialFx.ShowIcon(_footIcon, _footGlyph, first);
-            if (first == Special.None) _footGlyph.text = "+";
+            if (first == Special.None) _footGlyph.text = "-";
             _footLevel.Show(0);
             _footName.text = GroupName(_group) + (slots.Length > 1 ? "  " + names.Count + "/" + slots.Length : "");
             _footTag.text = names.Count > 0 ? string.Join("  +  ", names.ToArray())
@@ -1013,9 +1422,8 @@ namespace ChefSkills
             if (_group == Passives)
                 _footTag.text += "  -  " + Lang.F("LEVELS {0}/{1}", "CẤP {0}/{1}", SpecialCatalog.PassiveLevels(loadout, -1), SpecialCatalog.PassiveBudget);
             _footText.text = SpecialCatalog.SlotHelp[(int)FirstSlotOf(_group)];
-            _footStatus.text = names.Count == 0 ? Lang.T("EMPTY: SELECT TO CHOOSE ONE", "ĐANG TRỐNG: SELECT ĐỂ CHỌN")
-                : Lang.T("SELECT TO CHANGE", "SELECT ĐỂ ĐỔI");
-            _footStatus.color = MutedColour;
+            _footStatus.text = Lang.T("NOTHING TO PICK IN THIS GROUP", "NHÓM NÀY KHÔNG CÓ GÌ ĐỂ CHỌN");
+            _detailsColour = MutedColour;
         }
 
         private string TagFor(Special special, SpecialInfo info)
@@ -1040,31 +1448,22 @@ namespace ChefSkills
 
         // --- building ---------------------------------------------------------------------------
 
-        /// <summary>The focused group's choices as tiles (the highlight on its first pick).</summary>
-        private void BuildTiles(int[] loadout)
+        /// <summary>A few more tiles of the first group not fully built yet (none once all are).</summary>
+        private void BuildPending()
         {
-            foreach (Tile old in _tiles)
-                if (old.Root != null) Object.Destroy(old.Root.gameObject);
-            _tiles.Clear();
-            // No "none" tile: SELECT on a pick takes it out instead.
-            foreach (Special choice in SpecialCatalog.Choices(FirstSlotOf(_group)))
-            {
-                if (choice == Special.None) continue;
-                // Chef's Road: each chef sees only the specials they have unlocked.
-                if (!RoadHooks.Allows(Player, choice)) continue;
-                _tiles.Add(MakeTile(choice));
-            }
-            _cursor = FirstPickedTile(loadout);
-            _deniedTile = -1;
-            _scroll = _scrollTarget = 0f;
-            float width = _viewport.rect.width;
-            if (width > 1f)
-            {
-                _shownWidth = width;
-                LayoutTiles(width);
-                ScrollToCursor(true);
-            }
-            else _shownWidth = -1f;
+            foreach (Grid grid in _grids)
+                if (grid.Built < grid.Choices.Count)
+                {
+                    BuildSome(grid, TilesPerFrame);
+                    return;
+                }
+        }
+
+        /// <summary>Builds up to <paramref name="count"/> more of a grid's tiles, in order (hidden until it is shown and laid out).</summary>
+        private void BuildSome(Grid grid, int count)
+        {
+            for (; count > 0 && grid.Built < grid.Choices.Count; count--)
+                grid.Tiles.Add(MakeTile(grid.Content, grid.Choices[grid.Built++]));
         }
 
         /// <summary>
@@ -1076,9 +1475,11 @@ namespace ChefSkills
         {
             int[] slots = SlotsOf(index);
             var group = new GroupBox();
+            group.From = (float)before / total;
+            group.To = (float)(before + slots.Length) / total;
             group.Root = Child("Group" + index, strip);
-            group.Root.anchorMin = new Vector2((float)before / total, 0f);
-            group.Root.anchorMax = new Vector2((float)(before + slots.Length) / total, 1f);
+            group.Root.anchorMin = new Vector2(group.From, 0f);
+            group.Root.anchorMax = new Vector2(group.To, 1f);
             group.Root.offsetMin = new Vector2(GroupGap / 2f, 0f);
             group.Root.offsetMax = new Vector2(-GroupGap / 2f, 0f);
             group.Back = Sliced(group.Root, "Back", SpecialFx.RoundBox, 0f);
@@ -1087,6 +1488,7 @@ namespace ChefSkills
             group.Frame.enabled = false;
 
             Color colour = SlotIcon.ColourOf(FirstSlotOf(index));
+            group.Colour = colour;
             RectTransform header = Child("Header", group.Root);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
@@ -1152,25 +1554,29 @@ namespace ChefSkills
             box.Frame = Sliced(box.Root, "Frame", SpecialFx.RoundFrame, 2f);
             box.Frame.enabled = false;
 
+            // The pick, drawn the same way as on the card, in the room above its name.
             SpecialSlot which = (SpecialSlot)slot;
+            box.Holder = Child("Icon", box.Root);
+            box.Holder.anchorMin = box.Holder.anchorMax = new Vector2(0.5f, 1f);
+            box.Holder.anchoredPosition = new Vector2(0f, -6f - StripIcon / 2f);
+            box.Holder.sizeDelta = new Vector2(StripIcon, StripIcon);
+            box.Icon = new SlotIcon(box.Holder, which, StripIcon * SlotIcon.SizeOf(which), Header);
+
             if (SpecialCatalog.KindFor(which) == SpecialKind.Active)
             {
-                // Which active it is: the SKILL KEY uses the first.
-                RectTransform number = Child("Number", box.Root);
-                number.anchorMin = number.anchorMax = new Vector2(0f, 1f);
-                number.pivot = new Vector2(0f, 1f);
-                number.anchoredPosition = new Vector2(8f, -3f);
-                number.sizeDelta = new Vector2(24f, 24f);
-                Text text = AddText(number, Header, 20, SlotIcon.ActiveColour, TextAnchor.UpperLeft, (index + 1).ToString());
-                AddShadow(text.gameObject);
+                // The key that fires it in the kitchen (SKILL, SKILL 2), as a keycap on its corner;
+                // a long one ("EMOTE (Y)") is just the slot's number on a narrow panel.
+                string number = (index + 1).ToString();
+                string key = index == 0 ? SpecialInput.NameFor(Player) : SpecialInput.Skill2NameFor(Player);
+                string full = key ?? number;
+                string brief = key != null && key.Length <= 3 ? key : number;
+                box.KeyLong = KeyCap(box.Root, full);
+                if (brief != full)
+                {
+                    box.KeyShort = KeyCap(box.Root, brief);
+                    box.KeyShort.SetActive(false);
+                }
             }
-
-            // The pick, drawn the same way as on the card, in the room above its name.
-            RectTransform holder = Child("Icon", box.Root);
-            holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 1f);
-            holder.anchoredPosition = new Vector2(0f, -6f - StripIcon / 2f);
-            holder.sizeDelta = new Vector2(StripIcon, StripIcon);
-            box.Icon = new SlotIcon(holder, which, StripIcon * SlotIcon.SizeOf(which), Header);
 
             RectTransform name = Child("Name", box.Root);
             name.anchorMin = new Vector2(0f, 0f);
@@ -1185,6 +1591,16 @@ namespace ChefSkills
             return box;
         }
 
+        /// <summary>A small keycap with <paramref name="label"/> on a slot's top-left corner.</summary>
+        private GameObject KeyCap(RectTransform parent, string label)
+        {
+            RectTransform cap = GameArt.AddIconRect(parent, null, 26f, label, Header, null);
+            cap.anchorMin = cap.anchorMax = new Vector2(0f, 1f);
+            cap.pivot = new Vector2(0f, 1f);
+            cap.anchoredPosition = new Vector2(5f, -4f);
+            return cap.gameObject;
+        }
+
         /// <summary>Wraps a text and lets it shrink to fit its box.</summary>
         private static void Shrink(Text text, int size)
         {
@@ -1194,10 +1610,10 @@ namespace ChefSkills
             text.resizeTextMinSize = 10;
         }
 
-        /// <summary>The keys on the panel's bottom rim, for the slots or for the grid.</summary>
-        private RectTransform MakeLegend(bool slots)
+        /// <summary>The keys on the panel's bottom rim: the tab keys, SELECT and BACK.</summary>
+        private RectTransform MakeLegend()
         {
-            RectTransform legend = Child(slots ? "SlotKeys" : "PickKeys", _panel);
+            RectTransform legend = Child("Keys", _panel);
             legend.anchorMin = legend.anchorMax = new Vector2(0.5f, 0f);
             legend.anchoredPosition = new Vector2(0f, Pad + LegendHeight / 2f - 4f);
             legend.sizeDelta = new Vector2(900f, 40f);
@@ -1209,39 +1625,44 @@ namespace ChefSkills
             row.childForceExpandWidth = false;
             row.childForceExpandHeight = false;
             // The directions aren't listed: moving with them is a given.
+            GameArt.AddTabIcon(legend, Player, false, 36f, Header);
+            GameArt.AddTabIcon(legend, Player, true, 36f, Header);
+            AddLabel(legend, Lang.T("GROUPS", "NHÓM"));
+            AddGap(legend, 26f);
             AddButton(legend, PlayerInputLookup.LogicalButtonID.UISelectNotStart, "SELECT");
-            AddLabel(legend, slots ? Lang.T("CHOOSE", "CHỌN") : Lang.T("ADD / REMOVE", "THÊM / BỎ"));
+            AddLabel(legend, Lang.T("ADD / REMOVE", "THÊM / BỎ"));
             AddGap(legend, 26f);
             AddButton(legend, PlayerInputLookup.LogicalButtonID.UICancel, "BACK");
-            AddLabel(legend, slots ? Lang.T("CLOSE", "ĐÓNG") : Lang.T("BACK", "QUAY LẠI"));
-            legend.gameObject.SetActive(slots);
+            AddLabel(legend, Lang.T("CLOSE", "ĐÓNG"));
             return legend;
         }
 
-        /// <summary>Places the tiles in rows, each category starting a new row under its header.</summary>
-        private void LayoutTiles(float width)
+        /// <summary>Places a grid's tiles in rows, each category starting a new row under its header.</summary>
+        private void LayoutTiles(Grid grid, float width)
         {
-            for (int i = _content.childCount - 1; i >= 0; i--)
+            RectTransform content = grid.Content;
+            for (int i = content.childCount - 1; i >= 0; i--)
             {
-                Transform child = _content.GetChild(i);
+                Transform child = content.GetChild(i);
                 if (child.name == "Section") Object.Destroy(child.gameObject);
             }
+            List<Tile> tiles = grid.Tiles;
             int columns = Mathf.Max(1, Mathf.FloorToInt((width - 8f + TileGap) / (TileWidth + TileGap)));
             float rowWidth = columns * TileWidth + (columns - 1) * TileGap;
             float left = (width - rowWidth) / 2f;
             float y = 4f;
             int row = -1, column = columns;
             int section = -2;
-            for (int i = 0; i < _tiles.Count; i++)
+            for (int i = 0; i < tiles.Count; i++)
             {
-                Tile tile = _tiles[i];
+                Tile tile = tiles[i];
                 int category = tile.Special == Special.None ? -1 : SpecialCatalog.CategoryOf(tile.Special);
                 if (category != section)
                 {
                     // A new category: its header, then a fresh row.
                     if (section != -2) y += TileHeight + SectionGap;
                     section = category;
-                    MakeSection(category, left, y, rowWidth);
+                    MakeSection(content, category, left, y, rowWidth);
                     y += SectionHeader;
                     row++;
                     column = 0;
@@ -1254,15 +1675,19 @@ namespace ChefSkills
                 }
                 tile.Position = new Vector2(left + column * (TileWidth + TileGap) - width / 2f, y);
                 tile.Row = row;
+                PlaceTile(tile, 0f);
+                tile.Shaking = false;
                 column++;
             }
-            _contentHeight = y + TileHeight + 8f;
-            _content.sizeDelta = new Vector2(0f, _contentHeight);
+            grid.Width = width;
+            // Room under the last row for the highlighted tile's grow, so the last row shows in full.
+            grid.Height = tiles.Count > 0 ? y + TileHeight + 12f : 0f;
+            content.sizeDelta = new Vector2(0f, grid.Height);
         }
 
-        private void MakeSection(int category, float left, float y, float width)
+        private void MakeSection(RectTransform content, int category, float left, float y, float width)
         {
-            RectTransform header = Child("Section", _content);
+            RectTransform header = Child("Section", content);
             // Headers are rebuilt on every layout, after the tiles: keep them behind the tiles.
             header.SetAsFirstSibling();
             header.anchorMin = header.anchorMax = new Vector2(0f, 1f);
@@ -1302,10 +1727,14 @@ namespace ChefSkills
             return Special.None;
         }
 
-        private Tile MakeTile(Special special)
+        /// <summary>
+        /// A tile: its back, the icon on a disc (with a passive's level tag), and its name. The
+        /// pick frame, tick and badge are only made once a tile first needs them.
+        /// </summary>
+        private Tile MakeTile(RectTransform content, Special special)
         {
             var tile = new Tile { Special = special };
-            tile.Root = Child("Tile", _content);
+            tile.Root = Child("Tile", content);
             tile.Root.anchorMin = tile.Root.anchorMax = new Vector2(0.5f, 1f);
             tile.Root.sizeDelta = new Vector2(TileWidth, TileHeight);
             tile.Group = tile.Root.gameObject.AddComponent<CanvasGroup>();
@@ -1313,28 +1742,35 @@ namespace ChefSkills
             tile.Group.blocksRaycasts = false;
 
             tile.Back = Sliced(tile.Root, "Back", SpecialFx.RoundBox, 0f);
-            tile.Frame = Sliced(tile.Root, "Frame", SpecialFx.RoundFrame, 3f);
-            tile.Frame.enabled = false;
+            tile.Back.color = TileColour;
 
             RectTransform disc = Child("Disc", tile.Root);
             disc.anchorMin = disc.anchorMax = new Vector2(0.5f, 1f);
             disc.anchoredPosition = new Vector2(0f, -8f - DiscSize / 2f);
             disc.sizeDelta = new Vector2(DiscSize, DiscSize);
-            tile.Disc = disc.gameObject.AddComponent<Image>();
-            tile.Disc.raycastTarget = false;
-            tile.Disc.sprite = SpecialFx.Disc;
-            tile.Disc.color = special == Special.None ? NoneColour : SpecialFx.ColourOf(special);
-            RectTransform picture = Child("Picture", disc);
-            picture.sizeDelta = new Vector2(DiscSize * 0.9f, DiscSize * 0.9f);
-            tile.Picture = picture.gameObject.AddComponent<Image>();
-            tile.Picture.raycastTarget = false;
-            tile.Picture.preserveAspect = true;
-            RectTransform glyph = Child("Glyph", disc);
-            glyph.sizeDelta = new Vector2(DiscSize, DiscSize);
-            tile.Glyph = AddText(glyph, Header, 26, Color.white, TextAnchor.MiddleCenter, "");
-            AddShadow(tile.Glyph.gameObject);
-            SpecialFx.ShowIcon(tile.Picture, tile.Glyph, special);
-            if (special == Special.None) tile.Glyph.text = "-";
+            Image discImage = disc.gameObject.AddComponent<Image>();
+            discImage.raycastTarget = false;
+            discImage.sprite = SpecialFx.Disc;
+            discImage.color = special == Special.None ? NoneColour : SpecialFx.ColourOf(special);
+            Sprite icon = SpecialFx.IconOf(special);
+            if (icon != null)
+            {
+                RectTransform picture = Child("Picture", disc);
+                picture.sizeDelta = new Vector2(DiscSize * 0.9f, DiscSize * 0.9f);
+                Image pictureImage = picture.gameObject.AddComponent<Image>();
+                pictureImage.raycastTarget = false;
+                pictureImage.preserveAspect = true;
+                pictureImage.sprite = icon;
+            }
+            else
+            {
+                // No picture: two letters instead.
+                RectTransform glyph = Child("Glyph", disc);
+                glyph.sizeDelta = new Vector2(DiscSize, DiscSize);
+                Text glyphText = AddText(glyph, Header, 26, Color.white, TextAnchor.MiddleCenter,
+                    special == Special.None ? "-" : SpecialFx.Glyph(special));
+                AddShadow(glyphText.gameObject);
+            }
 
             // A passive's level: its gem tag on the bottom of the disc.
             int level = SpecialCatalog.LevelOf(special);
@@ -1344,17 +1780,84 @@ namespace ChefSkills
             name.anchorMin = name.anchorMax = new Vector2(0.5f, 0f);
             name.pivot = new Vector2(0.5f, 0f);
             name.anchoredPosition = new Vector2(0f, 5f);
-            name.sizeDelta = new Vector2(TileWidth - 6f, 36f);
+            name.sizeDelta = new Vector2(TileWidth - 6f, NameHeight);
             SpecialInfo info = SpecialCatalog.Info(special);
-            tile.Name = AddText(name, Header, 15, TitleColour, TextAnchor.MiddleCenter, info != null ? info.Name : Lang.T("NONE", "KHÔNG CÓ"));
-            tile.Name.horizontalOverflow = HorizontalWrapMode.Wrap;
-            tile.Name.resizeTextForBestFit = true;
-            tile.Name.resizeTextMaxSize = 15;
-            tile.Name.resizeTextMinSize = 10;
-            tile.Name.lineSpacing = 0.85f;
-            AddShadow(tile.Name.gameObject);
+            string value = info != null ? info.Name : Lang.T("NONE", "KHÔNG CÓ");
+            Text nameText = AddText(name, Header, NameMax, TitleColour, TextAnchor.MiddleCenter, value);
+            nameText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            nameText.lineSpacing = 0.85f;
+            nameText.fontSize = NameSize(nameText, value);
+            AddShadow(nameText.gameObject);
+            PlaceTile(tile, 0f);
+            return tile;
+        }
 
-            // CURRENT / TAKEN / CLASH, on the tile's top edge.
+        /// <summary>
+        /// The biggest size (NameMax down to NameMin) at which a tile name fits its box without
+        /// breaking a word, worked out once per name. Best fit did the same search on every tile
+        /// every time a grid was built, at sizes the font then had to add to its atlas.
+        /// </summary>
+        private int NameSize(Text text, string name)
+        {
+            int size;
+            if (string.IsNullOrEmpty(name)) return NameMax;
+            if (s_nameSizes.TryGetValue(name, out size)) return size;
+            size = NameMin;
+            try
+            {
+                if (s_measure == null) s_measure = new TextGenerator();
+                float room = TileWidth - 6f;
+                TextGenerationSettings settings = text.GetGenerationSettings(new Vector2(room, NameHeight));
+                // As the canvas will draw it (a hidden grid's text can't see its canvas).
+                settings.scaleFactor = _canvasScale;
+                settings.generateOutOfBounds = true;
+                string[] words = name.Split(' ');
+                for (int candidate = NameMax; candidate >= NameMin; candidate--)
+                {
+                    settings.fontSize = candidate;
+                    settings.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    if (s_measure.GetPreferredHeight(name, settings) / _canvasScale > NameHeight + 0.5f) continue;
+                    settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    bool fits = true;
+                    foreach (string word in words)
+                        if (s_measure.GetPreferredWidth(word, settings) / _canvasScale > room) fits = false;
+                    if (!fits) continue;
+                    size = candidate;
+                    break;
+                }
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không đo được tên kỹ năng: " + error.Message);
+                size = 13;
+            }
+            s_nameSizes[name] = size;
+            return size;
+        }
+
+        /// <summary>The pick's tick: a green disc on the tile's top-right corner.</summary>
+        private static Image MakeCheck(RectTransform tile)
+        {
+            RectTransform disc = Child("Check", tile);
+            disc.anchorMin = disc.anchorMax = new Vector2(1f, 1f);
+            disc.anchoredPosition = new Vector2(-10f, -10f);
+            disc.sizeDelta = new Vector2(24f, 24f);
+            Image back = disc.gameObject.AddComponent<Image>();
+            back.raycastTarget = false;
+            back.sprite = SpecialFx.Disc;
+            back.color = CurrentColour;
+            RectTransform mark = Child("Mark", disc);
+            mark.sizeDelta = new Vector2(20f, 20f);
+            Image markImage = mark.gameObject.AddComponent<Image>();
+            markImage.raycastTarget = false;
+            markImage.sprite = CheckMark;
+            markImage.color = InkColour;
+            return back;
+        }
+
+        /// <summary>TAKEN / CLASH / NEEDS n, or an active's key, on the tile's top edge.</summary>
+        private void MakeBadge(Tile tile)
+        {
             RectTransform badge = Child("Badge", tile.Root);
             badge.anchorMin = badge.anchorMax = new Vector2(0.5f, 1f);
             badge.anchoredPosition = new Vector2(0f, -2f);
@@ -1365,9 +1868,44 @@ namespace ChefSkills
             tile.BadgeBack.type = Image.Type.Sliced;
             RectTransform badgeText = Child("Text", badge);
             Stretch(badgeText);
-            tile.Badge = AddText(badgeText, Header, 13, new Color(0.08f, 0.08f, 0.1f, 1f), TextAnchor.MiddleCenter, "");
-            badge.gameObject.SetActive(false);
-            return tile;
+            tile.Badge = AddText(badgeText, Header, 13, InkColour, TextAnchor.MiddleCenter, "");
+        }
+
+        /// <summary>A tick, white so it takes any colour; made once.</summary>
+        private static Sprite CheckMark
+        {
+            get
+            {
+                if (s_check != null) return s_check;
+                const int size = 32;
+                var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Bilinear;
+                texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float px = (x + 0.5f) / size, py = (y + 0.5f) / size;
+                        float d = Mathf.Min(Segment(px, py, 0.2f, 0.52f, 0.42f, 0.28f), Segment(px, py, 0.42f, 0.28f, 0.82f, 0.74f));
+                        float alpha = Mathf.Clamp01((0.09f - d) * size);
+                        pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                    }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, false);
+                s_check = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+                s_check.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                return s_check;
+            }
+        }
+
+        /// <summary>Distance from a point to a line segment.</summary>
+        private static float Segment(float px, float py, float ax, float ay, float bx, float by)
+        {
+            float vx = bx - ax, vy = by - ay;
+            float t = Mathf.Clamp01(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy));
+            float dx = px - ax - vx * t, dy = py - ay - vy * t;
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         // --- small helpers ------------------------------------------------------------------------

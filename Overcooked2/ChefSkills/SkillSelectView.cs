@@ -15,6 +15,10 @@ namespace ChefSkills
     /// being changed, with the player's coloured chef-select arrows; other machines' cards show
     /// those players' builds as they change them. Built on its own overlay canvas, so none of the
     /// game's menu logic is copied or disturbed.
+    /// Changes show as they happen, on every card alike: a level's pip pops in (or out) and its
+    /// effect ticks, the points line ticks in a pill coloured by what's left, the focus glides to
+    /// the next row, and locking in slams a LOCKED IN stamp over the chef. The two active slots
+    /// carry the key that fires each (SKILL fires ACTIVE 1, SKILL 2 fires ACTIVE 2).
     /// </summary>
     internal sealed class SkillSelectView
     {
@@ -75,7 +79,6 @@ namespace ChefSkills
         private sealed class SettingRow
         {
             public RectTransform Root;
-            public Image Highlight;
             public Text Name, Value;
             // The value sits in a box of its own (framed while the row is highlighted).
             public Image Pill, PillFrame;
@@ -88,6 +91,46 @@ namespace ChefSkills
             public RectTransform Root;
             public Image Back, Frame;
             public Text Label;
+        }
+
+        /// <summary>
+        /// The highlight behind the focused row, with a bar in the player's colour on its left: one
+        /// per list, gliding (and resizing) from row to row instead of jumping.
+        /// </summary>
+        private sealed class FocusBar
+        {
+            public RectTransform Rect;
+            public bool Placed;
+            public float Y, Width, Height;
+
+            /// <summary>Eases towards the target; snaps there when it (re)appears.</summary>
+            public void Glide(bool show, float y, float width, float height, float dt)
+            {
+                if (Rect.gameObject.activeSelf != show) Rect.gameObject.SetActive(show);
+                if (!show)
+                {
+                    Placed = false;
+                    return;
+                }
+                if (!Placed)
+                {
+                    Y = y;
+                    Width = width;
+                    Height = height;
+                    Placed = true;
+                }
+                else
+                {
+                    float k = 1f - Mathf.Exp(-dt * FocusSpeed);
+                    Y = Mathf.Lerp(Y, y, k);
+                    Width = Mathf.Lerp(Width, width, k);
+                    Height = Mathf.Lerp(Height, height, k);
+                }
+                var position = new Vector2(0f, Y);
+                if (Rect.anchoredPosition != position) Rect.anchoredPosition = position;
+                var size = new Vector2(Width, Height);
+                if (Rect.sizeDelta != size) Rect.sizeDelta = size;
+            }
         }
 
         /// <summary>
@@ -163,8 +206,10 @@ namespace ChefSkills
         private sealed class Row
         {
             public RectTransform Root;
-            public Image Highlight;
             public Text Percent;
+            // The pip that just filled or emptied, popping (flashing white) into its colour.
+            public Image Pop;
+            public Color PopColour;
             public Image[] Minus;
             public Image[] Plus;
             public int Shown = int.MinValue;
@@ -189,12 +234,19 @@ namespace ChefSkills
             // (local cards only).
             public SlotIcon[] Icons;
             public float[] IconPunchAt;
-            public Image IconsHighlight;
+            // Local cards: under ACTIVE 1 and ACTIVE 2, the key that fires each (SKILL, SKILL 2).
+            public GameObject[] KeyTags;
+            public Text[] KeyTexts;
+            public FocusBar Focus;
             public CardButton EditButton, SettingsButton;
             // The SETTINGS panel over the card (local cards): SKILL KEY, INFO KEY, DISPLAY, BAR
             // SIZE, BAR POSITION, and its own arrows for the rows that step.
             public RectTransform SettingsPanel;
             public SettingRow[] Settings;
+            public FocusBar SettingFocus;
+            // Reused every frame for the settings' values.
+            public string[] SettingValues;
+            public bool[] SettingWaiting;
             public Image SettingLeft, SettingRight;
             public bool SettingsShown;
             public float SettingsOpenedAt = -10f;
@@ -211,12 +263,31 @@ namespace ChefSkills
             public Image Left;
             public Image Right;
             public Text Points;
+            // The pill behind the points line, framed in what the points say (gold, green, red).
+            public RectTransform PointsPill;
+            public Image PointsFrame;
+            public float PointsPunchAt = -10f;
             public Text Description;
             public GameObject Badge;
+            // The LOCKED IN stamp over the chef, slammed down when the card locks in.
+            public RectTransform Stamp;
+            public CanvasGroup StampGroup;
+            public Image StampSplash;
+            public bool StampIn;
+            public float StampAt = -10f;
             public GameObject Hint;
             public CanvasGroup HintGroup;
             public Text HintText;
             public bool Initialised;
+            public int ColourId;
+            // Texts worked out again only when what they show changes (not every frame).
+            public int[] SummaryOf;
+            public int SummaryRefund;
+            public string Summary;
+            public string EditText;
+            public int EditUsed = -1, EditBudget = -1;
+            public string SettingsText;
+            public string[] SettingsTextOf;
             public int ShownSelected = -2;
             public int ShownFree = -1;
             public SkillSync.CardState ShownState;
@@ -269,9 +340,17 @@ namespace ChefSkills
         // Six of them, rings included, fit the card's 300-wide interior.
         private const float IconsGap = 10f;
         private const float IconSize = 42f;
-        private const float IconGap = 13f;
+        private const float IconGap = 9f;
+        // How far the quirk icon's refund tag (+1, +2) reaches past the icon's right edge (SlotIcon).
+        private const float QuirkTagOverhang = 12f;
+        // The keycap under each active on this machine's cards: which key fires it.
+        private const float KeyTagHeight = 20f;
+        // How much wider than the card its paper is drawn, either side, and how far right each
+        // panel sprite (GameArt.CardSprites) is moved to centre its blue middle (see BuildCard).
+        private const float PaperGrow = 14f;
+        private static readonly float[] PaperShift = { 5f, 1.5f };
         // CHOOSE SKILLS sits a little further under the icons than SETTINGS under it.
-        private const float ButtonGap = 18f;
+        private const float ButtonGap = 24f;
         private const float SettingsGap = 6f;
         private const float ButtonWidth = 230f;
         private const float ButtonHeight = 30f;
@@ -324,6 +403,18 @@ namespace ChefSkills
         private const float PeekY = -60f;
         private const float PeekHiddenY = 50f;
         private const float PunchSeconds = 0.18f;
+        // A level's pip popping in or out, the focus's glide (per second), and the stamp's fall.
+        private const float PopSeconds = 0.28f;
+        private const float FocusSpeed = 18f;
+        private const float SlamSeconds = 0.16f;
+        private const float SplashSeconds = 0.4f;
+        private const float UnstampSeconds = 0.15f;
+        // The LOCKED IN stamp: tilted over the chef's top right, like a rubber stamp on a photo.
+        private const float StampX = 40f;
+        private const float StampY = 312f;
+        private const float StampWidth = 220f;
+        private const float StampHeight = 56f;
+        private const float StampAngle = 9f;
         private const float DeniedSeconds = 0.35f;
         private const float DimAlpha = 0.82f;
 
@@ -342,6 +433,9 @@ namespace ChefSkills
         private static readonly Color PillColour = new Color(0.17f, 0.25f, 0.38f, 1f);
         private static readonly Color PillSelectedColour = new Color(0.26f, 0.38f, 0.56f, 1f);
         private static readonly Color SettingNameColour = new Color(0.66f, 0.72f, 0.82f, 1f);
+        private static readonly Color PillBackColour = new Color(0.04f, 0.07f, 0.12f, 0.6f);
+        private static readonly Color StampBackColour = new Color(0.04f, 0.12f, 0.07f, 0.82f);
+        private static readonly Color TagReadyColour = new Color(0.72f, 1f, 0.72f, 1f);
 
         private GameArt _art;
         private GameObject _root;
@@ -367,7 +461,14 @@ namespace ChefSkills
         private float _closeScale;
         private float _closeDim;
         private float _closePeekAlpha;
-        private string _signature;
+        private bool _builtSpecials;
+        private int _builtMaxLevel = -1;
+        private Image _tagBack;
+        // The ready tag's text is worked out again only when its state changes (see TagState).
+        private int _tagState = int.MinValue;
+        private float _tagPunchAt = -10f;
+        private bool _everyone;
+        private float _everyoneAt = -10f;
         private GameObject _skipTrack;
         private GameObject _peek;
         private CanvasGroup _peekGroup;
@@ -469,6 +570,8 @@ namespace ChefSkills
         internal void ShowPreviews(List<BarPreview> previews)
         {
             if (!IsAlive) return;
+            // The usual frame: nobody is placing a bar, and nothing to clear.
+            if (previews.Count == 0 && _previews.Count == 0) return;
             var keep = new HashSet<string>();
             RectTransform canvas = (RectTransform)_root.transform;
             Canvas own = _root.GetComponent<Canvas>();
@@ -601,7 +704,7 @@ namespace ChefSkills
 
             // Ready-count tag on the top-right edge.
             _tagBox = Child("Status", _dialog, Vector2.zero, new Vector2(TagWidth, 86f));
-            AddImage(_tagBox, _art.Get(GameArt.BoxSprite), new Color(0.27f, 0.72f, 0.86f, 1f));
+            _tagBack = AddImage(_tagBox, _art.Get(GameArt.BoxSprite), new Color(0.27f, 0.72f, 0.86f, 1f));
             RectTransform tagText = Child("Text", _tagBox, new Vector2(-4f, 6f), new Vector2(TagWidth - 44f, 60f));
             _tag = AddText(tagText, _art.Header, 36, TitleColour, TextAnchor.MiddleCenter, "", true);
             AddShadow(_tag.gameObject);
@@ -684,16 +787,9 @@ namespace ChefSkills
         /// <summary>Rebuilds the cards when players arrive or leave; keeps them otherwise.</summary>
         private void SetCards(List<CardInfo> infos)
         {
-            var signature = new System.Text.StringBuilder();
-            // A card is rebuilt when its player's chef colour turns up (other machines send it with
-            // their first update), so the hat appears.
-            foreach (CardInfo info in infos)
-                signature.Append(info.Key).Append(info.IsLocal ? "+" : "-")
-                    .Append(info.Colour != null ? info.Colour.GetInstanceID() : 0).Append('/');
-            signature.Append(SkillStats.MaxLevel).Append(SpecialCatalog.Enabled ? "S" : "");
-            string value = signature.ToString();
-            if (value == _signature) return;
-            _signature = value;
+            if (SameCards(infos)) return;
+            _builtMaxLevel = SkillStats.MaxLevel;
+            _builtSpecials = SpecialCatalog.Enabled;
 
             foreach (Card card in _cards)
                 if (card.Root != null) Object.Destroy(card.Root.gameObject);
@@ -702,13 +798,44 @@ namespace ChefSkills
             Layout(_cards.Count);
         }
 
+        /// <summary>
+        /// The cards already built are these players' (checked every frame without building a string).
+        /// A card is rebuilt when its player's chef colour turns up (other machines send it with
+        /// their first update), so the hat appears.
+        /// </summary>
+        private bool SameCards(List<CardInfo> infos)
+        {
+            if (_builtMaxLevel != SkillStats.MaxLevel || _builtSpecials != SpecialCatalog.Enabled || _cards.Count != infos.Count)
+                return false;
+            for (int i = 0; i < infos.Count; i++)
+            {
+                Card card = _cards[i];
+                CardInfo info = infos[i];
+                if (card.Key != info.Key || card.IsLocal != info.IsLocal || card.ColourId != ColourIdOf(info)) return false;
+            }
+            return true;
+        }
+
+        private static int ColourIdOf(CardInfo info)
+        {
+            return info.Colour != null ? info.Colour.GetInstanceID() : 0;
+        }
+
         private Card BuildCard(CardInfo info, int index)
         {
-            var card = new Card { Key = info.Key, IsLocal = info.IsLocal };
+            var card = new Card { Key = info.Key, IsLocal = info.IsLocal, ColourId = ColourIdOf(info) };
             card.Root = Child("Card" + (index + 1), _dialog, new Vector2(0f, CardY), new Vector2(CardWidth, CardHeight));
 
-            Sprite panel = _cardSprites[index % _cardSprites.Length];
-            card.Panel = AddImage(card.Root, panel, new Color(0.3f, 0.4f, 0.52f, 1f));
+            int look = index % _cardSprites.Length;
+            Sprite panel = _cardSprites[look];
+            // The game's panel art is lopsided: a thicker paper rim and a drop shadow on the right
+            // leave its blue middle about 306 wide and left of centre on a 380 card, so the 300-wide
+            // content had no room on the right. The paper is drawn wider than the card and shifted
+            // so its blue middle is centred on the content (measured from the two sprites).
+            RectTransform paper = Stretch(Child("Paper", card.Root));
+            paper.offsetMin = new Vector2(-PaperGrow + PaperShift[look], 0f);
+            paper.offsetMax = new Vector2(PaperGrow + PaperShift[look], 0f);
+            card.Panel = AddImage(paper, panel, new Color(0.3f, 0.4f, 0.52f, 1f));
             if (panel != null) card.Panel.type = Image.Type.Sliced;
             card.PanelColour = card.Panel.color;
             card.PanelReadyColour = panel != null ? new Color(0.72f, 1f, 0.72f, 1f) : new Color(0.25f, 0.5f, 0.3f, 1f);
@@ -723,8 +850,20 @@ namespace ChefSkills
 
             RectTransform label = Child("Label", card.Root, new Vector2(0f, NameY), new Vector2(320f, 44f));
             AddShadow(AddText(label, _art.Header, 34, TitleColour, TextAnchor.MiddleCenter, info.Title, true).gameObject);
+            BuildStamp(card);
 
-            RectTransform points = Child("Points", card.Root, new Vector2(0f, PointsY), new Vector2(300f, 34f));
+            // The points line sits in a dark pill whose frame says how it stands at a glance.
+            card.PointsPill = Child("PointsPill", card.Root, new Vector2(0f, PointsY), new Vector2(240f, 34f));
+            Image pill = AddImage(card.PointsPill, SpecialFx.RoundBox, PillBackColour);
+            pill.type = Image.Type.Sliced;
+            pill.color = PillBackColour;
+            RectTransform pointsFrame = Stretch(Child("Frame", card.PointsPill));
+            pointsFrame.offsetMin = new Vector2(-2f, -2f);
+            pointsFrame.offsetMax = new Vector2(2f, 2f);
+            card.PointsFrame = AddImage(pointsFrame, SpecialFx.RoundFrame, PointsColour);
+            card.PointsFrame.type = Image.Type.Sliced;
+            card.PointsPill.gameObject.SetActive(false);
+            RectTransform points = Child("Points", card.Root, new Vector2(0f, PointsY), new Vector2(RowWidth - 50f, 34f));
             card.Points = AddText(points, _art.Header, 26, PointsColour, TextAnchor.MiddleCenter, "", true);
             AddShadow(card.Points.gameObject);
 
@@ -738,8 +877,10 @@ namespace ChefSkills
             card.RowsGroup = rows.gameObject.AddComponent<CanvasGroup>();
             card.RowsGroup.interactable = false;
             card.RowsGroup.blocksRaycasts = false;
+            // First, so it stays behind the rows it glides between.
+            card.Focus = BuildFocus(rows, card.Tint, 0.3f);
             card.Rows = new Row[SkillStats.Count];
-            for (int i = 0; i < card.Rows.Length; i++) card.Rows[i] = BuildRow(rows, i, card.Tint);
+            for (int i = 0; i < card.Rows.Length; i++) card.Rows[i] = BuildRow(rows, i);
             // The special picks as one row of icons. Only this machine's players get the buttons
             // under them: other players' cards show what they picked, not their keys and settings.
             card.Icons = new SlotIcon[0];
@@ -780,6 +921,7 @@ namespace ChefSkills
             RectTransform badgeText = Child("Text", badge, new Vector2(-4f, 4f), new Vector2(186f, 48f));
             AddShadow(AddText(badgeText, _art.Header, 34, Color.white, TextAnchor.MiddleCenter, Lang.T("READY!", "SẴN SÀNG!"), true).gameObject);
             card.Badge = badge.gameObject;
+            card.Badge.SetActive(false);
 
             // Local cards: the player's own buttons. On a row where SELECT does something, its
             // button and what it does ("[A] CHOOSE"), then always the lock-in button ("[X] LOCK IN").
@@ -799,13 +941,11 @@ namespace ChefSkills
         {
             float y = IconsY;
             int count = SpecialCatalog.SlotCount;
-            Color highlight = card.Tint;
-            highlight.a = 0.2f;
-            RectTransform back = Child("IconsHighlight", parent, new Vector2(0f, y), new Vector2(RowWidth, IconSize + 8f));
-            card.IconsHighlight = AddImage(back, SpecialFx.RoundBox, highlight);
-            card.IconsHighlight.type = Image.Type.Sliced;
-            card.IconsHighlight.color = highlight;
-            card.IconsHighlight.enabled = false;
+            if (card.IsLocal)
+            {
+                card.KeyTags = new GameObject[2];
+                card.KeyTexts = new Text[2];
+            }
 
             // Side by side in the catalog's row order (icon i shows slot SlotAtRow(i)), each slot in
             // its own style and size (the actives biggest), centred.
@@ -813,7 +953,8 @@ namespace ChefSkills
             card.IconPunchAt = new float[count];
             float total = (count - 1) * IconGap;
             for (int i = 0; i < count; i++) total += IconSize * SlotIcon.SizeOf(SpecialCatalog.SlotAtRow(i));
-            float x = -total / 2f;
+            // The quirk's refund tag pokes out past its icon on the right: centre the row with it.
+            float x = -total / 2f - QuirkTagOverhang / 2f;
             for (int i = 0; i < count; i++)
             {
                 SpecialSlot shows = SpecialCatalog.SlotAtRow(i);
@@ -823,7 +964,78 @@ namespace ChefSkills
                 x += size + IconGap;
                 card.Icons[i] = icon;
                 card.IconPunchAt[i] = -10f;
+                // This machine's players see which key fires each active slot, on the ring's bottom
+                // edge (where a passive shows its level), so it punches with the icon.
+                int active = shows == SpecialSlot.Active ? 0 : shows == SpecialSlot.Active2 ? 1 : -1;
+                if (active >= 0 && card.KeyTags != null) BuildKeyTag(card, active, icon.Root, size);
             }
+        }
+
+        /// <summary>A small dark tag rimmed in the actives' gold, with a key's name.</summary>
+        private void BuildKeyTag(Card card, int index, RectTransform icon, float size)
+        {
+            // The same keycap as every key hint on the screen (GameArt), sized to the key's name.
+            RectTransform tag = Child("Key", icon, new Vector2(0f, -size / 2f - 4f), new Vector2(KeyTagHeight, KeyTagHeight));
+            Image back = AddImage(tag, GameArt.KeyCapSprite, Color.white);
+            back.type = Image.Type.Sliced;
+            back.color = Color.white;
+            RectTransform text = Stretch(Child("Text", tag));
+            // Over the cap's raised top, not the lip under it.
+            text.offsetMin = new Vector2(3f, KeyTagHeight * 0.2f);
+            text.offsetMax = new Vector2(-3f, -KeyTagHeight * 0.06f);
+            Text label = AddText(text, GameArt.KeyFont(_art.Header), 12, GameArt.KeyTextColour, TextAnchor.MiddleCenter, "", true);
+            label.resizeTextMinSize = 7;
+            card.KeyTags[index] = tag.gameObject;
+            card.KeyTexts[index] = label;
+            tag.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The LOCKED IN stamp: a dark plate with a green rim and lettering, tilted over the chef,
+        /// with a soft green splash behind it for the moment it lands. Hidden until the card locks in.
+        /// </summary>
+        private void BuildStamp(Card card)
+        {
+            card.Stamp = Child("Stamp", card.Root, new Vector2(StampX, StampY), new Vector2(StampWidth, StampHeight));
+            card.Stamp.localRotation = Quaternion.Euler(0f, 0f, StampAngle);
+            card.StampGroup = card.Stamp.gameObject.AddComponent<CanvasGroup>();
+            card.StampGroup.interactable = false;
+            card.StampGroup.blocksRaycasts = false;
+            RectTransform splash = Child("Splash", card.Stamp, Vector2.zero, new Vector2(StampWidth + 48f, StampHeight + 48f));
+            card.StampSplash = AddImage(splash, SpecialFx.RoundHalo, ReadyBadgeColour);
+            card.StampSplash.type = Image.Type.Sliced;
+            card.StampSplash.color = WithAlpha(ReadyBadgeColour, 0f);
+            Image back = AddImage(Stretch(Child("Back", card.Stamp)), SpecialFx.RoundBox, StampBackColour);
+            back.type = Image.Type.Sliced;
+            back.color = StampBackColour;
+            RectTransform rim = Stretch(Child("Rim", card.Stamp));
+            rim.offsetMin = new Vector2(-3f, -3f);
+            rim.offsetMax = new Vector2(3f, 3f);
+            Image frame = AddImage(rim, SpecialFx.RoundFrame, ReadyBadgeColour);
+            frame.type = Image.Type.Sliced;
+            frame.color = ReadyBadgeColour;
+            RectTransform text = Child("Text", card.Stamp, new Vector2(0f, 1f), new Vector2(StampWidth - 20f, StampHeight - 8f));
+            AddShadow(AddText(text, _art.Header, 36, ReadyBadgeColour, TextAnchor.MiddleCenter, Lang.T("LOCKED IN", "ĐÃ CHỐT"), true).gameObject);
+            card.Stamp.gameObject.SetActive(false);
+        }
+
+        /// <summary>A list's gliding highlight (see <see cref="FocusBar"/>), hidden until a row is focused.</summary>
+        private static FocusBar BuildFocus(RectTransform parent, Color tint, float alpha)
+        {
+            var focus = new FocusBar();
+            focus.Rect = Child("Focus", parent, Vector2.zero, new Vector2(RowWidth, RowStep));
+            Image back = AddImage(focus.Rect, SpecialFx.RoundBox, tint);
+            back.type = Image.Type.Sliced;
+            back.color = WithAlpha(tint, alpha);
+            RectTransform edge = Child("Edge", focus.Rect);
+            edge.anchorMin = new Vector2(0f, 0f);
+            edge.anchorMax = new Vector2(0f, 1f);
+            edge.pivot = new Vector2(0f, 0.5f);
+            edge.offsetMin = new Vector2(3f, 4f);
+            edge.offsetMax = new Vector2(7f, -4f);
+            AddImage(edge, null, tint);
+            focus.Rect.gameObject.SetActive(false);
+            return focus;
         }
 
         private CardButton BuildButton(RectTransform parent, string name, float y, string label)
@@ -867,18 +1079,15 @@ namespace ChefSkills
                 WithAlpha(PointsColour, 0.4f));
 
             string[] names = SettingNames;
+            card.SettingFocus = BuildFocus(panel, card.Tint, 0.22f);
+            card.SettingValues = new string[SettingCount];
+            card.SettingWaiting = new bool[SettingCount];
             card.Settings = new SettingRow[SettingCount];
             for (int i = 0; i < SettingCount; i++)
             {
                 var row = new SettingRow();
                 bool stepped = i == BarSetting || i == SizeSetting;
                 row.Root = Child("Setting" + i, panel, new Vector2(0f, SettingTop - SettingStep * i - centre), new Vector2(RowWidth, SettingStep - 6f));
-                Color highlight = card.Tint;
-                highlight.a = 0.22f;
-                row.Highlight = AddImage(Stretch(Child("Highlight", row.Root)), SpecialFx.RoundBox, highlight);
-                row.Highlight.type = Image.Type.Sliced;
-                row.Highlight.color = highlight;
-                row.Highlight.enabled = false;
                 RectTransform name = Child("Name", row.Root, new Vector2(SettingNameX, 0f), new Vector2(SettingNameWidth, SettingStep - 12f));
                 row.Name = AddText(name, _art.Header, 18, SettingNameColour, TextAnchor.MiddleLeft, names[i], true);
 
@@ -904,16 +1113,11 @@ namespace ChefSkills
             panel.gameObject.SetActive(false);
         }
 
-        private Row BuildRow(RectTransform parent, int index, Color tint)
+        private Row BuildRow(RectTransform parent, int index)
         {
             var row = new Row();
             float y = RowY(index);
             row.Root = Child("Skill" + index, parent, new Vector2(0f, y), new Vector2(RowWidth, RowStep - 3f));
-
-            Color highlight = tint;
-            highlight.a = 0.35f;
-            row.Highlight = AddImage(Stretch(Child("Highlight", row.Root)), null, highlight);
-            row.Highlight.enabled = false;
 
             RectTransform name = Child("Name", row.Root, new Vector2(NameX, 0f), new Vector2(NameWidth, RowStep - 5f));
             AddShadow(AddText(name, _art.Header, 21, TitleColour, TextAnchor.MiddleLeft, SkillStats.Names[index], true).gameObject);
@@ -955,25 +1159,69 @@ namespace ChefSkills
             return names.Count > 0 ? string.Join(", ", names.ToArray()) : null;
         }
 
+        /// <summary>
+        /// <see cref="PicksSummary"/>, worked out again only when the card's picks or its quirk's
+        /// refund change (a client takes the host's quirk table while the screen is open).
+        /// </summary>
+        private static string Summary(Card card, int[] specials)
+        {
+            int refund = SpecialCatalog.Refund(specials);
+            if (!SameLoadout(card.SummaryOf, specials) || card.SummaryRefund != refund)
+            {
+                card.SummaryOf = specials != null ? (int[])specials.Clone() : null;
+                card.SummaryRefund = refund;
+                card.Summary = PicksSummary(specials);
+                card.EditText = null;
+            }
+            return card.Summary;
+        }
+
+        private static bool SameLoadout(int[] a, int[] b)
+        {
+            if (a == null || b == null) return a == b;
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
         /// <summary>The line under the rows: what the highlighted skill, button or setting does.</summary>
-        private static string DescriptionFor(int selected, CardInfo info)
+        private static string DescriptionFor(Card card, int selected, CardInfo info)
         {
             if (info.SettingsOpen) return SettingDescription(info);
             if (selected < 0) return "";
             if (selected < SkillStats.Count) return SkillStats.Descriptions[selected];
             if (selected == EditRow)
             {
-                // The picks, and how much of the passive budget they use.
-                string budget = Lang.F("PASSIVES {0}/{1}", "BỊ ĐỘNG {0}/{1}", SpecialCatalog.PassiveLevels(info.Specials, -1),
-                    SpecialCatalog.PassiveBudget);
-                string picks = PicksSummary(info.Specials);
-                return picks != null ? picks + ". " + budget
-                    : Lang.T("No special skills yet. SELECT to choose your actives, passives and quirk",
-                        "Chưa có kỹ năng đặc biệt. SELECT để chọn kỹ năng chủ động, bị động và tật");
+                // The picks, and how much of the passive budget they use (built again only when they change).
+                string picks = Summary(card, info.Specials);
+                int used = SpecialCatalog.PassiveLevels(info.Specials, -1), budget = SpecialCatalog.PassiveBudget;
+                if (card.EditText == null || card.EditUsed != used || card.EditBudget != budget)
+                {
+                    card.EditUsed = used;
+                    card.EditBudget = budget;
+                    card.EditText = picks != null ? picks + ". " + Lang.F("PASSIVES {0}/{1}", "BỊ ĐỘNG {0}/{1}", used, budget)
+                        : Lang.T("No special skills yet. SELECT to choose your actives, passives and quirk",
+                            "Chưa có kỹ năng đặc biệt. SELECT để chọn kỹ năng chủ động, bị động và tật");
+                }
+                return card.EditText;
             }
             if (selected == SettingsRow)
-                return Lang.F("Skill key {0}, skill 2 key {3}, switch key {1}, info key {2}. SELECT to change",
-                    "Phím kỹ năng {0}, phím kỹ năng 2 {3}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName, info.Skill2KeyName);
+            {
+                if (card.SettingsTextOf == null) card.SettingsTextOf = new string[4];
+                string[] of = card.SettingsTextOf;
+                if (card.SettingsText == null || of[0] != info.KeyName || of[1] != info.SwitchKeyName || of[2] != info.DetailsKeyName
+                    || of[3] != info.Skill2KeyName)
+                {
+                    of[0] = info.KeyName;
+                    of[1] = info.SwitchKeyName;
+                    of[2] = info.DetailsKeyName;
+                    of[3] = info.Skill2KeyName;
+                    card.SettingsText = Lang.F("Skill key {0}, skill 2 key {3}, switch key {1}, info key {2}. SELECT to change",
+                        "Phím kỹ năng {0}, phím kỹ năng 2 {3}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName, info.Skill2KeyName);
+                }
+                return card.SettingsText;
+            }
             return "";
         }
 
@@ -987,21 +1235,22 @@ namespace ChefSkills
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: back to emote)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: về phím biểu cảm)")
                             : Lang.T("Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)", "Bấm nút bất kỳ ngay: vai, cò, d-pad... (Start: hủy, Y: về nút biểu cảm)"))
-                        : Lang.T("The key or button that uses your selected active special. SELECT to change it", "Phím hoặc nút dùng kỹ năng chủ động đang chọn. SELECT để đổi");
+                        : Lang.T("The key or button that uses the skill in your ACTIVE 1 slot. SELECT to change it",
+                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 1. SELECT để đổi");
                 case SwitchSetting:
                     return info.Capturing
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: automatic)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: tự động)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
-                        : Lang.T("With two actives, the key or button that switches which one your SKILL KEY uses. SELECT to change it",
-                            "Có hai kỹ năng chủ động: phím hoặc nút đổi kỹ năng mà PHÍM KỸ NĂNG dùng. SELECT để đổi");
+                        : Lang.T("With two actives, the key or button that swaps the skills in your ACTIVE 1 and ACTIVE 2 slots. SELECT to change it",
+                            "Có hai kỹ năng chủ động: phím hoặc nút đổi chỗ hai kỹ năng ở ô CHỦ ĐỘNG 1 và CHỦ ĐỘNG 2. SELECT để đổi");
                 case Skill2Setting:
                     return info.Capturing
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
-                        : Lang.T("With two actives, the key or button that uses your other active (the small one) directly, without switching. SELECT to change it",
-                            "Có hai kỹ năng chủ động: phím hoặc nút dùng thẳng kỹ năng còn lại (ô nhỏ), không cần đổi. SELECT để đổi");
+                        : Lang.T("The key or button that uses the skill in your ACTIVE 2 slot. SELECT to change it",
+                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 2. SELECT để đổi");
                 case DetailsSetting:
                     string detailsKey = info.DetailsKeyName;
                     return info.Capturing
@@ -1244,8 +1493,11 @@ namespace ChefSkills
             if (!IsAlive) return;
             SetCards(infos);
             float now = Time.unscaledTime;
+            float dt = Time.unscaledDeltaTime;
 
             ApplyShown(ShownAmount(now), now);
+            if (everyoneReady && !_everyone) _everyoneAt = now;
+            _everyone = everyoneReady;
 
             int counted = 0, ready = 0;
             float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(now * 3f));
@@ -1261,7 +1513,8 @@ namespace ChefSkills
                 bool choosing = card.IsLocal && state == SkillSync.CardState.Choosing;
                 ShowPortrait(card.Portrait, info.Chef);
 
-                // Rows: levels, and which one this player is changing.
+                // Rows: levels (a changed pip pops, on other players' cards too), and the focus
+                // gliding to the row this player is on.
                 int selected = choosing ? info.Selected : -1;
                 for (int s = 0; s < card.Rows.Length; s++)
                 {
@@ -1270,17 +1523,18 @@ namespace ChefSkills
                     // takes a skill away stops it at 0).
                     int floor = SkillStats.MinLevel((Skill)s, known ? info.Specials : null);
                     ShowLevel(card.Rows[s], (Skill)s, level, floor, card.Initialised, now);
-                    card.Rows[s].Highlight.enabled = s == selected;
-                    card.Rows[s].Root.localScale = Punch(now - card.Rows[s].PunchAt, 0.06f);
+                    AnimateRow(card.Rows[s], now);
                 }
+                GlideFocus(card, selected, card.Initialised ? dt : 0f);
                 for (int s = 0; s < card.Icons.Length; s++)
                 {
                     var shows = (int)SpecialCatalog.SlotAtRow(s);
                     int pick = known && info.Specials != null && shows < info.Specials.Length ? info.Specials[shows] : 0;
                     if (card.Icons[s].Show((Special)pick) && card.Initialised) card.IconPunchAt[s] = now;
-                    card.Icons[s].Root.localScale = Punch(now - card.IconPunchAt[s], 0.15f);
+                    SetScale(card.Icons[s].Root, Punch(now - card.IconPunchAt[s], 0.15f));
+                    card.Icons[s].Tick(now);
                 }
-                if (card.IconsHighlight != null) card.IconsHighlight.enabled = selected >= 0 && selected == EditRow;
+                ShowKeyTags(card, info);
                 ShowButton(card.EditButton, selected >= 0 && selected == EditRow, pulse);
                 ShowButton(card.SettingsButton, selected >= 0 && selected == SettingsRow, pulse);
                 card.RowsGroup.alpha = known ? 1f : 0.35f;
@@ -1291,10 +1545,10 @@ namespace ChefSkills
                 float deniedAge = now - info.DeniedAt;
                 string about = !string.IsNullOrEmpty(info.DeniedReason) && deniedAge >= 0f && deniedAge < 2f
                     ? info.DeniedReason
-                    : choosing ? DescriptionFor(selected, info) : known ? PicksSummary(info.Specials) ?? "" : "";
+                    : choosing ? DescriptionFor(card, selected, info) : known ? Summary(card, info.Specials) ?? "" : "";
                 float noticeAge = now - info.NoticeAt;
                 if (!string.IsNullOrEmpty(info.Notice) && noticeAge >= 0f && noticeAge < 2.5f && !info.Capturing) about = info.Notice;
-                ShowSettings(card, info, choosing, pulse, now);
+                ShowSettings(card, info, choosing, pulse, now, dt);
                 if (!card.Initialised || card.ShownSelected != selected || card.Description.text != about)
                 {
                     card.ShownSelected = selected;
@@ -1303,27 +1557,24 @@ namespace ChefSkills
 
                 if (!card.Initialised || card.ShownState != state)
                 {
+                    // Locking in punches the card as the stamp lands; unlocking straight away.
                     if (card.Initialised && isReady != (card.ShownState == SkillSync.CardState.Ready))
-                        card.ReadyPunchAt = now;
+                        card.ReadyPunchAt = now + (isReady ? SlamSeconds : 0f);
                     card.ShownState = state;
                     card.Badge.SetActive(isReady);
                     card.Hint.SetActive(!isReady);
                     card.Panel.color = isReady ? card.PanelReadyColour
                         : state == SkillSync.CardState.Choosing ? card.PanelColour : card.PanelIdleColour;
                 }
-
-                // Points still to spend (or overspent); a build can only be locked in at exactly 0.
-                int free = known ? info.FreePoints : UnknownPoints;
-                string pointsText = PointsText(free);
-                if (!card.Initialised || card.ShownFree != free || card.Points.text != pointsText)
+                ShowStamp(card, isReady, now);
+                // A locked-in badge breathes while others are still choosing, and pops when everyone is in.
+                if (isReady)
                 {
-                    card.ShownFree = free;
-                    card.Points.text = pointsText;
+                    float badge = everyoneReady ? PunchAmount(now - _everyoneAt, 0.15f) : 1f + 0.03f * Mathf.Sin(now * 3f);
+                    SetScale(card.Badge.transform, new Vector3(badge, badge, 1f));
                 }
-                float denied = now - info.DeniedAt;
-                bool flash = denied >= 0f && denied < DeniedSeconds;
-                card.Points.color = flash || free < 0 ? NerfColour : free == 0 ? BuffColour : PointsColour;
-                card.Points.rectTransform.localScale = Punch(denied * PunchSeconds / DeniedSeconds, 0.18f);
+
+                ShowPoints(card, known ? info.FreePoints : UnknownPoints, choosing, info.DeniedAt, pulse, now);
 
                 // The lock-in part always says LOCK IN (or what another player is doing); SELECT's
                 // own button is shown with what it does, only on rows where it does something.
@@ -1339,46 +1590,213 @@ namespace ChefSkills
                 if (card.ClosePart != null && card.ClosePart.activeSelf != settingsOpen) card.ClosePart.SetActive(settingsOpen);
                 if (card.ClosePart != null && card.LockGroup.gameObject.activeSelf == settingsOpen) card.LockGroup.gameObject.SetActive(!settingsOpen);
                 // Locking in only works at exactly 0 points, and not while setting a key or placing the bar.
-                card.LockGroup.alpha = choosing && (free != 0 || info.Capturing || info.Placing) ? 0.4f : 1f;
-                card.HintGroup.alpha = 1f;
-                if (!card.IsLocal && (state == SkillSync.CardState.Choosing || state == SkillSync.CardState.Loading))
-                {
-                    // Other players' "choosing..." / "loading..." breathe so it reads as live.
-                    Color hint = NeutralColour;
-                    hint.a = pulse;
-                    card.HintText.color = hint;
-                }
-                else card.HintText.color = NeutralColour;
+                card.LockGroup.alpha = choosing && (card.ShownFree != 0 || info.Capturing || info.Placing) ? 0.4f : 1f;
+                // Other players' "choosing..." / "loading..." breathe so it reads as live (through the
+                // group's alpha, which doesn't make the text lay itself out again every frame).
+                bool breathe = !card.IsLocal && (state == SkillSync.CardState.Choosing || state == SkillSync.CardState.Loading);
+                card.HintGroup.alpha = breathe ? pulse : 1f;
 
-                if (card.Left != null) ShowArrows(card, info, selected, free, now);
+                if (card.Left != null) ShowArrows(card, info, selected, card.ShownFree, now);
                 ScrollRows(card, selected, now);
                 card.Initialised = true;
-                card.Root.localScale = Punch(now - card.ReadyPunchAt, 0.06f);
+                SetScale(card.Root, Punch(now - card.ReadyPunchAt, 0.06f));
             }
 
-            _tagBox.localScale = Vector3.one;
-            if (everyoneReady)
+            ShowTag(everyoneReady, waitingForHost, ready, counted, now);
+        }
+
+        /// <summary>
+        /// The ready tag: LET'S COOK! once everyone is in, WAITING FOR HOST (breathing), or how many
+        /// are ready. It pops whenever that changes; its text is only built then.
+        /// </summary>
+        private void ShowTag(bool everyoneReady, bool waitingForHost, int ready, int counted, float now)
+        {
+            int state = everyoneReady ? -1 : waitingForHost ? -2 : counted > 1 ? ready * 64 + counted : -3;
+            if (state != _tagState)
             {
-                ShowTag(true);
-                _tag.text = Lang.T("LET'S COOK!", "VÀO BẾP THÔI!");
-                _tag.color = ReadyBadgeColour;
+                if (_tagState != int.MinValue && state != -3) _tagPunchAt = now;
+                _tagState = state;
+                ShowTag(state != -3);
+                if (everyoneReady)
+                {
+                    _tag.text = Lang.T("LET'S COOK!", "VÀO BẾP THÔI!");
+                    _tag.color = ReadyBadgeColour;
+                }
+                else if (waitingForHost)
+                {
+                    _tag.text = Lang.T("WAITING FOR HOST", "CHỜ CHỦ PHÒNG");
+                    _tag.color = TitleColour;
+                }
+                else if (state != -3)
+                {
+                    _tag.text = Lang.F("READY {0}/{1}", "SẴN SÀNG {0}/{1}", ready, counted);
+                    _tag.color = ready > 0 ? ReadyBadgeColour : TitleColour;
+                }
+                if (_tagBack != null && _tagBack.sprite != null) _tagBack.color = everyoneReady ? TagReadyColour : Color.white;
             }
-            else if (waitingForHost)
+            float scale = PunchAmount(now - _tagPunchAt, 0.14f);
+            if (waitingForHost && !everyoneReady) scale *= 1f + 0.03f * Mathf.Sin(now * 3f);
+            SetScale(_tagBox, new Vector3(scale, scale, 1f));
+        }
+
+        /// <summary>
+        /// The points line: the number ticks (pops, flashing white) when it changes, in a pill
+        /// framed gold while there are points to spend (pulsing on this player's own card), green
+        /// once balanced and red when over; a refused lock-in flashes it red.
+        /// </summary>
+        private static void ShowPoints(Card card, int free, bool choosing, float deniedAt, float pulse, float now)
+        {
+            if (!card.Initialised || card.ShownFree != free)
             {
-                ShowTag(true);
-                _tag.text = Lang.T("WAITING FOR HOST", "CHỜ CHỦ PHÒNG");
-                _tag.color = TitleColour;
+                if (card.Initialised && free != UnknownPoints && card.ShownFree != UnknownPoints) card.PointsPunchAt = now;
+                card.ShownFree = free;
+                card.Points.text = PointsText(free);
+                bool pill = free != UnknownPoints;
+                if (card.PointsPill.gameObject.activeSelf != pill) card.PointsPill.gameObject.SetActive(pill);
+                if (pill)
+                {
+                    // Measured at full size: with best fit on, the preferred width can come out at the smallest size.
+                    card.Points.resizeTextForBestFit = false;
+                    float width = card.Points.preferredWidth;
+                    card.Points.resizeTextForBestFit = true;
+                    card.PointsPill.sizeDelta = new Vector2(Mathf.Clamp(width + 34f, 140f, RowWidth - 20f), card.PointsPill.sizeDelta.y);
+                }
             }
-            else if (counted > 1)
+            float denied = now - deniedAt;
+            bool flash = denied >= 0f && denied < DeniedSeconds;
+            Color colour = flash || free < 0 ? NerfColour : free == 0 ? BuffColour : PointsColour;
+            float tick = (now - card.PointsPunchAt) / (PunchSeconds * 1.5f);
+            card.Points.color = tick >= 0f && tick < 1f ? Color.Lerp(Color.white, colour, tick) : colour;
+            card.PointsFrame.color = choosing && free > 0 && !flash ? Color.Lerp(colour, Color.white, 0.4f * pulse) : colour;
+            float scale = Mathf.Max(PunchAmount(denied * PunchSeconds / DeniedSeconds, 0.18f), PunchAmount(now - card.PointsPunchAt, 0.25f));
+            var size = new Vector3(scale, scale, 1f);
+            SetScale(card.Points.rectTransform, size);
+            SetScale(card.PointsPill, size);
+        }
+
+        /// <summary>
+        /// The LOCKED IN stamp falls onto the card (big and clear to full size), lands with a small
+        /// squash and a green splash, and lifts off quickly when the player unlocks.
+        /// </summary>
+        private static void ShowStamp(Card card, bool locked, float now)
+        {
+            if (locked != card.StampIn)
             {
-                ShowTag(true);
-                _tag.text = Lang.F("READY {0}/{1}", "SẴN SÀNG {0}/{1}", ready, counted);
-                _tag.color = ready > 0 ? ReadyBadgeColour : TitleColour;
+                card.StampIn = locked;
+                // A card that is already locked in when it's built shows its stamp settled.
+                card.StampAt = card.Initialised ? now : now - 10f;
+            }
+            float age = now - card.StampAt;
+            GameObject stamp = card.Stamp.gameObject;
+            if (!locked)
+            {
+                bool lifting = age < UnstampSeconds;
+                if (stamp.activeSelf != lifting) stamp.SetActive(lifting);
+                if (!lifting) return;
+                float u = age / UnstampSeconds;
+                SetScale(card.Stamp, Vector3.one * (1f + 0.15f * u));
+                card.StampGroup.alpha = 1f - u;
+                return;
+            }
+            if (!stamp.activeSelf) stamp.SetActive(true);
+            float scale, alpha;
+            if (age < SlamSeconds)
+            {
+                float t = age / SlamSeconds;
+                scale = Mathf.Lerp(2.2f, 1f, t * t);
+                alpha = t;
             }
             else
             {
-                ShowTag(false);
+                scale = 1f - 0.07f * Mathf.Sin(Mathf.PI * Mathf.Clamp01((age - SlamSeconds) / 0.16f));
+                alpha = 1f;
             }
+            SetScale(card.Stamp, new Vector3(scale, scale, 1f));
+            if (card.StampGroup.alpha != alpha) card.StampGroup.alpha = alpha;
+            float splash = (age - SlamSeconds) / SplashSeconds;
+            bool splashing = splash >= 0f && splash < 1f;
+            if (card.StampSplash.enabled != splashing) card.StampSplash.enabled = splashing;
+            if (!splashing) return;
+            SetScale(card.StampSplash.rectTransform, Vector3.one * (1f + 0.35f * splash));
+            card.StampSplash.color = WithAlpha(ReadyBadgeColour, 0.6f * (1f - splash));
+        }
+
+        /// <summary>
+        /// The focused row's highlight glides there: a skill's row, the special icons with CHOOSE
+        /// SKILLS under them (one control), or the SETTINGS button.
+        /// </summary>
+        private static void GlideFocus(Card card, int selected, float dt)
+        {
+            if (card.Focus == null) return;
+            float y = 0f, width = RowWidth, height = RowStep - 3f;
+            if (selected >= 0 && selected < SkillStats.Count) y = RowY(selected);
+            else if (selected >= 0 && selected == EditRow)
+            {
+                float top = IconsY + IconSize / 2f + 7f;
+                float bottom = RowCentre(EditRow) - ButtonHeight / 2f - 5f;
+                y = (top + bottom) / 2f;
+                height = top - bottom;
+            }
+            else if (selected >= 0 && selected == SettingsRow)
+            {
+                y = RowCentre(SettingsRow);
+                width = ButtonWidth + 14f;
+                height = ButtonHeight + 10f;
+            }
+            card.Focus.Glide(selected >= 0, y, width, height, dt);
+        }
+
+        /// <summary>The key under each active slot (local cards): SKILL under ACTIVE 1, SKILL 2 (when set) under ACTIVE 2.</summary>
+        private static void ShowKeyTags(Card card, CardInfo info)
+        {
+            if (card.KeyTags == null) return;
+            ShowKeyTag(card, 0, info.KeyName);
+            ShowKeyTag(card, 1, IsNoKey(info.Skill2KeyName) ? null : info.Skill2KeyName);
+        }
+
+        private static void ShowKeyTag(Card card, int index, string key)
+        {
+            GameObject tag = card.KeyTags[index];
+            if (tag == null) return;
+            bool show = !string.IsNullOrEmpty(key);
+            if (tag.activeSelf != show) tag.SetActive(show);
+            Text label = card.KeyTexts[index];
+            if (!show || label.text == key) return;
+            label.text = key;
+            // As wide as the name, up to the room between the neighbouring icons; a longer one
+            // ("D-PAD RIGHT") shrinks to fit there instead.
+            label.resizeTextForBestFit = false;
+            float width = label.preferredWidth + 8f;
+            label.resizeTextForBestFit = true;
+            var rect = (RectTransform)tag.transform;
+            rect.sizeDelta = new Vector2(Mathf.Clamp(width, KeyTagHeight, IconSize + IconGap), KeyTagHeight);
+        }
+
+        /// <summary>No key is set (the screen passes NONE, in the language in use, for a missing one).</summary>
+        private static bool IsNoKey(string key)
+        {
+            return string.IsNullOrEmpty(key) || key == "NONE" || key == Lang.T("NONE", "KHÔNG CÓ");
+        }
+
+        /// <summary>One frame of a row's change: the row and its effect punch, the changed pip pops in its colour.</summary>
+        private static void AnimateRow(Row row, float now)
+        {
+            float age = now - row.PunchAt;
+            SetScale(row.Root, Punch(age, 0.06f));
+            SetScale(row.Percent.rectTransform, Punch(age, 0.3f));
+            if (row.Pop == null) return;
+            RectTransform pip = row.Pop.rectTransform;
+            if (age < 0f || age >= PopSeconds)
+            {
+                pip.localScale = Vector3.one;
+                row.Pop.color = row.PopColour;
+                row.Pop = null;
+                return;
+            }
+            float t = age / PopSeconds;
+            float bump = Mathf.Sin(Mathf.PI * t);
+            pip.localScale = new Vector3(1f + 0.35f * bump, 1f + 0.8f * bump, 1f);
+            row.Pop.color = Color.Lerp(Color.white, row.PopColour, t);
         }
 
         /// <summary>The coloured arrows sit either side of the highlighted skill's pips.</summary>
@@ -1422,14 +1840,14 @@ namespace ChefSkills
             if (selected) button.Frame.color = Color.Lerp(PointsColour, Color.white, 0.35f * pulse);
             button.Label.color = selected ? Color.white : NeutralColour;
             float grow = selected ? 1.04f : 1f;
-            button.Root.localScale = new Vector3(grow, grow, 1f);
+            SetScale(button.Root, new Vector3(grow, grow, 1f));
         }
 
         /// <summary>
         /// The SETTINGS panel over a local card: shown while it is open (popping in), with every
         /// setting's value, the highlighted one framed and the one being set pulsing.
         /// </summary>
-        private static void ShowSettings(Card card, CardInfo info, bool choosing, float pulse, float now)
+        private static void ShowSettings(Card card, CardInfo info, bool choosing, float pulse, float now, float dt)
         {
             if (card.SettingsPanel == null) return;
             bool open = choosing && info.SettingsOpen;
@@ -1438,11 +1856,16 @@ namespace ChefSkills
                 card.SettingsShown = open;
                 card.SettingsPanel.gameObject.SetActive(open);
                 if (open) card.SettingsOpenedAt = now;
+                // The panel opens with its focus already on its row, not gliding from where it was last time.
+                if (open) card.SettingFocus.Placed = false;
             }
             if (!open) return;
             float age = Mathf.Clamp01((now - card.SettingsOpenedAt) / 0.18f);
             float scale = Mathf.LerpUnclamped(0.92f, 1f, EaseOutBack(age));
-            card.SettingsPanel.localScale = new Vector3(scale, scale, 1f);
+            SetScale(card.SettingsPanel, new Vector3(scale, scale, 1f));
+            bool onRow = info.Setting >= 0 && info.Setting < card.Settings.Length;
+            card.SettingFocus.Glide(onRow, onRow ? card.Settings[info.Setting].Root.anchoredPosition.y : 0f, RowWidth, SettingStep - 6f,
+                age < 1f ? 0f : dt);
 
             bool capturingSkill = info.Capturing && !info.CapturingDetails && !info.CapturingSwitch && !info.CapturingSkill2;
             bool capturingSwitch = info.Capturing && info.CapturingSwitch;
@@ -1450,8 +1873,8 @@ namespace ChefSkills
             bool capturingDetails = info.Capturing && info.CapturingDetails;
             // Indexed by the rows' own constants, so the values can't drift from the names' order.
             string pressKey = Lang.T("PRESS A KEY...", "BẤM PHÍM...");
-            var values = new string[SettingCount];
-            var waiting = new bool[SettingCount];
+            string[] values = card.SettingValues;
+            bool[] waiting = card.SettingWaiting;
             values[KeySetting] = capturingSkill ? pressKey : info.KeyName;
             values[Skill2Setting] = capturingSkill2 ? pressKey : info.Skill2KeyName;
             values[SwitchSetting] = capturingSwitch ? pressKey : info.SwitchKeyName;
@@ -1468,7 +1891,6 @@ namespace ChefSkills
             {
                 SettingRow setting = card.Settings[s];
                 bool here = s == info.Setting;
-                setting.Highlight.enabled = here;
                 setting.Name.color = here ? TitleColour : SettingNameColour;
                 setting.Pill.color = here ? PillSelectedColour : PillColour;
                 setting.PillFrame.enabled = here;
@@ -1480,7 +1902,7 @@ namespace ChefSkills
                     setting.Value.text = value;
                 }
                 setting.Value.color = waiting[s] ? WithAlpha(PointsColour, pulse) : value == "-" ? NeutralColour : TitleColour;
-                setting.Root.localScale = Punch(now - setting.PunchAt, 0.06f);
+                SetScale(setting.Root, Punch(now - setting.PunchAt, 0.06f));
             }
 
             // DISPLAY and BAR SIZE step with Left/Right: their arrows sit either side of the value.
@@ -1507,7 +1929,9 @@ namespace ChefSkills
             int max = SkillStats.MaxLevel;
             level = Mathf.Clamp(level, -max, max);
             if (row.Shown == level && row.ShownFloor == floor) return;
-            if (animate && row.Shown != level) row.PunchAt = now;
+            int old = row.Shown;
+            bool changed = animate && old != int.MinValue && old != level;
+            if (changed) row.PunchAt = now;
             row.Shown = level;
             row.ShownFloor = floor;
             for (int k = 0; k < max; k++)
@@ -1516,9 +1940,30 @@ namespace ChefSkills
                 row.Minus[k].color = -level > k ? NerfColour : EmptyPipColour;
                 row.Plus[k].color = level > k ? BuffColour : EmptyPipColour;
             }
+            if (changed)
+            {
+                // The pip that filled (or emptied, going back towards 0) pops; a pop still running
+                // on another pip settles at once (its colour was just set above).
+                if (row.Pop != null) row.Pop.rectTransform.localScale = Vector3.one;
+                row.Pop = EdgePip(row, Mathf.Abs(level) >= Mathf.Abs(old) ? level : old);
+            }
+            // A running pop fades into the pip's colour as it is now.
+            if (row.Pop != null) row.PopColour = row.Pop.color;
             int percent = SkillStats.PercentChange(skill, level);
-            row.Percent.text = level == 0 || percent == 0 ? "" : (percent > 0 ? "+" : "-") + Mathf.Abs(percent) + "%";
-            row.Percent.color = percent > 0 ? BuffColour : NerfColour;
+            // A muted 0% at no change keeps the right-hand column filled: an empty one left every
+            // untouched row hanging off to the left of the card.
+            bool none = level == 0 || percent == 0;
+            row.Percent.text = none ? "0%" : (percent > 0 ? "+" : "-") + Mathf.Abs(percent) + "%";
+            row.Percent.color = none ? WithAlpha(NeutralColour, 0.45f) : percent > 0 ? BuffColour : NerfColour;
+        }
+
+        /// <summary>The outermost pip of a level (null at 0).</summary>
+        private static Image EdgePip(Row row, int level)
+        {
+            int max = row.Plus.Length;
+            if (level > 0 && level <= max) return row.Plus[level - 1];
+            if (level < 0 && -level <= max) return row.Minus[-level - 1];
+            return null;
         }
 
         private static string PointsText(int free)
@@ -1575,12 +2020,14 @@ namespace ChefSkills
             card.Scroll = card.Initialised
                 ? Mathf.Lerp(card.Scroll, card.ScrollTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f))
                 : card.ScrollTarget;
-            card.Content.anchoredPosition = new Vector2(0f, -(ViewTop + ViewBottom) / 2f + card.Scroll);
-            if (card.MoreUp != null) card.MoreUp.enabled = card.Scroll > 2f;
-            if (card.MoreDown != null) card.MoreDown.enabled = card.Scroll < max - 2f;
+            var position = new Vector2(0f, -(ViewTop + ViewBottom) / 2f + card.Scroll);
+            if (card.Content.anchoredPosition != position) card.Content.anchoredPosition = position;
+            bool up = card.Scroll > 2f, down = card.Scroll < max - 2f;
+            if (card.MoreUp != null && card.MoreUp.enabled != up) card.MoreUp.enabled = up;
+            if (card.MoreDown != null && card.MoreDown.enabled != down) card.MoreDown.enabled = down;
             float bob = 2f * Mathf.Sin(now * 4f);
-            if (card.MoreUp != null) card.MoreUp.rectTransform.anchoredPosition = new Vector2(ScrollMarkX, ViewTop - 8f + bob);
-            if (card.MoreDown != null) card.MoreDown.rectTransform.anchoredPosition = new Vector2(ScrollMarkX, ViewBottom + 8f - bob);
+            if (up) card.MoreUp.rectTransform.anchoredPosition = new Vector2(ScrollMarkX, ViewTop - 8f + bob);
+            if (down) card.MoreDown.rectTransform.anchoredPosition = new Vector2(ScrollMarkX, ViewBottom + 8f - bob);
         }
 
         // The scroll arrows sit at the right edge of the card's dark interior.
@@ -1659,9 +2106,20 @@ namespace ChefSkills
         /// <summary>A quick grow-and-settle, <paramref name="amount"/> bigger at the peak.</summary>
         private static Vector3 Punch(float age, float amount)
         {
-            if (age < 0f || age >= PunchSeconds) return Vector3.one;
-            float s = 1f + amount * Mathf.Sin(Mathf.PI * age / PunchSeconds);
+            float s = PunchAmount(age, amount);
             return new Vector3(s, s, 1f);
+        }
+
+        private static float PunchAmount(float age, float amount)
+        {
+            if (age < 0f || age >= PunchSeconds) return 1f;
+            return 1f + amount * Mathf.Sin(Mathf.PI * age / PunchSeconds);
+        }
+
+        /// <summary>Sets a scale only when it differs, so still rows don't touch the canvas every frame.</summary>
+        private static void SetScale(Transform target, Vector3 scale)
+        {
+            if (target.localScale != scale) target.localScale = scale;
         }
 
         private static RectTransform Child(string name, Transform parent)

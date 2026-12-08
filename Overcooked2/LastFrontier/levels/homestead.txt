@@ -1,0 +1,60 @@
+# The Last Frontier — "Homestead" (s_lf_homestead), the hub. 40 x 28 tiles (1.2 m). Row 0 = north (top of the screen).
+# Zones: the restaurant top-left (kitchen with the pantry crate wall, dining room below, door + sign at col 7),
+#   the cold room east of the kitchen (its own yard door), the forest edge top-right (3 mushroom nodes, 1 berry bush),
+#   the pond right (a dock with 2 fishing spots), the seed shed and the fenced farm in the middle (2 beds of 4 plots,
+#   gates W/N/E/S on the shared dirt paths), the yard with the well left, and the road along the bottom with the
+#   wagon (unload), the market stall (sell) and the travel sign to Greenvale at its east end.
+# Kitchen flow: crates and the hob line share the back lane (row 2); boards, mixer and staging islands in row 3;
+#   sink, plate return, plates and the pass on the front counter (row 5); the bin and extinguisher at the ends.
+# Ground: .=grass ,=dirt _=wood :=stone ~=water (no floor: chefs fall in and respawn) 1-4=chef spawn
+# Kitchen (build_level letters): C=counter B=board H=hob+pot P=hob+pan G=hob+steamer M=mixer O=oven T=bin
+#   E=counter+extinguisher Q=counter+clean plates S/s=sink X/x=pass R=plate return
+# Frontier stations (counters/crates named LF|kind|id for the plugin): crates <loc>.<good>, marks (one each),
+#   auto (numbered in reading order). Props are blocked tiles with an invisible wall and a LF|prop marker;
+#   walkprops are walkable tiles with a prop marker. The supply crate (5) sits walled in at the bottom-left.
+#!crates t=pantry.tomato l=pantry.lettuce c=pantry.carrot u=pantry.potato o=pantry.onion k=pantry.mushroom
+#!crates n=pantry.flour q=pantry.berries e=cold.egg i=cold.milk z=cold.cheese g=cold.fish
+#!crates a=seed.tomato d=seed.lettuce j=seed.carrot v=seed.potato h=seed.wheat y=seed.onion 5=supply.wood
+#!marks I=intake|pantry J=intake|cold 9=unload|cargo $=sell|market !=sign|restaurant >=travel|greenvale
+#!auto p=plot|{:02d} m=forage|mushroom.{:02d} b=forage|berries.{:02d} f=fish|{:02d}
+#!props Y=tree A=pine %=bush &=hedge "=cattails '=reeds ==fence W=wall V=wall_window *=flowers L=lamp @=well
+#!props U=barrel N=crate_stack (=table )=chair ;=mushrooms ^=log
+#!walkprops D=door_frame:wood +=dock:wood
+#!zone kitchen 2 1 17 5
+#!zone dining 2 7 17 9
+#!zone cold_room 19 1 23 3
+#!zone forest_edge 25 1 38 8
+#!zone pond 31 10 37 16
+#!zone seed_shed 13 11 18 13
+#!zone farm 20 12 27 18
+#!zone yard 1 11 11 20
+#!zone road 1 21 38 22
+#!zone market 6 23 10 23
+AYAAYAYYAAYAYAAYAYYAAYAYAYAAYAYYAYAAYAYA
+AWtlcuoknqIMHHPGGOWeizgJWYAY;AYYAYAY;AYA
+AW________________D:::::WY..mAY...YA.bYA
+AE_BBC__CBC__CCC__W:::::W..,,,..Y.,,,.AY
+AW_______________TWVWDWVW*.,AY,,,,,Y,.YA
+AWCRSsC_CQCXxCCCCWW..,.....,.Y;.A.;.,mAY
+AWWWWWWDWWWWWWWWWWW..,...,,,..^..Y...YAA
+AW________________VL.,.....,.m.Y..%..YAY
+AV_)()___)()_)()__W*.,......Y..*..Y.AY"A
+AW________________V..,,,,,,,,,"'"Y"'"A'Y
+AWWVVWWDWVVWWVVWWWW*....,....,'~~~~~~~AY
+A**...L,!..%WadjvhyW====,====,"~~~~~~~YA
+A*...12,34..W______W*,,,,,,*=,'~~~f~~~AY
+AY.....,....W______D.,,,,,,.=,,++++~~~YA
+AY.@...,...UWVWDWVWW.,pppp,.=,"~~~f~~~AY
+AA.....,,,,,,,,,,,,,,,,,,,,,,,'~~~~~~~YA
+AY.*...,..*........=.,pppp,.=,"~~~~~~~AY
+AA.....,...........=.,,,,,,.=,"'"YA"'"AY
+AY..L..,..U........=U,,,,,,N=,..Y*..AYAA
+AA.....,...........====,=====,.*.....YAY
+A*L....,..L*..L........,9...L,..*..L..*A
+A,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,>A
+A,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YA
+A..*..LU$N.....*....L.......*....L....*A
+A.*..Y......*.....Y.....*......Y....*..A
+AA&&&&&&YY&&&&&&&YA&&&&&&&&Y&&&&&&&&YAYY
+A5YAYYAYAYYAYAYYAYAYYAYAYAYYAYAYAYYAYAYA
+AYAYAAYAYAYYAYAAYAYAYAAYAYAYYAYAYAAYAYAY

@@ -36,9 +36,9 @@ namespace ChefSkills
                 int player = i + 1;
                 s_modes[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
                     Lang.Setting("Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, " +
-                        "showing only what is ready or running) or Hidden. Also the skill screen's DISPLAY row.",
+                        "every icon with its timers, no key names) or Hidden. Also the skill screen's DISPLAY row.",
                         "Nơi người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến) thấy thanh kỹ năng của mình trong màn chơi: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
-                        "chỉ hiện những gì sẵn sàng hoặc đang chạy) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
+                        "mọi biểu tượng cùng thời gian của chúng, không có tên phím) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
                     null,
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar: player {0}", "Thanh kỹ năng: người chơi {0}", player),
                         ObjToStr = FormatMode, Order = -10 - 3 * i, CategoryOrder = 10 }));

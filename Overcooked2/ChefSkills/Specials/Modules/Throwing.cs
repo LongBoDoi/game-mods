@@ -378,8 +378,6 @@ namespace ChefSkills.Specials
         /// </summary>
         private static bool SpawnSpare(ServerPickupItemSpawner crate, GameObject sample, Special special, bool board, Vector3? nearChef)
         {
-            // Chef's Road Short stock: a spare comes out of the crate's count like any pickup.
-            if (RoadHooks.CrateEmpty(crate.gameObject)) return false;
             GameObject prefab = crate.GetItemPrefab();
             if (prefab == null) return false;
             Vector3 cratePosition = crate.transform.position;
@@ -422,7 +420,6 @@ namespace ChefSkills.Specials
             SpecialFx.BeamAll(crate.transform.position, position, special, 0.5f);
             SpecialFx.BurstAll(position, special);
             SpecialFx.TextAllAt(position + Vector3.up * 0.9f, "+1", special);
-            RoadHooks.CrateTaken(crate);
             return true;
         }
 

@@ -89,11 +89,16 @@ namespace ChefSkills
         internal void Update(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players)
         {
             if (_root == null) return;
-            string key = Signature(chefs, players);
-            if (key != _builtFor)
+            // While every card is closed (and faded out), a change (a SWITCH press flips the slots)
+            // waits for one to open.
+            if (_open.Count > 0 || _root.gameObject.activeSelf)
             {
-                Build(chefs, players);
-                _builtFor = key;
+                string key = Signature(chefs, players);
+                if (key != _builtFor)
+                {
+                    Build(chefs, players);
+                    _builtFor = key;
+                }
             }
 
             float step = Time.unscaledDeltaTime / FadeSeconds;
@@ -151,7 +156,9 @@ namespace ChefSkills
                 text.Append(state.GetHashCode()).Append(':');
                 for (int i = 0; i < SpecialCatalog.SlotCount; i++) text.Append(state.Loadout[i]).Append(',');
                 PlayerInputLookup.Player player = PlayerOf(state);
-                text.Append(players.IndexOf(player)).Append(SpecialInput.DetailsNameFor(player)).Append('|');
+                text.Append(players.IndexOf(player)).Append(SpecialInput.DetailsNameFor(player));
+                // Which slot and key each active is on (the SWITCH KEY trades them).
+                text.Append(state.Swapped ? 'S' : '-').Append(SpecialInput.NameFor(player)).Append(SpecialInput.Skill2NameFor(player)).Append('|');
             }
             text.Append(players.Count).Append('|').Append(Lang.Code);
             return text.ToString();
@@ -280,6 +287,17 @@ namespace ChefSkills
                 AddShadow(name);
                 Place(name.rectTransform, TextX, rowTop);
 
+                // An active: its skill bar slot and key, at the right end of its name's line.
+                string slotKey = SlotKeyTag(state, slot);
+                if (slotKey != null)
+                {
+                    Text keyText = MakeText(card, SpecialFx.Font, 15, TextAnchor.UpperRight, textWidth);
+                    keyText.text = slotKey;
+                    keyText.color = Color.Lerp(colour, Color.white, 0.75f);
+                    AddShadow(keyText);
+                    Place(keyText.rectTransform, TextX, rowTop + 4f);
+                }
+
                 Text tag = MakeText(card, SpecialFx.Font, 14, TextAnchor.UpperLeft, textWidth);
                 tag.text = TagFor(slot, info, state.Loadout);
                 tag.color = slot == 3 ? QuirkColour : TagColour;
@@ -317,6 +335,19 @@ namespace ChefSkills
             if (info.Kind == SpecialKind.Passive && info.Level > 0) tag += "  -  " + Lang.F("LEVEL {0}", "CẤP {0}", info.Level);
             if (info.TeamWide) tag += "  -  " + Lang.T("WHOLE TEAM", "CẢ ĐỘI");
             return tag;
+        }
+
+        /// <summary>
+        /// For an active: the skill bar slot it sits in now and the key that fires it ("SLOT 2: LB");
+        /// null for the other picks.
+        /// </summary>
+        private static string SlotKeyTag(ChefState state, int slot)
+        {
+            int key = state.KeyOf(System.Array.IndexOf(SpecialCatalog.ActiveSlots, slot));
+            if (key < 0) return null;
+            PlayerInputLookup.Player player = PlayerOf(state);
+            string name = key == 0 ? SpecialInput.NameFor(player) : SpecialInput.Skill2NameFor(player);
+            return name != null ? Lang.F("SLOT {0}: {1}", "Ô {0}: {1}", key + 1, name) : Lang.F("SLOT {0}", "Ô {0}", key + 1);
         }
 
         private static void Place(RectTransform rect, float x, float y)

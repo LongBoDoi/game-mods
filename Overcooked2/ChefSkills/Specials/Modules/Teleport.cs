@@ -1000,8 +1000,7 @@ namespace ChefSkills.Specials
             s_flags.Clear();
             s_falls.Clear();
             s_unsure.Clear();
-            s_transfers.Clear();
-            s_landings.Clear();
+            s_movers.Clear();
             s_nextSafeSample = 0f;
             CannonState.Clear();
             PortalState.Clear();
@@ -1020,11 +1019,6 @@ namespace ChefSkills.Specials
         private static void OnTick(float dt)
         {
             Warp.Update();
-            if (SpecialNet.IsServer && (s_transfers.Count > 0 || s_landings.Count > 0))
-            {
-                RunTransfers(SpecialRuntime.Now);
-                RunLandings(SpecialRuntime.Now);
-            }
             float now = SpecialRuntime.Now;
 
             // Recall flags run out on every machine.
@@ -1473,26 +1467,20 @@ namespace ChefSkills.Specials
 
         // --- Swap and Summon -------------------------------------------------------------------
         // Nobody is moved without warning. While the caster holds the skill key, the teammate they
-        // have chosen is ringed with "SWAP?" on every screen. Once used, both chefs stand still for
-        // a moment while a beam joins them and "SWAP!" shows over the teammate (the wind-up); then
-        // they fly to their new places in an arc, leaving rings behind, and land with a burst and
-        // "SWAPPED!" over the moved teammate. The host checks again before the flight, so a
-        // teammate who fell or got busy meanwhile isn't moved.
+        // have chosen is ringed with "SWAP?" on every screen. Once used, both chefs stand still while
+        // a clock ring fills under the teammate (and, for a swap, the caster) with a beam joining
+        // them (Telegraph's wind-up); then each moved chef dissolves where it stood, flies to its
+        // new place in an arc leaving rings behind, and pops in with a burst and "SWAPPED!". The
+        // host checks again before the flight (Telegraph.Schedule), so a teammate who fell or got
+        // busy meanwhile isn't moved, and the caster sees "MISSED!".
 
-        private const float WindUpSeconds = 0.25f;
+        private const float WindUpSeconds = Telegraph.Friendly;
         private const float FlightSeconds = 0.3f;
         private const float FlightHeight = 1.1f;
 
-        private sealed class Transfer
-        {
-            public ChefState Caster, Mate;
-            public Special Special;
-            public Vector3 Forward;
-            public float At;
-        }
-
-        // Host: swaps and summons in their wind-up.
-        private static readonly List<Transfer> s_transfers = new List<Transfer>();
+        // Host: the caster of the latest swap or summon winding up on each teammate; an older one
+        // on the same teammate (another caster's) fizzles silently, as it did before.
+        private static readonly Dictionary<ChefState, ChefState> s_movers = new Dictionary<ChefState, ChefState>();
 
         /// <summary>Teammates to swap with or summon, the one faced (or the nearest) first.</summary>
         internal static List<AimTarget> MateTargets(ChefState chef)
@@ -1656,101 +1644,63 @@ namespace ChefSkills.Specials
             return true;
         }
 
-        /// <summary>Host: the warning before a swap or summon (both chefs stand still, a beam joins them).</summary>
+        /// <summary>
+        /// Host: the warning before a swap or summon (both chefs stand still, a clock ring fills under
+        /// the teammate, a beam joins them), then the move, once it is checked again.
+        /// </summary>
         private static void WindUp(ChefState chef, ChefState mate, Special special)
         {
             float still = WindUpSeconds + FlightSeconds + 0.1f;
             // From nobody, so Lone Wolf doesn't shrug it off: it is the move itself.
             SpecialRuntime.BroadcastBuff(chef, BuffId.Frozen, still, 1f, null);
             SpecialRuntime.BroadcastBuff(mate, BuffId.Frozen, still, 1f, null);
-            SpecialFx.BeamAll(chef.RequestPosition, mate.Position, special, WindUpSeconds + 0.1f);
-            SpecialFx.MarkAll(mate.Chef, special, WindUpSeconds + 0.15f, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(special)));
-            if (special == Special.Swap) SpecialFx.MarkAll(chef.Chef, special, WindUpSeconds + 0.15f, null);
-            for (int i = s_transfers.Count - 1; i >= 0; i--)
-                if (s_transfers[i].Caster == chef || s_transfers[i].Mate == mate) s_transfers.RemoveAt(i);
-            s_transfers.Add(new Transfer
-            {
-                Caster = chef, Mate = mate, Special = special, Forward = chef.RequestForward,
-                At = SpecialRuntime.Now + WindUpSeconds
-            });
+            Telegraph.WarnChef(chef, mate, special, WindUpSeconds, null);
+            if (special == Special.Swap) SpecialFx.ChargeAll(chef.Chef, special, WindUpSeconds, null);
+            s_movers[mate] = chef;
+            Vector3 forward = chef.RequestForward;
+            Vector3 spot = Vector3.zero;
+            Telegraph.Schedule(chef, special, WindUpSeconds,
+                delegate
+                {
+                    ChefState latest;
+                    // Another caster's swap or summon on this teammate came later: that one wins.
+                    if (!s_movers.TryGetValue(mate, out latest) || latest != chef) return "";
+                    s_movers.Remove(mate);
+                    if (Warp.Blocked(chef) != null || !CanBeMoved(mate)) return Telegraph.Missed;
+                    if (special == Special.Summon && !Warp.SpotNear(chef.Position, forward, mate, out spot))
+                        return Lang.Both("NO ROOM NEXT TO YOU", "CẠNH BẠN HẾT CHỖ");
+                    return null;
+                },
+                delegate { Fly(chef, mate, special, spot); });
         }
 
-        /// <summary>Host, every frame: swaps and summons whose wind-up is over fly.</summary>
-        private static void RunTransfers(float now)
+        /// <summary>Host: each moved chef dissolves where it stood, flies, and pops in where it lands.</summary>
+        private static void Fly(ChefState chef, ChefState mate, Special special, Vector3 spot)
         {
-            for (int i = s_transfers.Count - 1; i >= 0; i--)
-            {
-                Transfer transfer = s_transfers[i];
-                if (now < transfer.At) continue;
-                s_transfers.RemoveAt(i);
-                try
-                {
-                    Fly(transfer);
-                }
-                catch (Exception error)
-                {
-                    SpecialRuntime.Fail(transfer.Special + ".Fly", error);
-                }
-            }
-        }
-
-        private static void Fly(Transfer transfer)
-        {
-            ChefState chef = transfer.Caster, mate = transfer.Mate;
-            Special special = transfer.Special;
-            if (chef.Chef == null || mate.Chef == null) return;
-            if (Warp.Blocked(chef) != null || !CanBeMoved(mate))
-            {
-                SpecialFx.TextAll(chef.Chef, Lang.Both("MISSED!", "TRƯỢT RỒI!"), special);
-                return;
-            }
+            Vector3 mine = chef.Position, theirs = mate.Position;
+            string word;
             if (special == Special.Swap)
             {
-                Vector3 mine = chef.Position, theirs = mate.Position;
                 Warp.ServerFlight(chef, theirs, special, FlightSeconds, FlightHeight);
                 Warp.ServerFlight(mate, mine, special, FlightSeconds, FlightHeight);
+                Telegraph.Vanish(mine, special);
+                Telegraph.Vanish(theirs, special);
                 SpecialFx.BeamAll(mine, theirs, special, FlightSeconds + 0.2f);
-                Landed(mate, mine, Lang.Both("SWAPPED!", "ĐÃ ĐỔI CHỖ!"), special);
-                return;
+                word = Lang.Both("SWAPPED!", "ĐÃ ĐỔI CHỖ!");
             }
-            Vector3 from = mate.Position, spot;
-            if (!Warp.SpotNear(chef.Position, transfer.Forward, mate, out spot))
+            else
             {
-                SpecialFx.TextAll(chef.Chef, Lang.Both("NO ROOM NEXT TO YOU", "CẠNH BẠN HẾT CHỖ"), special);
-                return;
+                Warp.ServerFlight(mate, spot, special, FlightSeconds, FlightHeight);
+                Telegraph.Vanish(theirs, special);
+                SpecialFx.BeamAll(theirs, spot, special, FlightSeconds + 0.2f);
+                word = Lang.Both("SUMMONED!", "ĐÃ TRIỆU HỒI!");
             }
-            Warp.ServerFlight(mate, spot, special, FlightSeconds, FlightHeight);
-            SpecialFx.BeamAll(from, spot, special, FlightSeconds + 0.2f);
-            Landed(mate, spot, Lang.Both("SUMMONED!", "ĐÃ TRIỆU HỒI!"), special);
-        }
-
-        /// <summary>Host: once the moved teammate lands, a ring under them and a word over them.</summary>
-        private static void Landed(ChefState mate, Vector3 spot, string word, Special special)
-        {
-            s_landings.Add(new Landing { Mate = mate, Spot = spot, Word = word, Special = special, At = SpecialRuntime.Now + FlightSeconds });
-        }
-
-        private sealed class Landing
-        {
-            public ChefState Mate;
-            public Vector3 Spot;
-            public string Word;
-            public Special Special;
-            public float At;
-        }
-
-        private static readonly List<Landing> s_landings = new List<Landing>();
-
-        private static void RunLandings(float now)
-        {
-            for (int i = s_landings.Count - 1; i >= 0; i--)
+            // Pops in as the flight ends (on the same queue, so it pauses and clears with the level).
+            Telegraph.Schedule(chef, special, FlightSeconds, null, delegate
             {
-                Landing landing = s_landings[i];
-                if (now < landing.At) continue;
-                s_landings.RemoveAt(i);
-                SpecialFx.TextAllAt(landing.Spot + Vector3.up * 2.1f, landing.Word, landing.Special);
-                if (landing.Mate.Chef != null) SpecialFx.MarkAll(landing.Mate.Chef, landing.Special, 1.2f, null);
-            }
+                Telegraph.Appear(mate.Chef, special, word);
+                if (special == Special.Swap) Telegraph.Appear(chef.Chef, special, null);
+            });
         }
 
         private static bool SummonExecute(ChefState chef)
@@ -1825,13 +1775,60 @@ namespace ChefSkills.Specials
             }
             Vector3 centre = chef.RequestPosition.sqrMagnitude > 1e-4f ? chef.RequestPosition : chef.Position;
             var near = new List<ConveyorStation>();
+            bool rivals = false;
             for (int i = 0; i < s_belts.Length; i++)
             {
                 ConveyorStation belt = s_belts[i];
                 if (belt == null || !belt.isActiveAndEnabled || belt.GetComponent<ServerConveyorStation>() == null) continue;
-                if (Warp.FlatDistance(belt.transform.position, centre) <= BeltRushRange) near.Add(belt);
+                if (Warp.FlatDistance(belt.transform.position, centre) > BeltRushRange) continue;
+                if (RivalsBelt(chef, belt)) rivals = true;
+                else near.Add(belt);
             }
-            if (near.Count == 0) return chef.Refuse(Lang.Both("NO BELTS NEAR", "KHÔNG CÓ BĂNG CHUYỀN GẦN ĐÂY"));
+            if (near.Count == 0)
+                return chef.Refuse(rivals ? Lang.Both("NO BELTS ON YOUR SIDE", "KHÔNG CÓ BĂNG CHUYỀN BÊN BẠN")
+                    : Lang.Both("NO BELTS NEAR", "KHÔNG CÓ BĂNG CHUYỀN GẦN ĐÂY"));
+            // The warning: a clock ring fills on every belt about to speed up (one message per belt,
+            // as the marks after it always were).
+            foreach (ConveyorStation belt in near) SpecialFx.ChargeAll(belt.gameObject, Special.BeltRush, Telegraph.Friendly, null);
+            Telegraph.Schedule(chef, Special.BeltRush, Telegraph.Friendly,
+                delegate
+                {
+                    for (int i = near.Count - 1; i >= 0; i--)
+                        if (near[i] == null || !near[i].isActiveAndEnabled || RivalsBelt(chef, near[i])) near.RemoveAt(i);
+                    return near.Count == 0 ? Telegraph.Missed : null;
+                },
+                delegate { RushBelts(chef, near); });
+            return true;
+        }
+
+        /// <summary>
+        /// Versus: the chef nearest this belt plays for the other team, so it is on their side (the
+        /// same rule Homing Throw uses for pots). Never in co-op.
+        /// </summary>
+        private static bool RivalsBelt(ChefState chef, ConveyorStation belt)
+        {
+            if (!OrdersModule.Versus) return false;
+            ChefState nearest = null;
+            float best = float.MaxValue;
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+            {
+                ChefState other = chefs[i];
+                if (other.Chef == null || other.Controls == null || other.Controls.m_bRespawning) continue;
+                float distance = Warp.FlatDistance(other.Position, belt.transform.position);
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = other;
+                }
+            }
+            return nearest != null && !ThrowingModule.SameSideInVersus(chef, nearest);
+        }
+
+        /// <summary>Host, once the warning is over: the belts run x3.</summary>
+        private static void RushBelts(ChefState chef, List<ConveyorStation> near)
+        {
+            float now = SpecialRuntime.Now;
             foreach (ConveyorStation belt in near)
             {
                 Rush rush;
@@ -1846,7 +1843,6 @@ namespace ChefSkills.Specials
                 SpecialFx.MarkAll(belt.gameObject, Special.BeltRush, BeltRushSeconds, null);
             }
             SpecialFx.TextAll(chef.Chef, Lang.BothF("BELTS x3 ({0})", "BĂNG CHUYỀN x3 ({0})", near.Count.ToString()), Special.BeltRush);
-            return true;
         }
 
         /// <summary>Host: belts whose rush is over (or that are gone) run at their own speed again.</summary>

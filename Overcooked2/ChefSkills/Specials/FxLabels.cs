@@ -21,6 +21,11 @@ namespace ChefSkills
     /// and under what is there to be read or chosen: the skill info cards, the skill screen, an
     /// open emote wheel, and (hidden then) the pause menu, dialogs, round results, tutorial
     /// popups, cutscenes and screen wipes.
+    ///
+    /// Each word sits on a dark rounded plate edged in its colour (readable over any floor), with
+    /// the special's icon in a disc in front when it comes from one. An active going off gets a
+    /// badge: its icon big in a disc springing up over the plate with its name. Words pop in with
+    /// a little overshoot; their objects are kept and reused.
     /// </summary>
     internal static class FxLabels
     {
@@ -29,6 +34,8 @@ namespace ChefSkills
         internal const float LabelSize = 0.28f;
         // The skills' station labels (CHOPPING +36%): longer, so smaller, to keep a stack of them low.
         internal const float SkillLabelSize = 0.19f;
+        /// <summary>The name under an active's badge (its icon disc is drawn over it, bigger).</summary>
+        internal const float BadgeSize = 0.32f;
 
         private const float FloatSeconds = 1.5f;
         private const float FloatFade = 0.45f;
@@ -36,6 +43,8 @@ namespace ChefSkills
         private const float FloatRise = 0.9f;
         private const float HeldFade = 0.25f;
         private const int MaxFloating = 5;
+        private const float BadgeSeconds = 2.1f;
+        private const float BadgeRise = 0.45f;
         // Room left between the game's icons (or the thing's top) and the first word, in metres.
         private const float Gap = 0.12f;
         private const int FontSize = 48;
@@ -45,6 +54,12 @@ namespace ChefSkills
         // in metres: anything beyond is an effect or a hidden icon, not something to stand over.
         private const float MaxTop = 2.5f;
         private const float MaxIcons = 2.2f;
+        // A word's plate (font units): its height, the room either side of the word, a badge's disc.
+        private const float PlateHeight = FontSize * 1.3f;
+        private const float PlatePad = FontSize * 0.4f;
+        private const float MedalSize = FontSize * 2.5f;
+        private static readonly Color PlateColour = new Color(0.05f, 0.06f, 0.1f, 0.9f);
+        private const int MaxPooled = 24;
 
         internal sealed class Line
         {
@@ -53,12 +68,32 @@ namespace ChefSkills
             public Color Colour;
             public float Start, End, Metres;
             public bool Held;
-            internal RectTransform Rect;
-            internal Text Label;
+            /// <summary>A held label's own hold: the longest one asked for (its fade-out fits in it).</summary>
+            internal float Hold;
+            /// <summary>The special's picture in front of the word (or, on a badge, big over it); null for none.</summary>
+            public Sprite Icon;
+            /// <summary>An active going off: its icon big in a disc, the name on the plate under it.</summary>
+            public bool Badge;
+            internal Visual V;
             internal float Y;
             internal bool Placed;
             // 1 = shown, 0 = given way to something drawn over the words (an emote wheel).
             internal float Shown = 1f;
+        }
+
+        /// <summary>What draws a word (kept and reused).</summary>
+        internal sealed class Visual
+        {
+            public RectTransform Rect, Medal;
+            public CanvasGroup Group;
+            public Image Plate, Edge, Glow, Shadow, Disc, Shine, Picture, Ring;
+            public Text Label;
+            // What it was laid out for, and the sizes that came out (font units; Rows: its height in font sizes).
+            public string Text;
+            public Color Colour;
+            public Sprite Icon;
+            public bool Badge, Laid;
+            public float TextWidth, Width, Rows;
         }
 
         private sealed class Stack
@@ -83,6 +118,7 @@ namespace ChefSkills
         private static readonly List<Stack> s_stacks = new List<Stack>();
         private static readonly List<Line> s_held = new List<Line>();
         private static readonly List<Line> s_floating = new List<Line>();
+        private static readonly List<Visual> s_pool = new List<Visual>();
         private static readonly Vector3[] s_corners = new Vector3[4];
         private static GameObject s_canvasObject;
         private static Canvas s_canvas;
@@ -116,6 +152,26 @@ namespace ChefSkills
         /// <summary>A word that pops up over <paramref name="target"/> (or at <paramref name="at"/>), flies up and fades.</summary>
         internal static void Float(GameObject target, Vector3 at, string text, Color colour)
         {
+            Float(target, at, text, colour, null);
+        }
+
+        /// <summary>The same with a special's <paramref name="icon"/> in front of the word.</summary>
+        internal static void Float(GameObject target, Vector3 at, string text, Color colour, Sprite icon)
+        {
+            Add(target, at, text, colour, icon, false);
+        }
+
+        /// <summary>
+        /// An active going off: its <paramref name="icon"/> big in a disc of its colour springing
+        /// up over <paramref name="target"/> (or at <paramref name="at"/>), its name under it, rising and fading.
+        /// </summary>
+        internal static void Badge(GameObject target, Vector3 at, string text, Color colour, Sprite icon)
+        {
+            Add(target, at, text, colour, icon, true);
+        }
+
+        private static void Add(GameObject target, Vector3 at, string text, Color colour, Sprite icon, bool badge)
+        {
             if (string.IsNullOrEmpty(text)) return;
             Stack stack = StackFor(target, at);
             if (stack == null) return;
@@ -130,8 +186,10 @@ namespace ChefSkills
                 if (old.Text == shown && now - old.Start < 0.5f)
                 {
                     old.Start = now;
-                    old.End = now + FloatSeconds;
+                    old.End = now + (badge ? BadgeSeconds : FloatSeconds);
                     old.Colour = colour;
+                    old.Icon = icon;
+                    old.Badge = badge;
                     return;
                 }
                 floating++;
@@ -144,7 +202,8 @@ namespace ChefSkills
             }
             stack.Lines.Add(new Line
             {
-                Text = shown, Colour = colour, Start = now, End = now + FloatSeconds, Metres = FloatSize
+                Text = shown, Colour = colour, Icon = icon, Badge = badge, Start = now,
+                End = now + (badge ? BadgeSeconds : FloatSeconds), Metres = badge ? BadgeSize : FloatSize
             });
         }
 
@@ -154,6 +213,12 @@ namespace ChefSkills
         /// again keeps it (and updates its word).
         /// </summary>
         internal static Line Hold(GameObject target, Vector3 at, string key, string text, Color colour, float seconds, float metres)
+        {
+            return Hold(target, at, key, text, colour, seconds, metres, null);
+        }
+
+        /// <summary>The same with a special's <paramref name="icon"/> in front of the label.</summary>
+        internal static Line Hold(GameObject target, Vector3 at, string key, string text, Color colour, float seconds, float metres, Sprite icon)
         {
             if (string.IsNullOrEmpty(text)) return null;
             Stack stack = StackFor(target, at);
@@ -165,13 +230,16 @@ namespace ChefSkills
                 Line old = stack.Lines[i];
                 if (!old.Held || old.Key != key) continue;
                 old.End = Mathf.Max(old.End, now + seconds);
+                old.Hold = Mathf.Max(old.Hold, seconds);
                 old.Colour = colour;
                 old.Text = shown;
+                old.Icon = icon;
                 return old;
             }
             var line = new Line
             {
-                Key = key, Text = shown, Colour = colour, Start = now, End = now + seconds, Metres = metres, Held = true
+                Key = key, Text = shown, Colour = colour, Icon = icon, Start = now, End = now + seconds, Metres = metres, Held = true,
+                Hold = seconds
             };
             stack.Lines.Add(line);
             return line;
@@ -331,8 +399,8 @@ namespace ChefSkills
             Vector3 screen = camera.WorldToScreenPoint(stack.Anchor);
             bool visible = screen.z > 0f;
             for (int i = 0; i < stack.Lines.Count; i++)
-                if (stack.Lines[i].Rect != null && stack.Lines[i].Rect.gameObject.activeSelf != visible)
-                    stack.Lines[i].Rect.gameObject.SetActive(visible);
+                if (stack.Lines[i].V != null && stack.Lines[i].V.Rect.gameObject.activeSelf != visible)
+                    stack.Lines[i].V.Rect.gameObject.SetActive(visible);
             if (!visible) return;
             // Pixels for a metre over there (the words keep their size in the kitchen as the camera moves).
             float perMetre = Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(stack.Anchor + camera.transform.up) - (Vector2)screen).magnitude);
@@ -362,8 +430,7 @@ namespace ChefSkills
             {
                 Line line = s_held[i];
                 float height = Mathf.Clamp(line.Metres * perMetre, 16f, 72f) / scale;
-                if (line.Rect == null) line.Label = MakeText(out line.Rect);
-                if (line.Label.text != line.Text) line.Label.text = line.Text;
+                Ensure(line);
                 // A new label rises into its place; the ones over a label that went slide down.
                 if (!line.Placed)
                 {
@@ -372,10 +439,14 @@ namespace ChefSkills
                 }
                 line.Y = Mathf.Lerp(line.Y, y, step);
                 float age = now - line.Start;
-                float pop = age < 0.15f ? Mathf.Lerp(1.25f, 1f, age / 0.15f) : 1f;
-                float alpha = Mathf.Clamp01((line.End - now) / HeldFade) * Mathf.Clamp01(age / 0.12f);
-                Place(line, local.x, height, pop, alpha, give);
-                y += height * 1.08f;
+                float pop = Mathf.LerpUnclamped(0.7f, 1f, Back(age / 0.2f));
+                // Fully shown while it keeps being held: a label renewed every frame with a short hold
+                // (aiming's 0.12 s) fades only over most of that hold once it stops being renewed,
+                // never sitting half faded because the hold is shorter than HeldFade.
+                float fade = Mathf.Min(HeldFade, Mathf.Max(0.02f, line.Hold * 0.6f));
+                float alpha = Mathf.Clamp01((line.End - now) / fade) * Mathf.Clamp01(age / 0.12f);
+                Place(line, local.x, height, pop, alpha, give, age);
+                y += height * (line.V.Rows + 0.14f);
             }
             return y;
         }
@@ -398,10 +469,9 @@ namespace ChefSkills
                 float life = Mathf.Max(0.01f, line.End - line.Start);
                 float t = Mathf.Clamp01((now - line.Start) / life);
                 float height = Mathf.Clamp(line.Metres * perMetre, 16f, 72f) / scale;
-                float rise = FloatRise * perMetre / scale * (1f - (1f - t) * (1f - t));
+                float rise = (line.Badge ? BadgeRise : FloatRise) * perMetre / scale * (1f - (1f - t) * (1f - t));
                 float target = Mathf.Max(bottom + rise, above);
-                if (line.Rect == null) line.Label = MakeText(out line.Rect);
-                if (line.Label.text != line.Text) line.Label.text = line.Text;
+                Ensure(line);
                 if (!line.Placed)
                 {
                     line.Y = target;
@@ -410,34 +480,128 @@ namespace ChefSkills
                 // Follows its place closely (it is always moving up), easing when pushed.
                 line.Y = Mathf.Max(target, Mathf.Lerp(line.Y, target, step));
                 if (line.Y > target + height * 3f) line.Y = target;
-                above = line.Y + height * 1.05f;
+                above = line.Y + height * (line.V.Rows + 0.12f);
 
                 float age = now - line.Start;
-                float pop = age < 0.14f ? Mathf.Lerp(1.4f, 1f, age / 0.14f) : 1f;
+                // Springs in with a little overshoot (a badge from smaller, so it bounces more).
+                float pop = line.Badge ? Mathf.LerpUnclamped(0.4f, 1f, Back(age / 0.25f)) : Mathf.LerpUnclamped(0.55f, 1f, Back(age / 0.22f));
                 float alpha = Mathf.Min(Mathf.Clamp01(age / 0.08f), Mathf.Clamp01((line.End - now) / FloatFade));
-                Place(line, x, height, pop, alpha, give);
+                Place(line, x, height, pop, alpha, give, age);
             }
         }
 
         /// <summary>Puts a word at its place and size, fading it out where something covers the words.</summary>
-        private static void Place(Line line, float x, float height, float pop, float alpha, float give)
+        private static void Place(Line line, float x, float height, float pop, float alpha, float give, float age)
         {
-            line.Rect.anchoredPosition = new Vector2(x, line.Y);
+            Visual v = line.V;
+            v.Rect.anchoredPosition = new Vector2(x, line.Y);
             float size = height / FontSize * pop;
-            line.Rect.localScale = new Vector3(size, size, 1f);
+            v.Rect.localScale = new Vector3(size, size, 1f);
             if (s_coverRects.Count > 0)
             {
-                float width = line.Label.preferredWidth * size;
-                var area = new Rect(x - width * 0.5f, line.Y, width, height * pop * 1.1f);
+                float width = v.Width * size;
+                var area = new Rect(x - width * 0.5f, line.Y, width, height * v.Rows * pop);
                 bool covered = false;
                 for (int c = 0; c < s_coverRects.Count && !covered; c++)
                     covered = s_coverRects[c].Overlaps(area);
                 line.Shown = Mathf.MoveTowards(line.Shown, covered ? 0f : 1f, give);
             }
             else line.Shown = Mathf.MoveTowards(line.Shown, 1f, give);
-            Color colour = line.Colour;
-            colour.a *= alpha * line.Shown;
-            line.Label.color = colour;
+            // One fade for the whole word (its pictures keep their colours, so nothing is rebuilt).
+            v.Group.alpha = Mathf.Clamp01(line.Colour.a * alpha * line.Shown);
+            if (line.Badge && line.Icon != null)
+            {
+                // The disc springs up just after the plate, then bobs; its glow flares and settles.
+                float m = age < 0.06f ? 0f
+                    : age < 0.4f ? Mathf.LerpUnclamped(0.2f, 1f, Back((age - 0.06f) / 0.34f))
+                    : 1f + 0.03f * Mathf.Sin((age - 0.4f) * 7f);
+                v.Medal.localScale = new Vector3(m, m, 1f);
+                v.Glow.canvasRenderer.SetAlpha(Mathf.Lerp(0.9f, 0.35f, Mathf.Clamp01(age / 0.6f)));
+            }
+        }
+
+        /// <summary>Ease-out with a little overshoot: 0 at 0, about 1.1 near the end, 1 from 1 on.</summary>
+        private static float Back(float t)
+        {
+            t = Mathf.Clamp01(t) - 1f;
+            return 1f + 2.70158f * t * t * t + 1.70158f * t * t;
+        }
+
+        /// <summary>Gives a word its objects (if it has none yet) laid out for what it shows now.</summary>
+        private static void Ensure(Line line)
+        {
+            if (line.V == null) line.V = Take();
+            Layout(line);
+        }
+
+        /// <summary>
+        /// Lays a word out (only when its word, colour or icon changed): the plate round the word,
+        /// the icon disc in front of it or, on a badge, big over it.
+        /// </summary>
+        private static void Layout(Line line)
+        {
+            Visual v = line.V;
+            Color rgb = line.Colour;
+            rgb.a = 1f;
+            if (v.Laid && v.Text == line.Text && v.Icon == line.Icon && v.Badge == line.Badge && v.Colour == rgb) return;
+            if (!v.Laid || v.Text != line.Text)
+            {
+                v.Label.text = line.Text;
+                v.TextWidth = v.Label.preferredWidth;
+            }
+            v.Laid = true;
+            v.Text = line.Text;
+            v.Icon = line.Icon;
+            v.Badge = line.Badge;
+            v.Colour = rgb;
+
+            bool medal = line.Icon != null && line.Badge;
+            bool chip = line.Icon != null && !line.Badge;
+            float chipSize = PlateHeight * 0.9f;
+            float room = chip ? chipSize + PlatePad * 0.25f : 0f;
+            v.Width = v.TextWidth + PlatePad * 2f + room;
+            var plate = new Vector2(v.Width, PlateHeight);
+            v.Plate.rectTransform.sizeDelta = plate;
+            v.Plate.rectTransform.anchoredPosition = new Vector2(0f, PlateHeight * 0.5f);
+            Color back = Color.Lerp(PlateColour, rgb, 0.08f);
+            back.a = PlateColour.a;
+            v.Plate.color = back;
+            v.Edge.rectTransform.sizeDelta = plate;
+            v.Edge.rectTransform.anchoredPosition = new Vector2(0f, PlateHeight * 0.5f);
+            v.Edge.color = rgb;
+            // A dark colour (deep purple, red) on its own tinted plate is hard to read: the word is
+            // drawn in a bright tint of it, and the plate's edge and the icon keep the full colour.
+            v.Label.color = Color.Lerp(rgb, Color.white, 0.55f);
+            v.Label.rectTransform.sizeDelta = new Vector2(v.TextWidth + 8f, PlateHeight);
+            v.Label.rectTransform.anchoredPosition = new Vector2(room * 0.5f, PlateHeight * 0.5f);
+
+            v.Medal.gameObject.SetActive(medal || chip);
+            v.Medal.localScale = Vector3.one;
+            if (medal || chip)
+            {
+                float d = medal ? MedalSize : chipSize;
+                v.Medal.anchoredPosition = medal
+                    ? new Vector2(0f, PlateHeight + d * 0.42f)
+                    : new Vector2(-v.Width * 0.5f + PlatePad * 0.5f + chipSize * 0.5f, PlateHeight * 0.5f);
+                v.Glow.enabled = medal;
+                v.Shadow.enabled = medal;
+                SizeOf(v.Glow, d * 1.9f, Vector2.zero);
+                v.Glow.color = rgb;
+                SizeOf(v.Shadow, d + 10f, new Vector2(0f, -4f));
+                SizeOf(v.Disc, d, Vector2.zero);
+                v.Disc.color = rgb;
+                SizeOf(v.Shine, d * 0.9f, new Vector2(-d * 0.12f, d * 0.14f));
+                SizeOf(v.Picture, d * 0.86f, Vector2.zero);
+                v.Picture.sprite = line.Icon;
+                SizeOf(v.Ring, d + (medal ? 10f : 4f), Vector2.zero);
+            }
+            v.Rows = (medal ? PlateHeight + MedalSize * 0.92f : PlateHeight) / FontSize;
+        }
+
+        private static void SizeOf(Image image, float size, Vector2 at)
+        {
+            image.rectTransform.sizeDelta = new Vector2(size, size);
+            image.rectTransform.anchoredPosition = at;
         }
 
         private sealed class StartOrder : IComparer<Line>
@@ -667,34 +831,87 @@ namespace ChefSkills
             return s_canvas != null;
         }
 
-        private static Text MakeText(out RectTransform rect)
+        /// <summary>A word's objects: one put by, or new ones (the newest drawn over the others).</summary>
+        private static Visual Take()
         {
-            var go = new GameObject("Word", typeof(RectTransform));
-            go.layer = s_layer.gameObject.layer;
-            rect = (RectTransform)go.transform;
-            rect.SetParent(s_layer, false);
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0f);
-            rect.sizeDelta = new Vector2(2400f, FontSize * 1.2f);
-            Text text = go.AddComponent<Text>();
+            while (s_pool.Count > 0)
+            {
+                Visual pooled = s_pool[s_pool.Count - 1];
+                s_pool.RemoveAt(s_pool.Count - 1);
+                if (pooled.Rect == null) continue;
+                pooled.Rect.gameObject.SetActive(true);
+                pooled.Rect.SetAsLastSibling();
+                pooled.Laid = false;
+                return pooled;
+            }
+            var v = new Visual();
+            v.Rect = Child(s_layer, "Word");
+            v.Rect.pivot = new Vector2(0.5f, 0f);
+            v.Rect.sizeDelta = Vector2.zero;
+            v.Group = v.Rect.gameObject.AddComponent<CanvasGroup>();
+            v.Group.blocksRaycasts = false;
+            v.Group.interactable = false;
+            v.Plate = Picture(v.Rect, "Plate", SpecialFx.RoundBox, true);
+            v.Edge = Picture(v.Rect, "Edge", SpecialFx.RoundFrame, true);
+            v.Medal = Child(v.Rect, "Medal");
+            v.Glow = Picture(v.Medal, "Glow", SpecialFx.Glow, false);
+            v.Shadow = Picture(v.Medal, "Shadow", SpecialFx.Disc, false);
+            v.Shadow.color = new Color(0.04f, 0.05f, 0.09f, 0.5f);
+            v.Disc = Picture(v.Medal, "Disc", SpecialFx.Disc, false);
+            v.Shine = Picture(v.Medal, "Shine", SpecialFx.Glow, false);
+            v.Shine.color = new Color(1f, 1f, 1f, 0.22f);
+            v.Picture = Picture(v.Medal, "Picture", null, false);
+            v.Picture.preserveAspect = true;
+            v.Ring = Picture(v.Medal, "Ring", SpecialFx.Ring, false);
+            v.Ring.color = new Color(1f, 1f, 1f, 0.95f);
+
+            RectTransform rect = Child(v.Rect, "Label");
+            Text text = rect.gameObject.AddComponent<Text>();
             text.raycastTarget = false;
             text.supportRichText = false;
             text.font = SpecialFx.Font;
             text.fontSize = FontSize;
-            text.alignment = TextAnchor.LowerCenter;
+            text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.color = Color.white;
-            Outline outline = go.AddComponent<Outline>();
+            Outline outline = rect.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.04f, 0.06f, 0.1f, 0.9f);
-            outline.effectDistance = new Vector2(3f, -3f);
-            return text;
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
+            v.Label = text;
+            return v;
+        }
+
+        private static RectTransform Child(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = s_layer.gameObject.layer;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            return rect;
+        }
+
+        private static Image Picture(Transform parent, string name, Sprite sprite, bool sliced)
+        {
+            Image image = Child(parent, name).gameObject.AddComponent<Image>();
+            image.raycastTarget = false;
+            image.sprite = sprite;
+            if (sliced) image.type = Image.Type.Sliced;
+            return image;
         }
 
         private static void Destroy(Line line)
         {
-            if (line.Rect != null) Object.Destroy(line.Rect.gameObject);
-            line.Rect = null;
+            Visual v = line.V;
+            line.V = null;
+            if (v == null || v.Rect == null) return;
+            if (s_pool.Count < MaxPooled)
+            {
+                v.Rect.gameObject.SetActive(false);
+                s_pool.Add(v);
+            }
+            else Object.Destroy(v.Rect.gameObject);
         }
 
         /// <summary>Removes every word (the level ended).</summary>
@@ -703,6 +920,8 @@ namespace ChefSkills
             for (int s = 0; s < s_stacks.Count; s++)
                 for (int i = 0; i < s_stacks[s].Lines.Count; i++) Destroy(s_stacks[s].Lines[i]);
             s_stacks.Clear();
+            // Their objects go with the layer.
+            s_pool.Clear();
             s_graphics.Clear();
             s_groups.Clear();
             s_icons = new HoverIconUIController[0];

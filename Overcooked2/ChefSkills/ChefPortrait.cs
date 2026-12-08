@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,6 +25,8 @@ namespace ChefSkills
         private static int s_built;
         private static FrontendChef s_template;
         private static Texture2D s_readback;
+        // Reused every frame for the chef's parts (GetComponentsInChildren would make a new array each time).
+        private static readonly List<Renderer> s_parts = new List<Renderer>();
 
         /// <summary>Makes <paramref name="image"/> a portrait (its texture is freed with it).</summary>
         internal static void Attach(RawImage image)
@@ -40,7 +43,13 @@ namespace ChefSkills
             if (chef == null || owner == null || !Ready()) return false;
             try
             {
-                ChefMeshReplacer source = chef.GetComponentInChildren<ChefMeshReplacer>(true);
+                // The kitchen chef's replacer is looked up once per chef, not every frame.
+                if (owner.Source != chef || owner.Replacer == null)
+                {
+                    owner.Source = chef;
+                    owner.Replacer = chef.GetComponentInChildren<ChefMeshReplacer>(true);
+                }
+                ChefMeshReplacer source = owner.Replacer;
                 GameSession.SelectedChefData data = source != null ? source.GetChefData() : null;
                 if (data == null || data.Character == null || data.Colour == null) return false;
                 if (owner.Model == null)
@@ -53,9 +62,11 @@ namespace ChefSkills
 
                 // The model can arrive a few frames later (other mods load it in the background), and
                 // parts such as a seasonal hat can come on their own layer: take each frame as it is.
-                Renderer[] parts = owner.Model.GetComponentsInChildren<Renderer>(false);
-                if (parts.Length == 0) return false;
-                foreach (Renderer part in parts) part.gameObject.layer = s_layer;
+                List<Renderer> parts = s_parts;
+                owner.Model.GetComponentsInChildren<Renderer>(false, parts);
+                if (parts.Count == 0) return false;
+                for (int i = 0; i < parts.Count; i++)
+                    if (parts[i].gameObject.layer != s_layer) parts[i].gameObject.layer = s_layer;
                 if (owner.Shown != owner.Model.ChefModel)
                 {
                     owner.Shown = owner.Model.ChefModel;
@@ -215,6 +226,8 @@ namespace ChefSkills
         {
             public RenderTexture Texture;
             public FrontendChef Model;
+            public GameObject Source;
+            public ChefMeshReplacer Replacer;
             public ChefAvatarData Character;
             public ChefColourData Colour;
             public GameObject Shown;

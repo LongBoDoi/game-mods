@@ -2,6 +2,8 @@
 
 A new mod for Overcooked! 2 (Steam Mono build, BepInEx 5 x86). It lets each player choose which starting spot (slot) they play from in a level.
 
+> **Since 1.1.0** the bottom panel of cards is gone (players pick on the spot markers in the kitchen, with any direction), and online messages ride the game's own connection, with guests resyncing moved chefs the way the game's portals do. README.md describes the current behaviour; this document is the original 1.0 design.
+
 Today the game decides who starts where once, from each player's place in the lobby. The only way to change it is to make a new lobby. With SlotPicker, a **CHOOSE YOUR SPOT** screen opens when a kitchen loads. Each player starts on their lobby spot and can move to any other spot, so a couple who always want the left side of the kitchen get it without remaking the lobby.
 
 ---

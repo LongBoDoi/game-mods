@@ -7,41 +7,53 @@ using Object = UnityEngine.Object;
 namespace ChefSkills
 {
     /// <summary>
-    /// The skill bar: for each chef played on this machine, a round button at the bottom of the
-    /// screen for its active special (its icon, a cooldown sweep with the seconds left, a ring while
-    /// its effect lasts, the key that uses it) and small round icons for its passives and quirk
-    /// (with any recharge sweep or count a module sets, see ChefState.SetTimer/SetCount).
+    /// The skill bar: for each chef played on this machine, two fixed ACTIVE SLOTS at the bottom of
+    /// the screen, SLOT 1 (fired by the SKILL KEY) and SLOT 2 (fired by the SKILL 2 KEY), each a round
+    /// button with a "1" / "2" badge and its key cap under it, then small round icons for the
+    /// passives and quirk (with any recharge sweep or count a module sets, see ChefState.SetTimer/SetCount).
+    /// The SWITCH KEY makes the two actives trade slots: their buttons fly across to each other's
+    /// place, while the badges and key caps stay with the slots (see ChefState.Swapped).
+    ///
+    /// Each button shows its active's cooldown as a clock (a dark sweep with a hand, a bright arc
+    /// filling back, the seconds left), a white ring draining while its effect runs, and a flash, a
+    /// ring and "READY!" when it comes back. Whatever happens to an active plays on that active's own
+    /// button, wherever it sits: a burst and a pop when it goes off, a shake and a red flash when a
+    /// press is refused, a bright pulse while its target is being chosen.
     ///
     /// Each local player picks where theirs goes (<see cref="SkillBarSettings"/>): on screen
     /// (several players' bars spread over the bottom in lanes, each tagged P1..P4 and underlined in
-    /// that player's colour), over their chef's head (small, following the chef), or hidden.
-    ///
-    /// A refused press shakes the button and says why over it; a used one pops; and when the
-    /// active is ready again the button flashes and a ring goes out under the chef.
+    /// that player's colour), over their chef's head (small, following the chef, no key caps), or hidden.
     /// </summary>
     internal sealed class SpecialHud
     {
-        private const float FlashSeconds = 1.6f;
         private const float ActiveSize = 112f;
+        // The two active slots sit side by side, the same size (both are fired directly).
+        private const float SlotGap = 14f;
         private const float SmallSize = 58f;
         private const float SmallGap = 10f;
-        // A chef's other active (not the one the SKILL KEY uses now), beside the big button.
-        private const float SecondSize = 76f;
-        private const float SecondGap = 12f;
         private const float BarGap = 56f;
         private const float BottomMargin = 26f;
+        // How long each animation runs (real seconds).
+        private const float SwapSeconds = 0.32f;
+        private const float UsedSeconds = 0.55f;
+        private const float DenySeconds = 0.45f;
+        private const float ReadySeconds = 0.9f;
+        private const float KeysRefreshSeconds = 0.5f;
 
         private static readonly Color ShadowColour = new Color(0.03f, 0.05f, 0.09f, 0.6f);
         private static readonly Color OutlineColour = new Color(0.04f, 0.06f, 0.1f, 0.9f);
         private static readonly Color SweepColour = new Color(0.02f, 0.03f, 0.06f, 0.62f);
         private static readonly Color DenyColour = new Color(1f, 0.38f, 0.34f, 1f);
-        private static readonly Color KeyBack = new Color(0.04f, 0.06f, 0.1f, 0.78f);
+        /// <summary>Each slot's own colour (its badge and key cap frame): SLOT 1 gold, SLOT 2 sky blue.</summary>
+        private static readonly Color[] SlotColours = { new Color(1f, 0.78f, 0.26f, 1f), new Color(0.38f, 0.8f, 1f, 1f) };
 
-        // When each chef was last refused (and why) or used its active.
-        private static readonly Dictionary<ChefState, float> s_deniedAt = new Dictionary<ChefState, float>();
-        private static readonly Dictionary<ChefState, float> s_usedAt = new Dictionary<ChefState, float>();
-        private static readonly Dictionary<ChefState, Special> s_usedSpecial = new Dictionary<ChefState, Special>();
+        // Per chef and loadout slot (the skill: it keeps its place in these when the two trade bar
+        // slots): when it last went off, and when a press of it was refused.
+        private static readonly Dictionary<ChefState, float[]> s_usedAt = new Dictionary<ChefState, float[]>();
+        private static readonly Dictionary<ChefState, float[]> s_deniedAt = new Dictionary<ChefState, float[]>();
+        // Per chef: when the two actives last traded slots, and when a refusal tied to no active came.
         private static readonly Dictionary<ChefState, float> s_switchedAt = new Dictionary<ChefState, float>();
+        private static readonly Dictionary<ChefState, float> s_barDeniedAt = new Dictionary<ChefState, float>();
 
         /// <summary>The loadout slots shown as small icons, in card order: the passives, then the quirk.</summary>
         private static readonly int[] SmallSlots = { 1, 2, 4, 3 };
@@ -51,25 +63,42 @@ namespace ChefSkills
             public RectTransform Root;
             public Image Back, Sweep, Ring, Glow, Picture;
             public Text Glyph, Seconds, Count;
+            // Actives only: a burst behind the button, a flash over it, the cooldown clock's hand,
+            // a ring going out, and the READY! word.
+            public Image Burst, Flash, Hand, Pulse;
+            public Text Ready;
             public Special Special = (Special)(-1);
+        }
+
+        /// <summary>What stays with an active slot when the actives trade places: its number badge and key cap.</summary>
+        private sealed class SlotDeco
+        {
+            public RectTransform Badge, Cap;
+            public Image CapBack, CapFrame;
+            public Text CapText;
         }
 
         private sealed class Bar
         {
             public RectTransform Root;
-            // The active the SKILL KEY uses (big) and the chef's other one (small, dimmed).
-            public Icon Active, Second;
-            public CanvasGroup SecondGroup;
-            public Text SwitchKey;
-            public Image SwitchBack;
+            // Per loadout slot (active 1, active 2): its button, which moves to whichever bar slot holds it.
+            public readonly Icon[] Actives = new Icon[2];
+            // Per bar slot (SLOT 1, SLOT 2).
+            public readonly SlotDeco[] Slots = new SlotDeco[2];
+            // Between the slots, over them: the switch key (when SLOT 2 has a key of its own).
+            public RectTransform SwapPill;
+            public Text SwapText;
             // The passives, then the quirk (see SmallSlots).
             public readonly Icon[] Small = new Icon[SmallSlots.Length];
-            public Text Key, Reason, Player, DetailsHint;
+            public Text Reason, Player, DetailsHint;
             public readonly List<Chip> Chips = new List<Chip>();
-            public Image KeyBack, PlayerBack, Strip;
-            // Per active slot: was it cooling last frame, and when it became ready.
+            public Image PlayerBack, Strip;
+            // Per loadout slot: was it cooling last frame, and when it became ready.
             public readonly bool[] WasCooling = new bool[2];
             public readonly float[] ReadyAt = { -10f, -10f };
+            // Key names, read every KeysRefreshSeconds (not every frame): SLOT 1's, SLOT 2's, the switch key's.
+            public readonly string[] Keys = new string[3];
+            public float KeysAt = -10f;
             // Over a chef: how wide what is shown is (the bar is centred on it).
             public float CompactWidth = 112f;
         }
@@ -164,8 +193,8 @@ namespace ChefSkills
             _details = new SpecialDetails((RectTransform)_root.transform);
             s_deniedAt.Clear();
             s_usedAt.Clear();
-            s_usedSpecial.Clear();
             s_switchedAt.Clear();
+            s_barDeniedAt.Clear();
         }
 
         internal static void Deny(ChefState state)
@@ -173,11 +202,25 @@ namespace ChefSkills
             Deny(state, null);
         }
 
-        /// <summary>A press of this chef's active was refused (and why, if known): shake, say so, "no" sound.</summary>
+        /// <summary>
+        /// Something this chef tried was refused (and why, if known), not tied to an active (a
+        /// passive or a quirk; an active's refusal names its slot): the whole bar shakes.
+        /// </summary>
         internal static void Deny(ChefState state, string reason)
         {
+            Deny(state, reason, -1);
+        }
+
+        /// <summary>
+        /// A press of the active in loadout slot <paramref name="slot"/> was refused (and why, if
+        /// known): its button shakes and flashes red wherever it sits on the bar, the reason floats
+        /// up over the chef, "no" sound. -1: tied to no active, the whole bar shakes.
+        /// </summary>
+        internal static void Deny(ChefState state, string reason, int slot)
+        {
             if (state == null) return;
-            s_deniedAt[state] = Time.unscaledTime;
+            if (slot == 0 || slot == 1) Stamp(s_deniedAt, state, slot);
+            else s_barDeniedAt[state] = Time.unscaledTime;
             // Why: a floating word over the chef, like every other word (the bar only shakes).
             if (!string.IsNullOrEmpty(reason)) SpecialFx.Text(state.Chef, ReasonText(reason), DenyColour);
             try
@@ -187,6 +230,24 @@ namespace ChefSkills
             catch (Exception)
             {
             }
+        }
+
+        private static void Stamp(Dictionary<ChefState, float[]> map, ChefState state, int slot)
+        {
+            float[] times;
+            if (!map.TryGetValue(state, out times))
+            {
+                times = new[] { -100f, -100f };
+                map[state] = times;
+            }
+            times[slot] = Time.unscaledTime;
+        }
+
+        /// <summary>Real seconds since <see cref="Stamp"/> for this chef's slot (large when never).</summary>
+        private static float Age(Dictionary<ChefState, float[]> map, ChefState state, int slot, float real)
+        {
+            float[] times;
+            return map.TryGetValue(state, out times) ? real - times[slot] : 100f;
         }
 
         /// <summary>
@@ -209,15 +270,15 @@ namespace ChefSkills
             }
         }
 
-        /// <summary>This chef's <paramref name="special"/> went off: its button pops.</summary>
+        /// <summary>This chef's <paramref name="special"/> went off: its button (in whichever slot it sits) bursts and pops.</summary>
         internal static void Used(ChefState state, Special special)
         {
             if (state == null) return;
-            s_usedAt[state] = Time.unscaledTime;
-            s_usedSpecial[state] = special;
+            int slot = state.SlotOf(special);
+            if (slot >= 0) Stamp(s_usedAt, state, slot);
         }
 
-        /// <summary>The player switched which active the SKILL KEY uses: the big button pops, with a click.</summary>
+        /// <summary>The two actives traded slots (ChefState.Swapped just flipped): the buttons fly across, with a click.</summary>
         internal static void Switched(ChefState state)
         {
             if (state == null) return;
@@ -241,41 +302,58 @@ namespace ChefSkills
         private const float HeadHeight = 2.2f;
         private const float OverheadScale = 0.42f;
 
+        // Reused every frame (Update runs every frame next to the game).
+        private readonly List<PlayerInputLookup.Player> _players = new List<PlayerInputLookup.Player>();
+        private readonly List<ChefState> _shown = new List<ChefState>();
+        private readonly List<ChefState> _auto = new List<ChefState>();
+        private readonly Dictionary<ChefState, SkillBarMode> _modes = new Dictionary<ChefState, SkillBarMode>();
+        private readonly Dictionary<ChefState, float> _scales = new Dictionary<ChefState, float>();
+        private readonly Dictionary<ChefState, Vector2> _spots = new Dictionary<ChefState, Vector2>();
+        private readonly HashSet<ChefState> _seen = new HashSet<ChefState>();
+        private readonly List<ChefState> _gone = new List<ChefState>();
+        private static readonly Comparison<ChefState> ByPlayer = delegate(ChefState a, ChefState b)
+        {
+            return ((int)PlayerOf(a)).CompareTo((int)PlayerOf(b));
+        };
+
         internal void Update(IList<ChefState> chefs)
         {
             if (_root == null) return;
             bool menu = GameMenuOpen();
-            bool hidden = SkillSelectScreen.IsOpen || RoadHooks.ScreenOpen() || menu || KitchenUiHidden();
+            bool hidden = SkillSelectScreen.IsOpen || menu || KitchenUiHidden();
             // Hidden as a whole: a game menu, the skill screen, a tutorial popup, a cutscene or a
             // screen wipe is over the level.
             if (_canvas != null && _canvas.enabled == hidden) _canvas.enabled = !hidden;
 
             // The players on this machine in player order: each one's rank picks their own DISPLAY
             // setting, and their own info key opens their own details card.
-            var players = new List<PlayerInputLookup.Player>();
+            List<PlayerInputLookup.Player> players = _players;
+            players.Clear();
             foreach (ChefState state in chefs)
                 if (state.Local && state.Chef != null && !players.Contains(PlayerOf(state))) players.Add(PlayerOf(state));
             players.Sort();
             foreach (PlayerInputLookup.Player player in players)
                 if (SpecialInput.DetailsPressed(player) && !hidden) _details.Toggle(player);
 
-            var shown = new List<ChefState>();
+            List<ChefState> shown = _shown;
+            shown.Clear();
             foreach (ChefState state in chefs)
             {
                 if (!state.Local || state.Chef == null) continue;
                 if (!Array.Exists(state.Loadout, pick => pick != 0)) continue;
                 shown.Add(state);
             }
-            shown.Sort(delegate(ChefState a, ChefState b)
-            {
-                return ((int)PlayerOf(a)).CompareTo((int)PlayerOf(b));
-            });
+            shown.Sort(ByPlayer);
 
             // Bars on screen at their player's own spot, and the rest sharing the bottom in lanes.
-            var auto = new List<ChefState>();
-            var modes = new Dictionary<ChefState, SkillBarMode>();
-            var scales = new Dictionary<ChefState, float>();
-            var spots = new Dictionary<ChefState, Vector2>();
+            List<ChefState> auto = _auto;
+            Dictionary<ChefState, SkillBarMode> modes = _modes;
+            Dictionary<ChefState, float> scales = _scales;
+            Dictionary<ChefState, Vector2> spots = _spots;
+            auto.Clear();
+            modes.Clear();
+            scales.Clear();
+            spots.Clear();
             foreach (ChefState state in shown)
             {
                 int rank = players.IndexOf(PlayerOf(state));
@@ -293,7 +371,8 @@ namespace ChefSkills
             Camera camera = SpecialFx.GameCamera();
             Rect canvas = ((RectTransform)_root.transform).rect;
 
-            var seen = new HashSet<ChefState>();
+            HashSet<ChefState> seen = _seen;
+            seen.Clear();
             foreach (ChefState state in shown)
             {
                 seen.Add(state);
@@ -323,7 +402,8 @@ namespace ChefSkills
                 float chipRow = auto.Count > 1 && auto.Contains(state) ? (lane - 20f) / scale : ChipMaxRow;
                 if (visible) Draw(state, bar, several, mode, chipRow);
             }
-            var gone = new List<ChefState>();
+            List<ChefState> gone = _gone;
+            gone.Clear();
             foreach (KeyValuePair<ChefState, Bar> pair in _bars)
                 if (!seen.Contains(pair.Key)) gone.Add(pair.Key);
             foreach (ChefState state in gone)
@@ -404,11 +484,11 @@ namespace ChefSkills
                 SpecialCatalog.TwoActives(loadout), small);
         }
 
-        /// <summary>The bar's width: the active button(s), then the small passive and quirk icons.</summary>
+        /// <summary>The bar's width: the active slot(s), then the small passive and quirk icons.</summary>
         private static float ActivesWidth(bool any, bool two, int small)
         {
             float width = any ? ActiveSize : 0f;
-            if (two) width += SecondGap + SecondSize;
+            if (two) width += SlotGap + ActiveSize;
             if (small > 0) width += (width > 0f ? 16f : 0f) + small * SmallSize + (small - 1) * SmallGap;
             return Mathf.Max(width, ActiveSize);
         }
@@ -487,42 +567,33 @@ namespace ChefSkills
             float now = SpecialRuntime.Now;
             float real = Time.unscaledTime;
 
-            // --- the active buttons: the one the SKILL KEY uses big, the other small beside it ---
-            int mainSlot = state.SelectedSlot;
-            Special active = state.ActiveAt(mainSlot);
-            Special other = state.ActiveAt(1 - mainSlot);
-            bool hasActive = active != Special.None;
-            bool two = hasActive && other != Special.None;
-            bar.Active.Root.gameObject.SetActive(hasActive);
-            bar.Second.Root.gameObject.SetActive(two);
+            // --- the active slots: SLOT 1 (SKILL KEY) and SLOT 2 (SKILL 2 KEY) ---------------------
             bool onScreen = mode == SkillBarMode.OnScreen;
-            // Over a chef the bar is small: just the icons, the timers and what a press did.
-            bar.Key.transform.parent.gameObject.SetActive(hasActive && onScreen);
-            string switchKey = two && onScreen ? SpecialInput.SwitchNameFor(PlayerOf(state)) : null;
-            // The SKILL 2 key uses the other active: its name goes under the small button, with the switch key.
-            string skill2Key = two && onScreen ? SpecialInput.Skill2NameFor(PlayerOf(state)) : null;
-            if (skill2Key != null) switchKey = switchKey != null ? switchKey + "/" + skill2Key : skill2Key;
-            bar.SwitchBack.gameObject.SetActive(switchKey != null);
-            if (switchKey != null) bar.SwitchKey.text = switchKey;
-            float smallX = 0f;
-            if (hasActive)
-            {
-                smallX = ActiveSize + 16f + (two ? SecondGap + SecondSize : 0f);
-                DrawActive(state, bar, bar.Active, mainSlot, true, now, real);
-                if (two) DrawActive(state, bar, bar.Second, 1 - mainSlot, false, now, real);
-                bar.Key.text = SpecialInput.NameFor(PlayerOf(state));
+            bool hasActive = state.SlotOnKey(0) >= 0;
+            bool two = state.SlotOnKey(1) >= 0;
+            DrawSlots(state, bar, onScreen, two, now, real);
+            float smallX = hasActive ? ActivesWidth(true, two, 0) + 16f : 0f;
 
-                // Over the button, centred: what a press does now. (Why a press was refused floats
-                // up over the chef instead, see Deny.)
-                bool recallHint = now < state.Timing[mainSlot].ActiveUntil && active == Special.Recall;
-                bar.Reason.gameObject.SetActive(recallHint);
-                if (recallHint)
-                {
-                    bar.Reason.text = Lang.T("PRESS AGAIN TO RETURN", "BẤM LẦN NỮA ĐỂ QUAY VỀ");
-                    bar.Reason.color = Color.Lerp(SpecialFx.ColourOf(active), Color.white, 0.6f);
-                }
+            // Over the button holding it: what a press does now. (Why a press was refused floats up
+            // over the chef instead, see Deny.)
+            int recallKey = -1;
+            for (int i = 0; i < 2; i++)
+                if (state.ActiveAt(i) == Special.Recall && now < state.Timing[i].ActiveUntil) recallKey = state.KeyOf(i);
+            bar.Reason.gameObject.SetActive(recallKey >= 0);
+            if (recallKey >= 0)
+            {
+                bar.Reason.text = Lang.T("PRESS AGAIN TO RETURN", "BẤM LẦN NỮA ĐỂ QUAY VỀ");
+                bar.Reason.color = Color.Lerp(SpecialFx.ColourOf(Special.Recall), Color.white, 0.6f);
+                bar.Reason.rectTransform.anchoredPosition = new Vector2(SlotX(recallKey), ActiveSize + 42f);
             }
-            else bar.Reason.gameObject.SetActive(false);
+
+            // A refusal tied to no active: the whole bar shakes.
+            float barDenied;
+            if (s_barDeniedAt.TryGetValue(state, out barDenied) && real - barDenied < DenySeconds)
+            {
+                float t = (real - barDenied) / DenySeconds;
+                bar.Root.anchoredPosition += new Vector2(Mathf.Sin(t * Mathf.PI * 6f) * 8f * (1f - t), 0f);
+            }
 
             // Which key opens the details panel, next to the small icons.
             string detailsKey = null; // the on-screen bar no longer shows the info-key hint
@@ -556,7 +627,7 @@ namespace ChefSkills
                 icon.Back.color = timing ? Color.Lerp(colour, Color.black, 0.5f) : colour;
                 icon.Sweep.enabled = timing;
                 if (timing) icon.Sweep.fillAmount = Mathf.Clamp01((timer.x - now) / timer.y);
-                icon.Seconds.text = timing && timer.x - now >= 1f ? Mathf.CeilToInt(timer.x - now).ToString() : "";
+                icon.Seconds.text = timing && timer.x - now >= 1f ? Number(Mathf.CeilToInt(timer.x - now)) : "";
                 SetGlyphColour(icon, timing ? new Color(1f, 1f, 1f, 0.35f) : Color.white);
                 icon.Ring.color = quirk ? new Color(1f, 0.45f, 0.42f, 0.9f) : new Color(1f, 1f, 1f, 0.55f);
                 icon.Count.text = CountText(state, special);
@@ -629,41 +700,21 @@ namespace ChefSkills
 
         /// <summary>
         /// Over a chef: everything is always drawn, small and packed together from the left: the
-        /// actives with their cooldown sweeps and timers, then the passives and quirk with their
+        /// active slots (DrawSlots, without their key caps), then the passives and quirk with their
         /// timers or counts. A ring under the chef still says when an active is ready again.
         /// </summary>
         private static void Compact(ChefState state, Bar bar, float now, float real)
         {
-            float x = 0f, width = 0f;
-            int mainSlot = state.SelectedSlot;
-            bool hasActive = state.ActiveAt(mainSlot) != Special.None;
-            // Always drawn (with its cooldown sweep while it recharges), never only while ready.
-            bool showActive = hasActive;
-            bar.Active.Root.gameObject.SetActive(showActive);
-            bar.SwitchBack.gameObject.SetActive(false);
-            if (!showActive) bar.Reason.gameObject.SetActive(false);
-            if (showActive)
-            {
-                width = ActiveSize;
-                x = ActiveSize + 16f;
-            }
-            // The other active too, beside it.
-            int otherSlot = 1 - mainSlot;
-            bool showOther = state.ActiveAt(otherSlot) != Special.None;
-            bar.Second.Root.gameObject.SetActive(showOther);
-            if (showOther)
-            {
-                bar.Second.Root.anchoredPosition = new Vector2(x + SecondSize * 0.5f, ActiveSize * 0.5f + 30f);
-                width = x + SecondSize;
-                x += SecondSize + 16f;
-            }
+            bool hasActive = state.SlotOnKey(0) >= 0;
+            float width = hasActive ? ActivesWidth(true, state.SlotOnKey(1) >= 0, 0) : 0f;
+            float x = hasActive ? width + 16f : 0f;
             for (int row = 0; row < SmallSlots.Length; row++)
             {
                 Icon icon = bar.Small[row];
                 var special = (Special)state.Loadout[SmallSlots[row]];
                 if (special == Special.None) continue;
                 icon.Root.gameObject.SetActive(true);
-                // Small icons sit level with the middle of the active button.
+                // Small icons sit level with the middle of the active buttons.
                 icon.Root.anchoredPosition = new Vector2(x + SmallSize * 0.5f, ActiveSize * 0.5f + 30f);
                 width = x + SmallSize;
                 x += SmallSize + SmallGap;
@@ -672,12 +723,98 @@ namespace ChefSkills
             if (width <= 0f) bar.Root.gameObject.SetActive(false);
         }
 
+        /// <summary>The middle of bar slot <paramref name="key"/> (0 = SLOT 1, 1 = SLOT 2), from the bar's left.</summary>
+        private static float SlotX(int key)
+        {
+            return ActiveSize * 0.5f + key * (ActiveSize + SlotGap);
+        }
+
+        private static Vector2 SlotCentre(int key)
+        {
+            return new Vector2(SlotX(key), ActiveSize * 0.5f + 30f);
+        }
+
         /// <summary>
-        /// One active's button: its cooldown sweep and seconds, a ring while its effect runs, a
-        /// glow when ready. The <paramref name="main"/> one (the SKILL KEY uses it) also shakes
-        /// when refused and pops when switched to; the other one sits dimmed beside it.
+        /// Both active buttons (each where its bar slot is, or flying across after a switch), then
+        /// each slot's badge and, on screen, its key cap: SLOT 1 the SKILL KEY, SLOT 2 the SKILL 2
+        /// KEY or, without one, the switch key that brings it to SLOT 1.
         /// </summary>
-        private static void DrawActive(ChefState state, Bar bar, Icon icon, int slot, bool main, float now, float real)
+        private static void DrawSlots(ChefState state, Bar bar, bool onScreen, bool two, float now, float real)
+        {
+            if (real - bar.KeysAt > KeysRefreshSeconds)
+            {
+                // Key names change only in the settings: read twice a second, not every frame.
+                bar.KeysAt = real;
+                PlayerInputLookup.Player player = PlayerOf(state);
+                bar.Keys[0] = SpecialInput.NameFor(player);
+                bar.Keys[1] = SpecialInput.Skill2NameFor(player);
+                string swap = SpecialInput.SwitchNameFor(player);
+                bar.Keys[2] = swap != null ? Lang.F("{0}: SWAP", "{0}: ĐỔI", swap) : null;
+            }
+            float switched;
+            float swapAge = two && s_switchedAt.TryGetValue(state, out switched) ? real - switched : 100f;
+            for (int slot = 0; slot < 2; slot++)
+            {
+                Icon icon = bar.Actives[slot];
+                int key = state.KeyOf(slot);
+                SetActive(icon.Root.gameObject, key >= 0);
+                if (key >= 0) DrawActive(state, bar, icon, slot, key, onScreen, swapAge, now, real);
+            }
+            for (int key = 0; key < 2; key++)
+            {
+                SlotDeco deco = bar.Slots[key];
+                int slot = state.SlotOnKey(key);
+                // The badge only says which is which when there are two.
+                SetActive(deco.Badge.gameObject, slot >= 0 && two);
+                string name = key == 0 ? bar.Keys[0] : bar.Keys[1] ?? bar.Keys[2];
+                bool cap = onScreen && slot >= 0 && name != null;
+                SetActive(deco.Cap.gameObject, cap);
+                if (!cap) continue;
+                if (deco.CapText.text != name)
+                {
+                    deco.CapText.text = name;
+                    // As wide as its key's name, like the game's keycaps (a single key is near square);
+                    // a long one ("D-PAD RIGHT") still shrinks to fit under the button.
+                    deco.CapText.resizeTextForBestFit = false;
+                    float width = Mathf.Clamp(deco.CapText.preferredWidth + 18f, 30f, ActiveSize - 6f);
+                    deco.CapText.resizeTextForBestFit = true;
+                    deco.Cap.sizeDelta = new Vector2(width, deco.Cap.sizeDelta.y);
+                    deco.CapText.rectTransform.sizeDelta = new Vector2(width - 10f, deco.CapText.rectTransform.sizeDelta.y);
+                }
+                // A cap pressed in while its key is held; bright while its target is being chosen.
+                bool held = key == 0 ? state.EmoteWasDown : state.Skill2WasDown;
+                bool aiming = state.Aim != null && (state.Aim.Second ? 1 : 0) == key;
+                Color tint = two ? SlotColours[key] : new Color(0.85f, 0.9f, 1f, 1f);
+                float glow = aiming ? 0.55f + 0.25f * Mathf.Sin(real * 10f) : held ? 0.45f : 0f;
+                deco.CapBack.color = Color.Lerp(Color.white, tint, glow * 0.45f);
+                deco.CapFrame.color = new Color(tint.r, tint.g, tint.b, 0.35f + glow * 0.8f);
+                // SLOT 2 reached through the switch key reads dimmer than a key of its own.
+                deco.CapText.color = key == 1 && bar.Keys[1] == null ? LabelFaded(GameArt.KeyTextColour) : GameArt.KeyTextColour;
+                float press = held ? 0.92f : 1f;
+                deco.Cap.localScale = new Vector3(press, press, 1f);
+            }
+            // With a SLOT 2 key of its own, the switch key sits between the two slots.
+            bool pill = onScreen && two && bar.Keys[1] != null && bar.Keys[2] != null;
+            SetActive(bar.SwapPill.gameObject, pill);
+            if (pill)
+            {
+                if (bar.SwapText.text != bar.Keys[2])
+                {
+                    // Measured only when the name changes (preferredWidth lays the text out again).
+                    bar.SwapText.text = bar.Keys[2];
+                    bar.SwapPill.sizeDelta = new Vector2(bar.SwapText.preferredWidth + 16f, 22f);
+                }
+                float pop = swapAge < SwapSeconds ? 1f + 0.25f * Mathf.Sin(Mathf.PI * swapAge / SwapSeconds) : 1f;
+                bar.SwapPill.localScale = new Vector3(pop, pop, 1f);
+            }
+        }
+
+        /// <summary>
+        /// One active's button (<paramref name="slot"/>: its loadout slot, <paramref name="key"/>:
+        /// the bar slot it sits in): its cooldown clock and seconds, a ring while its effect runs, a
+        /// glow when ready, and what just happened to it (went off, refused, ready again, switched).
+        /// </summary>
+        private static void DrawActive(ChefState state, Bar bar, Icon icon, int slot, int key, bool onScreen, float swapAge, float now, float real)
         {
             Special active = state.ActiveAt(slot);
             ActiveTimer timing = state.Timing[slot];
@@ -685,65 +822,195 @@ namespace ChefSkills
             SetSpecial(icon, active);
             bool cooling = now < timing.CooldownUntil;
             bool running = now < timing.ActiveUntil;
-            bool pending = main && now < state.PendingUntil;
+            bool timed = timing.CooldownTotal > 0f && timing.CooldownTotal < 999f;
+            bool pending = now < state.PendingUntil && state.PressedSlot == slot;
+            bool aiming = state.Aim != null && state.Aim.Special == active;
             float left = timing.CooldownUntil - now;
+            float readyAge = real - bar.ReadyAt[slot];
+            float ready = Mathf.Clamp01(1f - readyAge / ReadySeconds);
+            float usedAge = Age(s_usedAt, state, slot, real);
+            float deniedAge = Age(s_deniedAt, state, slot, real);
 
             icon.Back.color = cooling && !running ? Color.Lerp(colour, Color.black, 0.55f) : colour;
-            icon.Sweep.enabled = cooling && timing.CooldownTotal > 0f && timing.CooldownTotal < 999f;
-            if (icon.Sweep.enabled) icon.Sweep.fillAmount = Mathf.Clamp01(left / timing.CooldownTotal);
 
-            // The effect running: a bright ring that empties as it runs out.
+            // The cooldown as a clock: a dark sweep that shrinks back to twelve, a hand on its edge,
+            // and a bright arc filling back up round the rim.
+            float share = cooling && timed ? Mathf.Clamp01(left / timing.CooldownTotal) : 0f;
+            icon.Sweep.enabled = cooling && timed;
+            if (icon.Sweep.enabled) icon.Sweep.fillAmount = share;
+            bool hand = share > 0.005f && !running;
+            if (icon.Hand.enabled != hand) icon.Hand.enabled = hand;
+            if (hand) icon.Hand.rectTransform.localEulerAngles = new Vector3(0f, 0f, share * 360f);
+
+            // The rim: white and draining while the effect runs; the recharge arc while cooling;
+            // full and breathing once ready.
             float duration = timing.ActiveUntil - now;
-            float total = Mathf.Max(0.01f, timing.ActiveUntil - (timing.CooldownUntil - timing.CooldownTotal));
-            icon.Ring.fillAmount = running ? Mathf.Clamp01(duration / total) : 1f;
-            Color ring = running ? Color.white : colour;
-            float readyFlash = Mathf.Clamp01(1f - (real - bar.ReadyAt[slot]) / 0.6f);
-            if (!cooling && !running) ring.a = 0.55f + 0.35f * Mathf.Sin(real * 4f) * 0.5f + 0.45f * readyFlash;
-            else if (!running) ring.a = 0.25f;
+            Color ring;
+            if (running)
+            {
+                float total = Mathf.Max(0.01f, timing.ActiveUntil - (timing.CooldownUntil - timing.CooldownTotal));
+                if (icon.Ring.fillClockwise) icon.Ring.fillClockwise = false;
+                icon.Ring.fillAmount = Mathf.Clamp01(duration / total);
+                ring = Color.white;
+            }
+            else if (cooling)
+            {
+                if (!icon.Ring.fillClockwise) icon.Ring.fillClockwise = true;
+                icon.Ring.fillAmount = timed ? 1f - share : 0f;
+                ring = Color.Lerp(colour, Color.white, 0.35f);
+                ring.a = 0.9f;
+            }
+            else
+            {
+                icon.Ring.fillAmount = 1f;
+                ring = colour;
+                ring.a = 0.55f + 0.175f * Mathf.Sin(real * 4f) + 0.45f * ready;
+            }
+            if (aiming) ring = Color.Lerp(ring, Color.white, 0.5f + 0.5f * Mathf.Sin(real * 10f));
             icon.Ring.color = ring;
+
             Color glow = colour;
-            glow.a = !cooling ? 0.35f + 0.5f * readyFlash : 0f;
-            if (running) glow.a = 0.5f;
-            if (!main) glow.a *= 0.5f;
+            glow.a = !cooling ? 0.35f + 0.5f * ready : 0f;
+            if (running) glow.a = 0.4f + 0.15f * Mathf.Sin(real * 6f);
+            if (aiming) glow.a = 0.7f + 0.25f * Mathf.Sin(real * 10f);
             icon.Glow.color = glow;
 
             string seconds = null;
-            if (running) seconds = Mathf.CeilToInt(duration).ToString();
-            else if (cooling && timing.CooldownTotal < 999f) seconds = left >= 10f ? Mathf.CeilToInt(left).ToString() : left.ToString("0.0");
+            if (running) seconds = Number(Mathf.CeilToInt(duration));
+            else if (cooling && timed) seconds = left >= 10f ? Number(Mathf.CeilToInt(left)) : Tenths(Mathf.CeilToInt(left * 10f));
             else if (cooling) seconds = Lang.T("USED", "HẾT");
             icon.Seconds.text = seconds ?? "";
             icon.Seconds.color = running ? Color.white : new Color(1f, 1f, 1f, 0.95f);
             SetGlyphColour(icon, seconds != null ? new Color(1f, 1f, 1f, 0.28f) : Color.white);
             icon.Count.text = CountText(state, active);
 
-            // Shake when refused; pop when used or switched to.
+            // --- what just happened to it ---
             float scale = 1f, shake = 0f;
-            float denied = -100f;
-            bool refused = main && s_deniedAt.TryGetValue(state, out denied) && real - denied < FlashSeconds;
-            if (refused && real - denied < 0.35f)
+            Color flash = Color.clear;
+            // Refused: a shake and a red flash.
+            if (deniedAge < DenySeconds)
             {
-                float t = (real - denied) / 0.35f;
-                shake = Mathf.Sin(t * Mathf.PI * 6f) * 9f * (1f - t);
+                float t = deniedAge / DenySeconds;
+                shake = Mathf.Sin(t * Mathf.PI * 6f) * 11f * (1f - t);
                 icon.Back.color = Color.Lerp(icon.Back.color, DenyColour, 1f - t);
+                flash = new Color(DenyColour.r, DenyColour.g, DenyColour.b, 0.55f * (1f - t));
             }
-            float used;
-            Special usedSpecial;
-            if (s_usedAt.TryGetValue(state, out used) && s_usedSpecial.TryGetValue(state, out usedSpecial) && usedSpecial == active)
+            // Went off: a pop.
+            if (usedAge < 0.3f) scale *= 1f + 0.25f * Mathf.Sin(Mathf.PI * usedAge / 0.3f);
+            // Ready again: a white flash fading and a pop.
+            if (ready > 0f)
             {
-                float age = real - used;
-                if (age >= 0f && age < 0.3f) scale = 1f + 0.22f * Mathf.Sin(Mathf.PI * age / 0.3f);
+                scale *= 1f + 0.14f * ready * Mathf.Sin(Mathf.PI * Mathf.Clamp01(readyAge / 0.6f));
+                if (flash.a < 0.7f * ready * ready) flash = new Color(1f, 1f, 1f, 0.7f * ready * ready);
             }
-            float switched;
-            if (main && s_switchedAt.TryGetValue(state, out switched))
+            // Held in while its key is down (not while choosing a target).
+            if (!aiming && (key == 0 ? state.EmoteWasDown : state.Skill2WasDown)) scale *= 0.94f;
+
+            // Switched: from the other slot to this one along an arc (the one coming to SLOT 1 over
+            // the top, the other underneath), a little smaller mid-flight.
+            Vector2 at = SlotCentre(key);
+            if (swapAge < SwapSeconds)
             {
-                float age = real - switched;
-                if (age >= 0f && age < 0.25f) scale *= 1f + 0.15f * Mathf.Sin(Mathf.PI * age / 0.25f);
+                float t = swapAge / SwapSeconds;
+                float eased = t * t * (3f - 2f * t);
+                at = Vector2.Lerp(SlotCentre(1 - key), at, eased) + new Vector2(0f, (key == 0 ? 30f : -30f) * Mathf.Sin(Mathf.PI * t));
+                scale *= 1f - 0.14f * Mathf.Sin(Mathf.PI * t);
+                if (flash.a < 0.35f * (1f - t)) flash = new Color(1f, 1f, 1f, 0.35f * (1f - t));
             }
-            scale *= 1f + 0.12f * readyFlash * Mathf.Sin(Mathf.PI * Mathf.Clamp01((real - bar.ReadyAt[slot]) / 0.6f));
             icon.Root.localScale = new Vector3(scale, scale, 1f);
-            float x = main ? ActiveSize * 0.5f : ActiveSize + SecondGap + SecondSize * 0.5f;
-            icon.Root.anchoredPosition = new Vector2(x + shake, ActiveSize * 0.5f + 30f);
+            icon.Root.anchoredPosition = at + new Vector2(shake, 0f);
+            SetFx(icon.Flash, flash);
+
+            // The burst behind and the ring going out: whichever happened last of went off,
+            // refused and ready again.
+            float burstAge = 100f, burstSpan = 1f, burstGrow = 1f, burstAlpha = 0f;
+            Color burstColour = colour;
+            if (usedAge < UsedSeconds)
+            {
+                burstAge = usedAge;
+                burstSpan = UsedSeconds;
+                burstGrow = 1.3f;
+                burstAlpha = 1f;
+                burstColour = Color.Lerp(colour, Color.white, 0.45f);
+            }
+            if (deniedAge < DenySeconds && deniedAge < burstAge)
+            {
+                burstAge = deniedAge;
+                burstSpan = DenySeconds;
+                burstGrow = 0.45f;
+                burstAlpha = 0.8f;
+                burstColour = DenyColour;
+            }
+            if (readyAge < ReadySeconds && readyAge < burstAge)
+            {
+                burstAge = readyAge;
+                burstSpan = ReadySeconds;
+                burstGrow = 0.9f;
+                burstAlpha = 0.85f;
+                burstColour = Color.Lerp(colour, Color.white, 0.3f);
+            }
+            if (burstAge < burstSpan)
+            {
+                float t = burstAge / burstSpan;
+                float fade = (1f - t) * (1f - t);
+                float grow = 1f + burstGrow * (1f - (1f - t) * (1f - t));
+                icon.Pulse.rectTransform.localScale = new Vector3(grow, grow, 1f);
+                SetFx(icon.Pulse, new Color(burstColour.r, burstColour.g, burstColour.b, burstAlpha * (1f - t)));
+                float back = 1f + burstGrow * 1.2f * t;
+                icon.Burst.rectTransform.localScale = new Vector3(back, back, 1f);
+                SetFx(icon.Burst, new Color(burstColour.r, burstColour.g, burstColour.b, burstAlpha * 0.9f * fade));
+            }
+            else
+            {
+                SetFx(icon.Pulse, Color.clear);
+                SetFx(icon.Burst, Color.clear);
+            }
+
+            // READY! over the button as it comes back (on screen; over a chef the ring under it says so).
+            bool word = onScreen && readyAge < ReadySeconds * 1.2f;
+            SetActive(icon.Ready.gameObject, word);
+            if (word)
+            {
+                float t = readyAge / (ReadySeconds * 1.2f);
+                float pop = t < 0.2f ? Mathf.Lerp(1.4f, 1f, t / 0.2f) : 1f;
+                icon.Ready.rectTransform.anchoredPosition = new Vector2(0f, ActiveSize * 0.62f + 14f * t);
+                icon.Ready.rectTransform.localScale = new Vector3(pop, pop, 1f);
+                Color c = Color.Lerp(colour, Color.white, 0.55f);
+                c.a = t < 0.65f ? 1f : 1f - (t - 0.65f) / 0.35f;
+                icon.Ready.color = c;
+            }
+
             if (pending) SetGlyphColour(icon, new Color(1f, 1f, 1f, 0.5f + 0.5f * Mathf.Sin(real * 12f)));
+        }
+
+        /// <summary>An effect image shown in this colour, or switched off (not drawn at all) when clear.</summary>
+        private static void SetFx(Image image, Color colour)
+        {
+            bool on = colour.a > 0.004f;
+            if (image.enabled != on) image.enabled = on;
+            if (on) image.color = colour;
+        }
+
+        private static void SetActive(GameObject go, bool on)
+        {
+            if (go.activeSelf != on) go.SetActive(on);
+        }
+
+        // The timer texts, made once (no new strings every frame).
+        private static readonly string[] s_numbers = new string[1000];
+        private static readonly string[] s_tenths = new string[100];
+
+        private static string Number(int value)
+        {
+            if (value < 0 || value >= s_numbers.Length) return value.ToString();
+            return s_numbers[value] ?? (s_numbers[value] = value.ToString());
+        }
+
+        /// <summary>"4.2" for 42.</summary>
+        private static string Tenths(int value)
+        {
+            if (value < 0 || value >= s_tenths.Length) return (value / 10f).ToString("0.0");
+            return s_tenths[value] ?? (s_tenths[value] = (value / 10f).ToString("0.0"));
         }
 
         private void DrawChips(ChefState state, Bar bar, float barWidth, float maxRow)
@@ -912,34 +1179,59 @@ namespace ChefSkills
             bar.Root = Rect("Bar", _root.transform, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(10f, 10f));
             bar.Root.pivot = new Vector2(0f, 0f);
 
-            bar.Active = MakeIcon(bar.Root, "Active", ActiveSize, 46, 40);
-            bar.Second = MakeIcon(bar.Root, "Second", SecondSize, 32, 28);
-            bar.SecondGroup = bar.Second.Root.gameObject.AddComponent<CanvasGroup>();
-            bar.SecondGroup.alpha = 0.72f;
-            bar.SecondGroup.interactable = false;
-            bar.SecondGroup.blocksRaycasts = false;
-            bar.Second.Root.gameObject.SetActive(false);
-            // Under the other active: the key that switches to it.
-            RectTransform switchBack = Rect("SwitchBack", bar.Root, new Vector2(0f, 0f),
-                new Vector2(ActiveSize + SecondGap + SecondSize * 0.5f, 14f + (ActiveSize - SecondSize) * 0.5f), new Vector2(SecondSize + 8f, 24f));
-            bar.SwitchBack = switchBack.gameObject.AddComponent<Image>();
-            bar.SwitchBack.raycastTarget = false;
-            bar.SwitchBack.color = KeyBack;
-            bar.SwitchKey = MakeText(switchBack, "SwitchKey", 15, TextAnchor.MiddleCenter);
-            bar.SwitchKey.rectTransform.anchoredPosition = Vector2.zero;
-            bar.SwitchKey.color = new Color(0.95f, 0.97f, 1f, 0.9f);
-            switchBack.gameObject.SetActive(false);
+            for (int i = 0; i < bar.Actives.Length; i++)
+            {
+                bar.Actives[i] = MakeIcon(bar.Root, "Active" + (i + 1), ActiveSize, 46, 40, true);
+                bar.Actives[i].Root.gameObject.SetActive(false);
+            }
+            for (int i = 0; i < bar.Small.Length; i++) bar.Small[i] = MakeIcon(bar.Root, "Small" + i, SmallSize, 24, 22, false);
 
-            RectTransform keyBack = Rect("KeyBack", bar.Root, new Vector2(0f, 0f), new Vector2(ActiveSize * 0.5f, 14f), new Vector2(ActiveSize, 26f));
-            bar.KeyBack = keyBack.gameObject.AddComponent<Image>();
-            bar.KeyBack.raycastTarget = false;
-            bar.KeyBack.color = KeyBack;
-            bar.Key = MakeText(keyBack, "Key", 18, TextAnchor.MiddleCenter);
-            bar.Key.rectTransform.anchoredPosition = Vector2.zero;
-            bar.Key.color = new Color(0.95f, 0.97f, 1f, 1f);
+            // Each slot's badge (over its button's outer top corner: top-left for SLOT 1, top-right for
+            // SLOT 2, leaving the gap between them to the SWAP pill) and key cap (under it), over the buttons.
+            for (int key = 0; key < bar.Slots.Length; key++)
+            {
+                var deco = new SlotDeco();
+                Vector2 centre = SlotCentre(key);
+                deco.Badge = Rect("Badge" + (key + 1), bar.Root, Vector2.zero, centre + new Vector2((key == 0 ? -1f : 1f) * ActiveSize * 0.38f, ActiveSize * 0.36f), new Vector2(34f, 34f));
+                Image rim = Img(deco.Badge, "Rim", SpecialFx.Disc, 40f);
+                rim.color = OutlineColour;
+                Image disc = Img(deco.Badge, "Disc", SpecialFx.Disc, 34f);
+                disc.color = SlotColours[key];
+                Text digit = MakeText(deco.Badge, "Digit", 22, TextAnchor.MiddleCenter);
+                digit.rectTransform.anchoredPosition = new Vector2(0f, 1f);
+                digit.text = (key + 1).ToString();
+                deco.Badge.gameObject.SetActive(false);
 
-            for (int i = 0; i < bar.Small.Length; i++) bar.Small[i] = MakeIcon(bar.Root, "Small" + i, SmallSize, 24, 22);
-
+                deco.Cap = Rect("Cap" + (key + 1), bar.Root, Vector2.zero, new Vector2(centre.x, 15f), new Vector2(ActiveSize - 6f, 28f));
+                // The same keycap as the key hints on the menus (GameArt), with a ring in the slot's
+                // colour round it that lights up while the key is held or its target is being chosen.
+                deco.CapFrame = Sliced(deco.Cap, "Frame", SpecialFx.RoundFrame, 3f);
+                deco.CapBack = Sliced(deco.Cap, "Back", GameArt.KeyCapSprite, 0f);
+                deco.CapBack.color = Color.white;
+                deco.CapText = MakeText(deco.Cap, "Key", 18, TextAnchor.MiddleCenter);
+                KeyLettering(deco.CapText);
+                // Over the cap's raised top, not the lip under it.
+                deco.CapText.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+                // A long name ("D-PAD RIGHT", "RT: SWAP") shrinks to fit its cap.
+                deco.CapText.rectTransform.sizeDelta = new Vector2(ActiveSize - 16f, 26f);
+                deco.CapText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                deco.CapText.verticalOverflow = VerticalWrapMode.Truncate;
+                deco.CapText.resizeTextForBestFit = true;
+                deco.CapText.resizeTextMinSize = 10;
+                deco.CapText.resizeTextMaxSize = 18;
+                deco.Cap.gameObject.SetActive(false);
+                bar.Slots[key] = deco;
+            }
+            // Between the two slots, where the buttons' tops curve apart.
+            bar.SwapPill = Rect("SwapPill", bar.Root, Vector2.zero, new Vector2(ActiveSize + SlotGap * 0.5f, ActiveSize + 24f), new Vector2(70f, 22f));
+            // The switch key, as the same keycap as every other key hint.
+            Image pillBack = Sliced(bar.SwapPill, "Back", GameArt.KeyCapSprite, 0f);
+            pillBack.color = Color.white;
+            bar.SwapText = MakeText(bar.SwapPill, "Key", 14, TextAnchor.MiddleCenter);
+            KeyLettering(bar.SwapText);
+            bar.SwapText.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            bar.SwapText.color = GameArt.KeyTextColour;
+            bar.SwapPill.gameObject.SetActive(false);
 
             // Centred over the active button (its top is at ActiveSize + 30).
             bar.Reason = MakeText(bar.Root, "Reason", 24, TextAnchor.LowerCenter);
@@ -972,10 +1264,16 @@ namespace ChefSkills
             return bar;
         }
 
-        private Icon MakeIcon(RectTransform parent, string name, float size, int glyphSize, int secondsSize)
+        private Icon MakeIcon(RectTransform parent, string name, float size, int glyphSize, int secondsSize, bool active)
         {
             var icon = new Icon();
             icon.Root = Rect(name, parent, new Vector2(0f, 0f), Vector2.zero, new Vector2(size, size));
+            if (active)
+            {
+                // Behind everything: the burst when it goes off.
+                icon.Burst = Img(icon.Root, "Burst", SpecialFx.Glow, size * 1.9f);
+                icon.Burst.enabled = false;
+            }
             Image shadow = Img(icon.Root, "Shadow", SpecialFx.Disc, size + 10f);
             shadow.color = ShadowColour;
             shadow.rectTransform.anchoredPosition = new Vector2(0f, -3f);
@@ -997,16 +1295,40 @@ namespace ChefSkills
             icon.Sweep.fillClockwise = false;
             icon.Sweep.color = SweepColour;
             icon.Sweep.enabled = false;
+            if (active)
+            {
+                // A flash over the picture (red when refused, white when ready), and the cooldown
+                // clock's hand: a plain bar from the middle to the rim, turned to the sweep's edge.
+                icon.Flash = Img(icon.Root, "Flash", SpecialFx.Disc, size);
+                icon.Flash.enabled = false;
+                RectTransform hand = Rect("Hand", icon.Root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, size * 0.47f));
+                hand.pivot = new Vector2(0.5f, 0f);
+                icon.Hand = hand.gameObject.AddComponent<Image>();
+                icon.Hand.raycastTarget = false;
+                icon.Hand.color = new Color(1f, 1f, 1f, 0.85f);
+                icon.Hand.enabled = false;
+            }
             icon.Ring = Img(icon.Root, "Ring", SpecialFx.Ring, size + 6f);
             icon.Ring.type = Image.Type.Filled;
             icon.Ring.fillMethod = Image.FillMethod.Radial360;
             icon.Ring.fillOrigin = (int)Image.Origin360.Top;
             icon.Ring.fillClockwise = false;
+            if (active)
+            {
+                icon.Pulse = Img(icon.Root, "Pulse", SpecialFx.Ring, size + 6f);
+                icon.Pulse.enabled = false;
+            }
             icon.Seconds = MakeText(icon.Root, "Seconds", secondsSize, TextAnchor.MiddleCenter);
             icon.Seconds.rectTransform.anchoredPosition = Vector2.zero;
             icon.Count = MakeText(icon.Root, "Count", Mathf.RoundToInt(secondsSize * 0.75f), TextAnchor.MiddleCenter);
             icon.Count.rectTransform.anchoredPosition = new Vector2(size * 0.36f, size * 0.36f);
             icon.Count.color = new Color(1f, 0.95f, 0.6f, 1f);
+            if (active)
+            {
+                icon.Ready = MakeText(icon.Root, "Ready", 24, TextAnchor.MiddleCenter);
+                icon.Ready.text = Lang.T("READY!", "SẴN SÀNG!");
+                icon.Ready.gameObject.SetActive(false);
+            }
             return icon;
         }
 
@@ -1029,6 +1351,23 @@ namespace ChefSkills
             image.raycastTarget = false;
             image.sprite = sprite;
             return image;
+        }
+
+        /// <summary>
+        /// A keycap's lettering as the game's own keycaps have it: the plain font and no outline. The
+        /// dark outline every other text on the bar gets smears dark letters on a light cap.
+        /// </summary>
+        private static void KeyLettering(Text text)
+        {
+            text.font = GameArt.KeyFont(SpecialFx.Font);
+            Outline outline = text.GetComponent<Outline>();
+            if (outline != null) outline.enabled = false;
+        }
+
+        private static Color LabelFaded(Color colour)
+        {
+            colour.a = 0.7f;
+            return colour;
         }
 
         private Text MakeText(RectTransform parent, string name, int size, TextAnchor alignment)

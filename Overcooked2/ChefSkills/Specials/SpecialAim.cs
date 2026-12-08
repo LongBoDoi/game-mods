@@ -118,7 +118,10 @@ namespace ChefSkills
         internal sealed class Session
         {
             public Special Special;
-            /// <summary>Opened with the SKILL 2 KEY, so that key (not SKILL) is the one held.</summary>
+            /// <summary>
+            /// Opened with the SKILL 2 KEY (the active in SLOT 2), so that key, not SKILL, is the one
+            /// held and let go; the skill bar lights that slot's key cap.
+            /// </summary>
             public bool Second;
             public List<AimTarget> Targets;
             public int Selected;
@@ -178,13 +181,13 @@ namespace ChefSkills
             if (targets == null || targets.Count == 0) return false;
             float now = Time.unscaledTime;
             // The session keeps the special it was opened for: letting go fires that one even if
-            // the selection changed meanwhile (switching cancels the aim anyway).
+            // the slots changed meanwhile (switching cancels the aim anyway).
             state.Aim = new Session { Special = active, Targets = targets, Selected = 0, Started = now };
             Send(state);
             return true;
         }
 
-        /// <summary>Every frame while choosing: <paramref name="down"/> is the skill key.</summary>
+        /// <summary>Every frame while choosing: <paramref name="down"/> is the key that opened it (SKILL or SKILL 2, see <see cref="Session.Second"/>).</summary>
         internal static void Hold(ChefState state, bool down)
         {
             Session session = state.Aim;

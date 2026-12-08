@@ -1,0 +1,85 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+General	常规	一般
+Real minutes in one day of the campaign (4 to 120).	战役中一天对应的现实分钟数（4 到 120）。	戰役中一天對應的現實分鐘數（4 到 120）。
+Relaxed clock: each day lasts 1.75 times longer.	悠闲时钟：每天持续时间延长为 1.75 倍。	悠閒時鐘：每天持續時間延長為 1.75 倍。
+Writes more details to the log.	在日志中写入更多细节。	在日誌中寫入更多細節。
+Everyone in the room needs the same Last Frontier version. Missing: {0}	房间里的每个人都需要相同版本的 Last Frontier。缺少：{0}	房間裡的每個人都需要相同版本的 Last Frontier。缺少：{0}
+Last Frontier: the save could not be read, so it was left untouched ({0}).	Last Frontier：无法读取存档，存档未被改动（{0}）。	Last Frontier：無法讀取存檔，存檔未被更動（{0}）。
+Day {0} begins.	第 {0} 天开始了。	第 {0} 天開始了。
+{0} ×{1} spoiled in the {2}.	{2}里的{0} ×{1} 坏掉了。	{2}裡的{0} ×{1} 壞掉了。
+Sold {0} for {1} coins.	卖出{0}，获得 {1} 金币。	賣出{0}，獲得 {1} 金幣。
+Served {0}: +{1} coins.	上菜{0}：+{1} 金币。	上菜{0}：+{1} 金幣。
+A customer gave up waiting for {0}.	一位顾客等不及{0}，离开了。	一位顧客等不及{0}，離開了。
+The restaurant is open.	餐厅开门营业了。	餐廳開門營業了。
+The restaurant is closed.	餐厅打烊了。	餐廳打烊了。
+Arrived at {0}.	抵达{0}。	抵達{0}。
+Discovery: {0}!	新发现：{0}！	新發現：{0}！
+The fish got away.	鱼跑掉了。	魚跑掉了。
+tomato salad	番茄沙拉	番茄沙拉
+mushroom soup	蘑菇汤	蘑菇湯
+pancakes	松饼	鬆餅
+carrot buns	胡萝卜包	胡蘿蔔包
+steamed fish	清蒸鱼	清蒸魚
+a dish	一道菜	一道菜
+the Homestead	家园	家園
+Greenvale Forest	青谷森林	青谷森林
+pantry	食品库	食品庫
+cold room	冷藏室	冷藏室
+seed shed	种子棚	種子棚
+wagon	货车	貨車
+storage	仓库	倉庫
+Golden Morel	金色羊肚菌	金色羊肚菌
+Silver Trout	银鳟鱼	銀鱒魚
+Tomato	番茄	番茄
+Lettuce	生菜	生菜
+Carrot	胡萝卜	胡蘿蔔
+Potato	土豆	馬鈴薯
+Onion	洋葱	洋蔥
+Wheat	小麦	小麥
+Egg	鸡蛋	雞蛋
+Milk	牛奶	牛奶
+Mushroom	蘑菇	蘑菇
+Berries	浆果	漿果
+Fish	鱼	魚
+Flour	面粉	麵粉
+Cheese	奶酪	起司
+Wood	木材	木材
+Honey	蜂蜜	蜂蜜
+Travel is not possible: the level loader was not found.	无法出行：找不到关卡加载器。	無法出行：找不到關卡載入器。
+Travel failed. Leave the level from the pause menu.	出行失败。请从暂停菜单离开关卡。	出行失敗。請從暫停選單離開關卡。
+Wagon {0}/{1}	货车 {0}/{1}	貨車 {0}/{1}
+{0}: put goods here ({1})	{0}：把货物放在这里（{1}）	{0}：把貨物放在這裡（{1}）
+From the wagon ×{0}	来自货车 ×{0}	來自貨車 ×{0}
+{0} — back at {1}	{0}——{1} 重新长出	{0}——{1} 重新長出
+Bite!	鱼上钩了！	魚上鉤了！
+Sell here	在此出售	在此出售
+Restaurant: open	餐厅：营业中	餐廳：營業中
+Restaurant: closed	餐厅：已打烊	餐廳：已打烊
+Pantry	食品库	食品庫
+Cold room	冷藏室	冷藏室
+Seed shed	种子棚	種子棚
+Wagon	货车	貨車
+Homestead	家园	家園
+Yes	是	是
+No	否	否
+Open the restaurant?	要开门营业吗？	要開門營業嗎？
+Close the restaurant?	要打烊吗？	要打烊嗎？
+You are already in {0}.	全队已经在{0}了。	全隊已經在{0}了。
+Travel to {0}? The whole team goes.	前往{0}？全队会一起出发。	前往{0}？全隊會一起出發。
+The game's connection cannot be reached, so online Last Frontier cannot start.	无法连接到游戏的网络连接，因此无法开始联机 Last Frontier。	無法連接到遊戲的網路連線，因此無法開始連線 Last Frontier。
+Saving is off: the save format check failed (see the log).	存档已关闭：存档格式检查失败（见日志）。	存檔已關閉：存檔格式檢查失敗（見日誌）。
+This save comes from a newer Last Frontier (format {0}). Update the mod; the save is left untouched.	这个存档来自更新版本的 Last Frontier（格式 {0}）。请更新模组；存档未被改动。	這個存檔來自更新版本的 Last Frontier（格式 {0}）。請更新模組；存檔未被更動。
+The save was damaged; a backup was restored.	存档已损坏，已恢复备份。	存檔已損壞，已還原備份。
+No readable save was found; the damaged files were kept as .corrupt.	没有找到可读取的存档；损坏的文件已保留为 .corrupt。	沒有找到可讀取的存檔；損壞的檔案已保留為 .corrupt。
+The save could not be read (see the log).	无法读取存档（见日志）。	無法讀取存檔（見日誌）。
+Day {0}	第 {0} 天	第 {0} 天
+OPEN	营业	營業
+CLOSED	打烊	打烊
+Sunny	晴	晴
+Cloudy	多云	多雲
+Rain	雨	雨
+Storm	暴风雨	暴風雨

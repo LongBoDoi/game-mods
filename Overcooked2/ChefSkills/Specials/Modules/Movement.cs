@@ -147,6 +147,8 @@ namespace ChefSkills.Specials
 
         // Glow(): when each chef+special was last marked (real time).
         private static readonly Dictionary<int, float> s_glowAt = new Dictionary<int, float>();
+        // Host, ShowKnock(): when each chef's knock was last shown (real time); one bump comes as several impacts.
+        private static readonly Dictionary<int, float> s_knockAt = new Dictionary<int, float>();
 
         // Host: chefs whose dash just started while Clumsy (dropped in the next Tick).
         private static readonly List<ChefState> s_clumsyDrops = new List<ChefState>();
@@ -224,6 +226,7 @@ namespace ChefSkills.Specials
             s_nextSlipstream = 0f;
             s_clumsyDrops.Clear();
             s_glowAt.Clear();
+            s_knockAt.Clear();
             foreach (PlayerPhysicsSurfaceProperties copy in s_unslipped.Values)
                 if (copy != null) Object.Destroy(copy);
             s_unslipped.Clear();
@@ -600,7 +603,9 @@ namespace ChefSkills.Specials
                 SpecialFx.Mark(chef, SlipColour, RingSeconds, null, 0.75f);
                 if (!data.Slipping)
                 {
-                    SpecialFx.Text(chef, SpecialCatalog.NameOf(Special.Slipstream), SlipColour);
+                    // The icon and what it gives, so the drafter knows why it's faster.
+                    SpecialFx.Text(chef, SpecialCatalog.NameOf(Special.Slipstream) + " +" + Mathf.RoundToInt(SlipstreamBonus * 100f) + "%", Special.Slipstream);
+                    SpecialFx.Burst(state.Position, SlipColour, 1f, 0.4f, 4);
                     ChefState leader = SpecialRuntime.StateById(slip.Source);
                     if (leader != null && leader.Chef != null)
                     {
@@ -1036,6 +1041,26 @@ namespace ChefSkills.Specials
             Send(state, SureFootedTopic, (int)special, 1f);
         }
 
+        /// <summary>
+        /// Host: a knock a special made bigger (Big Chef's bump, Tiny Chef's light frame), shown on
+        /// every machine: an impact burst, a streak the way it is thrown, the special's ring and
+        /// <paramref name="word"/> (Lang.Both). Once per bump.
+        /// </summary>
+        internal static void ShowKnock(GameObject chef, Vector2 xzVelocity, Special cause, string word)
+        {
+            if (chef == null || !SpecialNet.IsServer) return;
+            int key = chef.GetInstanceID();
+            float now = Time.unscaledTime, last;
+            if (s_knockAt.TryGetValue(key, out last) && now - last < 0.5f) return;
+            s_knockAt[key] = now;
+            Vector3 at = chef.transform.position;
+            SpecialFx.BurstAll(at, SpecialFx.ColourOf(cause), 1.1f, 0.4f);
+            Vector3 way = new Vector3(xzVelocity.x, 0f, xzVelocity.y);
+            if (way.sqrMagnitude > 1e-4f) SpecialFx.BeamAll(at, at + way.normalized * 2f, cause, 0.5f);
+            SpecialFx.MarkAll(chef, cause, 0.8f, null);
+            SpecialFx.TextAll(chef, word, cause);
+        }
+
         internal static void Glow(GameObject chef, Special special)
         {
             if (chef == null) return;
@@ -1248,7 +1273,8 @@ namespace ChefSkills.Specials
                 {
                     _xzImpactVelocity *= factor;
                     if (server && cause != Special.None)
-                        SpecialFx.TextAll(chef, cause == Special.BigChef ? Lang.Both("BIG BUMP!", "HÚC MẠNH!") : Lang.Both("WHOA!", "ỐI!"), cause);
+                        MovementSpecials.ShowKnock(chef, _xzImpactVelocity, cause,
+                            cause == Special.BigChef ? Lang.Both("BIG BUMP!", "HÚC MẠNH!") : Lang.Both("WHOA!", "ỐI!"));
                 }
                 return true;
             }

@@ -8,10 +8,10 @@ using UnityEngine;
 namespace SlotPicker
 {
     /// <summary>
-    /// The CHOOSE YOUR SPOT step of the level intro. Every player gets a card; this PC's players move
-    /// their chef with LEFT / RIGHT to the previous or next spot (the chef moves in the kitchen at once,
-    /// trading places with whoever stood there unless that player has confirmed), confirm with the
-    /// game's select button and unlock with Back. A player alone with two chefs switches which one
+    /// The CHOOSE YOUR SPOT step of the level intro, played on the kitchen itself. This PC's players
+    /// move their chef with the game's UI directions to the nearest spot that way on screen (the chef
+    /// moves in the kitchen at once, trading places with whoever stood there unless that player has
+    /// confirmed), confirm with the game's select button and unlock with Back. A player alone with two chefs switches which one
     /// moves with the game's chef-switch button. The level starts once every player has confirmed, or
     /// when someone holds the game's Skip button (everyone back on their lobby spot; online only the
     /// host's skip ends it for everyone). Online, the host decides (see <see cref="SlotSync"/>).
@@ -29,6 +29,10 @@ namespace SlotPicker
         private const float HostWaitSeconds = 30f;
         // How long a guest's move waits for the host's answer before the next press starts from the host's spot again.
         private const float PendingSeconds = 1.5f;
+        // How long the kitchen stays frozen after the screen for a guest's moved chefs to get the host's position.
+        private const float ResyncWaitSeconds = 4f;
+        // A spot counts as "that way" within 60 degrees of the pressed direction.
+        private const float DirectionCos = 0.5f;
 
         /// <summary>One chef a player plays (a player alone has two), and where it stands.</summary>
         private sealed class Seat
@@ -50,7 +54,7 @@ namespace SlotPicker
             public SlotSync.SeatState Told = SlotSync.SeatState.Loading;
         }
 
-        /// <summary>One player's card.</summary>
+        /// <summary>One player: their seats and what they are doing.</summary>
         private sealed class Card
         {
             public string Key;
@@ -59,6 +63,7 @@ namespace SlotPicker
             public int Rank;
             public PlayerInputLookup.Player Player;
             public ChefColourData Colour;
+            public int Arrows;
             public ulong Machine;
             public readonly List<Seat> Seats = new List<Seat>();
             public int Active;
@@ -68,7 +73,7 @@ namespace SlotPicker
             public SlotSync.SeatState Shown = SlotSync.SeatState.Choosing;
             public float PunchAt = -10f;
             public float DeniedAt = -10f;
-            public ILogicalButton Left, Right, Select, Cancel, Skip, Hide, Switch;
+            public ILogicalButton Left, Right, Up, Down, Select, Cancel, Skip, Switch;
             public bool SwitchWasDown = true;
             public bool SkipArmed;
             public float SkipHeld;
@@ -122,6 +127,14 @@ namespace SlotPicker
                     }
                     if (!more) break;
                     yield return screen.Current;
+                }
+
+                // A guest's moved chefs get the host's exact position before the kitchen runs.
+                float synced = 0f;
+                while (Resync.Busy && synced < ResyncWaitSeconds)
+                {
+                    yield return null;
+                    synced += Time.unscaledDeltaTime;
                 }
 
                 // Let the next step take its own pause before releasing ours, so the kitchen never
@@ -245,7 +258,7 @@ namespace SlotPicker
                 }
 
                 bool waitingForHost = _sync != null && _sync.WaitingForHost;
-                if (HandleHide(locals) || waitingForHost)
+                if (waitingForHost)
                     foreach (Card card in locals) ClaimAll(card);
                 else
                     foreach (Card card in locals) HandleInput(card, seats);
@@ -360,6 +373,7 @@ namespace SlotPicker
                     others.Add(card);
                 }
                 card.Colour = ColourOf(first, user);
+                card.Arrows = SlotView.ArrowColourOf(card.Colour, card.Player);
                 foreach (uint chef in chefs)
                 {
                     Spot spot = Spots.ByEntity(chef);
@@ -459,21 +473,48 @@ namespace SlotPicker
             return true;
         }
 
-        /// <summary>The previous or next spot of the seat's team from <paramref name="from"/>, skipping spots held by confirmed players (0: none).</summary>
-        private static int NextSpot(List<Seat> seats, Seat seat, int from, int direction)
+        /// <summary>
+        /// The spot of the seat's team the player points at from <paramref name="from"/>: the nearest one
+        /// that way on screen, or, with none that way, the farthest one straight the other way (it
+        /// wraps around).
+        /// Spots held by confirmed players are skipped. 0: none.
+        /// </summary>
+        private static int NextSpot(List<Seat> seats, Seat seat, int from, Vector2 direction)
         {
-            List<Spot> team = TeamSpots(seat.Team);
-            int count = team.Count;
-            int at = team.FindIndex(delegate(Spot s) { return s.Number == from; });
-            if (at < 0 || count < 2) return 0;
-            for (int step = 1; step < count; step++)
+            Spot start = Spots.ByNumber(from);
+            Vector2 origin;
+            if (start == null || _view == null || !_view.TryScreen(start.WorldPosition, out origin)) return 0;
+            int best = 0, wrap = 0;
+            float bestScore = float.MaxValue, wrapScore = float.MaxValue;
+            foreach (Spot spot in TeamSpots(seat.Team))
             {
-                Spot spot = team[((at + direction * step) % count + count) % count];
+                if (spot.Number == from) continue;
                 Seat holder = HolderOf(seats, spot.Number);
                 if (holder != null && holder != seat && Locked(holder, seat)) continue;
-                return spot.Number;
+                Vector2 point;
+                if (!_view.TryScreen(spot.WorldPosition, out point)) continue;
+                Vector2 offset = point - origin;
+                float distance = Mathf.Max(offset.magnitude, 1f);
+                float along = Vector2.Dot(offset, direction);
+                if (along / distance >= DirectionCos)
+                {
+                    // Nearer, and more squarely that way, wins.
+                    float score = distance * (2f - along / distance);
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        best = spot.Number;
+                    }
+                }
+                // Wrapping: farther the other way, and less to the side, wins.
+                float side = Mathf.Abs(offset.x * direction.y - offset.y * direction.x);
+                if (along / distance <= -DirectionCos && along + side < wrapScore)
+                {
+                    wrapScore = along + side;
+                    wrap = spot.Number;
+                }
             }
-            return 0;
+            return best != 0 ? best : wrap;
         }
 
         /// <summary>Moves every chef whose spot changed since it was last moved.</summary>
@@ -663,10 +704,11 @@ namespace SlotPicker
             PlayerInputLookup.Player player = card.Player;
             card.Left = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UILeft, player);
             card.Right = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIRight, player);
+            card.Up = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIUp, player);
+            card.Down = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIDown, player);
             card.Select = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player);
             card.Cancel = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, player);
             card.Skip = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISkip, player);
-            card.Hide = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIChangeMode, player);
             card.Switch = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player);
             card.Active = 0;
             // Ignore presses left over from the loading screen.
@@ -698,31 +740,6 @@ namespace SlotPicker
             return progress;
         }
 
-        /// <summary>
-        /// HIDE (the game's change-mode button, or Tab) hides the panel to look at the kitchen and
-        /// shows it again; SELECT or BACK also bring it back. True while it is hidden.
-        /// </summary>
-        private static bool HandleHide(List<Card> locals)
-        {
-            bool toggle = Input.GetKeyDown(KeyCode.Tab);
-            foreach (Card card in locals)
-                if (card.Hide != null && card.Hide.JustPressed()) toggle = true;
-            if (_view.Hidden)
-                foreach (Card card in locals)
-                    if (card.Select.JustPressed() || card.Cancel.JustPressed())
-                    {
-                        _view.SetHidden(false);
-                        PlaySound(GameOneShotAudioTag.UIHighlight);
-                        return false;
-                    }
-            if (toggle)
-            {
-                _view.SetHidden(!_view.Hidden);
-                PlaySound(GameOneShotAudioTag.UIHighlight);
-            }
-            return _view.Hidden;
-        }
-
         private static void HandleInput(Card card, List<Seat> seats)
         {
             // The chef-switch button: the game ignores it while the kitchen is frozen, so it is read
@@ -750,14 +767,14 @@ namespace SlotPicker
                 PlaySound(GameOneShotAudioTag.UIBack);
             }
 
-            bool left = card.Left.JustPressed();
-            bool right = card.Right.JustPressed();
-            if (card.Ready || left == right) return;
-            int direction = right ? 1 : -1;
+            var direction = new Vector2(
+                (Pressed(card.Right) ? 1f : 0f) - (Pressed(card.Left) ? 1f : 0f),
+                (Pressed(card.Up) ? 1f : 0f) - (Pressed(card.Down) ? 1f : 0f));
+            if (card.Ready || direction == Vector2.zero) return;
             Seat seat = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
             bool guest = _sync != null && !_sync.IsHost;
             int from = guest && seat.Pending != 0 ? seat.Pending : seat.Spot;
-            int target = NextSpot(seats, seat, from, direction);
+            int target = NextSpot(seats, seat, from, direction.normalized);
             if (target == 0)
             {
                 card.DeniedAt = Time.unscaledTime;
@@ -777,14 +794,20 @@ namespace SlotPicker
             PlaySound(GameOneShotAudioTag.UIHighlight);
         }
 
+        private static bool Pressed(ILogicalButton button)
+        {
+            return button != null && button.JustPressed();
+        }
+
         /// <summary>Throws away this player's pending presses (they meant nothing just now).</summary>
         private static void ClaimAll(Card card)
         {
             Discard(card.Left);
             Discard(card.Right);
+            Discard(card.Up);
+            Discard(card.Down);
             Discard(card.Select);
             Discard(card.Cancel);
-            Discard(card.Hide);
             if (card.Switch != null) card.SwitchWasDown = card.Switch.IsDown();
         }
 
@@ -814,51 +837,36 @@ namespace SlotPicker
         private static void Render(List<Card> cards, List<Seat> seats, bool everyoneReady, bool waitingForHost)
         {
             if (_view == null) return;
-            var infos = new List<SlotView.CardInfo>();
             int counted = 0, ready = 0;
             foreach (Card card in cards)
             {
-                SlotView.CardState state;
-                if (card.Local) state = card.Ready ? (card.Waiting ? SlotView.CardState.Waiting : SlotView.CardState.Ready) : SlotView.CardState.Choosing;
-                else
-                    switch (card.Shown)
-                    {
-                        case SlotSync.SeatState.Ready: state = SlotView.CardState.Ready; break;
-                        case SlotSync.SeatState.Loading: state = SlotView.CardState.Loading; break;
-                        case SlotSync.SeatState.NoMod: state = SlotView.CardState.NoMod; break;
-                        default: state = SlotView.CardState.Choosing; break;
-                    }
-                if (state != SlotView.CardState.NoMod) counted++;
+                if (StatusOf(card) != SlotView.Status.NoMod) counted++;
                 if (card.Ready) ready++;
-
-                Seat active = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
-                string other = null;
-                if (card.Seats.Count > 1)
-                {
-                    Seat second = card.Seats[(card.Active + 1) % card.Seats.Count];
-                    other = Lang.F("CHEF {0}: SPOT {1}", "ĐẦU BẾP {0}: CHỖ {1}", card.Seats.IndexOf(second) + 1, second.Spot);
-                }
-                infos.Add(new SlotView.CardInfo
-                {
-                    Key = card.Key, Title = card.Name, IsLocal = card.Local, Player = card.Player, Colour = card.Colour, Pictured = Spots.Chef(active.Chef),
-                    Spot = active.Pending != 0 ? active.Pending : active.Spot, Pending = active.Pending != 0,
-                    Chef = card.Seats.Count > 1 ? card.Seats.IndexOf(active) + 1 : 0, Other = other,
-                    State = state, PunchAt = card.PunchAt, DeniedAt = card.DeniedAt,
-                });
             }
 
             var markers = new List<SlotView.MarkerInfo>();
             foreach (Spot spot in Spots.All)
             {
+                var marker = new SlotView.MarkerInfo { Number = spot.Number, World = spot.WorldPosition, Arrows = -1, PunchAt = -10f, DeniedAt = -10f };
                 Seat holder = HolderOf(seats, spot.Number);
-                var marker = new SlotView.MarkerInfo { Number = spot.Number, World = spot.WorldPosition, Team = spot.Team };
                 if (holder != null)
                 {
                     Card owner = holder.Owner;
                     marker.Label = owner.Seats.Count > 1 ? owner.Name + " " + (owner.Seats.IndexOf(holder) + 1) : owner.Name;
                     marker.Colour = owner.Colour;
-                    marker.Active = owner.Local && !owner.Ready && owner.Seats.IndexOf(holder) == owner.Active;
-                    marker.Ready = owner.Ready;
+                    marker.Status = StatusOf(owner);
+                }
+                // The spot each of this PC's choosing players is moving (or, online, has asked the host for).
+                foreach (Card card in cards)
+                {
+                    if (!card.Local || card.Ready) continue;
+                    Seat active = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
+                    int at = active.Pending != 0 ? active.Pending : active.Spot;
+                    if (at != spot.Number) continue;
+                    marker.Arrows = card.Arrows;
+                    marker.Asked = active.Pending != 0 && active.Pending != active.Spot;
+                    marker.PunchAt = card.PunchAt;
+                    marker.DeniedAt = card.DeniedAt;
                 }
                 markers.Add(marker);
             }
@@ -866,7 +874,20 @@ namespace SlotPicker
             string tag = waitingForHost
                 ? Lang.T("WAITING FOR HOST...", "ĐANG CHỜ CHỦ PHÒNG...")
                 : Lang.F("{0}/{1} READY", "{0}/{1} SẴN SÀNG", ready, counted);
-            _view.Render(infos, markers, tag, everyoneReady);
+            _view.Render(markers, tag, everyoneReady);
+        }
+
+        private static SlotView.Status StatusOf(Card card)
+        {
+            if (card.Local)
+                return card.Ready ? (card.Waiting ? SlotView.Status.Waiting : SlotView.Status.Ready) : SlotView.Status.None;
+            switch (card.Shown)
+            {
+                case SlotSync.SeatState.Ready: return SlotView.Status.Ready;
+                case SlotSync.SeatState.Loading: return SlotView.Status.Loading;
+                case SlotSync.SeatState.NoMod: return SlotView.Status.NoMod;
+                default: return SlotView.Status.Choosing;
+            }
         }
 
         // --- closing ----------------------------------------------------------------------------

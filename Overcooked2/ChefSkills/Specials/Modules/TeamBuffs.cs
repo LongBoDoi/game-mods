@@ -108,6 +108,7 @@ namespace ChefSkills.Specials
         private static readonly Color CrackedColour = new Color(0.62f, 0.8f, 0.95f);
         private static readonly Color SlowColour = new Color(0.55f, 0.58f, 0.66f);
         private static readonly Color SneezeColour = SpecialFx.ColourOf(Special.SneezeBomb);
+        private static readonly Color IceColour = new Color(0.7f, 0.92f, 1f);
         private static readonly Color EscortColour = SpecialFx.ColourOf(Special.Escort);
         private static readonly Color RopeColour = SpecialFx.ColourOf(Special.SafetyRope);
         private static readonly Color FocusColour = Color.Lerp(SpecialFx.ColourOf(Special.Focus), Color.white, 0.25f);
@@ -132,7 +133,7 @@ namespace ChefSkills.Specials
         private static readonly Dictionary<int, float> LastBlocked = new Dictionary<int, float>();
         // Which of the buffs below each chef had last frame (this machine), to say when one starts or ends.
         private static readonly Dictionary<ChefState, int> LastFlags = new Dictionary<ChefState, int>();
-        private const int FlagRally = 1, FlagAdrenaline = 2, FlagWind = 4, FlagCrash = 8, FlagCracked = 16, FlagSlow = 32;
+        private const int FlagRally = 1, FlagAdrenaline = 2, FlagWind = 4, FlagCrash = 8, FlagCracked = 16, FlagSlow = 32, FlagRope = 64;
         private static readonly Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> NoSlip =
             new Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties>();
 
@@ -162,7 +163,8 @@ namespace ChefSkills.Specials
             });
             SpecialRuntime.RegisterActive(Special.SneezeBomb, new ActiveHandler
             {
-                Execute = SneezeExecute, OnActivated = SneezeActivated, Duration = SneezeSeconds
+                // The freeze lands after the wind-up (see SneezeExecute); the HUD ring counts from the cast.
+                Execute = SneezeExecute, Duration = Telegraph.Hostile + SneezeSeconds
             });
             SpecialRuntime.RegisterActive(Special.Escort, new ActiveHandler
             {
@@ -348,8 +350,10 @@ namespace ChefSkills.Specials
             SpecialRuntime.BroadcastBuff(mate, GuardedBuff, EscortSeconds, 1f, state);
             SpecialRuntime.BroadcastBuff(mate, EscortBuff, EscortSeconds, 1f, state);
             SpecialFx.BeamAll(state.Position, mate.Position, Special.Escort, 0.6f);
+            SpecialFx.BurstAll(mate.Position, Special.Escort);
             SpecialFx.MarkAll(mate.Chef, Special.Escort, 1.2f, null);
-            SpecialFx.TextAll(mate.Chef, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(Special.Escort)), Special.Escort);
+            SpecialFx.TextAll(mate.Chef, Lang.BothF("{0}! {1}s", "{0}! {1}s", SpecialFx.NamePart(Special.Escort),
+                Mathf.RoundToInt(EscortSeconds).ToString()), Special.Escort);
             return true;
         }
 
@@ -393,24 +397,58 @@ namespace ChefSkills.Specials
 
         // --- Sneeze Bomb ------------------------------------------------------------------------
 
+        /// <summary>
+        /// Host: a wind-up first ("AH... AH...": a 4 m ring filling up around where the sneezer
+        /// stood, a warning over every chef inside), then the sneeze. Who is hit is decided when it
+        /// goes off, so stepping out of the ring dodges it. Victims aren't frozen during the wind-up.
+        /// </summary>
         private static bool SneezeExecute(ChefState state)
         {
             // Where the sneezer's own machine had it at the press (the host's view lags).
             Vector3 centre = state.RequestPosition;
+            if (Sneeze(state, centre, false) == 0)
+            {
+                int range = Mathf.RoundToInt(SneezeRange);
+                return state.Refuse(Lang.BothF("NOBODY WITHIN {0} M", "KHÔNG CÓ AI TRONG {0} M", range.ToString()));
+            }
+            Telegraph.WarnArea(state, centre, SneezeRange, Special.SneezeBomb, Telegraph.Hostile, Lang.Both("AH... AH...", "HẮT... HẮT..."));
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+                if (InSneeze(state, chefs[i], centre))
+                    SpecialFx.ChargeAll(chefs[i].Chef, Special.SneezeBomb, Telegraph.Hostile, Telegraph.Incoming);
+            Telegraph.Schedule(state, Special.SneezeBomb, Telegraph.Hostile,
+                delegate { return Respawning(state) || Sneeze(state, centre, false) == 0 ? Telegraph.Missed : null; },
+                delegate
+                {
+                    SpecialFx.BurstAll(centre, SneezeColour, SneezeRange, 0.6f);
+                    SpecialFx.TextAll(state.Chef, Lang.Both("ACHOO!", "HẮT XÌ!"), Special.SneezeBomb);
+                    Sneeze(state, centre, true);
+                });
+            return true;
+        }
+
+        private static bool InSneeze(ChefState state, ChefState other, Vector3 centre)
+        {
+            return other != state && other.Chef != null && other.Chef.activeInHierarchy && !Respawning(other) && Affects(state, other) &&
+                FlatSqrDistance(centre, other.Position) <= SneezeRange * SneezeRange;
+        }
+
+        /// <summary>Host: how many chefs a sneeze at <paramref name="centre"/> hits now; with <paramref name="apply"/>, hits them.</summary>
+        private static int Sneeze(ChefState state, Vector3 centre, bool apply)
+        {
             int hit = 0;
             IList<ChefState> chefs = SpecialRuntime.Chefs;
             for (int i = 0; i < chefs.Count; i++)
             {
                 ChefState other = chefs[i];
-                if (other == state || other.Chef == null || Respawning(other) || !Affects(state, other)) continue;
-                if (FlatSqrDistance(centre, other.Position) > SneezeRange * SneezeRange) continue;
+                if (!InSneeze(state, other, centre)) continue;
                 hit++;
+                if (!apply) continue;
                 DropHeld(other);
                 if (other.Id == 0) ApplySneeze(other, state, SneezeSeconds);
                 else SpecialNet.SendToAll(new SpecialMessage { Topic = SneezeTopic, Chef = other.Id, D = state.Id, A = SneezeSeconds });
             }
-            int range = Mathf.RoundToInt(SneezeRange);
-            return hit > 0 || state.Refuse(Lang.BothF("NOBODY WITHIN {0} M", "KHÔNG CÓ AI TRONG {0} M", range.ToString()));
+            return hit;
         }
 
         /// <summary>Host: a sneezed-on chef drops what it holds (the game's own drop, as Clumsy does).</summary>
@@ -429,11 +467,6 @@ namespace ChefSkills.Specials
             }
         }
 
-        private static void SneezeActivated(ChefState state)
-        {
-            SpecialFx.Burst(state.Position, SneezeColour, SneezeRange, 0.6f);
-        }
-
         private static void OnSneeze(SpecialMessage message)
         {
             ApplySneeze(SpecialRuntime.StateById(message.Chef), SpecialRuntime.StateById((uint)message.D),
@@ -448,7 +481,10 @@ namespace ChefSkills.Specials
             ChefState from = source != null && source.Team == target.Team ? source : null;
             SpecialRuntime.AddBuffLocal(target, BuffId.Frozen, seconds, 1f, from);
             if (target.Chef == null) return;
-            SpecialFx.Mark(target.Chef, SneezeColour, seconds, Lang.T("ACHOO!", "HẮT XÌ!"), 0f);
+            // The status: the special's icon and word for as long as it lasts, an icy ring and burst (frozen).
+            SpecialFx.Mark(target.Chef, Special.SneezeBomb, seconds, Lang.F("ACHOO! FROZEN {0}s", "HẮT XÌ! ĐỨNG HÌNH {0}s", Mathf.RoundToInt(seconds)));
+            SpecialFx.Mark(target.Chef, IceColour, seconds, null, 0.55f);
+            SpecialFx.Burst(target.Position, IceColour, 1.2f, 0.45f, 6);
             if (source != null && source.Chef != null)
                 SpecialFx.Beam(source.Position, target.Position, SneezeColour, 0.4f);
             // The game's own bump puff and sound, at the head.
@@ -608,8 +644,7 @@ namespace ChefSkills.Specials
             if (target.Chef == null) return;
             Color colour = SpecialFx.ColourOf(Special.Battery);
             if (holder != null && holder.Chef != null) SpecialFx.Beam(holder.Position, target.Position, colour, 0.8f);
-            SpecialFx.Burst(target.Position, colour, 1.2f, 0.5f);
-            SpecialFx.Text(target.Chef, Lang.F("CHARGED -{0}s", "ĐƯỢC SẠC -{0}s", Mathf.RoundToInt(seconds)), colour);
+            Received(target.Chef, Special.Battery, Lang.F("CHARGED -{0}s", "ĐƯỢC SẠC -{0}s", Mathf.RoundToInt(seconds)));
         }
 
         private static void SetCharge(ChefState holder, bool charged)
@@ -928,7 +963,7 @@ namespace ChefSkills.Specials
 
                 // Words as each one starts (or ends, for the bad ones).
                 int flags = (rally ? FlagRally : 0) | (adrenaline ? FlagAdrenaline : 0) | (wind ? FlagWind : 0) |
-                    (crash ? FlagCrash : 0) | (cracked ? FlagCracked : 0) | (slow ? FlagSlow : 0);
+                    (crash ? FlagCrash : 0) | (cracked ? FlagCracked : 0) | (slow ? FlagSlow : 0) | (roped ? FlagRope : 0);
                 int before;
                 if (!LastFlags.TryGetValue(chef, out before)) before = flags & FlagSlow;
                 if (flags != before)
@@ -936,8 +971,13 @@ namespace ChefSkills.Specials
                     LastFlags[chef] = flags;
                     int started = flags & ~before, ended = before & ~flags;
                     // (The chef who rallied already gets the special's name over its head.)
+                    // Teammates who got it: a ring, the icon, what it does and for how long.
                     if ((started & FlagRally) != 0 && chef.Buffs[RallyBuff].Source != chef.Id)
-                        SpecialFx.Text(go, Lang.T("RALLIED! +30%", "HĂNG HÁI! +30%"), RallyColour);
+                        Received(go, Special.RallyCry, Lang.F("RALLIED! +{0}% {1}s", "HĂNG HÁI! +{0}% {1}s",
+                            Mathf.RoundToInt(RallyStrength * 100f), Mathf.CeilToInt(BuffUntil(chef, RallyBuff) - now)));
+                    if ((started & FlagRope) != 0 && chef.Buffs[RopeBuff].Source != chef.Id)
+                        Received(go, Special.SafetyRope, Lang.F("{0}! {1}s", "{0}! {1}s", SpecialCatalog.NameOf(Special.SafetyRope),
+                            Mathf.CeilToInt(BuffUntil(chef, RopeBuff) - now)));
                     if ((started & FlagAdrenaline) != 0) Pop(go, SpecialCatalog.NameOf(Special.Adrenaline) + "!", AdrenalineColour);
                     if ((started & FlagWind) != 0) Pop(go, SpecialCatalog.NameOf(Special.SecondWind) + "!", SecondWindColour);
                     if ((started & FlagCrash) != 0) SpecialFx.Text(go, Lang.T("CRASH -1", "KIỆT SỨC -1"), CrashColour);
@@ -975,7 +1015,14 @@ namespace ChefSkills.Specials
             SpecialFx.Burst(go.transform.position, colour, 1.6f, 0.5f);
         }
 
-        /// <summary>The local player's skill bar: timers on the passives' icons and short lines.</summary>
+        /// <summary>A teammate's buff reached this chef (this machine): a burst, the special's ring, and its icon with <paramref name="text"/>.</summary>
+        private static void Received(GameObject go, Special special, string text)
+        {
+            SpecialFx.Burst(go.transform.position, SpecialFx.ColourOf(special), 1.3f, 0.45f);
+            SpecialFx.Mark(go, special, 1.2f, null);
+            SpecialFx.Text(go, text, special);
+        }
+
         /// <summary>The chef has this buff now, and a teammate gave it.</summary>
         private static bool FromTeammate(ChefState chef, int buff)
         {

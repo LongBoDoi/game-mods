@@ -83,9 +83,6 @@ $Targets = @(
     [pscustomobject]@{ Key = 'ChefSkills'; Kind = 'Mod'
         Blurb = 'trade skill levels each level: 9 skills, raise some by lowering others'
         Id = 'com.manhl.overcooked2.chefskills'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'ChefsRoad'; Kind = 'Mod'
-        Blurb = 'Chef''s Road campaign and Heat mode (needs ChefSkills): Story > MODE'
-        Id = 'com.manhl.overcooked2.chefsroad'; LegacyId = $null; Files = @(); Requires = 'ChefSkills.dll' }
     [pscustomobject]@{ Key = 'SlotPicker'; Kind = 'Mod'
         Blurb = 'pick your starting spot in each kitchen; everyone online needs it'
         Id = 'com.manhl.overcooked2.slotpicker'; LegacyId = $null; Files = @(); Requires = $null }
@@ -1059,7 +1056,7 @@ function Invoke-Install($selected) {
     # install, since both may have been chosen in the same round.
     $payloads = @($payloads | Where-Object {
         if (Test-Requirement $_.Target) { return $true }
-        # Ours, chosen in this same round (ChefsRoad with ChefSkills): installed just below.
+        # Ours, chosen in this same round: installed just below.
         if ($_.Target.Requires -and ($payloads.Target.Key -contains [IO.Path]::GetFileNameWithoutExtension($_.Target.Requires))) { return $true }
         Write-Warn "Skipped $($_.Target.Key): it needs $($_.Target.Requires), which is not installed."
         return $false

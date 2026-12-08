@@ -1,0 +1,103 @@
+# M1 loop: plant, grow, harvest, store, sell, travel to Greenvale, forage, cart it home, unload, save.
+# One command per line (FrontierProbe.cs). EXPECT/EXPECTRE look at the last LF result; State is the world JSON.
+# run.sh starts every run on a fresh campaign: 120 coins, pantry tomato 4 and mushroom 3 (Sim.New).
+
+LOADLF homestead
+SHOT first_homestead
+WAIT 3
+LF Stations
+EXPECT plot:01@
+EXPECT intake:pantry@
+EXPECT sell:market@
+EXPECT travel:greenvale@
+LF State
+EXPECT "scene":"homestead"
+EXPECT "coins":120,
+EXPECT "restaurantOpen":false
+SHOT homestead_start
+
+# Plant a tomato on plot 01 and let it ripen (tomato grows in 720 world minutes).
+LF Give 0 tomato
+LF PlaceOn 0 plot 01
+WAIT 1
+LF State
+EXPECT "crop":"tomato"
+LF Advance 800
+WAIT 2
+LF State
+EXPECTRE "crop":"tomato","planted":[^,]*,"growth":1,
+SHOT homestead_ripe
+
+# Harvest one unit and store it: the pantry now holds the starter tomato lot plus the harvested one.
+LF PickFrom 0 plot 01
+LF State
+EXPECTRE "harvested":1[,}]
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "loc":"pantry","good":"tomato","lots":\[\{[^\]]*\},\{
+
+# Sell a tomato from the pantry crate at the market.
+LF PickFrom 0 crate pantry.tomato
+LF PlaceOn 0 sell market
+WAIT 1
+LF State
+EXPECTRE "sold":1[,}]
+EXPECTRE "coins":(?!120,)\d+,
+SHOT homestead
+TOP homestead_top
+
+# Travel to Greenvale, forage a mushroom and load it on the wagon.
+LF TravelTo greenvale
+SCENE greenvale
+SHOT first_greenvale
+WAIT 3
+LF Stations
+EXPECT travel:homestead@
+EXPECT forage:mushroom.01@
+EXPECT intake:cargo@
+LF State
+EXPECT "scene":"greenvale"
+SHOT greenvale
+TOP greenvale_top
+LF PickFrom 0 forage mushroom.01
+LF PlaceOn 0 intake cargo
+WAIT 1
+LF State
+EXPECT "loc":"cargo","good":"mushroom"
+
+# Back home the wagon puts the cargo mushroom on its counter; store it in the pantry (starter lot plus this one).
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
+LF Stations
+EXPECT unload:cargo@
+SHOT homestead_back
+LF PickFrom 0 unload cargo
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECT "scene":"homestead"
+EXPECTRE "loc":"pantry","good":"mushroom","lots":\[\{[^\]]*\},\{
+
+# Online receive path, the way RelayNet delivers relayed data (one machine can do this much).
+LF NetLoopback
+EXPECT ok loopback
+# The four languages: HUD and labels in each, then the player's own choice back.
+LF Language zh-CN
+EXPECT ok zh-CN 第 1 天 / 番茄
+WAIT 2
+SHOT lang_zh-CN
+LF Language zh-TW
+EXPECT ok zh-TW 第 1 天 / 番茄
+WAIT 2
+SHOT lang_zh-TW
+LF Language vi
+EXPECT ok vi Ngày 1 / Cà chua
+LF Language en
+EXPECT ok en Day 1 / Tomato
+WAIT 2
+SHOT lang_en
+LF Language restore
+LF Save
+QUIT
