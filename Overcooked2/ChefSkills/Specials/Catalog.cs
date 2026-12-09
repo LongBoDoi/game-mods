@@ -305,7 +305,7 @@ namespace ChefSkills
             A(Special.Reroll, "REROLL", "Replace the oldest order with a different dish, at no cost (whole team)", 40f, group: KitchenActive, teamWide: true);
             A(Special.TimeOut, "TIME OUT", "Order timers (and new orders) stop for 10 s (whole team)", 50f, group: KitchenActive, teamWide: true);
             A(Special.SweetTalk, "SWEET TALK", "The order closest to running out (under 40% of its time left) gets back 20% of its time (once per order)", 30f);
-            A(Special.SkipTheLine, "SKIP THE LINE", "For 12 s, your next dish handed in out of order still keeps the tip streak (whole team: one per kitchen)", 30f, group: KitchenActive, teamWide: true);
+            A(Special.SkipTheLine, "SKIP THE LINE", "For 12 s, the next dish YOU hand in out of order still keeps the tip streak (a teammate's hand-in doesn't count; one per kitchen)", 30f, group: KitchenActive, teamWide: true);
             P(Special.CloseEnough, "CLOSE ENOUGH", "Every 45 s, a dish nobody ordered counts as the oldest order", level: 2, teamWide: true);
             P(Special.FortuneTeller, "FORTUNE TELLER", "The next order shows early on the order bar and comes with 10% more time (not on phased levels)", level: 1, teamWide: true);
             P(Special.BountyHunter, "BOUNTY HUNTER", "One order at a time is framed in gold: hand it in for x1.5 points (next one 15 s later)", level: 3, teamWide: true);
@@ -450,7 +450,7 @@ namespace ChefSkills
             Vi(Special.Reroll, "ĐỔI ĐƠN", "Đổi đơn cũ nhất sang một món khác, không mất gì (cả đội)");
             Vi(Special.TimeOut, "TẠM DỪNG", "Đồng hồ các đơn (và đơn mới) dừng 10 s (cả đội)");
             Vi(Special.SweetTalk, "NÓI NGỌT", "Đơn sắp hết giờ nhất (còn dưới 40% thời gian) được thêm 20% thời gian (mỗi đơn một lần)");
-            Vi(Special.SkipTheLine, "CHEN HÀNG", "Trong 12 s, món tiếp theo bạn giao không theo thứ tự vẫn giữ chuỗi tiền boa (cả đội: mỗi bếp một người)");
+            Vi(Special.SkipTheLine, "CHEN HÀNG", "Trong 12 s, món tiếp theo CHÍNH BẠN giao không theo thứ tự vẫn giữ chuỗi tiền boa (đồng đội giao thì không tính; mỗi bếp một người)");
             Vi(Special.CloseEnough, "TẠM CHẤP NHẬN", "Cứ 45 s, một món không ai gọi được tính là đơn cũ nhất");
             Vi(Special.FortuneTeller, "THẦY BÓI", "Đơn tiếp theo hiện sớm trên thanh đơn và có thêm 10% thời gian (trừ màn nhiều giai đoạn)");
             Vi(Special.BountyHunter, "SĂN TIỀN THƯỞNG", "Mỗi lúc một đơn được viền vàng: giao nó được x1.5 điểm (đơn kế sau 15 s)");

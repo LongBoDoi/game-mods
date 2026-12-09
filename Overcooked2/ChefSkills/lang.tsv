@@ -272,7 +272,7 @@ Order timers (and new orders) stop for 10 s (whole team)	订单计时（及新�
 SWEET TALK	甜言蜜语	甜言蜜語
 The order closest to running out (under 40% of its time left) gets back 20% of its time (once per order)	最快超时的订单（剩余时间不到 40%）恢复 20% 的时间（每个订单一次）	最快逾時的訂單（剩餘時間不到 40%）恢復 20% 的時間（每張訂單一次）
 SKIP THE LINE	插队	插隊
-For 12 s, your next dish handed in out of order still keeps the tip streak (whole team: one per kitchen)	12 秒内，你下一道未按顺序上的菜仍保持小费连击（全队：每个厨房一人）	12 秒內，你下一道未按順序上的菜仍保持小費連擊（全隊：每個廚房一人）
+For 12 s, the next dish YOU hand in out of order still keeps the tip streak (a teammate's hand-in doesn't count; one per kitchen)	12 秒内，你本人下一道未按顺序上的菜仍保持小费连击（队友上的菜不算；每个厨房一人）	12 秒內，你本人下一道未按順序上的菜仍保持小費連擊（隊友上的菜不算；每個廚房一人）
 CLOSE ENOUGH	将就一下	差不多啦
 Every 45 s, a dish nobody ordered counts as the oldest order	每 45 秒，一道没人点的菜可算作最早的订单	每 45 秒，一道沒人點的菜可算作最舊的訂單
 FORTUNE TELLER	占卜师	占卜師
