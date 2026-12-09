@@ -106,6 +106,8 @@ namespace RandomLevel
                     foreach (var level in set.Value.levelInfos)
                     {
                         if (level == null || string.IsNullOrEmpty(level.sceneName)) continue;
+                        // The Last Frontier's scenes are a campaign hub and its regions, not kitchens for one round.
+                        if (level.sceneName.StartsWith("s_lf_", StringComparison.OrdinalIgnoreCase)) continue;
                         // Match the loader's lower-case asset bundle lookup; omit missing bundles.
                         if (File.Exists(Path.Combine(set.Key, level.sceneName.ToLowerInvariant())))
                             scenes.Add(level.sceneName);

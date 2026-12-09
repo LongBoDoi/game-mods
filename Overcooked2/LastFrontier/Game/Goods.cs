@@ -51,11 +51,6 @@ namespace LastFrontier.Game
             return "";
         }
 
-        public static bool IsWheat(GameObject item)
-        {
-            return Of(item) == "wheat";
-        }
-
         /// <summary>Host: spawns a good through a bound crate of that good (the crate is the spawner). Null if none.</summary>
         public static GameObject Spawn(string good, Vector3 pos)
         {
@@ -105,7 +100,12 @@ namespace LastFrontier.Game
                 string name;
                 string key = KeyOf(crate.m_itemPrefab, out name);
                 if (key != null) s_byKey[key] = good;
-                if (!s_spawner.ContainsKey(good)) s_spawner[good] = crate.gameObject;
+                // Host-made goods (harvest, works) spawn through a crate; a seed crate would draw them as pouches.
+                if (!s_spawner.ContainsKey(good) || !m.id.StartsWith("seed.", StringComparison.Ordinal)) s_spawner[good] = crate.gameObject;
+                IngredientOrderNode node = NodeOf(crate.m_itemPrefab);
+                WorkableItem work = crate.m_itemPrefab.GetComponent<WorkableItem>();
+                if ((node == null || node.m_iconSprite == null) && work != null && work.m_nextPrefab != null) node = NodeOf(work.m_nextPrefab);
+                if (node != null) UI.Icons.LearnGood(good, node.m_iconSprite);
             }
             Plugin.Log.LogInfo("Last Frontier: biết " + s_byKey.Count + " loại hàng từ " + s_spawner.Count + " thùng.");
         }
@@ -116,6 +116,7 @@ namespace LastFrontier.Game
             s_byKey.Clear();
             s_spawner.Clear();
             s_meta.Clear();
+            UI.Icons.Reset();
         }
 
         /// <summary>Localised display name of a good.</summary>
@@ -136,8 +137,21 @@ namespace LastFrontier.Game
                 case "fish": return UI.Lang.T("Fish", "Cá");
                 case "flour": return UI.Lang.T("Flour", "Bột mì");
                 case "cheese": return UI.Lang.T("Cheese", "Phô mai");
+                case "dough": return UI.Lang.T("Dough", "Bột nhào");
                 case "wood": return UI.Lang.T("Wood", "Gỗ");
                 case "honey": return UI.Lang.T("Honey", "Mật ong");
+                case "cucumber": return UI.Lang.T("Cucumber", "Dưa leo");
+                case "meat": return UI.Lang.T("Meat", "Thịt");
+                case "bun": return UI.Lang.T("Bun", "Bánh mì tròn");
+                case "prawn": return UI.Lang.T("Prawn", "Tôm");
+                case "seaweed": return UI.Lang.T("Seaweed", "Rong biển");
+                case "salt": return UI.Lang.T("Salt", "Muối");
+                case "rice": return UI.Lang.T("Rice", "Gạo");
+                case "jam": return UI.Lang.T("Jam", "Mứt");
+                case "pickles": return UI.Lang.T("Pickles", "Dưa muối");
+                case "dried_mushroom": return UI.Lang.T("Dried mushrooms", "Nấm khô");
+                case "compost": return UI.Lang.T("Compost", "Phân ủ");
+                case "feed": return UI.Lang.T("Feed", "Thức ăn gia súc");
                 default: return good ?? "";
             }
         }
@@ -191,16 +205,16 @@ namespace LastFrontier.Game
         }
     }
 
-    /// <summary>Every machine: a Rice item spawned in a Frontier scene is drawn as a wheat sheaf.</summary>
+    /// <summary>Every machine: stand-in items spawned in a Frontier scene get their look (wheat sheaf, jar, sack; seed pouch from a seed crate).</summary>
     [HarmonyPatch(typeof(SpawnableEntityCollection), "SpawnEntity")]
     internal static class WheatRestylePatch
     {
-        private static void Postfix(GameObject __result)
+        private static void Postfix(SpawnableEntityCollection __instance, GameObject __result)
         {
             try
             {
                 if (__result == null || !Frontier.Active) return;
-                if (Goods.IsWheat(__result)) Art.Crops.RestyleWheat(__result);
+                Art.Crops.Restyle(__result, Art.Crops.LookOf(Goods.Of(__result), Stations.FromSeedCrate(__instance)));
             }
             catch (Exception e)
             {

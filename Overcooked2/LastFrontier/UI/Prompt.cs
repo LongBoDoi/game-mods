@@ -15,7 +15,7 @@ namespace LastFrontier.UI
     /// </summary>
     public static class Prompt
     {
-        private const float Width = 540f, Bottom = 120f, Gap = 40f, IconSize = 42f;
+        private const float Width = 540f, ListWidth = 820f, Bottom = 120f, Gap = 40f, IconSize = 42f;
         private const int TextSize = 32;
 
         private sealed class Seat
@@ -26,6 +26,12 @@ namespace LastFrontier.UI
             internal readonly List<PlayerControls> Chefs = new List<PlayerControls>();
             internal readonly List<Suppressor> Holds = new List<Suppressor>();
             internal Action<bool> Answer;
+            internal Action<int> Choice;        // a list (Choose): the picked row, -1 = back
+            internal readonly List<Text> Rows = new List<Text>();
+            internal readonly List<string> Lines = new List<string>();
+            internal bool[] Enabled;
+            internal int Index;
+            internal ILogicalButton Up, Down;
             internal RectTransform Rect;
             internal CanvasGroup Group;
             internal float Opened;
@@ -44,13 +50,25 @@ namespace LastFrontier.UI
         /// <summary>Opens the panel for that seat; false when it already has one or no local chef plays on it.</summary>
         public static bool Ask(int playerSeat, string question, string yes, string no, Action<bool> answer)
         {
+            return Open(playerSeat, question, yes, no, answer, null, null, null);
+        }
+
+        /// <summary>A list for that seat: up/down moves, confirm picks an enabled row, back closes (-1).</summary>
+        public static bool Choose(int playerSeat, string title, string[] rows, bool[] enabled, string pick, string back, Action<int> choice)
+        {
+            if (rows == null || enabled == null || rows.Length == 0 || rows.Length != enabled.Length) return false;
+            return Open(playerSeat, title, pick, back, null, choice, rows, enabled);
+        }
+
+        private static bool Open(int playerSeat, string question, string yes, string no, Action<bool> answer, Action<int> choice, string[] rows, bool[] enabled)
+        {
             Seat seat = null;
             try
             {
                 if (playerSeat < 0 || !Frontier.Active) return false;
                 for (int i = 0; i < s_open.Count; i++)
                     if (s_open[i].Id == playerSeat) return false;
-                seat = new Seat { Id = playerSeat, Player = (PlayerInputLookup.Player)playerSeat, Answer = answer };
+                seat = new Seat { Id = playerSeat, Player = (PlayerInputLookup.Player)playerSeat, Answer = answer, Choice = choice, Enabled = enabled };
                 foreach (PlayerIDProvider provider in Object.FindObjectsOfType<PlayerIDProvider>())
                 {
                     if (provider == null || !provider.IsLocallyControlled() || provider.GetID() != seat.Player) continue;
@@ -65,12 +83,21 @@ namespace LastFrontier.UI
                     s_canvas = Ui.MakeCanvas("LF_Prompt", Ui.BaseOrder() + 10);
                     s_canvas.enabled = false;
                 }
-                Build(seat, question, yes, no);
+                Build(seat, question, yes, no, rows);
                 seat.Yes = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISelect, seat.Player);
                 seat.No = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, seat.Player);
+                if (rows != null)
+                {
+                    seat.Up = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIUp, seat.Player);
+                    seat.Down = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIDown, seat.Player);
+                    seat.Index = Math.Max(0, Array.IndexOf(enabled, true));
+                    Mark(seat);
+                }
                 // Drop the press that opened it (and anything held): a held button stays claimed until released.
                 Discard(seat.Yes);
                 Discard(seat.No);
+                Discard(seat.Up);
+                Discard(seat.Down);
                 bool a, b;
                 PollPad(seat, out a, out b);
                 seat.Opened = Time.unscaledTime;
@@ -107,10 +134,23 @@ namespace LastFrontier.UI
                 {
                     Discard(seat.Yes);
                     Discard(seat.No);
+                    Discard(seat.Up);
+                    Discard(seat.Down);
                     continue;
                 }
                 bool yes = (seat.Yes != null && seat.Yes.JustPressed()) | padYes;
                 bool no = (seat.No != null && seat.No.JustPressed()) | padNo;
+                if (seat.Rows.Count > 0)
+                {
+                    int step = (seat.Up != null && seat.Up.JustPressed() ? -1 : 0) + (seat.Down != null && seat.Down.JustPressed() ? 1 : 0);
+                    if (step != 0)
+                    {
+                        seat.Index = (seat.Index + step + seat.Rows.Count) % seat.Rows.Count;
+                        Mark(seat);
+                        Ui.PlaySound(GameOneShotAudioTag.UIHighlight);
+                    }
+                    if (yes && !seat.Enabled[seat.Index]) yes = false;   // a locked place cannot be picked
+                }
                 if (no) Finish(seat, false);
                 else if (yes) Finish(seat, true);
             }
@@ -127,7 +167,7 @@ namespace LastFrontier.UI
             for (int i = 0; i < s_sorted.Count; i++)
             {
                 Seat seat = s_sorted[i];
-                float x = (i - (s_sorted.Count - 1) * 0.5f) * (Width + Gap);
+                float x = (i - (s_sorted.Count - 1) * 0.5f) * ((seat.Rows.Count > 0 ? ListWidth : Width) + Gap);
                 seat.Rect.anchoredPosition = new Vector2(x, Bottom);
                 float t = Mathf.Clamp01((now - seat.Opened) / 0.15f);
                 float pop = Mathf.Lerp(0.85f, 1f, 1f - (1f - t) * (1f - t));
@@ -141,10 +181,10 @@ namespace LastFrontier.UI
             s_open.Remove(seat);
             Release(seat);
             Ui.PlaySound(answer ? GameOneShotAudioTag.UISelect : GameOneShotAudioTag.UIBack);
-            if (seat.Answer == null) return;
             try
             {
-                seat.Answer(answer);
+                if (seat.Choice != null) seat.Choice(answer ? seat.Index : -1);
+                else if (seat.Answer != null) seat.Answer(answer);
             }
             catch (Exception e)
             {
@@ -219,7 +259,21 @@ namespace LastFrontier.UI
             seat.PadB = b;
         }
 
-        private static void Build(Seat seat, string question, string yes, string no)
+        // The picked row in ink with a marker, the others plain, locked ones faded.
+        private static void Mark(Seat seat)
+        {
+            for (int i = 0; i < seat.Rows.Count; i++)
+            {
+                Text row = seat.Rows[i];
+                if (row == null) continue;
+                row.text = (i == seat.Index ? "▶ " : "    ") + seat.Lines[i];
+                Color c = seat.Enabled[i] ? Ui.Ink : new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.45f);
+                row.color = c;
+                row.fontStyle = i == seat.Index ? FontStyle.Bold : FontStyle.Normal;
+            }
+        }
+
+        private static void Build(Seat seat, string question, string yes, string no, string[] rows)
         {
             Font font = GameArt.Header;
             Image panel = Ui.AddImage(s_canvas.transform, "LF_PromptPanel", GameArt.RoundBox, Ui.Paper);
@@ -257,6 +311,17 @@ namespace LastFrontier.UI
             Text text = Ui.AddText(rect, font, TextSize, Ui.Ink, TextAnchor.MiddleCenter);
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.text = question ?? "";
+            if (rows != null)
+            {
+                rect.sizeDelta = new Vector2(ListWidth, 160f);
+                foreach (string line in rows)
+                {
+                    Text row = Ui.AddText(rect, font, TextSize - 8, Ui.Ink, TextAnchor.MiddleLeft);
+                    row.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    seat.Rows.Add(row);
+                    seat.Lines.Add(line ?? "");
+                }
+            }
 
             RectTransform legend = Ui.Row(rect, "LF_Legend", 10f);
             GameArt.AddButtonIcon(legend, PlayerInputLookup.LogicalButtonID.UISelect, seat.Player, IconSize, "A", font);

@@ -41,7 +41,7 @@ What changes:
   Most text on screen redraws in the new language when you switch. A few texts the game builds
   from several pieces, such as score lines, switch the next time the game rewrites them.
 - **The mods in this collection**: ChefSkills (the skill screen, all 112 special skills, the
-  skill bar and its status chips), EmoteSync, RandomLevel, RelayNet, GraphicsPlus, ModUpdater and SlotPicker
+  skill bar and its status chips), EmoteSync, RandomLevel, RelayNet, GraphicsPlus, ModUpdater, SlotPicker and LastFrontier
   all follow the same choice. Each mod shows its own text in English, Vietnamese or Chinese to
   match.
 - **Titles**: the game's title font (Naughty Squirrel) has letters such as é and â, but not the

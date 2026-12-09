@@ -29,8 +29,7 @@ namespace LastFrontier.Net
                 if (!JsonOk())
                     status = Lang.T("Saving is off: the save format check failed (see the log).",
                         "Đã tắt lưu: kiểm tra định dạng lưu bị lỗi (xem nhật ký).");
-                string main = Main;
-                string[] order = { main, main + ".tmp", main + ".bak1", main + ".bak2", main + ".bak3" };
+                string[] order = Files;
                 bool any = false;
                 for (int i = 0; i < order.Length; i++)
                 {
@@ -58,6 +57,7 @@ namespace LastFrontier.Net
                         Plugin.Log.LogWarning("Last Frontier: " + Path.GetFileName(order[i]) + " có định dạng " + w.version + " mới hơn " + Current + "; không đọc và không ghi đè.");
                         return null;
                     }
+                    w.version = Current;   // older formats only lack fields, which Json.Read fills with defaults
                     if (i > 0)
                     {
                         Plugin.Log.LogWarning("Last Frontier: khôi phục từ " + Path.GetFileName(order[i]) + ".");
@@ -148,6 +148,35 @@ namespace LastFrontier.Net
             if (!File.Exists(from)) return;
             if (File.Exists(to)) File.Delete(to);
             File.Move(from, to);
+        }
+
+        private static string[] Files { get { string m = Main; return new[] { m, m + ".tmp", m + ".bak1", m + ".bak2", m + ".bak3" }; } }
+
+        /// <summary>A campaign is on disk (the save, or one of the files Load would fall back to).</summary>
+        public static bool Exists()
+        {
+            foreach (string f in Files) if (File.Exists(f)) return true;
+            return false;
+        }
+
+        /// <summary>New campaign: the save and its backups move to old-&lt;time&gt; beside them, so nothing is lost.
+        /// Returns the folder, or null when it could not (then the old campaign stays and nothing starts over).</summary>
+        public static string Archive()
+        {
+            try
+            {
+                string dest = Path.Combine(Dir, "old-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(dest);
+                foreach (string f in Files)
+                    if (File.Exists(f)) File.Move(f, Path.Combine(dest, Path.GetFileName(f)));
+                Plugin.Log.LogInfo("Last Frontier: chiến dịch cũ chuyển vào " + dest);
+                return Exists() ? null : dest;
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Store.Archive", e);
+                return null;
+            }
         }
 
         private static void MarkCorrupt(string path)

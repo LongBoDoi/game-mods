@@ -4,13 +4,13 @@
 # are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
 en	zh-CN	zh-TW
 Trade skill levels each level: 9 skills, raise some by lowering others.	每关调配技能等级：共 9 项技能，降低一些来提升另一些。	每關交換技能等級：共 9 種技能，降低一些來提升其他。
-A story campaign with a map, bosses and unlocks, and Heat mode. Needs Chef Skills; pick it under Story > MODE.	带地图、首领和解锁内容的故事战役，以及热度模式。需要 Chef Skills；在“故事 > 模式”中选择。	帶地圖、首領和解鎖內容的故事戰役，以及熱度模式。需要 Chef Skills；在「故事 > 模式」中選擇。
 Pick your starting spot in each kitchen, trading places with the others. Everyone in the room needs it.	在每个厨房选择开局站位，可与他人换位。房间里所有人都需要安装。	在每個廚房選擇開局站位，可與其他人換位。房間裡所有人都需要安裝。
 Arcade MOD (HostTools) emote texts follow each player, synced online.	Arcade MOD（HostTools）的表情文字跟随每名玩家，在线同步。	Arcade MOD（HostTools）的表情文字跟隨每位玩家，並在線上同步。
 Online play over Steam's relay network (everyone in the room needs it). F9 shows ping.	通过 Steam 中继网络在线游戏（房间内所有人都需要安装）。F9 显示延迟。	透過 Steam 中繼網路進行線上遊戲（房間內所有人都需要安裝）。F9 顯示延遲。
 Sharper image, shadows and lighting. Set it in Settings and in the pause menu.	更清晰的画面、阴影和光照。可在设定和暂停菜单中调整。	更清晰的畫面、陰影與光影。可在設定與暫停選單中調整。
 Random DIY levels. F8 skips, Continue plays the next random level.	随机 DIY 关卡。F8 跳过，“继续”游玩下一个随机关卡。	隨機 DIY 關卡。F8 跳過，繼續遊戲則進入下一個隨機關卡。
 Our own DIY levels (Orbit Galley) in More Levels. Everyone in the room needs them.	我们自制的 DIY 关卡（Orbit Galley），在 More Levels 中。房间里所有人都需要安装。	我們自製的 DIY 關卡（Orbit Galley），在 More Levels 中。房間裡所有人都需要安裝。
+Its own game mode: farm, run a restaurant and travel for goods together. Story > LAST FRONTIER. Everyone in the room needs it.	独立的游戏模式：一起种田、经营餐厅、远行采货。故事模式 > 最后的边疆。房间里所有人都需要安装。	獨立的遊戲模式：一起種田、經營餐廳、遠行採貨。故事模式 > 最後的邊疆。房間裡所有人都需要安裝。
 Vietnamese and a language choice for the game and these mods: Settings > Game Settings > LANGUAGE.	为游戏和这些模组提供越南语及语言选择：设定 > 游戏设定 > 语言。	為遊戲與這些模組加入越南文及語言選項：設定 > 遊戲設定 > 語言。
 Update when the game starts	启动游戏时更新	啟動遊戲時更新
 Each time the game starts, ask GitHub for a new version and install it before the mods load. Takes effect the next time the game starts.	每次启动游戏时向 GitHub 查询新版本，并在加载模组前安装。下次启动游戏时生效。	每次啟動遊戲時向 GitHub 查詢新版本，並在載入模組前安裝。下次啟動遊戲時生效。

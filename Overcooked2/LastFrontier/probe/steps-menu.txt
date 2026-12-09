@@ -1,0 +1,17 @@
+# Main menu: LAST FRONTIER in the Story list (paper grown, ticket number visible), More Levels without the Frontier set,
+# and with a campaign on disk: the Continue / New campaign dialog, New campaign keeping the old save in old-<date>, then the save slots.
+MENU
+SHOT menu_main
+DUMP frontend
+LF MenuSave
+EXPECT ok saved
+LF MenuClick
+EXPECT ok selected=
+WAIT 1
+WAIT 1
+SHOT menu_choice
+LF MenuNew
+EXPECT ok saveLeft=False oldFolders=1 slotDialog=True
+WAIT 2
+SHOT menu_slots
+QUIT

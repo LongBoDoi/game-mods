@@ -1,13 +1,14 @@
-"""Generate The Last Frontier level set (OC2DIYLevel) from homestead.txt and greenvale.txt.
+"""Generate The Last Frontier level set (OC2DIYLevel) from homestead.txt, greenvale.txt, meadow.txt, festival.txt and coast.txt.
 
 Reuses the CustomLevels generator (build_level.py + lvgen, imported, never edited): same template scene
 (Dmm/s_dmm_1), same prototype copying, same info/relink/preload steps. Adds what outdoor scenes need:
 per-scene grid half size, invisible walls (wall1 prototype), a rescaled KillPlane, a following camera,
 SOs from common02/03 (external-aware pointers), and the plugin's markers:
-  station stubs named LF|<kind>|<id> under Design/Counters (crate, intake, unload, plot, forage, fish, sell, sign, travel)
+  station stubs named LF|<kind>|<id> under Design/Counters (crate, intake, unload, plot, forage, fish, sell, sign, travel,
+  upgrade, work, menu, contract, landmark, goals, catering, stage)
   Transform-only LF|prop|<kind>|<n>, LF|ground|<type>|<w>x<h>, LF|water|<w>x<h>, LF|zone|<name>|<w>x<h> under
   Design/LF_Markers (w x h in tiles of 1.2 m, at the rectangle centre; prop yaw in the marker rotation).
-Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_homestead, s_lf_greenvale}.
+Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_homestead, s_lf_greenvale, s_lf_meadow, s_lf_festival, s_lf_coast}.
 Pictures: picture_<scene key>.png next to this file (top-down schematic of each layout).
 
   python build_frontier.py            build, then re-open the bundles and check them
@@ -37,9 +38,17 @@ GOODS = {  # good id -> crate item SO (cab, pathID); map-food.md
     "egg": (C01, 1519280990190962054), "milk": (C03, 7821462315398322541), "mushroom": (C01, 8652536356244626701),
     "berries": (C02, -1085912966318881713), "fish": (C01, 8664366297938668871), "flour": (C01, -2295011524282671699),
     "cheese": (C01, 1418910359676892173), "wood": (C02, -1307306818651180428), "honey": (C01, 301736182680909778),
+    "dough": (C01, -4196813212993272535), "cucumber": (C01, -9040612660942721842),
+    # M8: pigs, the coast, preserves. Goods with no game item use unused RAW items (no chopping, no recipe of ours takes
+    # them) that the plugin redraws as jars and sacks: jam=DLC05_Beans, pickles=DLC04_Noodles, dried_mushroom=Pasta,
+    # salt=DLC08_Frankfurter, compost=DLC07_BeefRoast, feed=DLC07_ChickenRoast.
+    "meat": (C01, 3020684563311488186), "bun": (C01, -1105385499525096317), "prawn": (C01, 936874230012993748),
+    "seaweed": (C01, -6615601608552832917), "rice": (C01, -3287366840379451525),
+    "jam": (C02, 3975771271775083066), "pickles": (C03, -7392357383815109296), "dried_mushroom": (C01, -497552763390992800),
+    "salt": (C03, 903976763271060462), "compost": (C03, -7579705975998844527), "feed": (C03, -879528844405791857),
 }
 DLC07_POTATO = (C03, -4948610392588249876)
-CROPS = {"tomato", "lettuce", "carrot", "potato", "onion", "wheat"}
+CROPS = {"tomato", "lettuce", "carrot", "potato", "onion", "wheat", "cucumber"}
 # name: (cab, pathID, goods it needs, kitchen stations it needs: B board, H pot, P pan, M mixer, G steamer)
 RECIPES = {
     "Salad_Tomato": (C01, -8208909846400881277, "lettuce tomato", "B"),
@@ -47,30 +56,63 @@ RECIPES = {
     "Cake_Plain": (C01, -6231175275979912599, "flour egg", "MP"),
     "Steamed_Carrot": (C01, 44520240709082599, "flour carrot", "BMG"),
     "Steamed_Fish": (C01, 3468093859367167677, "fish", "BG"),
+    "Pizza_Plain": (C01, 7468613945104544087, "dough tomato cheese", "BO"),
+    "Cake_Honey": (C01, 5860914881812224388, "flour egg honey", "BMO"),  # M5: honey from Sunridge Meadow  # M4: the pizza oven upgrade puts it on the menu
     "DLC07_Soup_onioncarrotpotatosoup": (C03, -6814702459863017554, "onion potato carrot", "BH"),
+    "Salad_Cucumber": (C01, -5114983062033429754, "lettuce tomato cucumber", "B"),  # M6: chapter 2
+    "Soup_Onion": (C01, 3303820936667467688, "onion", "BH"),  # M6: chapter 2 (CustomRecipeSO, as Soup_Mushroom)
+    "Cake_HoneyCarrot": (C01, -5528586695144686132, "flour egg honey carrot", "BMO"),  # M6: chapter 3
+    "Steamed_Prawns": (C01, 2269723711679987294, "flour prawn", "BMG"),  # M8: the coast (chapter 3)
+    "Sushi_Cucumber": (C01, -835842831187487153, "seaweed rice cucumber", "BH"),  # M8: the shipwreck
+    "Steamed_Meat": (C01, 8589302843529647191, "flour meat", "BMG"),  # M8: the pigpen
+    "Burger_Plain": (C01, -1968594672392727260, "bun meat", "BP"),
+    "Burger_Cheese": (C01, -6168418988507196179, "bun meat cheese", "BP"),
+# Only common01 recipes: a recipe in common02/03 comes back null from the info bundle (FastInit: "unresolved level
+# references ... recipes=N"); common02/03 work inside scene bundles only.
 }
 # Fallback floor look under the plugin's ground (same 1.2 m quad family as alien_floor_tile_01).
-FLOOR = {"grass": (C03, 500083350490316379), "dirt": (C03, 5369691507079102136),
+FLOOR = {"grass": (C03, 500083350490316379), "dirt": (C03, 5369691507079102136), "sand": (C03, 5369691507079102136),
          "wood": (C03, -3160662754967962061), "stone": (C03, -3160662754967962061)}
-GROUND = {".": "grass", ",": "dirt", "_": "wood", ":": "stone"}
+GROUND = {".": "grass", ",": "dirt", "_": "wood", ":": "stone", "°": "sand"}
 WATER, SPAWNS, KITCHEN = "~", "1234", "CKBHPGMOTEQSsXxR"
 LINEAR = {"fence", "hedge", "wall", "wall_window", "dock", "log", "door_frame", "roof_edge"}
 CONFIG = dict(orderLifeTime=140, timeBetweenOrders=26, plateReturnTime=10, roundTime=3600, survivalTimeMultiplier=1.0,
               m_OneStarScore=100, m_TwoStarScore=200, m_ThreeStarScore=300, m_FourStarScore=400)
 
-HUB_RECIPES = ["Salad_Tomato", "Soup_Mushroom", "Cake_Plain", "Steamed_Carrot", "Steamed_Fish"]
+HUB_RECIPES = ["Salad_Tomato", "Soup_Mushroom", "Cake_Plain", "Steamed_Carrot", "Steamed_Fish", "Pizza_Plain", "Cake_Honey",
+               "Salad_Cucumber", "Soup_Onion", "Cake_HoneyCarrot",
+               "Steamed_Prawns", "Sushi_Cucumber", "Steamed_Meat", "Burger_Plain", "Burger_Cheese"]
+# M6: the Grand Culinary Festival cooks what the wagon brings
+FESTIVAL_RECIPES = ["Salad_Tomato", "Salad_Cucumber", "Soup_Mushroom", "Soup_Onion",
+                    "Cake_Plain", "Steamed_Carrot", "Steamed_Fish", "Pizza_Plain"]  # M8: the bakery wing
 LEVELS = [
     dict(key="homestead", scene="s_lf_homestead", info_key="LF_Homestead", template="LevelInfo_Test_3",
          name="Homestead", name_zh="家园", layout="homestead.txt", recipes=HUB_RECIPES, kitchen=True,
-         cargo_from="greenvale", plates=4, cam=(24.0, 56.0),
+         cargo_from=("greenvale", "meadow", "coast"), plates=4, cam=(24.0, 56.0),
          need={"plot": 8, "forage|mushroom": 3, "forage|berries": 1, "fish": 2, "intake|pantry": 1, "intake|cold": 1,
                "unload|cargo": 1, "sell|market": 1, "sign|restaurant": 1, "travel|greenvale": 1,
-               "crate|pantry": 8, "crate|cold": 4, "crate|seed": 6}),
+               "crate|pantry": 18, "crate|cold": 6, "crate|seed": 7, "menu": 15, "contract|merchant": 1,
+               "travel|meadow": 1, "intake|yard": 1, "travel|festival": 1, "goals|board": 1, "catering|board": 1,
+               "intake|cargo": 1, "travel|coast": 1, "map|board": 1, "crate|feed": 1, "crate|supply": 2}),
     dict(key="greenvale", scene="s_lf_greenvale", info_key="LF_Greenvale", template="LevelInfo_Test_1",
          name="Greenvale Forest", name_zh="青谷森林", layout="greenvale.txt", recipes=["Salad_Tomato"], kitchen=False,
-         cargo_from=None, plates=0, cam=(24.0, 52.0),
+         cargo_from=(), plates=0, cam=(24.0, 52.0),
          need={"forage|mushroom": 7, "forage|berries": 3, "forage|wood": 2, "fish": 2, "intake|cargo": 1,
-               "travel|homestead": 1, "crate|supply": 4}),
+               "travel|homestead": 1, "crate|supply": 4, "landmark|old_trail": 1}),
+    dict(key="meadow", scene="s_lf_meadow", info_key="LF_Meadow", template="LevelInfo_Test_2",
+         name="Sunridge Meadow", name_zh="向阳草甸", layout="meadow.txt", recipes=["Salad_Tomato"], kitchen=False,
+         cargo_from=(), plates=0, cam=(24.0, 52.0),
+         need={"forage|honey": 6, "forage|berries": 3, "forage|wood": 3, "intake|cargo": 1,
+               "travel|homestead": 1, "crate|supply": 3}),
+    dict(key="festival", scene="s_lf_festival", info_key="LF_Festival", template="LevelInfo_Test_4",
+         name="Festival Grounds", name_zh="节庆广场", layout="festival.txt", recipes=FESTIVAL_RECIPES, kitchen=True,
+         cargo_from=(), plates=4, cam=(24.0, 52.0),
+         need={"stage|festival": 1, "travel|homestead": 1, "crate|cargo": 11}),
+    dict(key="coast", scene="s_lf_coast", info_key="LF_Coast", template="LevelInfo_Test_5",
+         name="Forgotten Coast", name_zh="遗忘海岸", layout="coast.txt", recipes=["Salad_Tomato"], kitchen=False,
+         cargo_from=(), plates=0, cam=(24.0, 52.0),
+         need={"forage|prawn": 4, "forage|seaweed": 3, "forage|salt": 3, "fish": 2, "intake|cargo": 1,
+               "travel|homestead": 1, "crate|supply": 4, "landmark|shipwreck": 1}),
 ]
 
 
@@ -219,9 +261,9 @@ class Layout:
         crate_goods = {g for p, g in self.goods.items() if self.names[p].startswith("LF|crate|")}
         spawnable = {g for p, g in self.goods.items() if not self.names[p].startswith("LF|crate|")}
         for o in others:
-            if o.lv["key"] == lv["cargo_from"]:
+            if o.lv["key"] in lv["cargo_from"]:
                 spawnable |= {g for p, g in o.goods.items() if not o.names[p].startswith("LF|crate|")}
-        if lv["kitchen"]:
+        if lv["need"].get("plot"):
             spawnable |= CROPS
         bad += [((0, 0), " ", f"{g} can spawn here but has no crate") for g in sorted(spawnable - crate_goods)]
         if lv["kitchen"]:
@@ -244,7 +286,7 @@ class Layout:
         """build_level's kitchen numbers (crates named by good) plus the marker counts."""
         g = self.classic()
         crates = {}
-        letters = iter("abcdefghijklmnopqrtuvwyz")  # report() only needs distinct crate letters
+        letters = iter("abcdefghijklmnopqrtuwyzADIJLNUWYZÆØÅÞÇÐÑÕÖŒŠŽƎƐƑƓƔƖƘƜƝƟƤƦ")  # distinct crate letters, none of build_level's own (v is a belt)
         for (c, r), good in sorted(self.goods.items()):
             if self.names[(c, r)].startswith("LF|crate|") and self.cls(c, r) == "station":
                 ch = next(letters)
@@ -535,7 +577,7 @@ def picture(lay, path):
     """Top-down schematic of the layout, padded to 16:9 (info.py centre-crops to the screenshot's aspect)."""
     from PIL import Image, ImageDraw
     px = 24
-    col = dict(grass=(122, 178, 84), dirt=(196, 160, 104), wood=(170, 120, 74), stone=(160, 162, 166))
+    col = dict(grass=(122, 178, 84), dirt=(196, 160, 104), wood=(170, 120, 74), stone=(160, 162, 166), sand=(226, 206, 150))
     prop_col = dict(tree=(46, 112, 52), pine=(32, 88, 62), bush=(70, 140, 60), hedge=(60, 120, 50), cattails=(90, 130, 70),
                     reeds=(110, 150, 80), fence=(120, 84, 50), wall=(140, 86, 60), wall_window=(170, 200, 220),
                     flowers=(236, 120, 160), lamp=(250, 210, 90), well=(120, 120, 130), rock=(130, 130, 136),
@@ -543,7 +585,9 @@ def picture(lay, path):
                     mushrooms=(220, 200, 180), log=(110, 76, 46), dock=(160, 112, 66), door_frame=(110, 70, 40))
     kind_col = dict(crate=(222, 196, 130), intake=(90, 170, 220), unload=(200, 120, 60), plot=(110, 70, 40),
                     forage=(200, 90, 150), fish=(60, 120, 220), sell=(240, 200, 60), sign=(240, 90, 60),
-                    travel=(250, 240, 120))
+                    travel=(250, 240, 120), upgrade=(150, 90, 200), work=(120, 160, 90), menu=(250, 150, 110),
+                    contract=(90, 200, 170), landmark=(230, 220, 120), goals=(250, 210, 80), catering=(240, 240, 240),
+                    stage=(200, 110, 230), map=(200, 170, 110))
     W, H = lay.W, lay.H
     mw, mh = W * px, H * px
     cw = max(mw, round(mh * 16 / 9))

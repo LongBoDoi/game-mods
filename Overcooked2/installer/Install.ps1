@@ -101,6 +101,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
         Blurb = 'our own DIY levels (Orbit Galley) in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
+    [pscustomobject]@{ Key = 'LastFrontier'; Kind = 'Mod'
+        Blurb = 'its own game mode: co-op farm, restaurant and trips; everyone online needs it'
+        Id = 'com.manhl.overcooked2.lastfrontier'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
         Blurb = 'installs new releases while the game starts; add or remove mods in MOD Settings'
         Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null
@@ -676,8 +679,30 @@ function Get-InstalledLevelSets {
     return @(Get-Content -LiteralPath $manifest | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_-]+$' })
 }
 
+# LastFrontier's scenes: a level set the loader reads like any other, installed and removed with
+# LastFrontier itself (its own game mode, hidden from More Levels), never by CustomLevels.
+$FrontierSet = 'lastfrontier'
+
+function Install-FrontierScenes {
+    $set = @(Find-LevelSets | Where-Object Name -eq $FrontierSet) | Select-Object -First 1
+    if (-not $set) { Write-Warn "LastFrontier's scenes ($FrontierSet) are not in the release; it cannot start without them."; return $false }
+    $root = Get-PluginDir "$PackName\levels"
+    if (-not (Test-Path -LiteralPath $root)) { Write-Warn "LastFrontier's scenes skipped: the $PackName pack has no levels folder."; return $false }
+    $dest = Join-Path $root $FrontierSet
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    Copy-Item -LiteralPath $set.FullName -Destination $root -Recurse -Force
+    Unblock-Copied $dest
+    Write-Note "LastFrontier scenes: $FrontierSet"
+    return $true
+}
+
+function Remove-FrontierScenes {
+    $dir = Get-PluginDir "$PackName\levels\$FrontierSet"
+    if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+}
+
 function Install-CustomLevels {
-    $sets = Find-LevelSets
+    $sets = @(Find-LevelSets | Where-Object Name -ne $FrontierSet)
     if (-not $sets.Count) { Write-Warn 'No level sets found (next to this installer or in the release); skipped CustomLevels.'; return $false }
     $root = Get-PluginDir "$PackName\levels"
     if (-not (Test-Path -LiteralPath $root)) { Write-Warn "Skipped CustomLevels: the $PackName pack has no levels folder."; return $false }
@@ -834,6 +859,7 @@ function Invoke-Remove($selected) {
                 $patcher = Join-Path $GameDir "BepInEx\patchers\$($target.Patcher)"
                 if (Test-Path -LiteralPath $patcher) { Remove-Item -LiteralPath $patcher -Force }
             }
+            if ($target.Key -eq 'LastFrontier') { Remove-FrontierScenes }
             Write-Note "$($target.Key) removed."
             # Tidy up the folder the installer made, but never one with anything else in it.
             if ((Test-Path -LiteralPath $pluginDir) -and -not (Get-ChildItem -LiteralPath $pluginDir -Force)) {
@@ -1042,6 +1068,10 @@ function Invoke-Install($selected) {
     if ($packInstalled -and -not $levelsTarget -and @(Get-InstalledLevelSets).Count) {
         $levelsTarget = $Targets | Where-Object { $_.Kind -eq 'Levels' } | Select-Object -First 1
     }
+    $frontier = $Targets | Where-Object Key -eq 'LastFrontier'
+    if ($packInstalled -and (Get-InstalledDll $frontier) -and -not ($payloads.Target.Key -contains 'LastFrontier')) {
+        Install-FrontierScenes | Out-Null
+    }
     $levelsInstalled = $false
     if ($levelsTarget) {
         if (Test-Requirement $levelsTarget) {
@@ -1076,6 +1106,7 @@ function Invoke-Install($selected) {
         }
         Remove-RenamedMod $target.Key
         if ($target.Patcher) { Install-Patcher $target.Patcher }
+        if ($target.Key -eq 'LastFrontier') { Install-FrontierScenes | Out-Null }
 
         # The mod's GUID changed when it moved into this repo. BepInEx names the config after the
         # GUID, so carry the old file over rather than leaving the user's key binding behind.
@@ -1115,6 +1146,9 @@ function Invoke-Install($selected) {
     }
     if ($installedNames -contains 'CustomLevels') {
         Write-Note 'CustomLevels : More Levels -> Orbit Galley. Everyone in the match needs the same levels.'
+    }
+    if ($installedNames -contains 'LastFrontier') {
+        Write-Note 'LastFrontier : Story -> LAST FRONTIER, then a save slot. The host''s PC keeps the campaign.'
     }
     if ($installedNames -contains 'RandomLevel') {
         Write-Note 'RandomLevel : More Levels -> Choi ngau nhien. F8 = skip round, Continue = next random level,'

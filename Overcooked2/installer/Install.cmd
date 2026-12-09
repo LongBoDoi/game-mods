@@ -5,6 +5,7 @@ rem   ChefSkills       trade skill levels each level, plus special skills
 rem   SlotPicker       pick your starting spot in each kitchen
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
 rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
+rem   LastFrontier     co-op farm, restaurant and trips campaign (needs OC2DIYLevel)
 rem   ModUpdater       installs new releases while the game starts
 rem   TiengViet        Vietnamese for the game and these mods
 rem   Third-party mods a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC

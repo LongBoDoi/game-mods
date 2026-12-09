@@ -353,6 +353,198 @@ namespace LastFrontier.UI
             }
         }
 
+        // --- world-label icons: white silhouettes (tint with Image.color); 0.55 alpha marks a carved detail ---
+
+        private static readonly Dictionary<string, Sprite> s_shapes = new Dictionary<string, Sprite>();
+
+        /// <summary>coin, log, lock, tick, cross, drop, clock, rain, wheat, crate, arrow, house, pine, flower, cloche, trophy,
+        /// jar, sack, wave, heart, bee, map; null for an unknown name.</summary>
+        internal static Sprite Shape(string name)
+        {
+            Sprite sprite;
+            if (s_shapes.TryGetValue(name, out sprite) && sprite != null) return sprite;
+            Func<float, float, float> f = ShapeOf(name);
+            if (f == null) return null;
+            // 4x4 samples per pixel: the shapes are inside/outside tests, smoothed here.
+            sprite = Make(64, Vector4.zero, delegate(float x, float y)
+            {
+                float sum = 0f;
+                for (int i = 0; i < 4; i++)
+                    for (int j = 0; j < 4; j++)
+                        sum += f(x - 0.5f + (i + 0.5f) / 4f, y - 0.5f + (j + 0.5f) / 4f);
+                return sum / 16f;
+            });
+            s_shapes[name] = sprite;
+            return sprite;
+        }
+
+        private static Func<float, float, float> ShapeOf(string name)
+        {
+            switch (name)
+            {
+                case "coin":
+                    return (x, y) => { float d = Len(x - 32f, y - 32f); return d > 30f ? 0f : d > 22f || d < 19f ? 1f : 0.55f; };
+                case "log":   // a log lying on its side, its cut end facing right
+                    return (x, y) =>
+                    {
+                        float end = Len((x - 46f) / 0.6f, y - 32f);
+                        if (end <= 15f) return end < 3f || (end > 7f && end < 10f) ? 0.55f : 1f;
+                        return x >= 8f && x <= 46f && Mathf.Abs(y - 32f) <= 15f ? (Mathf.Abs(y - 26f) < 1.5f && x > 14f && x < 38f ? 0.55f : 1f) : 0f;
+                    };
+                case "lock":
+                    return (x, y) =>
+                    {
+                        if (x >= 14f && x <= 50f && y >= 6f && y <= 36f)
+                            return Len(x - 32f, y - 24f) < 4.5f || (Mathf.Abs(x - 32f) < 2f && y > 12f && y < 24f) ? 0f : 1f;
+                        float d = Len(x - 32f, y - 38f);
+                        return (y >= 36f && d >= 10f && d <= 17f) ? 1f : 0f;
+                    };
+                case "tick": return (x, y) => Seg(x, y, 12f, 34f, 26f, 18f) < 6f || Seg(x, y, 26f, 18f, 53f, 47f) < 6f ? 1f : 0f;
+                case "cross": return (x, y) => Seg(x, y, 14f, 14f, 50f, 50f) < 6f || Seg(x, y, 14f, 50f, 50f, 14f) < 6f ? 1f : 0f;
+                case "drop":
+                    return (x, y) => Len(x - 32f, y - 24f) <= 17f || (y > 24f && y < 60f && Mathf.Abs(x - 32f) < 17f * (60f - y) / 36f) ? 1f : 0f;
+                case "clock":
+                    return (x, y) =>
+                    {
+                        float d = Len(x - 32f, y - 32f);
+                        if (d > 29f) return 0f;
+                        if (d > 24f) return 1f;
+                        return Seg(x, y, 32f, 32f, 32f, 48f) < 3f || Seg(x, y, 32f, 32f, 44f, 32f) < 3f ? 1f : 0.55f;
+                    };
+                case "rain":
+                    return (x, y) =>
+                    {
+                        bool cloud = Len(x - 22f, y - 38f) < 11f || Len(x - 35f, y - 44f) < 14f || Len(x - 47f, y - 37f) < 10f
+                            || (x > 14f && x < 54f && y > 28f && y < 40f);
+                        if (cloud) return 1f;
+                        return Seg(x, y, 22f, 20f, 19f, 9f) < 2.6f || Seg(x, y, 34f, 20f, 31f, 9f) < 2.6f || Seg(x, y, 46f, 20f, 43f, 9f) < 2.6f ? 1f : 0f;
+                    };
+                case "crate":   // a slatted market crate
+                    return (x, y) =>
+                    {
+                        if (x < 8f || x > 56f || y < 10f || y > 48f) return 0f;
+                        bool frame = x < 13f || x > 51f || y < 15f || y > 43f;
+                        return frame || Mathf.Abs(y - 29f) > 3f ? (frame ? 1f : 0.55f) : 1f;
+                    };
+                case "arrow":   // pointing right
+                    return (x, y) => (x >= 6f && x <= 36f && Mathf.Abs(y - 32f) <= 7f) || (x >= 34f && x <= 58f && Mathf.Abs(y - 32f) <= (58f - x) * 0.92f) ? 1f : 0f;
+                case "house":   // the homestead: walls, a roof, a carved door and window
+                    return (x, y) =>
+                    {
+                        if (x >= 13f && x <= 51f && y >= 6f && y <= 34f)
+                            return (x >= 18f && x <= 28f && y < 22f) || (x >= 36f && x <= 46f && y >= 18f && y <= 28f) ? 0.55f : 1f;
+                        return y > 32f && y <= 58f && Mathf.Abs(x - 32f) <= (58f - y) * 1.0f ? 1f : 0f;
+                    };
+                case "pine":    // the forest: three tiers on a trunk
+                    return (x, y) =>
+                    {
+                        if (Mathf.Abs(x - 32f) <= 4f && y >= 4f && y <= 14f) return 1f;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float b = 12f + i * 14f, h = 22f, w = 26f - i * 6f;
+                            if (y >= b && y <= b + h && Mathf.Abs(x - 32f) <= w * (b + h - y) / h) return 1f;
+                        }
+                        return 0f;
+                    };
+                case "flower":  // the meadow: five petals round a carved heart
+                    return (x, y) =>
+                    {
+                        float d = Len(x - 32f, y - 32f);
+                        if (d < 8f) return 0.55f;
+                        for (int i = 0; i < 5; i++)
+                        {
+                            float a = Mathf.PI * 0.5f + i * Mathf.PI * 0.4f;
+                            if (Len(x - 32f - Mathf.Cos(a) * 15f, y - 32f - Mathf.Sin(a) * 15f) < 12f) return 1f;
+                        }
+                        return 0f;
+                    };
+                case "cloche":  // a serving dome on its tray: catering
+                    return (x, y) =>
+                    {
+                        if (y >= 8f && y <= 14f && x >= 6f && x <= 58f) return 1f;
+                        if (Len(x - 32f, y - 50f) < 4.5f) return 1f;
+                        float d = Len((x - 32f) / 1.15f, y - 14f);
+                        if (y >= 14f && d <= 24f) return d > 18f && d < 21f && x < 32f && y > 24f ? 0.55f : 1f;
+                        return 0f;
+                    };
+                case "trophy":  // a cup on a stem and base: the festival
+                    return (x, y) =>
+                    {
+                        if (x >= 18f && x <= 46f && y >= 4f && y <= 10f) return 1f;
+                        if (Mathf.Abs(x - 32f) <= 4f && y > 10f && y <= 24f) return 1f;
+                        if (y > 24f && y <= 58f && Len((x - 32f) / 1.0f, (y - 58f) * 0.9f) <= 20f) return Len(x - 32f, y - 44f) < 5f ? 0.55f : 1f;
+                        float lh = Len(x - 12f, y - 46f), rh = Len(x - 52f, y - 46f);
+                        return (lh >= 5f && lh <= 9f && x < 16f) || (rh >= 5f && rh <= 9f && x > 48f) ? 1f : 0f;
+                    };
+                case "wheat":   // a sheaf: a stalk and grains up both sides
+                    return (x, y) =>
+                    {
+                        if (Seg(x, y, 32f, 4f, 32f, 44f) < 2.2f) return 1f;
+                        for (int i = 0; i < 4; i++)
+                        {
+                            float gy = 24f + i * 9f;
+                            if (Len((x - 25f) / 0.55f, y - gy - 2f) < 6.5f || Len((x - 39f) / 0.55f, y - gy) < 6.5f) return 1f;
+                        }
+                        return Len((x - 32f) / 0.55f, y - 58f) < 6f ? 1f : 0f;
+                    };
+                case "jar":     // a preserving jar: a lid and a label band
+                    return (x, y) =>
+                    {
+                        if (x >= 18f && x <= 46f && y >= 46f && y <= 54f) return 1f;
+                        if (x >= 14f && x <= 50f && y >= 6f && y <= 44f) return y >= 20f && y <= 32f ? 0.55f : 1f;
+                        return 0f;
+                    };
+                case "sack":    // a tied sack
+                    return (x, y) =>
+                    {
+                        if (Len((x - 32f) / 1.1f, y - 24f) <= 20f) return 1f;
+                        if (y > 24f && y <= 46f && Mathf.Abs(x - 32f) <= 22f - (y - 24f) * 0.55f) return 1f;
+                        if (y > 46f && y <= 50f && Mathf.Abs(x - 32f) <= 5f) return 0.55f;
+                        return y > 50f && y <= 58f && Mathf.Abs(x - 32f) <= 3f + (y - 50f) * 1.2f ? 1f : 0f;
+                    };
+                case "wave":    // the coast and its tide: two rolling crests
+                    return (x, y) =>
+                    {
+                        float a = 40f + 7f * Mathf.Sin(x * 0.2f), b = 22f + 7f * Mathf.Sin(x * 0.2f + 1.2f);
+                        return Mathf.Abs(y - a) < 5f || Mathf.Abs(y - b) < 5f ? 1f : 0f;
+                    };
+                case "heart":
+                    return (x, y) =>
+                    {
+                        if (Len(x - 22f, y - 40f) < 12f || Len(x - 42f, y - 40f) < 12f) return 1f;
+                        return y <= 40f && y >= 8f && Mathf.Abs(x - 32f) <= (y - 8f) * 0.95f ? 1f : 0f;
+                    };
+                case "bee":     // a striped body and two wings
+                    return (x, y) =>
+                    {
+                        if (Len((x - 24f) / 0.8f, y - 46f) < 10f || Len((x - 40f) / 0.8f, y - 46f) < 10f) return 0.55f;
+                        float d = Len((x - 32f) / 1.35f, y - 28f);
+                        if (d > 16f) return 0f;
+                        return Mathf.Abs(x - 26f) < 3f || Mathf.Abs(x - 38f) < 3f ? 0.55f : 1f;
+                    };
+                case "map":     // a folded map with a route
+                    return (x, y) =>
+                    {
+                        if (x < 8f || x > 56f || y < 12f || y > 52f) return 0f;
+                        if (Mathf.Abs(x - 24f) < 1.5f || Mathf.Abs(x - 40f) < 1.5f) return 0.55f;
+                        return Seg(x, y, 14f, 18f, 30f, 40f) < 3f || Seg(x, y, 30f, 40f, 48f, 30f) < 3f ? 0.55f : 1f;
+                    };
+                default: return null;
+            }
+        }
+
+        private static float Len(float x, float y)
+        {
+            return Mathf.Sqrt(x * x + y * y);
+        }
+
+        private static float Seg(float px, float py, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float t = Mathf.Clamp01(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy));
+            return Len(px - ax - dx * t, py - ay - dy * t);
+        }
+
         /// <summary>A white sprite whose alpha at each pixel centre is <paramref name="alpha"/>(x, y), clamped.</summary>
         private static Sprite Make(int size, Vector4 border, Func<float, float, float> alpha)
         {
@@ -601,6 +793,8 @@ namespace LastFrontier.UI
             catch (Exception e) { Plugin.Fail("UI.Hud", e); }
             try { Labels.Frame(hidden); }
             catch (Exception e) { Plugin.Fail("UI.Labels", e); }
+            try { Results.Frame(hidden); }
+            catch (Exception e) { Plugin.Fail("UI.Results", e); }
             try { Toasts.Frame(hidden); }
             catch (Exception e) { Plugin.Fail("UI.Toasts", e); }
             try { Prompt.Frame(hidden); }

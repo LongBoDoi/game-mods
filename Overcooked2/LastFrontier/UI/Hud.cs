@@ -19,6 +19,17 @@ namespace LastFrontier.UI
         private static Text s_day, s_time, s_weather, s_coins, s_open;
         private static Image s_weatherIcon, s_openPill;
         private static readonly Image[] s_stars = new Image[5];
+        private static RectTransform s_coinRow, s_eventRow;
+        private static readonly Image[] s_eventIcon = new Image[Defs.MaxEvents], s_eventWhen = new Image[Defs.MaxEvents];
+        private static string s_lastEvent;
+        // "+48" / "-150" under the coins for a moment after each change (in place of a toast per sale).
+        private sealed class Pop
+        {
+            internal Text Text;
+            internal float Born;
+        }
+        private static readonly System.Collections.Generic.List<Pop> s_pops = new System.Collections.Generic.List<Pop>();
+        private const float PopLife = 1.6f;
 
         // The signature of what is shown.
         private static int s_lastDay = -1, s_lastHour = -1, s_lastMinute = -1, s_lastCoins = int.MinValue, s_lastRep = -1;
@@ -38,7 +49,12 @@ namespace LastFrontier.UI
             if (!Build()) return;
             int day = Sim.Day(w), hour = Sim.Hour(w), minute = Sim.Minute(w);
             string code = Lang.Code;
-            bool same = s_hasData && day == s_lastDay && hour == s_lastHour && minute == s_lastMinute && w.coins == s_lastCoins
+            if (s_hasData && w.coins != s_lastCoins) PopCoins(w.coins - s_lastCoins);
+            string evt = "";
+            if (w.events != null)
+                foreach (Core.Event e in w.events)
+                    if (e != null) evt += e.kind + "|" + e.good + "|" + (e.day > day ? "t" : "n") + (e.fixedUp ? "f" : "") + ";";
+            bool same = evt == s_lastEvent && s_hasData && day == s_lastDay && hour == s_lastHour && minute == s_lastMinute && w.coins == s_lastCoins
                 && w.reputation == s_lastRep && w.weather == s_lastWeather && w.restaurantOpen == s_lastOpen && code == s_lastCode;
             if (same) return;
             s_lastDay = day;
@@ -49,7 +65,9 @@ namespace LastFrontier.UI
             s_lastWeather = w.weather;
             s_lastOpen = w.restaurantOpen;
             s_lastCode = code;
+            s_lastEvent = evt;
             s_hasData = true;
+            ShowEvent(w);
 
             Font font = GameArt.Header;
             s_day.text = Lang.F("Day {0}", "Ngày {0}", day.ToString(CultureInfo.InvariantCulture));
@@ -65,7 +83,7 @@ namespace LastFrontier.UI
                 if (text.font != font) text.font = font;
         }
 
-        private static string WeatherWord(string weather)
+        internal static string WeatherWord(string weather)
         {
             switch (weather)
             {
@@ -94,6 +112,64 @@ namespace LastFrontier.UI
             bool show = s_wanted && s_hasData && !hidden;
             if (show) s_canvas.sortingOrder = Ui.BaseOrder() + 1;
             if (s_canvas.enabled != show) s_canvas.enabled = show;
+            float now = Time.unscaledTime;
+            for (int i = s_pops.Count - 1; i >= 0; i--)
+            {
+                Pop pop = s_pops[i];
+                float age = now - pop.Born;
+                if (pop.Text == null || age > PopLife)
+                {
+                    if (pop.Text != null) UnityEngine.Object.Destroy(pop.Text.gameObject);
+                    s_pops.RemoveAt(i);
+                    continue;
+                }
+                pop.Text.rectTransform.anchoredPosition = new Vector2(0f, -8f - 36f * Mathf.Sqrt(age / PopLife));
+                Color c = pop.Text.color;
+                c.a = Mathf.Clamp01((PopLife - age) / 0.5f);
+                pop.Text.color = c;
+            }
+        }
+
+        // The warned or running events: each one's icon, with a clock while it is still tomorrow's.
+        private static void ShowEvent(World w)
+        {
+            int shown = 0;
+            if (w.events != null)
+                foreach (Core.Event e in w.events)
+                {
+                    if (e == null || (e.kind == "breakdown" && e.fixedUp) || shown >= s_eventIcon.Length) continue;
+                    string key = e.kind == "drought" ? "drop" : e.kind == "shortage" ? "good:" + e.good : e.kind == "breakdown" ? "cross" : "star";
+                    Sprite sprite;
+                    Color colour;
+                    if (!Icons.Get(key, out sprite, out colour)) Icons.Get("cross", out sprite, out colour);
+                    s_eventIcon[shown].sprite = sprite;
+                    s_eventIcon[shown].color = colour;
+                    s_eventIcon[shown].gameObject.SetActive(true);
+                    s_eventWhen[shown].gameObject.SetActive(e.day > Sim.Day(w));
+                    shown++;
+                }
+            for (int i = shown; i < s_eventIcon.Length; i++)
+            {
+                s_eventIcon[i].gameObject.SetActive(false);
+                s_eventWhen[i].gameObject.SetActive(false);
+            }
+            s_eventRow.gameObject.SetActive(shown > 0);
+        }
+
+        private static void PopCoins(int delta)
+        {
+            if (s_coinRow == null || delta == 0) return;
+            Text text = Ui.AddText(s_coinRow, GameArt.Header, TextSize, delta > 0 ? new Color(0.32f, 0.72f, 0.2f, 1f) : new Color(0.8f, 0.25f, 0.2f, 1f), TextAnchor.UpperCenter);
+            text.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.sizeDelta = new Vector2(200f, TextSize + 8f);
+            text.text = (delta > 0 ? "+" : "") + delta.ToString(CultureInfo.InvariantCulture);
+            Outline outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = Ui.Paper;
+            outline.effectDistance = new Vector2(2f, -2f);
+            s_pops.Add(new Pop { Text = text, Born = Time.unscaledTime });
         }
 
         private static bool Build()
@@ -126,8 +202,24 @@ namespace LastFrontier.UI
             s_weatherIcon = Icon(weather, GameArt.Disc, Color.white, 24f);
             s_weather = Ui.AddText(weather, font, TextSize, Ui.Ink, TextAnchor.MiddleCenter);
 
+            // The event chip: a warm pill with the event's icon (and a clock while it is announced for tomorrow).
+            Image chip = Ui.AddImage(rect, "LF_Event", GameArt.RoundBox, new Color(0.98f, 0.82f, 0.55f, 1f));
+            HorizontalLayoutGroup chipRow = chip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            chipRow.padding = new RectOffset(10, 10, 4, 4);
+            chipRow.spacing = 4f;
+            chipRow.childControlWidth = chipRow.childControlHeight = true;
+            chipRow.childForceExpandWidth = chipRow.childForceExpandHeight = false;
+            s_eventRow = chip.rectTransform;
+            for (int i = 0; i < s_eventIcon.Length; i++)
+            {
+                s_eventIcon[i] = Icon(s_eventRow, GameArt.Shape("cross"), Color.white, 30f);
+                s_eventWhen[i] = Icon(s_eventRow, GameArt.Shape("clock"), Ui.Ink, 22f);
+            }
+            s_eventRow.gameObject.SetActive(false);
+
             RectTransform coins = Ui.Row(rect, "LF_Coins", 8f);
-            Image coin = Icon(coins, GameArt.Disc, new Color(0.96f, 0.72f, 0.16f, 1f), 26f);
+            s_coinRow = coins;
+            Image coin = Icon(coins, GameArt.Shape("coin"), Icons.Coin, 28f);
             Outline rim = coin.gameObject.AddComponent<Outline>();
             rim.effectColor = new Color(0.6f, 0.38f, 0.05f, 1f);
             rim.effectDistance = new Vector2(1.5f, -1.5f);

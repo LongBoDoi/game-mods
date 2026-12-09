@@ -25,7 +25,7 @@ namespace LastFrontier.Art
                 crop = crop ?? "";
                 if (crop.Length == 0) stage = 0;
                 stage = Mathf.Clamp(stage, 0, 4);
-                bool wet = water >= 0.4;
+                bool wet = water >= LastFrontier.Core.Defs.DryBelow;
                 if (look.Ready && look.Crop == crop && look.Stage == stage && look.Wet == wet) return;
                 look.Soil.sharedMesh = Cached("soil|" + wet, delegate { return SoilMesh(wet); });
                 string c = crop;
@@ -44,19 +44,32 @@ namespace LastFrontier.Art
             }
         }
 
-        /// <summary>Gives a live Rice item a golden wheat sheaf look; components and colliders stay as they are.</summary>
-        public static void RestyleWheat(GameObject riceItem)
+        /// <summary>The look a live stand-in item gets in a Frontier scene: a wheat sheaf, a jar, a sack or a seed pouch. "" = none.</summary>
+        public static string LookOf(string good, bool fromSeedCrate)
         {
-            if (riceItem == null) return;
+            if (fromSeedCrate) return "pouch|" + good;
+            switch (good)
+            {
+                case "wheat": return "wheat";
+                case "jam": case "pickles": case "dried_mushroom": return "jar|" + good;
+                case "salt": case "compost": case "feed": return "sack|" + good;
+                default: return "";
+            }
+        }
+
+        /// <summary>Redraws a live item with a look from LookOf; components and colliders stay as they are.</summary>
+        public static void Restyle(GameObject item, string look)
+        {
+            if (item == null || string.IsNullOrEmpty(look)) return;
             try
             {
                 Material food = Mats.Get(MatKind.Food);
-                foreach (MeshFilter f in riceItem.GetComponentsInChildren<MeshFilter>(true))
+                foreach (MeshFilter f in item.GetComponentsInChildren<MeshFilter>(true))
                 {
                     if (f == null || f.sharedMesh == null || f.sharedMesh.name.StartsWith("LF_", StringComparison.Ordinal)) continue;
                     MeshRenderer r = f.GetComponent<MeshRenderer>();
                     if (r == null) continue;
-                    f.sharedMesh = WheatFor(f.sharedMesh);
+                    f.sharedMesh = LookFor(f.sharedMesh, look);
                     Material[] mats = r.sharedMaterials;
                     if (mats == null || mats.Length <= 1) r.sharedMaterial = food;
                     else
@@ -68,7 +81,7 @@ namespace LastFrontier.Art
             }
             catch (Exception e)
             {
-                Plugin.Fail("Crops.RestyleWheat", e);
+                Plugin.Fail("Crops.Restyle", e);
             }
         }
 
@@ -94,6 +107,42 @@ namespace LastFrontier.Art
             catch (Exception e)
             {
                 Plugin.Fail("Crops.SetForage", e);
+            }
+        }
+
+        /// <summary>A buzzing cloud over a hive while its swarm is out.</summary>
+        public static void SetSwarm(GameObject hive, bool on)
+        {
+            if (hive == null) return;
+            try
+            {
+                Transform cloud = hive.transform.Find("LF_Swarm");
+                if (cloud == null)
+                {
+                    if (!on) return;
+                    Vector3 center, size;
+                    float top;
+                    Dress.Footprint(hive, out center, out size, out top);
+                    Transform holder = Dress.Child(hive, "LF_Swarm", new Vector3(center.x, top + 0.9f, center.z));
+                    var b = new MeshKit.Builder();
+                    var r = new System.Random(7);
+                    for (int i = 0; i < 14; i++)
+                    {
+                        float a = (float)(r.NextDouble() * Math.PI * 2), d = 0.25f + (float)r.NextDouble() * 0.75f;
+                        Vector3 p = new Vector3(Mathf.Cos(a) * d, (float)r.NextDouble() * 0.6f - 0.3f, Mathf.Sin(a) * d);
+                        b.Box(p, new Vector3(0.09f, 0.07f, 0.07f), i % 2 == 0 ? Palette.Wheat : Palette.Iron);
+                    }
+                    Transform spin = new GameObject("LF_SwarmSpin").transform;
+                    spin.SetParent(holder, false);
+                    Props.Renderer(spin, "LF_Bees", b.Build("swarm"), (int)MatKind.Scenery);
+                    Dress.Ticker().Spin.Add(spin);
+                    cloud = holder;
+                }
+                if (cloud.gameObject.activeSelf != on) cloud.gameObject.SetActive(on);
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Crops.SetSwarm", e);
             }
         }
 
@@ -221,6 +270,7 @@ namespace LastFrontier.Art
                 case "onion": Onion(b, r, stage); break;
                 case "wheat": Wheat(b, r, stage); break;
                 case "lettuce": Lettuce(b, r, stage, Palette.Lettuce); break;
+                case "cucumber": Cucumber(b, r, stage); break;
                 default: Lettuce(b, r, stage, Palette.Gold); break;
             }
             return b.Build("crop_" + crop + "_" + stage);
@@ -266,6 +316,30 @@ namespace LastFrontier.Art
                 {
                     float a = i * 1.6f + 0.5f + J(r, 0.3f), y = 0.13f + i * 0.07f;
                     b.Blob(p + Dir(a, 0.11f, y), new Vector3(0.05f, 0.046f, 0.05f), 1, 0.04f, r.Next(), Palette.Shade(Palette.Tomato, 0.8f), Palette.Shade(Palette.Tomato, 1.1f));
+                }
+            }
+        }
+
+        // Vines on a little A-frame trellis, broad leaves, long green fruit hanging when ripe.
+        private static void Cucumber(B b, System.Random r, int stage)
+        {
+            Color32 skin = new Color32(74, 140, 62, 255), light = new Color32(128, 186, 92, 255);
+            foreach (Vector3 p in Grid(2, 2, 0.26f, r, 0.03f))
+            {
+                if (stage == 1) { Sprout(b, r, p, 1f); continue; }
+                if (stage == 2) { Rosette(b, r, p + new Vector3(0f, 0.03f, 0f), 4, 0.11f, 0.04f, Palette.LeafDark, Palette.Leaf); continue; }
+                for (int x = -1; x <= 1; x += 2)
+                    b.Rod(p + new Vector3(0.09f * x, 0f, 0f), p + new Vector3(0.02f * x, 0.5f, 0f), 0.01f, 0.01f, 4, Palette.WoodDark, Palette.Wood);
+                for (int i = 0; i < 5; i++)
+                {
+                    float a = i * 2.4f + J(r, 0.3f), y = 0.1f + i * 0.08f;
+                    b.Blob(p + Dir(a, 0.08f, y), new Vector3(0.08f, 0.03f, 0.08f), 0, 0.2f, r.Next(), Palette.LeafDark, Palette.Leaf);
+                }
+                if (stage < 4) continue;
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 top = p + Dir(i * 2.1f + J(r, 0.3f), 0.1f, 0.34f - i * 0.07f);
+                    b.Rod(top, top + new Vector3(0.01f, -0.16f, 0.01f), 0.028f, 0.022f, 6, light, skin);
                 }
             }
         }
@@ -362,6 +436,69 @@ namespace LastFrontier.Art
         }
 
         // ---- wheat sheaf ----
+
+        private static Mesh LookFor(Mesh source, string look)
+        {
+            if (look == "wheat") return WheatFor(source);
+            string key = source.GetInstanceID() + "|" + look;
+            Mesh m;
+            if (s_meshes.TryGetValue(key, out m) && m != null) return m;
+            // Upright, in a cube on the source's floor: flat stand-ins (pasta, noodles) would squash a jar.
+            Bounds bounds = source.bounds;
+            float side = Mathf.Max(Mathf.Max(bounds.size.x, bounds.size.z), Mathf.Max(bounds.size.y, 0.05f));
+            var b = new B();
+            b.AoMin = 1f;
+            b.Base = Matrix4x4.TRS(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z), Quaternion.identity, Vector3.one * side);
+            int bar = look.IndexOf('|');
+            string kind = bar >= 0 ? look.Substring(0, bar) : look, good = bar >= 0 ? look.Substring(bar + 1) : "";
+            Color32 tint = Tint(good);
+            if (kind == "jar") Jar(b, tint);
+            else if (kind == "sack") Sack(b, tint, Palette.Rope, 1f);
+            else Sack(b, Palette.Canvas, tint, 0.8f);
+            m = b.Build("item_" + kind);
+            m.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            s_meshes[key] = m;
+            return m;
+        }
+
+        private static Color32 Tint(string good)
+        {
+            switch (good)
+            {
+                case "jam": case "berries": return Palette.Berry;
+                case "pickles": case "cucumber": return Palette.LeafDark;
+                case "dried_mushroom": case "mushroom": return Palette.MushroomCap;
+                case "salt": return Palette.FlowerWhite;
+                case "compost": return Palette.Soil;
+                case "feed": case "wheat": return Palette.Hay;
+                case "tomato": return Palette.Tomato;
+                case "lettuce": return Palette.Lettuce;
+                case "carrot": return Palette.Carrot;
+                case "potato": return Palette.Potato;
+                case "onion": return Palette.Onion;
+                default: return Palette.Rope;
+            }
+        }
+
+        /// <summary>Glass jar of preserves in the unit cube (floor at y 0): tinted body, paper label, wooden lid.</summary>
+        private static void Jar(B b, Color32 tint)
+        {
+            Color32 glass = Palette.Mix(tint, Palette.Glass, 0.25f);
+            b.Prism(Vector3.zero, 10, 0.34f, 0.36f, 0.62f, Palette.Shade(glass, 0.85f), glass, true);
+            b.Prism(new Vector3(0f, 0.2f, 0f), 10, 0.365f, 0.365f, 0.24f, Palette.Canvas, Palette.Canvas, false);
+            b.Prism(new Vector3(0f, 0.62f, 0f), 10, 0.36f, 0.26f, 0.1f, glass, glass, false);
+            b.Prism(new Vector3(0f, 0.72f, 0f), 10, 0.3f, 0.3f, 0.14f, Palette.WoodDark, Palette.Wood, true);
+        }
+
+        /// <summary>Tied sack in the unit cube (floor at y 0); scale shrinks it toward the floor (seed pouch).</summary>
+        private static void Sack(B b, Color32 cloth, Color32 tie, float scale)
+        {
+            float k = scale;
+            b.Blob(new Vector3(0f, 0.36f * k, 0f), new Vector3(0.42f, 0.36f, 0.42f) * k, 1, 0.05f, 77, Palette.Shade(cloth, 0.85f), cloth);
+            b.Prism(new Vector3(0f, 0.64f * k, 0f), 8, 0.16f * k, 0.11f * k, 0.1f * k, cloth, cloth, false);
+            b.Prism(new Vector3(0f, 0.7f * k, 0f), 8, 0.13f * k, 0.13f * k, 0.05f * k, tie, tie, false);
+            b.Prism(new Vector3(0f, 0.74f * k, 0f), 8, 0.12f * k, 0.22f * k, 0.12f * k, cloth, Palette.Shade(cloth, 1.08f), false);
+        }
 
         private static Mesh WheatFor(Mesh source)
         {
@@ -491,6 +628,31 @@ namespace LastFrontier.Art
                     Props.Bush(k, new Vector3(-0.38f, 0.02f, -0.34f), 0.5f, true, available);
                     break;
                 }
+                case "honey":
+                {
+                    // A straw skep on a stump; honeycomb on the board and bees around it while there is honey to take.
+                    slot = (int)MatKind.Scenery;
+                    B s = k.Use(MatKind.Scenery);
+                    s.AoMin = 1f;
+                    s.Box(new Vector3(0f, 0.01f, 0f), new Vector3(1.1f, 0.02f, 1.1f), Palette.Soil, Palette.Grass, false);
+                    s.Prism(new Vector3(0f, 0.02f, 0.15f), 10, 0.32f, 0.3f, 0.22f, Palette.Bark, Palette.WoodLight, false, Palette.WoodLight);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float r0 = 0.3f - i * 0.055f, r1 = 0.3f - (i + 1) * 0.055f;
+                        s.Prism(new Vector3(0f, 0.24f + i * 0.09f, 0.15f), 12, r0, Math.Max(0.04f, r1), 0.09f,
+                            i % 2 == 0 ? Palette.Hay : Palette.Wheat, i % 2 == 0 ? Palette.Wheat : Palette.Hay, false);
+                    }
+                    s.Box(new Vector3(0f, 0.27f, -0.13f), new Vector3(0.1f, 0.05f, 0.02f), Palette.Iron);
+                    if (available)
+                    {
+                        for (int i = 0; i < 3; i++)
+                            s.Box(new Vector3(-0.32f + i * 0.2f, 0.04f, -0.36f), new Vector3(0.16f, 0.03f, 0.1f), Palette.Gold, Palette.Glow, false);
+                        var r = new System.Random(3);
+                        for (int i = 0; i < 6; i++)
+                            s.Box(new Vector3(J(r, 0.45f), 0.55f + (float)r.NextDouble() * 0.35f, 0.15f + J(r, 0.4f)), new Vector3(0.05f, 0.04f, 0.05f), Palette.FlowerYellow, Palette.Iron, false);
+                    }
+                    break;
+                }
                 case "wood":
                 {
                     slot = (int)MatKind.Scenery;
@@ -515,6 +677,52 @@ namespace LastFrontier.Art
                     axe.Part(new Vector3(0.38f, 0.02f, -0.3f), new Vector3(0f, 30f, -15f), Vector3.one);
                     axe.Box(new Vector3(0f, 0.25f, 0f), new Vector3(0.04f, 0.5f, 0.04f), Palette.Wood);
                     axe.Box(new Vector3(0.05f, 0.05f, 0f), new Vector3(0.12f, 0.1f, 0.02f), Palette.Iron, Palette.Stone, false);
+                    break;
+                }
+                case "prawn":
+                {
+                    // Wet sand with a wicker trap; pink prawns beside it while the bed has some.
+                    slot = (int)MatKind.Scenery;
+                    B s = k.Use(MatKind.Scenery);
+                    s.AoMin = 1f;
+                    s.Box(new Vector3(0f, 0.01f, 0f), new Vector3(1.1f, 0.02f, 1.1f), Palette.Shade(Palette.Sand, 0.8f), Palette.Shade(Palette.Sand, 0.9f), false);
+                    s.Prism(new Vector3(-0.3f, 0.02f, 0.3f), 8, 0.2f, 0.12f, 0.3f, Palette.WoodDark, Palette.Hay, false, Palette.Hay);
+                    if (available)
+                    {
+                        var r = new System.Random(8);
+                        for (int i = 0; i < 4; i++)
+                        {
+                            Vector3 p = new Vector3(0.3f + J(r, 0.12f), 0.04f, -0.3f + J(r, 0.15f) + i * 0.1f);
+                            s.Rod(p, p + new Vector3(0.12f, 0.02f, 0.03f), 0.035f, 0.015f, 5, Palette.FlowerPink, Palette.Tomato);
+                        }
+                    }
+                    break;
+                }
+                case "seaweed":
+                {
+                    slot = (int)MatKind.Scenery;
+                    B s = k.Use(MatKind.Scenery);
+                    s.AoMin = 1f;
+                    s.Box(new Vector3(0f, 0.01f, 0f), new Vector3(1.1f, 0.02f, 1.1f), Palette.StoneDark, Palette.Stone, false);
+                    var r = new System.Random(9);
+                    int n = available ? 9 : 3;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float a = i * 2.4f;
+                        Vector3 p = new Vector3(Mathf.Cos(a) * 0.42f, 0.02f, Mathf.Sin(a) * 0.42f);
+                        s.Blade(p, p + new Vector3(J(r, 0.1f), 0.25f + (float)r.NextDouble() * 0.2f, J(r, 0.1f)), new Vector3(0.05f, 0f, 0.03f), Palette.Moss, Palette.LeafDark);
+                    }
+                    break;
+                }
+                case "salt":
+                {
+                    // A shallow evaporation pan; a white heap when it is ready to rake.
+                    slot = (int)MatKind.Scenery;
+                    B s = k.Use(MatKind.Scenery);
+                    s.AoMin = 1f;
+                    s.Box(new Vector3(0f, 0.03f, 0f), new Vector3(1.1f, 0.06f, 1.1f), Palette.Stone, Palette.Stone, false);
+                    s.Box(new Vector3(0f, 0.065f, 0f), new Vector3(0.95f, 0.01f, 0.95f), Palette.Water, Palette.Foam, false);
+                    if (available) s.Prism(new Vector3(-0.28f, 0.07f, 0.28f), 8, 0.22f, 0.02f, 0.2f, Palette.FlowerWhite, Palette.FlowerWhite, false);
                     break;
                 }
                 default:

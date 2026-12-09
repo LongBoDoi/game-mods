@@ -280,7 +280,8 @@ def build(lv):
                 g, st = place("conveyor", SO["conveyor"], nm("ConveyorStation"), x, 0.0, z, BELT[ch][2])  # belt moves along the prefab's local -x
                 s.tt(st)["conveySpeed"] = lv["belt_speed"]
             elif ch in PORTALS:
-                g, st = place("portal", SO["portal"], nm("Teleportal"), x, 0.0, z, 0)
+                # the portal model faces east and sits half a tile west; against an east wall, mirror it
+                g, st = place("portal", SO["portal"], nm("Teleportal"), x, 0.0, z, 180 if at(c + 1, r) not in WALK else 0)
                 portals.setdefault(ch, []).append(st)
             elif ch in ing:
                 g, st = place("crate", SO["crate"], nm("Dispenser"), x, 0.0, z, yaw)

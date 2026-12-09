@@ -249,6 +249,9 @@ try {
                 }
             } else {
                 if (Test-Path -LiteralPath $dll) { Remove-Item -LiteralPath $dll -Force }
+                # LastFrontier's scenes are a level set of its own (the installer puts it there with the DLL).
+                $frontierSet = Join-Path $levelsRoot 'lastfrontier'
+                if ($key -eq 'LastFrontier' -and (Test-Path -LiteralPath $frontierSet)) { Remove-Item -LiteralPath $frontierSet -Recurse -Force }
                 if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) {
                     Remove-Item -LiteralPath $dir -Force
                 }

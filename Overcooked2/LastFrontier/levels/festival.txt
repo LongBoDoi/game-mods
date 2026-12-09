@@ -1,0 +1,30 @@
+# The Last Frontier — "Festival Grounds" (s_lf_festival), M6: the Grand Culinary Festival. 30 x 15 tiles (1.2 m).
+# Opens on the festival day only (08:00-20:00). Every customer is a festival guest; the kitchen cooks from the wagon:
+#   each crate draws from the cargo packed at the Homestead (nothing is grown or bought here).
+# Layout: the stage (Σ, served/target board) at the top between the stalls, tables around a stone square, the open-air
+#   kitchen in the middle (crates + hobs at the back, boards, sink and the pass at the front; M8: a bakery wing to the east
+#   with flour/dough/cheese/carrot/fish/egg crates, pan, steamer, oven and mixer), the road home at the bottom.
+# Ground: .=grass ,=dirt _=wood :=stone 1-4=chef spawn. Kitchen letters as in homestead.txt.
+#!crates t=cargo.tomato l=cargo.lettuce ć=cargo.cucumber k=cargo.mushroom o=cargo.onion
+#!crates n=cargo.flour Ð=cargo.dough z=cargo.cheese c=cargo.carrot g=cargo.fish e=cargo.egg
+#!marks Σ=stage|festival <=travel|homestead
+#!props ä=stall L=lamp *=flowers (=table )=chair Y=tree A=pine U=barrel N=crate_stack
+#!zone square 1 1 28 4
+#!zone kitchen 6 5 27 7
+#!zone dining 1 8 28 11
+#!zone road 1 12 28 12
+AYAAYAYAAYAYAAYAYAAYAYAAYAYAAY
+A*..ä..L..ä..::Σ::..ä..L..ä*.A
+A............::::::..........A
+A..)()..)()..::::::..)()..)()A
+A::::::::::::::::::::::::::::A
+A:....TtlćkoCCHHHCEnÐzcgePGO:A
+A:...._1_2____3_4___________:A
+A:....BBCSsCRQXxCBCCMCBC....:A
+A::::::::::::::::::::::::::::A
+A.*.)()..)()..L..)()..)()..*.A
+A............................A
+A.L..*..U..N...*..U..N..*..L.A
+A,,,,,,,,,,,,,,,,,,,,,,,,,,,<A
+A.*..Y....*.....Y....*....Y..A
+AAYAAYAYAAYAYAAYAYAAYAYAAYAYAA

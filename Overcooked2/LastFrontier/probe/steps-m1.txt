@@ -1,4 +1,7 @@
 # M1 loop: plant, grow, harvest, store, sell, travel to Greenvale, forage, cart it home, unload, save.
+# M2: buy at the shop, open the restaurant, serve an order, get paid.
+# M2+: water a plot, more shop goods, the dawn card with upkeep and new prices, the four upgrade posts.
+# M3: mill, hens, cow, dairy, compost: farm to kitchen.
 # One command per line (FrontierProbe.cs). EXPECT/EXPECTRE look at the last LF result; State is the world JSON.
 # run.sh starts every run on a fresh campaign: 120 coins, pantry tomato 4 and mushroom 3 (Sim.New).
 
@@ -15,6 +18,9 @@ EXPECT "scene":"homestead"
 EXPECT "coins":120,
 EXPECT "restaurantOpen":false
 SHOT homestead_start
+# Dry weather for the whole run: the watering steps must not depend on a rain roll.
+LF Weather sun
+EXPECT ok weather=sun
 
 # Plant a tomato on plot 01 and let it ripen (tomato grows in 720 world minutes).
 LF Give 0 tomato
@@ -22,7 +28,13 @@ LF PlaceOn 0 plot 01
 WAIT 1
 LF State
 EXPECT "crop":"tomato"
-LF Advance 800
+# Soil dries in 720 minutes and grows at a quarter speed below 40 %: water it halfway.
+LF Advance 400
+LF Use 0 plot 01
+EXPECT ok water
+LF State
+EXPECTRE "id":"homestead.01","crop":"tomato"[^}]*"water":(1|0\.9\d*)[,}]
+LF Advance 400
 WAIT 2
 LF State
 EXPECTRE "crop":"tomato","planted":[^,]*,"growth":1,
@@ -65,6 +77,33 @@ LF PlaceOn 0 intake cargo
 WAIT 1
 LF State
 EXPECT "loc":"cargo","good":"mushroom"
+# M5: the meadow is off the map until the old trail sign is read; rain floods the log bridge (a wall and water), sun clears it.
+LF TravelTo meadow
+EXPECT refused
+LF Weather rain
+WAIT 2
+LF Bridge
+EXPECT ok flooded=true wall=up
+LF MoveTo 0 forage mushroom.04
+WAIT 2
+SHOT flood
+LF Weather sun
+WAIT 2
+LF Bridge
+EXPECT ok flooded=false wall=down
+LF MoveTo 0 landmark old_trail
+LF Use 0 landmark old_trail
+EXPECT ok discover
+LF Use 0 landmark old_trail
+EXPECT refused discover
+WAIT 2
+SHOT trail
+LF State
+EXPECTRE "discoveries":\["old_trail"
+LF PickFrom 0 forage wood.01
+EXPECT ok took wood
+LF PlaceOn 0 intake cargo
+WAIT 1
 
 # Back home the wagon puts the cargo mushroom on its counter; store it in the pantry (starter lot plus this one).
 LF TravelTo homestead
@@ -79,6 +118,347 @@ WAIT 1
 LF State
 EXPECT "scene":"homestead"
 EXPECTRE "loc":"pantry","good":"mushroom","lots":\[\{[^\]]*\},\{
+# M5: the wood goes on the woodpile (it takes nothing else).
+LF PickFrom 0 unload cargo
+EXPECT ok took wood
+LF PlaceOn 0 intake yard
+EXPECT ok placed wood
+WAIT 1
+LF Give 0 tomato
+LF PlaceOn 0 intake yard
+EXPECT refused tomato
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "loc":"yard","good":"wood","lots":\[\{"qty":1
+
+# M2: the shop crates by the market: a take costs coins (tomato 9); sell it back (6).
+LF PickFrom 0 crate shop.tomato
+EXPECT ok took tomato
+LF PlaceOn 0 sell market
+WAIT 1
+LF State
+EXPECTRE "bought":1[,}]
+SHOT homestead_shop
+# M2 exit: open the restaurant, deliver the first order through the game's pass, get paid; saved at the end.
+LF Use 0 sign restaurant
+EXPECT ok open
+WAIT 30
+LF Serve
+EXPECT ok served
+WAIT 1
+LF State
+EXPECTRE "served":1[,}]
+# A priced dish: the feed carries our dish id (lowercase), not the game's recipe name (unknown dish).
+EXPECTRE "kind":"served","who":"[^"]*","a":"[a-z_]+"
+SHOT homestead_served
+
+# M2+: the new shop goods (milk into the cold room).
+LF PickFrom 0 crate shop.milk
+EXPECT ok took milk
+LF PlaceOn 0 intake cold
+WAIT 1
+LF State
+EXPECTRE "loc":"cold","good":"milk"
+
+# M2+: midnight closes the books: upkeep is charged and the market prices move; the dawn card shows the day.
+LF Advance 240
+WAIT 2
+SHOT day_card
+LF State
+EXPECTRE "upkeep":[1-9]
+EXPECTRE "prices":\{"
+EXPECT "day":2
+
+# M2+: the upgrade posts. Bed 2 refuses seeds until bought; the wagon grows; the sprinkler and cold room are recorded.
+LF Coins 1000
+LF Give 0 tomato
+LF PlaceOn 0 plot 05
+EXPECT refused tomato
+# M5: 1 wood on the woodpile is not enough for bed 2 (6).
+LF Use 0 upgrade bed2
+EXPECT refused upgrade
+LF Deposit yard wood 100
+EXPECT ok yard.wood=101
+LF Use 0 upgrade bed2
+EXPECT ok upgrade
+LF PlaceOn 0 plot 05
+EXPECT ok placed tomato
+LF Use 0 upgrade wagon
+EXPECT ok upgrade
+LF Use 0 upgrade sprinkler
+EXPECT ok upgrade
+LF Use 0 upgrade coldroom
+EXPECT ok upgrade
+LF Use 0 upgrade coldroom
+EXPECT refused upgrade
+LF State
+EXPECT "cargoCap":20
+EXPECTRE "upgrades":\{[^}]*"sprinkler":1
+WAIT 2
+SHOT homestead_upgrades
+TOP homestead_top2
+
+# M3: one chain from the farm to the kitchen: grow wheat (the sprinkler waters it), mill it, store the flour;
+# the bran fed the hens, who lay an egg; the cow eats carrots for milk, the dairy turns milk into cheese;
+# manure and whey make compost, a sack spread on a tired plot (M8).
+LF Give 0 wheat
+LF PlaceOn 0 plot 02
+EXPECT ok placed wheat
+LF Advance 1210
+WAIT 1
+LF PickFrom 0 plot 02
+EXPECT ok took wheat
+LF PlaceOn 0 work mill
+EXPECT ok placed wheat
+LF State
+EXPECTRE "id":"mill","input":1
+LF Advance 125
+WAIT 2
+LF PickFrom 0 work mill
+EXPECT ok took flour
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "id":"coop","input":1
+LF Advance 185
+WAIT 2
+LF State
+EXPECTRE "id":"coop","input":0,"progress":[^,]*,"output":1
+LF PickFrom 0 work coop
+EXPECT ok took egg
+LF PlaceOn 0 intake cold
+LF Give 0 carrot
+LF PlaceOn 0 work barn
+EXPECT ok placed carrot
+LF Give 0 carrot
+LF PlaceOn 0 work barn
+EXPECT ok placed carrot
+LF Give 0 tomato
+LF PlaceOn 0 work mill
+EXPECT refused tomato
+LF PlaceOn 0 work compost
+EXPECT ok placed tomato
+LF Advance 370
+WAIT 2
+LF PickFrom 0 work barn
+EXPECT ok took milk
+LF PlaceOn 0 work dairy
+EXPECT ok placed milk
+LF Give 0 milk
+LF PlaceOn 0 work dairy
+EXPECT ok placed milk
+LF Advance 250
+WAIT 2
+SHOT workshop
+LF PickFrom 0 work dairy
+EXPECT ok took cheese
+LF PlaceOn 0 intake cold
+WAIT 1
+LF State
+EXPECTRE "id":"compost","input":[^,]*,"progress":[^,]*,"output":[1-9]
+EXPECTRE "made\.mill":1
+# Finish plot 01's tomatoes so the plot is tired (fertility 0.9), then spread.
+LF PickFrom 0 plot 01
+EXPECT ok took tomato
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 plot 01
+EXPECT ok took tomato
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "id":"homestead.01","crop":"","planted":0,"growth":0,"water":[^,]*,"fertility":0.9
+# M8: compost comes off the bin as a sack, spread by putting it on the plot.
+LF PickFrom 0 work compost
+EXPECT ok took compost
+LF PlaceOn 0 plot 01
+WAIT 1
+LF State
+EXPECTRE "composted":[1-9]
+TOP homestead_top3
+
+# M4: the restaurant (coins for its three upgrades). Orders come only for menu dishes, each with a customer (patience: regular 182 s,
+# traveler 105 s of the 140 s base); the cap starts at 3 orders.
+LF Coins 1000
+LF Tickets
+EXPECTRE ^ok max=3 orders=((tomato_salad|pancake|steamed_fish):(182|105|140),?)+ customers=
+# The menu boards: pizza is locked until the oven; the last dish cannot come off.
+LF Use 0 menu pizza
+EXPECT refused menu
+LF Use 0 upgrade oven
+EXPECT ok upgrade
+LF Use 0 menu pizza
+EXPECT ok menu
+LF Use 0 menu tomato_salad
+EXPECT ok menu
+LF Use 0 menu steamed_fish
+EXPECT ok menu
+LF Use 0 menu pancake
+EXPECT ok menu
+LF Use 0 menu pizza
+EXPECT refused menu
+LF State
+EXPECTRE "menu":\["pizza"\]
+LF MoveTo 0 menu pancake
+EXPECT ok moved
+WAIT 2
+SHOT dining
+# Serve the old orders away; new ones are all pizza. Decor: everyone waits a quarter longer.
+LF Use 0 upgrade decor
+EXPECT ok upgrade
+LF Serve
+WAIT 1
+LF Serve
+WAIT 1
+LF Serve
+WAIT 2
+LF Tickets
+EXPECTRE ^ok max=3 orders=(pizza:(228|131|175),?)+ customers=
+LF Serve
+EXPECT ok served MargheritaPizza
+LF State
+EXPECTRE "kind":"served","who":"[^"]*","a":"pizza","b":"(regular|traveler|critic)"
+# More tables: 4 orders at once.
+LF Use 0 upgrade tables
+EXPECT ok upgrade
+WAIT 1
+LF Tickets
+EXPECTRE ^ok max=4
+# A customer left waiting costs reputation; the feed names the customer.
+LF Expire
+EXPECT ok expiring
+WAIT 2
+LF State
+EXPECTRE "kind":"expired","who":"","a":"pizza","b":"(regular|traveler|critic)"
+# The bakery: flour into dough for the pizza; the dough goes to the pantry crate.
+LF MoveTo 0 work bakery
+LF Give 0 flour
+LF PlaceOn 0 work bakery
+EXPECT ok placed flour
+LF Advance 35
+WAIT 2
+LF PickFrom 0 work bakery
+EXPECT ok took dough
+LF PlaceOn 0 intake pantry
+WAIT 1
+SHOT kitchen
+LF State
+EXPECTRE "loc":"pantry","good":"dough"
+# The merchant's contract: accept, deliver every unit on the board, get paid.
+LF MoveTo 0 contract merchant
+LF Use 0 contract merchant
+EXPECT ok contract
+WAIT 2
+SHOT contract
+LF ContractOne 0
+EXPECTRE ^ok (delivered|done)
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok (delivered|done)
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF ContractOne 0
+EXPECTRE ^ok
+WAIT 1
+LF State
+EXPECTRE "contracts":1
+# Back to a full menu for the language shots.
+LF Use 0 menu pancake
+EXPECT ok menu
+WAIT 1
+TOP homestead_top4
+
+# M5: honey cake on the menu (the trail is known), the travel gear, then the meadow trip for honey and wood.
+LF Use 0 menu honey_cake
+EXPECT ok menu
+LF Use 0 upgrade coldbox
+EXPECT ok upgrade
+LF Use 0 upgrade rod
+EXPECT ok upgrade
+LF MoveTo 0 upgrade coldbox
+WAIT 2
+SHOT gear
+LF MoveTo 0 intake yard
+WAIT 2
+SHOT woodpile
+LF TravelTo meadow
+SCENE meadow
+SHOT first_meadow
+WAIT 3
+LF Stations
+EXPECT forage:honey.01@
+EXPECT travel:homestead@
+EXPECT intake:cargo@
+LF State
+EXPECT "scene":"meadow"
+SHOT meadow
+TOP meadow_top
+LF MoveTo 0 forage honey.01
+WAIT 2
+SHOT hive
+LF PickFrom 0 forage honey.01
+EXPECT ok took honey
+LF PlaceOn 0 intake cargo
+EXPECT ok placed honey
+LF PickFrom 0 forage wood.01
+EXPECT ok took wood
+LF PlaceOn 0 intake cargo
+EXPECT ok placed wood
+WAIT 1
+LF State
+EXPECTRE "loc":"cargo","good":"honey"
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
+LF PickFrom 0 unload cargo
+EXPECT ok took wood
+LF PlaceOn 0 intake yard
+WAIT 1
+LF PickFrom 0 unload cargo
+EXPECT ok took honey
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "loc":"pantry","good":"honey"
+# Only honey cake on the menu: the next orders are honey cake, and it pays as our dish.
+LF Use 0 menu pizza
+EXPECT ok menu
+LF Use 0 menu pancake
+EXPECT ok menu
+LF Serve
+WAIT 1
+LF Serve
+WAIT 1
+LF Serve
+WAIT 1
+LF Serve
+WAIT 45
+LF Tickets
+EXPECTRE orders=(honey_cake:\d+,?)+ customers=
+LF Serve
+EXPECT ok served Cake_Plain
+LF State
+EXPECTRE "kind":"served","who":"[^"]*","a":"honey_cake"
+LF Use 0 menu pancake
+EXPECT ok menu
 
 # Online receive path, the way RelayNet delivers relayed data (one machine can do this much).
 LF NetLoopback
@@ -99,5 +479,105 @@ EXPECT ok en Day 1 / Tomato
 WAIT 2
 SHOT lang_en
 LF Language restore
+
+# M6: warned events. A dry spell announced for tomorrow shows its card; a shortage today closes that shop crate.
+LF Event drought - 1
+EXPECTRE ^ok event drought day \d+
+WAIT 2
+SHOT m6_event_card
+LF Event shortage tomato 0
+EXPECTRE ^ok event shortage
+WAIT 1
+LF PickFrom 0 crate shop.tomato
+EXPECTRE ^(refused|error: nothing taken)
+SHOT m6_shortage
+# A mill breakdown today: repaired with 2 wood from the woodpile.
+LF Event breakdown - 0
+EXPECTRE ^ok event breakdown
+LF Deposit yard wood 4
+LF Use 0 work mill
+EXPECT ok repair
+LF State
+EXPECTRE "kind":"repaired"
+# M6: chapters. Chapter 4 shows its card and goals (reputation, catering, upgrades); the goals board shows them.
+LF Chapter 4
+EXPECT ok chapter=4
+WAIT 2
+SHOT m6_chapter_card
+LF Goals
+EXPECTRE ^ok chapter=4 star:\d+/500 cloche:\d+/1 house:\d+/6
+LF MoveTo 0 goals board
+WAIT 2
+SHOT m6_goals_board
+# M6: catering. An offer on the board, accepted; its tickets come first while the restaurant is open.
+LF CateringOffer
+EXPECTRE ^ok offer \w+x\d
+LF MoveTo 0 catering board
+WAIT 2
+SHOT m6_catering_board
+LF Use 0 catering board
+EXPECT ok catering
+LF State
+EXPECTRE "parts":\[.*?\],"reward":\d+,"due":\d+,"accepted":true
+LF Serve
+WAIT 1
+LF Serve
+WAIT 1
+LF Serve
+WAIT 1
+LF Serve
+WAIT 45
+LF Tickets
+EXPECTRE customers=.*caterer
+LF Serve
+WAIT 1
+LF State
+EXPECTRE "dish":"\w+","qty":\d+,"done":[1-9]
+# M6: the Grand Culinary Festival. The grounds stay locked until the day; on the day, pack the wagon and go.
+LF TravelTo festival
+EXPECT refused
+LF Chapter 5
+EXPECT ok chapter=5
+WAIT 2
+SHOT m6_invitation
+LF AdvanceTo 9
+EXPECTRE ^ok
+LF FestivalToday 3
+EXPECTRE ^ok festival day \d+ target 3
+LF Deposit cargo tomato 4
+LF Deposit cargo lettuce 4
+LF Deposit cargo cucumber 2
+LF TravelTo festival
+EXPECT ok travelling to festival
+SCENE festival
+WAIT 4
+SHOT m6_festival
+LF Stations
+EXPECTRE stage:festival@
+WAIT 30
+LF Tickets
+EXPECTRE customers=.*guest
+LF Serve
+EXPECTRE ^ok served
+WAIT 1
+LF Serve
+WAIT 15
+LF Serve
+WAIT 15
+LF Serve
+WAIT 2
+SHOT m6_festival_stage
+LF State
+EXPECTRE "festivalServed":[3-9]
+# Closing time: the festival is won, chapter 5 is done and the last chapter begins.
+LF AdvanceTo 21
+EXPECTRE ^ok
+WAIT 3
+SHOT m6_festival_won
+LF Goals
+EXPECT ok chapter=6
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
 LF Save
 QUIT

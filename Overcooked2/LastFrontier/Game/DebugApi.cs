@@ -127,6 +127,21 @@ namespace LastFrontier.Game
             });
         }
 
+        /// <summary>The held item's good and the mesh it is drawn with ("item_jar", "wheat_sheaf"... when restyled).</summary>
+        public static string Held(int chef)
+        {
+            return Safe("Held", delegate
+            {
+                PlayerControls controls = Chef(chef);
+                ServerPlayerAttachmentCarrier carrier = controls != null ? controls.GetComponent<ServerPlayerAttachmentCarrier>() : null;
+                if (carrier == null) return "error: no chef " + chef;
+                GameObject held = carrier.InspectCarriedItem();
+                if (held == null) return "error: empty hands";
+                MeshFilter f = held.GetComponentInChildren<MeshFilter>(true);
+                return "ok held " + Goods.Of(held) + " mesh " + (f != null && f.sharedMesh != null ? f.sharedMesh.name : "-");
+            });
+        }
+
         public static string PlaceOn(int chef, string kind, string id)
         {
             return Safe("PlaceOn", delegate
@@ -187,6 +202,91 @@ namespace LastFrontier.Game
             });
         }
 
+        /// <summary>Main menu: writes a fresh campaign save, so LAST FRONTIER asks Continue or New campaign.</summary>
+        public static string MenuSave()
+        {
+            return Safe("MenuSave", delegate
+            {
+                return FrontierStore.Save(Sim.New("menu-probe", 1)) && FrontierStore.Exists() ? "ok saved" : "error: not saved";
+            });
+        }
+
+        /// <summary>Main menu: answers New campaign in the open Continue / New campaign dialog.</summary>
+        public static string MenuNew()
+        {
+            return Safe("MenuNew", delegate
+            {
+                T17DialogBox open = null;
+                foreach (T17DialogBox d in UnityEngine.Object.FindObjectsOfType<T17DialogBox>()) if (d.IsActive) open = d;
+                if (open == null || open.OnDecline == null) return "error: no open dialog with New campaign";
+                T17DialogBox.DialogEvent decline = open.OnDecline;
+                open.Hide();
+                decline();
+                string dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "lastfrontier");
+                int old = System.IO.Directory.GetDirectories(dir, "old-*").Length;
+                bool slots = false;
+                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) slots |= d.gameObject.activeInHierarchy;
+                return "ok saveLeft=" + FrontierStore.Exists() + " oldFolders=" + old + " slotDialog=" + slots;
+            });
+        }
+
+        /// <summary>Main menu: presses LAST FRONTIER in the Story list (as a pad would) and reports what opened.</summary>
+        public static string MenuClick()
+        {
+            return Safe("MenuClick", delegate
+            {
+                GameObject entry = null;
+                foreach (UnityEngine.UI.Button b in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Button>())
+                    if (b.name == "LastFrontier_Mode" && b.gameObject.activeInHierarchy) entry = b.gameObject;
+                if (entry == null) return "error: no LAST FRONTIER entry on screen";
+                entry.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Type ui = HarmonyLib.AccessTools.TypeByName("OC2DIYLevel.DIYLevelEntryUI");
+                object level = ui != null ? HarmonyLib.AccessTools.Field(ui, "selectedLevel").GetValue(null) : null;
+                bool slots = false;
+                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) slots |= d.gameObject.activeInHierarchy;
+                return "ok selected=" + level + " slotDialog=" + slots + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
+            });
+        }
+
+        /// <summary>Advances to the next hh:00 (the probe cannot know the clock ahead).</summary>
+        public static string AdvanceTo(int hour)
+        {
+            World w = Frontier.W;
+            if (w == null || hour < 0 || hour > 23) return "error: bad hour";
+            int left = ((hour * 60 - Sim.Hour(w) * 60 - Sim.Minute(w)) % 1440 + 1440) % 1440;
+            return left == 0 ? "ok already" : Advance(left);
+        }
+
+        /// <summary>Adds coins (the probe's shortcut to the upgrades).</summary>
+        public static string Coins(int n)
+        {
+            return Safe("Coins", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (n < 0 || n > 100000) return "error: out of range";
+                Frontier.W.coins += n;
+                FrontierSync.Commit();
+                return "ok coins=" + Frontier.W.coins.ToString(CultureInfo.InvariantCulture);
+            });
+        }
+
+        /// <summary>Fixes the weather for the rest of the run (probe steps must not depend on a rain roll).</summary>
+        public static string Weather(string kind)
+        {
+            return Safe("Weather", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (kind != "sun" && kind != "cloud" && kind != "rain" && kind != "storm") return "error: unknown weather " + kind;
+                World w = Frontier.W;
+                w.weather = w.forecast = kind;
+                w.weatherUntil = w.minutes + 1e7;
+                FrontierSync.Commit();
+                return "ok weather=" + kind;
+            });
+        }
+
         public static string TravelTo(string sceneKey)
         {
             return Safe("TravelTo", delegate
@@ -197,6 +297,142 @@ namespace LastFrontier.Game
             });
         }
 
+        /// <summary>The pass gets the first open order's own dish through the game's FoodDelivered, so the
+        /// game's order matching, tip and our payment run; only the chopping and plating are skipped.</summary>
+        public static string Serve()
+        {
+            return Safe("Serve", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                var flow = UnityEngine.Object.FindObjectOfType<ServerKitchenFlowControllerBase>();
+                var pass = UnityEngine.Object.FindObjectOfType<ServerPlateStation>();
+                ServerOrderControllerBase orders = Orders.Controller();
+                var active = orders != null ? Orders.ActiveField.GetValue(orders) as List<OrderController.ServerOrderData> : null;
+                if (flow == null || pass == null) return "error: no kitchen";
+                if (active == null || active.Count == 0 || active[0].RecipeListEntry == null) return "error: no order";
+                OrderDefinitionNode order = active[0].RecipeListEntry.m_order;
+                int before = Frontier.W.coins;
+                flow.FoodDelivered(order.Simpilfy(), order.m_platingStep, pass);
+                int paid = Frontier.W.coins - before;
+                return paid > 0 ? "ok served " + order.name + " +" + paid : "refused " + order.name;
+            });
+        }
+
+        /// <summary>The open orders as dish:customer:lifetime, and the cap on orders at once.</summary>
+        public static string Tickets()
+        {
+            return Safe("Tickets", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                ServerOrderControllerBase orders = Orders.Controller();
+                var active = orders != null ? Orders.ActiveField.GetValue(orders) as List<OrderController.ServerOrderData> : null;
+                if (active == null) return "error: no orders";
+                var parts = new List<string>();
+                foreach (var o in active)
+                {
+                    DishDef d = o.RecipeListEntry != null && o.RecipeListEntry.m_order != null ? Defs.DishByRecipe(o.RecipeListEntry.m_order.name) : null;
+                    parts.Add((d != null ? d.id : "?") + ":" + o.Lifetime.ToString("0", CultureInfo.InvariantCulture));
+                }
+                var max = HarmonyLib.AccessTools.Field(typeof(ServerOrderControllerBase), "m_maxOrdersAllowed");
+                return "ok max=" + (max != null ? max.GetValue(orders) : "?") + " orders=" + string.Join(",", parts.ToArray()) + " customers=" + Orders.Seated();
+            });
+        }
+
+        /// <summary>One unit of the accepted contract's good onto the contract board (one a frame: the board clears next frame).</summary>
+        public static string ContractOne(int chef)
+        {
+            return Safe("ContractOne", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                Contract c = Frontier.W.contract;
+                if (c == null || !c.accepted) return "ok none";
+                string good = c.good;
+                string gave = Give(chef, good);
+                if (!gave.StartsWith("ok")) return gave;
+                string placed = PlaceOn(chef, "contract", "merchant");
+                if (!placed.StartsWith("ok")) return placed;
+                Contract after = Frontier.W.contract;
+                return after == null || !after.accepted ? "ok done " + good : "ok delivered " + after.done + "/" + after.qty;
+            });
+        }
+
+        /// <summary>Stands a chef just south of a station (the camera follows the chef: the probe's way to frame a shot).</summary>
+        public static string MoveTo(int chef, string kind, string id)
+        {
+            return Safe("MoveTo", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                PlayerControls controls = Chef(chef);
+                if (controls == null) return "error: no chef " + chef;
+                Marker m = Bind.Find(kind, id);
+                Transform at = m != null ? (m.station != null ? m.station.transform : m.t) : null;
+                if (at == null) return "error: no station " + kind + "|" + id;
+                Vector3 to = at.position + new Vector3(0f, 0f, -1.2f);
+                Rigidbody body = controls.GetComponent<Rigidbody>();
+                if (body != null) body.position = to;
+                controls.transform.position = to;
+                return "ok moved";
+            });
+        }
+
+        /// <summary>Puts n units of a good straight into a storage (the probe's shortcut to the woodpile).</summary>
+        public static string Deposit(string loc, string good, int n)
+        {
+            return Safe("Deposit", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (n < 1 || n > 1000 || Defs.Good(good) == null) return "error: bad deposit";
+                Stocks.Deposit(Frontier.W, loc, good, new Lot { qty = n, born = Frontier.W.minutes });
+                FrontierSync.Commit();
+                return "ok " + loc + "." + good + "=" + Stocks.Count(Frontier.W, loc, good);
+            });
+        }
+
+        /// <summary>The flood wall at the bridge: whether it exists and is up, and whether it blocks (a collider is on).</summary>
+        public static string Bridge()
+        {
+            return Safe("Bridge", delegate
+            {
+                GameObject flood = GameObject.Find("LF_Flood");
+                Collider c = flood != null ? flood.GetComponent<Collider>() : null;
+                return "ok flooded=" + (Hazards.Flooded(Frontier.W) ? "true" : "false") + " wall=" + (flood != null && flood.activeInHierarchy && c != null && c.enabled ? "up" : "down");
+            });
+        }
+
+        /// <summary>Sets the reputation (the probe's shortcut to the food critic).</summary>
+        public static string Reputation(int n)
+        {
+            return Safe("Reputation", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (n < 0 || n > Defs.ReputationMax) return "error: out of range";
+                Frontier.W.reputation = n;
+                FrontierSync.Commit();
+                return "ok reputation=" + n.ToString(CultureInfo.InvariantCulture);
+            });
+        }
+
+        /// <summary>The first open order runs out of time on the next frame (the game's own expiry runs).</summary>
+        public static string Expire()
+        {
+            return Safe("Expire", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                ServerOrderControllerBase orders = Orders.Controller();
+                var active = orders != null ? Orders.ActiveField.GetValue(orders) as List<OrderController.ServerOrderData> : null;
+                if (active == null || active.Count == 0) return "error: no order";
+                active[0].Remaining = 0.01f;
+                return "ok expiring";
+            });
+        }
+
         public static string Save()
         {
             return Safe("Save", delegate
@@ -204,6 +440,89 @@ namespace LastFrontier.Game
                 string error = HostReady();
                 if (error != null) return error;
                 return Frontier.Save() ? "ok saved" : "error: save failed";
+            });
+        }
+
+        /// <summary>Jumps the campaign to chapter n (5 invites to the festival as reaching it would).</summary>
+        public static string Chapter(int n)
+        {
+            return Safe("Chapter", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (n < 1 || n > Defs.Chapters.Count + 1) return "error: no chapter " + n;
+                World w = Frontier.W;
+                w.chapter = n;
+                FeedLog.Push(w, "chapter", "", "", "", n);
+                if (n == Defs.FestivalChapter && w.festivalDay == 0) Festival.Invite(w, Sim.Day(w) + Defs.FestivalNotice);
+                FrontierSync.Commit();
+                return "ok chapter=" + n;
+            });
+        }
+
+        /// <summary>The chapter's goals as icon:have/need.</summary>
+        public static string Goals()
+        {
+            return Safe("Goals", delegate
+            {
+                World w = Frontier.W;
+                if (w == null) return "error: not running";
+                ChapterDef c = Defs.Chapter(w.chapter);
+                if (c == null) return "ok complete";
+                var parts = new List<string>();
+                foreach (GoalDef g in c.goals) parts.Add(g.icon + ":" + Campaign.Have(w, g) + "/" + g.need);
+                return "ok chapter=" + w.chapter + " " + string.Join(" ", parts.ToArray());
+            });
+        }
+
+        /// <summary>Announces an event for in-days days from today (0 = it runs now).</summary>
+        public static string Event(string kind, string good, int inDays)
+        {
+            return Safe("Event", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (Array.IndexOf(Defs.EventKinds, kind) < 0 || inDays < 0 || inDays > 3) return "error: bad event";
+                World w = Frontier.W;
+                Events.Schedule(w, kind, good == "-" ? "" : good, Sim.Day(w) + inDays);
+                LastFrontier.Game.Stations.Reconcile();
+                FrontierSync.Commit();
+                Core.Event e = Events.Coming(w, kind);
+                return e != null ? "ok event " + kind + " " + e.good + " day " + e.day : "error: not scheduled";
+            });
+        }
+
+        /// <summary>A catering offer on the board now (chapter rules aside).</summary>
+        public static string CateringOffer()
+        {
+            return Safe("CateringOffer", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                World w = Frontier.W;
+                w.catering = null;
+                Caterings.Offer(w);
+                FrontierSync.Commit();
+                if (w.catering == null) return "error: no offer";
+                var parts = new List<string>();
+                foreach (Part p in w.catering.parts) parts.Add(p.dish + "x" + p.qty);
+                return "ok offer " + string.Join(",", parts.ToArray()) + " reward=" + w.catering.reward;
+            });
+        }
+
+        /// <summary>The festival is today, with this many dishes to serve.</summary>
+        public static string FestivalToday(int target)
+        {
+            return Safe("FestivalToday", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                if (target < 1 || target > 100) return "error: bad target";
+                World w = Frontier.W;
+                Festival.Invite(w, Sim.Day(w));
+                w.festivalTarget = target;
+                FrontierSync.Commit();
+                return "ok festival day " + w.festivalDay + " target " + target;
             });
         }
 
@@ -226,6 +545,34 @@ namespace LastFrontier.Game
                 {
                     op.kind = "travel";
                     op.a = id;
+                }
+                else if (kind == "upgrade")
+                {
+                    op.kind = "upgrade";
+                    op.a = id;
+                }
+                else if (kind == "work")
+                {
+                    // As the station's own prompt: a broken work is repaired, an animal's pen is tended.
+                    op.kind = Events.Broken(Frontier.W, id) ? "repair" : "tend";
+                    op.a = id;
+                }
+                else if (kind == "catering") op.kind = "catering";
+                else if (kind == "menu")
+                {
+                    op.kind = "menu";
+                    op.a = id;
+                }
+                else if (kind == "contract") op.kind = "contract";
+                else if (kind == "landmark")
+                {
+                    op.kind = "discover";
+                    op.a = id;
+                }
+                else if (kind == "plot")
+                {
+                    op.kind = "water";
+                    op.a = Frontier.SceneKey + "." + id;
                 }
                 else return "error: nothing to use on " + kind;
                 // The host runs it as its own request would be run; a client sends it.

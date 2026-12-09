@@ -9,7 +9,7 @@ namespace ChefSkills
     /// <summary>
     /// The skill bar: for each chef played on this machine, two fixed ACTIVE SLOTS at the bottom of
     /// the screen, SLOT 1 (fired by the SKILL KEY) and SLOT 2 (fired by the SKILL 2 KEY), each a round
-    /// button with a "1" / "2" badge and its key cap under it, then small round icons for the
+    /// button with its key cap under it (over the chef's head, a key badge on its top corner instead), then small round icons for the
     /// passives and quirk (with any recharge sweep or count a module sets, see ChefState.SetTimer/SetCount).
     /// The SWITCH KEY makes the two actives trade slots: their buttons fly across to each other's
     /// place, while the badges and key caps stay with the slots (see ChefState.Swapped).
@@ -70,12 +70,12 @@ namespace ChefSkills
             public Special Special = (Special)(-1);
         }
 
-        /// <summary>What stays with an active slot when the actives trade places: its number badge and key cap.</summary>
+        /// <summary>What stays with an active slot when the actives trade places: its key badge and key cap.</summary>
         private sealed class SlotDeco
         {
             public RectTransform Badge, Cap;
             public Image CapBack, CapFrame;
-            public Text CapText;
+            public Text CapText, BadgeText;
         }
 
         private sealed class Bar
@@ -764,9 +764,19 @@ namespace ChefSkills
             {
                 SlotDeco deco = bar.Slots[key];
                 int slot = state.SlotOnKey(key);
-                // The badge only says which is which when there are two.
-                SetActive(deco.Badge.gameObject, slot >= 0 && two);
                 string name = key == 0 ? bar.Keys[0] : bar.Keys[1] ?? bar.Keys[2];
+                // Over the head there are no key caps: the slot's key rides on its badge instead.
+                bool badge = !onScreen && slot >= 0 && name != null;
+                SetActive(deco.Badge.gameObject, badge);
+                if (badge && deco.BadgeText.text != name)
+                {
+                    deco.BadgeText.text = name;
+                    deco.BadgeText.resizeTextForBestFit = false;
+                    float width = Mathf.Clamp(deco.BadgeText.preferredWidth + 14f, 34f, ActiveSize);
+                    deco.BadgeText.resizeTextForBestFit = true;
+                    deco.Badge.sizeDelta = new Vector2(width, deco.Badge.sizeDelta.y);
+                    deco.BadgeText.rectTransform.sizeDelta = new Vector2(width - 8f, deco.BadgeText.rectTransform.sizeDelta.y);
+                }
                 bool cap = onScreen && slot >= 0 && name != null;
                 SetActive(deco.Cap.gameObject, cap);
                 if (!cap) continue;
@@ -1193,13 +1203,18 @@ namespace ChefSkills
                 var deco = new SlotDeco();
                 Vector2 centre = SlotCentre(key);
                 deco.Badge = Rect("Badge" + (key + 1), bar.Root, Vector2.zero, centre + new Vector2((key == 0 ? -1f : 1f) * ActiveSize * 0.38f, ActiveSize * 0.36f), new Vector2(34f, 34f));
-                Image rim = Img(deco.Badge, "Rim", SpecialFx.Disc, 40f);
+                // A pill that stretches to its key's name (a single key stays round).
+                Image rim = Sliced(deco.Badge, "Rim", SpecialFx.RoundBox, 3f);
                 rim.color = OutlineColour;
-                Image disc = Img(deco.Badge, "Disc", SpecialFx.Disc, 34f);
+                Image disc = Sliced(deco.Badge, "Disc", SpecialFx.RoundBox, 0f);
                 disc.color = SlotColours[key];
-                Text digit = MakeText(deco.Badge, "Digit", 22, TextAnchor.MiddleCenter);
-                digit.rectTransform.anchoredPosition = new Vector2(0f, 1f);
-                digit.text = (key + 1).ToString();
+                deco.BadgeText = MakeText(deco.Badge, "Key", 22, TextAnchor.MiddleCenter);
+                deco.BadgeText.rectTransform.anchoredPosition = new Vector2(0f, 1f);
+                deco.BadgeText.rectTransform.sizeDelta = new Vector2(26f, 30f);
+                deco.BadgeText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                deco.BadgeText.verticalOverflow = VerticalWrapMode.Truncate;
+                deco.BadgeText.resizeTextMinSize = 10;
+                deco.BadgeText.resizeTextMaxSize = 22;
                 deco.Badge.gameObject.SetActive(false);
 
                 deco.Cap = Rect("Cap" + (key + 1), bar.Root, Vector2.zero, new Vector2(centre.x, 15f), new Vector2(ActiveSize - 6f, 28f));

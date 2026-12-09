@@ -28,6 +28,8 @@ namespace LastFrontier.Art
         public static readonly Color32 WaterDeep = new Color32(47, 126, 166, 255);
         public static readonly Color32 Foam = new Color32(200, 232, 238, 255);
         public static readonly Color32 Glass = new Color32(170, 214, 230, 255);
+        public static readonly Color32 Sand = new Color32(226, 206, 150, 255);
+        public static readonly Color32 Pig = new Color32(240, 170, 170, 255);
         public static readonly Color32 Wheat = new Color32(231, 195, 90, 255);
         public static readonly Color32 Hay = new Color32(216, 180, 92, 255);
         public static readonly Color32 Tomato = new Color32(216, 69, 43, 255);

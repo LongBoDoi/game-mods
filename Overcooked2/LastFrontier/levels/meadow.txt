@@ -1,0 +1,37 @@
+# The Last Frontier — "Sunridge Meadow" (s_lf_meadow), the second region (M5). 34 x 24 tiles (1.2 m). Row 0 = north.
+# Zones: the trailhead bottom-left (the road from home with the travel sign, the cargo wagon, the 4 chef spawns), an open
+#   flower meadow with five wild beehives (honey: only here), three berry bushes and three wood piles on dirt paths. The
+#   rare hive (r) sits in a clearing top-right behind a one-tile gap in the trees (col 28 row 6). Supply crates (h q 5)
+#   are walled in at the bottom-right: spawners only. Opened by the old trail sign in Greenvale's hidden clearing.
+# Ground: .=grass ,=dirt 1-4=chef spawn. Props are blocked tiles (invisible wall + LF|prop marker).
+#!crates h=supply.honey q=supply.berries 5=supply.wood
+#!marks Z=intake|cargo <=travel|homestead r=forage|honey.r1
+#!auto n=forage|honey.{:02d} b=forage|berries.{:02d} w=forage|wood.{:02d}
+#!props Y=tree A=pine %=bush *=flowers L=lamp ^=log
+#!zone trailhead 1 17 12 21
+#!zone meadow 2 1 31 20
+#!zone clearing 26 1 31 5
+AAAYAAYAAYAAYAAYAAYAAYAAYAAYAAYAAA
+AY.......................A......AY
+AA..A........**...A......Y.*..*.YA
+A........................A...r..AY
+AA...n...,,,,,,,,,...n...Y.....*AA
+AY.......,.......,.......A......AY
+A........,..n...%,.......YAY.YAYYA
+AY.....**........,..............AY
+AA.w...*.........,,,,,,,,........A
+A....,....Y......,......,....**.AY
+AA...,.........b.,......,..n....YA
+AY...,.......A...,.**...,.....Y.AY
+A..*.,...n.......,.*..A.,........A
+AY...,...........,......,,,,,,..AY
+AA...,,,,,,,,,,,,,......,.......YA
+A...........,.........*.,.Y.....AY
+AA........**,.......b.*.,...b....A
+AY..........,.w.........,.......AY
+A....Z.L....,.......,,,,,.......YA
+A<,,,,,,,,,,,...............*...AY
+AA.1234.........**.......w.......A
+A.....L..A.....A...A.......YAYAYAY
+AA.........^...........%...Ahq5AAA
+AYYAYYAYYAYYAYYAYYAYYAYYAYYAYYAYYY

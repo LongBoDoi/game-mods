@@ -84,6 +84,7 @@ collect() {
   cp "$LOG" "$OUT/LogOutput.log" 2>/dev/null
   cp "$HOME/Library/Logs/Unity/Player.log" "$OUT/Player.log" 2>/dev/null
   cp "$RUN"/*.png "$OUT/" 2>/dev/null
+  cp "$RUN"/*.txt "$OUT/" 2>/dev/null
   cp "$STEPS_FILE" "$OUT/steps.txt" 2>/dev/null
   cp -R "$G/BepInEx/config/lastfrontier" "$OUT/save" 2>/dev/null  # evidence that the game wrote the campaign
   [ -f "$OUT/LogOutput.log" ] || { echo "no BepInEx log was written"; return 0; }

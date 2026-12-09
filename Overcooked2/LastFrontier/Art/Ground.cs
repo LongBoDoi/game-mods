@@ -164,6 +164,8 @@ namespace LastFrontier.Art
             float big = Noise(x * 0.35f, z * 0.35f), small = Noise(x * 1.3f + 17.3f, z * 1.3f - 5.1f);
             Color32 c = type == "dirt"
                 ? Palette.Mix(Palette.DirtDark, Palette.Dirt, 0.35f + 0.55f * big)
+                : type == "sand"
+                ? Palette.Mix(Palette.Shade(Palette.Sand, 0.9f), Palette.Sand, 0.3f + 0.6f * big)
                 : Palette.Mix(Palette.GrassDark, Palette.GrassLight, 0.2f + 0.6f * big);
             return Palette.Shade(c, 0.95f + 0.1f * small);
         }
@@ -174,6 +176,7 @@ namespace LastFrontier.Art
             {
                 case "grass": return Palette.Grass;
                 case "dirt": return Palette.Dirt;
+                case "sand": return Palette.Shade(Palette.Sand, 0.9f);
                 case "wood": return Palette.WoodDark;
                 case "stone": return Palette.StoneDark;
                 default: return Palette.DirtDark;

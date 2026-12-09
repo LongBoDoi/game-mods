@@ -1,0 +1,39 @@
+# The Last Frontier — "Forgotten Coast" (s_lf_coast), the fourth region (chapter 3). 34 x 24 tiles (1.2 m). Row 0 = north.
+# Zones: the sea along the top; a sand beach (rows 9-14) with seaweed on the shore rocks (w), three salt pans (n) in the west
+#   and a short pier with two fishing spots; the shipwreck (§ sign, Ω hull) in the east. A sandbar (zone "tide", cols 23-24
+#   rows 6-8) leads to the rocky islet with three prawn beds (p) and the king prawn bed (r); high tide walls it off.
+#   The trailhead bottom-left (road from home, cargo wagon, 4 chef spawns). Supply crates (6-9) walled in bottom-right: spawners only.
+# Ground: .=grass °=sand ,=dirt ~=water (no floor: chefs fall in and respawn) 1-4=chef spawn
+#!crates 6=supply.prawn 7=supply.seaweed 8=supply.salt 9=supply.fish
+#!marks Z=intake|cargo <=travel|homestead r=forage|prawn.r1 §=landmark|shipwreck
+#!auto p=forage|prawn.{:02d} w=forage|seaweed.{:02d} n=forage|salt.{:02d} f=fish|{:02d}
+#!props Y=tree A=pine %=bush '=reeds *=flowers L=lamp o=rock Ω=wreck
+#!walkprops +=dock:wood
+#!zone trailhead 1 17 12 22
+#!zone beach 1 9 32 14
+#!zone islet 21 2 27 5
+#!zone tide 23 6 24 8
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~oo°°°°°oo~~~~~
+~~~~~~~~~~~~~~~~~~~~o°p°°°poo~~~~~
+~~~~~~~~~~~~~~~~~~~~o°°°p°°ro~~~~~
+~~~~~~~~~~~~~~~~~~~~ooo°°°ooo~~~~~
+~~~~~~~~~f+f~~~~~~~~~~~°°~~~~~~~~~
+~~~~~~~~~~+~~~~~~~~~~~~°°~~~~~~~~~
+~~~~~~~~~~+~~~~~~~~~~~~°°~~~~~~~~~
+A°°°w°°°°°°°°°°w°°°°°°°°°°°°°°°w°Y
+Y°°°°°°°o°°°°°°°°°°°°°°°°°°°°°°°°A
+A°°°°°°°°°°°°o°°°°°°°°°°°°°°°°Ω°°Y
+Y°n°n°n°°°°°°°°°°°°o°°°°°°°°°§°°°A
+A°°°°°°°°°°°°°°°°°°°°°°°°°o°°°°o°Y
+Y°°°°°°°°°°°,°°°°°°°°°°°°°°°°°°°°A
+A..*..'..*..,..*..'..*..'..*..'..Y
+Y.......%...,.........%..........A
+A.Y.........,.......Y........A...Y
+Y....Z.L....,..Y..%..............A
+A...........,............A.......Y
+Y<,,,,,,,,,,,,,,,,,,,............A
+A..1234..A.............A...AYAYAYY
+Y................Y.........A6789YA
+AYAYAYAYAYAYAYAYAYAYAYAYAYAYAYAYAY

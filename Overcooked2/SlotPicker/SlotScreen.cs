@@ -346,6 +346,15 @@ namespace SlotPicker
             var others = new List<Card>();
             FastList<User> users = ClientUserSystem.m_Users;
             if (users == null) return locals;
+            // The game gives only a PC's first player its Steam ID (the extra players who joined with
+            // it get none), so every player of a PC goes by its first player's.
+            var pcs = new Dictionary<User.MachineID, ulong>();
+            for (int i = 0; i < users.Count; i++)
+            {
+                User user = users._items[i];
+                ulong id = SlotSync.SteamIdOf(user);
+                if (id != 0 && !pcs.ContainsKey(user.Machine)) pcs[user.Machine] = id;
+            }
             for (int i = 0; i < users.Count; i++)
             {
                 User user = users._items[i];
@@ -355,7 +364,8 @@ namespace SlotPicker
                     if (id != 0 && !chefs.Contains(id) && Spots.ByEntity(id) != null && Spots.Chef(id) != null) chefs.Add(id);
                 if (chefs.Count == 0) continue;
 
-                var card = new Card { Local = user.IsLocal, Machine = SlotSync.SteamIdOf(user) };
+                ulong pc;
+                var card = new Card { Local = user.IsLocal, Machine = pcs.TryGetValue(user.Machine, out pc) ? pc : 0 };
                 GameObject first = Spots.Chef(chefs[0]);
                 if (card.Local)
                 {

@@ -1,0 +1,187 @@
+# M8 (the old "Limits"): stand-in looks, preserving, the pigsty and production upgrades, animal care, any-work breakdowns,
+# the chapter pan, the Forgotten Coast with its tide and shipwreck, the burger menu.
+# Run: STEPS=steps-m8.txt run.sh (fresh campaign, as steps-m1.txt). One command per line (FrontierProbe.cs).
+
+LOADLF homestead
+WAIT 3
+LF Weather sun
+EXPECT ok weather=sun
+LF Stations
+EXPECT work:jam@
+EXPECT work:pickle@
+EXPECT work:dryer@
+EXPECT work:sty@
+EXPECT work:buns@
+EXPECT upgrade:pigpen@
+EXPECT map:board@
+EXPECT travel:coast@
+EXPECT crate:pantry.jam@
+EXPECT crate:feed.feed@
+EXPECT menu:burger@
+SHOT m8_homestead
+TOP m8_homestead_top
+
+# Stand-ins: jars and sacks; an item from the seed shed is a pouch; wheat is still a sheaf.
+LF Give 0 jam
+EXPECT ok gave jam
+LF Held 0
+EXPECT ok held jam mesh LF_item_jar
+SHOT m8_jar
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF Give 0 salt
+LF Held 0
+EXPECT ok held salt mesh LF_item_sack
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF Give 0 wheat
+LF Held 0
+EXPECT ok held wheat mesh LF_wheat_sheaf
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 crate seed.tomato
+EXPECT ok took tomato
+LF Held 0
+EXPECT ok held tomato mesh LF_item_pouch
+SHOT m8_pouch
+LF PlaceOn 0 intake pantry
+WAIT 1
+
+# Preserving: jam (berries), pickles (cucumbers + salt), dried mushrooms (only while it is dry).
+LF Give 0 berries
+LF PlaceOn 0 work jam
+EXPECT ok placed berries
+LF Give 0 berries
+LF PlaceOn 0 work jam
+EXPECT ok placed berries
+LF Give 0 cucumber
+LF PlaceOn 0 work pickle
+EXPECT ok placed cucumber
+LF Give 0 cucumber
+LF PlaceOn 0 work pickle
+LF Give 0 salt
+LF PlaceOn 0 work pickle
+EXPECT ok placed salt
+LF Give 0 mushroom
+LF PlaceOn 0 work dryer
+EXPECT ok placed mushroom
+LF Give 0 mushroom
+LF PlaceOn 0 work dryer
+LF Advance 370
+WAIT 2
+SHOT m8_preserves
+LF PickFrom 0 work jam
+EXPECT ok took jam
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 work pickle
+EXPECT ok took pickles
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 work dryer
+EXPECT ok took dried_mushroom
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF State
+EXPECTRE "loc":"pantry","good":"pickles"
+
+# The pigsty needs the pig pen; the mill's upgrade opens the bun table.
+LF Coins 3000
+LF Deposit yard wood 100
+LF Give 0 potato
+LF PlaceOn 0 work sty
+EXPECT refused potato
+LF Use 0 upgrade pigpen
+EXPECT ok upgrade
+LF Use 0 upgrade mill2
+EXPECT ok upgrade
+LF Use 0 upgrade preserve2
+EXPECT ok upgrade
+WAIT 2
+SHOT m8_pigpen
+LF PlaceOn 0 work sty
+EXPECT ok placed potato
+LF Give 0 carrot
+LF PlaceOn 0 work sty
+EXPECT ok placed carrot
+LF Give 0 flour
+LF PlaceOn 0 work buns
+EXPECT ok placed flour
+LF Advance 490
+WAIT 2
+LF PickFrom 0 work buns
+EXPECT ok took bun
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 work sty
+EXPECT ok took meat
+LF PlaceOn 0 intake cold
+WAIT 1
+LF State
+EXPECTRE "loc":"cold","good":"meat"
+EXPECTRE "made\.sty":1
+# Animal care: tending fills the water and mucks out (the muck goes on the compost bin).
+LF Use 0 work sty
+EXPECT ok tend
+LF State
+EXPECTRE "tended":[1-9]
+
+# A breakdown can hit any work that has made something; repair with wood.
+LF Event breakdown jam 0
+EXPECTRE ^ok event breakdown jam day [0-9]+
+LF Use 0 work jam
+EXPECT ok repair
+
+# The burger goes on the menu once the pen is built.
+LF Use 0 menu burger
+EXPECT ok menu
+
+# Chapter 3: the card and the camera pan to the coast road sign; the coast opens.
+LF TravelTo coast
+EXPECT refused
+LF Chapter 3
+EXPECT ok chapter=3
+WAIT 2
+SHOT m8_chapter3_pan
+WAIT 5
+LF TravelTo coast
+EXPECT ok travelling to coast
+SCENE coast
+WAIT 4
+SHOT m8_coast
+TOP m8_coast_top
+LF Stations
+EXPECT forage:prawn.01@
+EXPECT forage:seaweed.01@
+EXPECT forage:salt.01@
+EXPECT landmark:shipwreck@
+EXPECT intake:cargo@
+LF Use 0 landmark shipwreck
+EXPECT ok discover
+LF State
+EXPECTRE "shipwreck"
+# High tide 14:00-17:00: the prawn beds are under water and the sandbar is walled off.
+LF AdvanceTo 15
+EXPECTRE ^ok
+WAIT 2
+SHOT m8_high_tide
+LF PickFrom 0 forage prawn.01
+EXPECT refused
+LF AdvanceTo 18
+EXPECTRE ^ok
+WAIT 2
+LF PickFrom 0 forage prawn.01
+EXPECT ok took prawn
+LF PlaceOn 0 intake cargo
+WAIT 1
+LF PickFrom 0 forage seaweed.01
+EXPECT ok took seaweed
+LF PlaceOn 0 intake cargo
+WAIT 1
+LF State
+EXPECT "loc":"cargo","good":"prawn"
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
+LF Save
+QUIT

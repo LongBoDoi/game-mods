@@ -16,7 +16,14 @@ namespace LastFrontier.Game
     public static class Orders
     {
         private static readonly FieldInfo AutoField = AccessTools.Field(typeof(ServerOrderControllerBase), "m_autoProgress");
-        private static readonly FieldInfo ActiveField = AccessTools.Field(typeof(ServerOrderControllerBase), "m_activeOrders");
+        internal static readonly FieldInfo ActiveField = AccessTools.Field(typeof(ServerOrderControllerBase), "m_activeOrders");
+        private static readonly FieldInfo MaxField = AccessTools.Field(typeof(ServerOrderControllerBase), "m_maxOrdersAllowed");
+        private static readonly FieldInfo RoundField = AccessTools.Field(typeof(ServerOrderControllerBase), "m_roundData");
+
+        // Host: the customer of each live order (order id -> customer id), and the one being seated right now.
+        private static readonly Dictionary<uint, string> s_customers = new Dictionary<uint, string>();
+        private static readonly Dictionary<uint, string> s_dishes = new Dictionary<uint, string>();   // order id -> dish id
+        internal static string Seating = "";
 
         private static ServerKitchenFlowControllerBase s_flow;
         private static bool s_warned;
@@ -26,6 +33,11 @@ namespace LastFrontier.Game
         {
             s_flow = null;
             Tip = 0;
+            s_customers.Clear();
+            s_dishes.Clear();
+            Seating = "";
+            World w = Frontier.W;
+            if (w != null && w.seated != null) w.seated.Clear();   // order ids start over with the scene
             if ((AutoField == null || ActiveField == null) && !s_warned)
             {
                 s_warned = true;
@@ -42,7 +54,8 @@ namespace LastFrontier.Game
                 ServerOrderControllerBase orders = Controller();
                 if (orders == null) return;
                 World w = Frontier.W;
-                bool want = w != null && w.restaurantOpen && Frontier.SceneKey == "homestead";
+                bool want = Serving;
+                if (MaxField != null && w != null) MaxField.SetValue(orders, Customers.MaxOrders(w));
                 if (AutoField != null)
                 {
                     object current = AutoField.GetValue(orders);
@@ -63,16 +76,117 @@ namespace LastFrontier.Game
             get
             {
                 World w = Frontier.W;
-                return w != null && w.restaurantOpen && Frontier.SceneKey == "homestead";
+                if (w == null) return false;
+                // The restaurant while it is open; the festival grounds while the festival is on.
+                return Frontier.SceneKey == "homestead" ? w.restaurantOpen : Frontier.SceneKey == "festival" && Festival.Open(w);
             }
         }
 
-        private static ServerOrderControllerBase Controller()
+        internal static ServerOrderControllerBase Controller()
         {
             if (s_flow == null) s_flow = UnityEngine.Object.FindObjectOfType<ServerKitchenFlowControllerBase>();
             if (s_flow == null) return null;
             ServerTeamMonitor monitor = s_flow.GetMonitorForTeam(TeamID.One);
             return monitor != null ? monitor.OrdersController : null;
+        }
+
+        /// <summary>Host, before the game seats an order: picks the customer, and a dish from the menu boards.</summary>
+        internal static RecipeList.Entry Seat(ServerOrderControllerBase orders, RecipeList.Entry entry)
+        {
+            World w = Frontier.W;
+            RoundData round = RoundField != null ? RoundField.GetValue(orders) as RoundData : null;
+            RecipeList.Entry[] all = round != null && round.m_recipes != null ? round.m_recipes.m_recipes : null;
+            if (all == null)
+            {
+                if (!s_warned)
+                {
+                    s_warned = true;
+                    Plugin.Log.LogWarning("Last Frontier: không đọc được danh sách món của màn chơi; thực đơn không lọc được đơn hàng.");
+                }
+                return entry;
+            }
+            var ids = new List<string>();
+            var byId = new Dictionary<string, RecipeList.Entry>();
+            foreach (RecipeList.Entry e in all)
+            {
+                DishDef d = e != null && e.m_order != null ? Defs.DishByRecipe(e.m_order.name) : null;
+                if (d == null || byId.ContainsKey(d.id)) continue;
+                byId[d.id] = e;
+                if (Menu.On(w, d.id)) ids.Add(d.id);
+            }
+            // Festival grounds: every customer is a guest. At home, catering tickets come first while too few are out.
+            if (Frontier.SceneKey == "festival") Seating = "guest";
+            else
+            {
+                string cater = CateringDish(byId);
+                if (cater != "")
+                {
+                    Seating = "caterer";
+                    return byId[cater];
+                }
+                Seating = Customers.Pick(w);
+            }
+            string pick = Customers.Choose(w, Seating, ids);
+            return pick != "" ? byId[pick] : entry;
+        }
+
+        // A catering dish still short of plates (open tickets counted), "" when none or enough tickets are out.
+        private static string CateringDish(Dictionary<string, RecipeList.Entry> inRound)
+        {
+            World w = Frontier.W;
+            if (!Caterings.Running(w)) return "";
+            var open = new Dictionary<string, int>();
+            int total = 0;
+            foreach (var pair in s_dishes)
+                if (s_customers.ContainsKey(pair.Key) && s_customers[pair.Key] == "caterer")
+                {
+                    int n;
+                    open.TryGetValue(pair.Value, out n);
+                    open[pair.Value] = n + 1;
+                    total++;
+                }
+            if (total >= Defs.CateringOpen) return "";
+            foreach (Part p in w.catering.parts)
+            {
+                int n;
+                open.TryGetValue(p.dish, out n);
+                if (inRound.ContainsKey(p.dish) && Caterings.Left(w, p.dish, n) > 0) return p.dish;
+            }
+            return "";
+        }
+
+        internal static void Seated(ServerOrderData order)
+        {
+            World w = Frontier.W;
+            string who = Seating;
+            Seating = "";
+            if (order == null || w == null || who == "") return;
+            s_customers[order.ID.m_id] = who;
+            if (w.seated != null) w.seated[order.ID.m_id.ToString(System.Globalization.CultureInfo.InvariantCulture)] = who;   // the ticket badges
+            DishDef d = order.RecipeListEntry != null && order.RecipeListEntry.m_order != null ? Defs.DishByRecipe(order.RecipeListEntry.m_order.name) : null;
+            if (d != null) s_dishes[order.ID.m_id] = d.id;
+            FeedLog.Push(w, "customer", "", d != null ? d.id : "", who, 0);
+            FrontierSync.Commit();
+        }
+
+        /// <summary>Host: the customer of a live order, removed with it ("" if unknown).</summary>
+        internal static string Leave(OrderID id)
+        {
+            string c;
+            s_dishes.Remove(id.m_id);
+            World w = Frontier.W;
+            if (w != null && w.seated != null) w.seated.Remove(id.m_id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!s_customers.TryGetValue(id.m_id, out c)) return "";
+            s_customers.Remove(id.m_id);
+            return c;
+        }
+
+        /// <summary>Host: customers of the live orders (the probe reads them).</summary>
+        internal static string Seated()
+        {
+            var parts = new List<string>();
+            foreach (var kv in s_customers) parts.Add(kv.Key + "=" + kv.Value);
+            return string.Join(",", parts.ToArray());
         }
 
         /// <summary>The recipe node name of a live order, "" if unknown.</summary>
@@ -119,7 +233,7 @@ namespace LastFrontier.Game
             Orders.Tip = 0;
         }
 
-        private static void Postfix(RecipeList.Entry _entry)
+        private static void Postfix(OrderID _orderID, RecipeList.Entry _entry, float _timePropRemainingPercentage)
         {
             if (!Frontier.Active) return;
             try
@@ -127,7 +241,7 @@ namespace LastFrontier.Game
                 World w = Frontier.W;
                 if (!FrontierSync.IsHost || w == null) return;
                 string recipe = _entry != null && _entry.m_order != null ? _entry.m_order.name : "";
-                Restaurant.Paid(w, recipe, Orders.Tip, "");
+                Restaurant.Paid(w, recipe, Orders.Tip, "", Orders.Leave(_orderID), _timePropRemainingPercentage);
                 FrontierSync.Commit();
             }
             catch (Exception e)
@@ -161,12 +275,80 @@ namespace LastFrontier.Game
             {
                 World w = Frontier.W;
                 if (!FrontierSync.IsHost || w == null || !Orders.Serving) return;
-                Restaurant.Expired(w, Orders.RecipeOf(__instance, _teamID, _orderID));
+                Restaurant.Expired(w, Orders.RecipeOf(__instance, _teamID, _orderID), Orders.Leave(_orderID));
                 FrontierSync.Commit();
             }
             catch (Exception e)
             {
                 Plugin.Fail("Orders.Expired", e);
+            }
+        }
+    }
+
+    /// <summary>Host: each new order gets a customer and a dish from the menu boards (during service only).</summary>
+    [HarmonyPatch(typeof(ServerOrderControllerBase), "AddNewOrder", new Type[] { typeof(RecipeList.Entry) })]
+    internal static class OrdersSeatPatch
+    {
+        private static void Prefix(ServerOrderControllerBase __instance, ref RecipeList.Entry _entry)
+        {
+            Orders.Seating = "";
+            if (!Frontier.Active) return;
+            try
+            {
+                if (FrontierSync.IsHost && Frontier.W != null && Orders.Serving) _entry = Orders.Seat(__instance, _entry);
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Orders.Seat", e);
+            }
+        }
+
+        private static void Postfix(ServerOrderData __result)
+        {
+            if (!Frontier.Active) return;
+            try
+            {
+                Orders.Seated(__result);
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Orders.Seated", e);
+            }
+        }
+    }
+
+    /// <summary>Host: how long the customer being seated waits (the lifetime travels to clients with the order).</summary>
+    [HarmonyPatch(typeof(ServerFixedTimeOrderController), "GetNextOrderLifetime")]
+    internal static class OrdersPatiencePatch
+    {
+        private static void Postfix(ref float __result)
+        {
+            if (!Frontier.Active || Orders.Seating == "") return;
+            try
+            {
+                __result *= (float)Customers.Patience(Frontier.W, Orders.Seating);
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Orders.Patience", e);
+            }
+        }
+    }
+
+    /// <summary>Host: customers come sooner with a broader menu, a better name and more tables.</summary>
+    [HarmonyPatch(typeof(ServerFixedTimeOrderController), "GetNextTimeBetweenOrders")]
+    internal static class OrdersDemandPatch
+    {
+        private static void Postfix(ref float __result)
+        {
+            if (!Frontier.Active || Frontier.W == null) return;
+            try
+            {
+                __result *= (float)Customers.Interval(Frontier.W);
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Orders.Demand", e);
             }
         }
     }

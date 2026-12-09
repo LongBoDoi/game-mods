@@ -25,7 +25,7 @@ namespace LastFrontier.UI
         private static readonly List<Toast> s_toasts = new List<Toast>();
         private static Canvas s_canvas;
 
-        public static void Push(string text)
+        public static void Push(string text, float life = Life)
         {
             if (string.IsNullOrEmpty(text)) return;
             Ui.Ensure();
@@ -35,7 +35,7 @@ namespace LastFrontier.UI
                 s_canvas.enabled = false;
             }
             float now = Time.unscaledTime;
-            var toast = new Toast { Start = now, End = now + Life };
+            var toast = new Toast { Start = now, End = now + life };
             toast.Back = Ui.AddImage(s_canvas.transform, "LF_Toast", GameArt.RoundBox, Ui.Dim);
             toast.Rect = toast.Back.rectTransform;
             toast.Rect.anchorMin = toast.Rect.anchorMax = toast.Rect.pivot = Vector2.zero;

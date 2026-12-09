@@ -28,7 +28,7 @@ If **MOD Settings** (OC2ModSettings) is installed, **Mod Updater** has its own p
 | **Khởi động lại** (restart) button | when something waits to be installed or removed: offers to restart now. Greyed out when nothing is waiting, and away from the main menu |
 | **Cập nhật khi mở game** | on (default): updates each time the game starts. Off: only the **Kiểm tra** button looks for new versions, and nothing is updated by itself |
 
-**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, Custom Levels, TiengViet), with what the mod does as its description:
+**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, Custom Levels, LastFrontier, TiengViet), with what the mod does as its description:
 
 | The row says | Its button |
 |---|---|

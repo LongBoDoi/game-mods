@@ -1629,6 +1629,21 @@ namespace ChefSkills.Specials
         /// </summary>
         internal static void SkipTheLine(ref bool wasCombo, OrderID orderId, ServerPlateStation station)
         {
+            // shortcut: diagnostic for the online report, remove once the cause is fixed.
+            if (!wasCombo && SpecialRuntime.AnyHas(Special.SkipTheLine))
+            {
+                var running = new System.Text.StringBuilder();
+                foreach (ChefState c in SpecialRuntime.Chefs)
+                    if (c.Has(Special.SkipTheLine))
+                        running.Append(" chef=").Append(c.Id).Append(c.Local ? "(local)" : "(remote)")
+                            .Append(" until=").Append(c.RunningUntil(Special.SkipTheLine).ToString("0.0"));
+                ServerTeamMonitor m = s_serverFlow != null && station != null ? s_serverFlow.GetMonitorForTeam(s_versus ? station.GetTeamID() : TeamID.One) : null;
+                Plugin.Log.LogInfo("SkipTheLine check: now=" + SpecialRuntime.Now.ToString("0.0") + " ctx=" + CtxActive +
+                    " placer=" + (CtxPlacer != null ? CtxPlacer.Id + (CtxPlacer.Local ? "(local)" : "(remote)") : "null") +
+                    " rawPlacer=" + (LevelState.CurrentPlacer != null ? LevelState.CurrentPlacer.name : "null") +
+                    " flow=" + (s_serverFlow != null) + " combo=" + (m != null && m.Score != null ? m.Score.TotalCombo : -1) +
+                    " order=" + orderId.m_id + " line=" + string.Join(",", CtxOrderLine.ConvertAll(x => x.ToString()).ToArray()) + running);
+            }
             if (wasCombo || !CtxActive || CtxPlacer == null || station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
             if (!ServerFlowReady()) return;
             float now = SpecialRuntime.Now;

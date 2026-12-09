@@ -13,6 +13,7 @@ using UnityEngine.SceneManagement;
 // Test driver for The Last Frontier, installed only by probe/run.sh. Reads BepInEx/frontier-probe/steps.txt,
 // one command per line ("#" comments), runs them in order and ends with "PROBE DONE fails=<n>" in the log.
 // Commands: LOADLF <key> [timeout] | SCENE <key> [timeout] | WAIT <s> | SHOT <name> | TOP <name>
+//           | MENU (engage pad One at the start screen: the main menu) | DUMP <name> (front-end hierarchy to <name>.txt)
 //           | LF <method> <args...> | EXPECT <substring> | EXPECTRE <regex> | QUIT
 [BepInPlugin("zz.probe.lastfrontier", "FrontierProbe", "0.1.0")]
 public class FrontierProbe : BaseUnityPlugin
@@ -130,6 +131,14 @@ public class FrontierProbe : BaseUnityPlugin
             case "SCENE":
                 IEnumerator scene = WaitScene(n, line, Arg(w, 1), Num(w, 2, DefaultSceneTimeout));
                 while (scene.MoveNext()) yield return scene.Current;
+                break;
+            case "MENU":
+                if (SceneManager.GetActiveScene().name != "StartScreen") { Fail(n, line, "not at the start screen"); break; }
+                Engage();
+                yield return new WaitForSecondsRealtime(EngageSettle);
+                break;
+            case "DUMP":
+                Dump(Arg(w, 1));
                 break;
             case "LF":
                 bool ok;
@@ -310,6 +319,53 @@ public class FrontierProbe : BaseUnityPlugin
             if (t != null) return t;
         }
         return null;
+    }
+
+    // Every FrontendRootMenu in the scene, with inactive children: path, active, components, button targets, texts.
+    private void Dump(string name)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (FrontendRootMenu root in Resources.FindObjectsOfTypeAll<FrontendRootMenu>())
+            if (root.gameObject.scene.name != null) DumpNode(root.transform, "", sb);
+        string file = Path.Combine(dir, Path.GetFileName(name) + ".txt");
+        File.WriteAllText(file, sb.ToString());
+        Logger.LogInfo("DUMP " + file + " (" + sb.Length + " chars)");
+    }
+
+    private static void DumpNode(Transform t, string path, System.Text.StringBuilder sb)
+    {
+        path = path + "/" + t.name;
+        sb.Append(t.gameObject.activeSelf ? "+ " : "- ").Append(path).Append(" [");
+        foreach (Component c in t.GetComponents<Component>())
+        {
+            if (c == null) continue;
+            sb.Append(c.GetType().Name).Append(' ');
+            var button = c as UnityEngine.UI.Button;
+            if (button != null)
+                for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                {
+                    UnityEngine.Object target = button.onClick.GetPersistentTarget(i);
+                    sb.Append("onClick=").Append(target != null ? target.GetType().Name : "null").Append('.').Append(button.onClick.GetPersistentMethodName(i)).Append(' ');
+                }
+            var sel = c as UnityEngine.UI.Selectable;
+            if (sel != null) sb.Append("nav=").Append(sel.navigation.mode).Append(' ');
+            var text = c as UnityEngine.UI.Text;
+            if (text != null) sb.Append("text=\"").Append(text.text.Replace("\n", " ")).Append("\" enabled=").Append(text.enabled).Append(" color=").Append(text.color).Append(' ');
+            // Layout numbers, only for the Story tab's list (where LAST FRONTIER goes).
+            if (path.Contains("CampaignOptions/"))
+            {
+                var rt = c as RectTransform;
+                if (rt != null) sb.Append("amin=").Append(rt.anchorMin).Append(" amax=").Append(rt.anchorMax).Append(" pivot=").Append(rt.pivot)
+                    .Append(" size=").Append(rt.sizeDelta).Append(" pos=").Append(rt.anchoredPosition).Append(" rect=").Append(rt.rect).Append(' ');
+                var vl = c as UnityEngine.UI.VerticalLayoutGroup;
+                if (vl != null) sb.Append("spacing=").Append(vl.spacing).Append(" pad=").Append(vl.padding).Append(" align=").Append(vl.childAlignment)
+                    .Append(" ctrlH=").Append(vl.childControlHeight).Append(" expandH=").Append(vl.childForceExpandHeight).Append(' ');
+                var le = c as UnityEngine.UI.LayoutElement;
+                if (le != null) sb.Append("ignore=").Append(le.ignoreLayout).Append(" minH=").Append(le.minHeight).Append(" prefH=").Append(le.preferredHeight).Append(" flexH=").Append(le.flexibleHeight).Append(' ');
+            }
+        }
+        sb.Append("]\n");
+        for (int i = 0; i < t.childCount; i++) DumpNode(t.GetChild(i), path, sb);
     }
 
     private void Engage()

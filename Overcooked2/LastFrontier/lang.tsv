@@ -11,15 +11,22 @@ Day {0}	第 {0} 天	第 {0} 天
 Everyone in the room needs the same Last Frontier version. Missing: {0}	房间里的每个人都需要相同版本的 Last Frontier。缺少：{0}	房間裡的每個人都需要相同版本的 Last Frontier。缺少：{0}
 Last Frontier: the save could not be read, so it was left untouched ({0}).	Last Frontier：无法读取存档，存档未被改动（{0}）。	Last Frontier：無法讀取存檔，存檔未被更動（{0}）。
 Waiting for the host's Last Frontier…	正在等待主机的 Last Frontier……	正在等待主機的 Last Frontier……
-Day {0} begins.	第 {0} 天开始了。	第 {0} 天開始了。
+Compost spread on {0} plots.	已在 {0} 块地上施堆肥。	已在 {0} 塊地上施堆肥。
+Upgrade bought: {0} for {1} coins.	已购买升级：{0}，花费 {1} 金币。	已購買升級：{0}，花費 {1} 金幣。
 {0} ×{1} spoiled in the {2}.	{2}里的{0} ×{1} 坏掉了。	{2}裡的{0} ×{1} 壞掉了。
-Sold {0} for {1} coins.	卖出{0}，获得 {1} 金币。	賣出{0}，獲得 {1} 金幣。
-Served {0}: +{1} coins.	上菜{0}：+{1} 金币。	上菜{0}：+{1} 金幣。
+The food critic loved the {0}: +{1} coins and a big boost to your name!	美食评论家很喜欢{0}：+{1} 金币，声望大涨！	美食評論家很喜歡{0}：+{1} 金幣，聲望大漲！
+The food critic walked out waiting for {0}. That will hurt your name.	美食评论家等{0}等得不耐烦，离开了。声望会受损。	美食評論家等{0}等得不耐煩，離開了。聲望會受損。
 A customer gave up waiting for {0}.	一位顾客等不及{0}，离开了。	一位顧客等不及{0}，離開了。
-The restaurant is open.	餐厅开门营业了。	餐廳開門營業了。
-The restaurant is closed.	餐厅打烊了。	餐廳打烊了。
-Arrived at {0}.	抵达{0}。	抵達{0}。
-Discovery: {0}!	新发现：{0}！	新發現：{0}！
+A food critic is here and orders {0}!	美食评论家来了，点了{0}！	美食評論家來了，點了{0}！
+A traveler orders {0}: in a hurry, tips well.	一位旅人点了{0}：赶时间，但出手大方。	一位旅人點了{0}：趕時間，但出手大方。
+Contract accepted: {0} {1} for the merchant.	已接下合同：为商人供应 {0} 份{1}。	已接下合約：為商人供應 {0} 份{1}。
+Contract filled: +{0} coins and a better name.	合同已完成：+{0} 金币，声望提升。	合約已完成：+{0} 金幣，聲望提升。
+The merchant's contract ran out ({0} {1} missing). Reputation lost.	商人的合同已过期（还差 {0} 份{1}）。声望下降。	商人的合約已過期（還差 {0} 份{1}）。聲望下降。
+Discovery: an old trail to Sunridge Meadow! The road sign at home now leads there, and honey cake can go on the menu.	新发现：一条通往向阳草甸的旧小径！家门口的路牌现在能通往那里，蜂蜜蛋糕也可以加入菜单了。	新發現：一條通往向陽草甸的舊小徑！家門口的路牌現在能通往那裡，蜂蜜蛋糕也可以加入菜單了。
+Discovery: {0}! Word spreads: your name grows.	新发现：{0}！消息传开，声望提升。	新發現：{0}！消息傳開，聲望提升。
+Catering accepted: its tickets come in while the restaurant is open.	已接下宴会订单：餐厅营业时会陆续来单。	已接下宴會訂單：餐廳營業時會陸續來單。
+Catering filled: +{0} coins and a better name.	宴会订单完成：+{0} 金币，声望提升。	宴會訂單完成：+{0} 金幣，聲望提升。
+The catering order ran out. Reputation lost.	宴会订单已过期。声望下降。	宴會訂單已過期。聲望下降。
 The fish got away.	鱼跑掉了。	魚跑掉了。
 Travel failed. Leave the level from the pause menu.	出行失败。请从暂停菜单离开关卡。	出行失敗。請從暫停選單離開關卡。
 Travel is not possible: the level loader was not found.	无法出行：找不到关卡加载器。	無法出行：找不到關卡載入器。
@@ -28,16 +35,48 @@ mushroom soup	蘑菇汤	蘑菇湯
 pancakes	松饼	鬆餅
 carrot buns	胡萝卜包	胡蘿蔔包
 steamed fish	清蒸鱼	清蒸魚
+cheese pizza	芝士披萨	起司披薩
+honey cake	蜂蜜蛋糕	蜂蜜蛋糕
+cucumber salad	黄瓜沙拉	黃瓜沙拉
+onion soup	洋葱汤	洋蔥湯
+honey carrot cake	蜂蜜胡萝卜蛋糕	蜂蜜胡蘿蔔蛋糕
 a dish	一道菜	一道菜
-the Homestead	家园	家園
-Greenvale Forest	青谷森林	青谷森林
 pantry	食品库	食品庫
 cold room	冷藏室	冷藏室
 seed shed	种子棚	種子棚
 wagon	货车	貨車
+woodpile	柴堆	柴堆
 storage	仓库	倉庫
 Golden Morel	金色羊肚菌	金色羊肚菌
 Silver Trout	银鳟鱼	銀鱒魚
+Golden Honeycomb	金色蜂巢	金色蜂巢
+Chapter complete	章节完成	章節完成
+Today	今天	今天
+Tomorrow	明天	明天
+Invitation	邀请函	邀請函
+The Grand Culinary Festival	美食大会	美食大會
+Day {0}, 08:00 to 20:00 at the Festival Grounds: serve {1} dishes. Pack the wagon at home: the stalls cook only what you bring.	第 {0} 天 08:00 至 20:00，在节庆广场出餐 {1} 份。先在家里装好货车：摊位只能用你带来的食材。	第 {0} 天 08:00 至 20:00，在節慶廣場出餐 {1} 份。先在家裡裝好貨車：攤位只能用你帶來的食材。
+Festival won!	赢得美食大会！	贏得美食大會！
++{0} coins	+{0} 金币	+{0} 金幣
+{0} dishes served. The next festival is on day {1}, and it will be busier.	已出餐 {0} 份。下一届在第 {1} 天，会更忙。	已出餐 {0} 份。下一屆在第 {1} 天，會更忙。
+Festival over	美食大会结束	美食大會結束
+{0} of {1} dishes	{0}/{1} 份	{0}/{1} 份
+Not enough this time. The organisers invite you back on day {0}.	这次差一点。主办方邀请你们第 {0} 天再来。	這次差一點。主辦方邀請你們第 {0} 天再來。
+New recipes: cucumber salad and onion soup. From now on, events are announced a day ahead.	新菜谱：黄瓜沙拉和洋葱汤。从现在起，事件会提前一天预告。	新菜譜：黃瓜沙拉和洋蔥湯。從現在起，事件會提前一天預告。
+New recipes: honey carrot cake and steamed prawn buns. The coast road is open: prawns, seaweed and salt, when the tide allows.	新菜谱：蜂蜜胡萝卜蛋糕和鲜虾包。通往海岸的路已开通：潮水允许时可采虾、海藻和盐。	新食譜：蜂蜜胡蘿蔔蛋糕和鮮蝦包。通往海岸的路已開通：潮水允許時可採蝦、海藻和鹽。
+From now on, catering orders arrive at dawn from time to time: big orders, big pay.	从现在起，黎明时不时会来宴会订单：单子大，报酬高。	從現在起，黎明時不時會來宴會訂單：單子大，報酬高。
+You are invited to the Grand Culinary Festival on day {0}.	你们受邀参加第 {0} 天的美食大会。	你們受邀參加第 {0} 天的美食大會。
+Last goals: every rare find, every dish served once, and a top rating.	最后的目标：找齐所有稀有发现，每道菜都上过一次，声望达到顶尖。	最後的目標：找齊所有稀有發現，每道菜都上過一次，聲望達到頂尖。
+The campaign is complete. The festivals go on, each harder than the last.	战役已完成。美食大会还会继续，一届比一届难。	戰役已完成。美食大會還會繼續，一屆比一屆難。
+Dry spell	干旱	乾旱
+{0} shortage	{0}短缺	{0}短缺
+{0} breakdown	{0}故障	{0}故障
+A food critic is coming	美食评论家要来了	美食評論家要來了
+No rain, and plots dry twice as fast. Water by hand, use the sprinkler, or buy from the shop.	不会下雨，田地干得快一倍。手动浇水、用洒水器，或去商店买。	不會下雨，田地乾得快一倍。手動澆水、用灑水器，或去商店買。
+The shop has no {0} all day, and the market pays half again for it. Harvest early, stock up, or change the menu.	商店全天没有{0}，市场收购价提高五成。早点收获、多囤货，或者换菜单。	商店全天沒有{0}，市場收購價提高五成。早點收穫、多囤貨，或者換菜單。
+The {0} stops until it is repaired with {1} wood. Buy what it makes, or cook without it.	{0}停工，直到用 {1} 块木材修好。可以去买它的产品，或做不需要它的菜。	{0}停工，直到用 {1} 塊木材修好。可以去買它的產品，或做不需要它的菜。
+The first customer will be a critic, and wants {0}: serve it for a bonus. A long wait hurts.	第一位客人是美食评论家，想吃{0}：端上这道菜有奖励。让他久等会扣分。	第一位客人是美食評論家，想吃{0}：端上這道菜有獎勵。讓他久等會扣分。
+The first customer will be a critic. A broad, well-stocked menu impresses; a long wait hurts.	第一位客人是美食评论家。菜单丰富、备货充足会加分；让他久等会扣分。	第一位客人是美食評論家。菜單豐富、備貨充足會加分；讓他久等會扣分。
 Tomato	番茄	番茄
 Lettuce	生菜	生菜
 Carrot	胡萝卜	胡蘿蔔
@@ -51,25 +90,225 @@ Berries	浆果	漿果
 Fish	鱼	魚
 Flour	面粉	麵粉
 Cheese	奶酪	起司
+Dough	面团	麵團
 Wood	木材	木材
 Honey	蜂蜜	蜂蜜
+Cucumber	黄瓜	黃瓜
+Meat	肉	肉
+Bun	面包	麵包
+Prawn	虾	蝦
+Seaweed	海藻	海藻
+Salt	盐	鹽
+Rice	米	米
+Jam	果酱	果醬
+Pickles	腌黄瓜	醃黃瓜
+Dried mushrooms	干蘑菇	乾蘑菇
+Compost	堆肥	堆肥
+Feed	饲料	飼料
+Map — now {0}, next {1}	地图——现在{0}，接下来{1}	地圖——現在{0}，接下來{1}
+Travel	出行	出行
+Back	返回	返回
+you are here	你们在这里	你們在這裡
+open	已开放	已開放
+Restaurant, farm, animals, workshop and market	餐厅、农场、动物、工坊和市场	餐廳、農場、動物、工坊和市場
+bridge flooded until {0}	桥被淹，直到 {0}	橋被淹，直到 {0}
+bridge flooded	桥被淹了	橋被淹了
+rain at {0} floods the bridge	{0} 下雨会淹没桥	{0} 下雨會淹沒橋
+bridge dry	桥面干燥	橋面乾燥
+Mushrooms, berries, wood, fish	蘑菇、浆果、木材、鱼	蘑菇、漿果、木材、魚
+Honey, berries, wood	蜂蜜、浆果、木材	蜂蜜、漿果、木材
+hives swarm after each take	每次取蜜后蜂群会出巢	每次取蜜後蜂群會出巢
+high tide until {0}	涨潮，直到 {0}	漲潮，直到 {0}
+tide comes in at {0}	{0} 涨潮	{0} 漲潮
+Prawns at low tide, seaweed, salt, fish	退潮时的虾、海藻、盐、鱼	退潮時的蝦、海藻、鹽、魚
+guests {0}-{1}, {2} of {3} dishes	宾客 {0}-{1}，{2}/{3} 份	賓客 {0}-{1}，{2}/{3} 份
+finds	发现	發現
+golden morel	金色羊肚菌	金色羊肚菌
+silver trout	银鳟鱼	銀鱒魚
+golden honeycomb	金色蜂巢	金色蜂巢
+king prawn	帝王虾	帝王蝦
+old trail	旧小径	舊小徑
+shipwreck	沉船	沉船
+LAST FRONTIER	最后的边疆	最後的邊疆
+Last Frontier	最后的边疆	最後的邊疆
+Continue your campaign, or start a new one? The old one is kept in a backup folder.	继续你的战役，还是开始新的战役？旧战役会保留在备份文件夹中。	繼續你的戰役，還是開始新的戰役？舊戰役會保留在備份資料夾中。
+Continue	继续	繼續
+New campaign	新战役	新戰役
+{0}: sold out today	{0}：今天售罄	{0}：今天售罄
 Wagon {0}/{1}	货车 {0}/{1}	貨車 {0}/{1}
+Woodpile ×{0}	柴堆 ×{0}	柴堆 ×{0}
 {0}: put goods here ({1})	{0}：把货物放在这里（{1}）	{0}：把貨物放在這裡（{1}）
 From the wagon ×{0}	来自货车 ×{0}	來自貨車 ×{0}
+Locked	未解锁	未解鎖
+Dry	干旱	乾旱
+Bees swarming until {0}: keep away	蜂群出巢，直到 {0}：请远离	蜂群出巢，直到 {0}：請遠離
+Under the tide until {0}	被潮水淹没，直到 {0}	被潮水淹沒，直到 {0}
 {0} — back at {1}	{0}——{1} 重新长出	{0}——{1} 重新長出
 Bite!	鱼上钩了！	魚上鉤了！
 Sell here	在此出售	在此出售
+{0}: opens with the {1}	{0}：购买“{1}”后开放	{0}：購買「{1}」後開放
+{0} broken: repair with {1} wood	{0}坏了：用 {1} 块木材修理	{0}壞了：用 {1} 塊木材修理
+thirsty	口渴	口渴
+pen needs mucking out	圈舍需要清理	圈舍需要清理
+hungry	饿了	餓了
+{0}: {1}. Use to tend.	{0}：{1}。使用以照料。	{0}：{1}。使用以照料。
+{0}: full	{0}：已满	{0}：已滿
+{0}: needs {1}	{0}：需要{1}	{0}：需要{1}
+{0}: waits for dry weather	{0}：等待天晴	{0}：等待天晴
+{0}: done	{0}：已完成	{0}：已完成
+{0}: off	{0}：未上架	{0}：未上架
+{0}: on	{0}：供应中	{0}：供應中
+{0}: out of {1}	{0}：缺{1}	{0}：缺{1}
+Merchant: back at dawn	商人：黎明再来	商人：黎明再來
+Merchant wants {0} {1}: {2}c	商人求购 {0} 份{1}：{2} 金币	商人求購 {0} 份{1}：{2} 金幣
+Merchant: {0} {1}/{2}, by day {3}	商人：{0} {1}/{2}，第 {3} 天前	商人：{0} {1}/{2}，第 {3} 天前
+The campaign is complete: the frontier is yours.	战役已完成：边疆属于你们了。	戰役已完成：邊疆屬於你們了。
+Catering: no order today	宴会：今天没有订单	宴會：今天沒有訂單
+Catering opens in chapter 4	宴会订单在第 4 章开放	宴會訂單在第 4 章開放
+Catering: {0}/{1} plates, by the end of day {2}	宴会：{0}/{1} 盘，第 {2} 天结束前	宴會：{0}/{1} 盤，第 {2} 天結束前
+Catering order: {0} plates for {1}c	宴会订单：{0} 盘，{1} 金币	宴會訂單：{0} 盤，{1} 金幣
+Festival: {0} of {1} dishes, until {2}	美食大会：{0}/{1} 份，截至 {2}	美食大會：{0}/{1} 份，截至 {2}
+The festival opens at {0}	美食大会 {0} 开场	美食大會 {0} 開場
+The festival is over	美食大会已结束	美食大會已結束
 Restaurant: open	餐厅：营业中	餐廳：營業中
 Restaurant: closed	餐厅：已打烊	餐廳：已打烊
+Map: where to go next	地图：下一步去哪里	地圖：下一步去哪裡
+High tide until {0}	涨潮，直到 {0}	漲潮，直到 {0}
+The tide comes in at {0}	{0} 涨潮	{0} 漲潮
+Bridge flooded until {0}	桥被淹，直到 {0}	橋被淹，直到 {0}
+Bridge flooded	桥被淹了	橋被淹了
+Rain at {0}: the bridge will flood	{0} 下雨：桥会被淹	{0} 下雨：橋會被淹
 Pantry	食品库	食品庫
 Cold room	冷藏室	冷藏室
 Seed shed	种子棚	種子棚
 Wagon	货车	貨車
+Woodpile	柴堆	柴堆
+Mill	磨坊	磨坊
+Dairy	乳品坊	乳品坊
+Hens	母鸡	母雞
+Cow	奶牛	乳牛
+Bakery	面点台	麵點台
+Jam pot	果酱锅	果醬鍋
+Pickle crock	腌菜坛	醃菜罈
+Drying rack	晾晒架	晾曬架
+Pig	猪	豬
+Bun table	面包台	麵包台
+wheat	小麦	小麥
+2 milk	2 份牛奶	2 份牛奶
+feed or grain	饲料或谷物	飼料或穀物
+2 feed	2 份饲料	2 份飼料
+flour	面粉	麵粉
+2 berries	2 份浆果	2 份漿果
+2 cucumbers and salt	2 根黄瓜和盐	2 根黃瓜和鹽
+2 mushrooms	2 个蘑菇	2 個蘑菇
+2 feed or scraps	2 份饲料或剩菜	2 份飼料或剩菜
+Bigger wagon	更大的货车	更大的貨車
+Second farm bed	第二块田地	第二塊田地
+Farm sprinkler	农田洒水器	農田灑水器
+Better cold room	更好的冷藏室	更好的冷藏室
+More tables	增加餐桌	增加餐桌
+Wagon cold box	货车冷藏箱	貨車冷藏箱
+Fishing rod	好钓竿	好釣竿
+Dining decor	餐厅装潢	餐廳裝潢
+Pizza oven	披萨烤炉	披薩烤爐
+Better mill	更好的磨坊	更好的磨坊
+Better dairy	更好的乳品坊	更好的乳品坊
+Bigger preserving station	更大的腌制台	更大的醃製台
+Pig pen	猪圈	豬圈
+the wagon carries {0}	货车可装 {0} 件	貨車可裝 {0} 件
+4 more farm plots	多 4 块耕地	多 4 塊耕地
+the farm plots never dry out	耕地永远不会干	耕地永遠不會乾
+food in the cold room lasts twice as long	冷藏室里的食物保鲜时间加倍	冷藏室裡的食物保鮮時間加倍
+{0} orders at once and customers come sooner	可同时接 {0} 单，客人来得更快	可同時接 {0} 單，客人來得更快
+customers wait a quarter longer	客人愿意多等四分之一的时间	客人願意多等四分之一的時間
+food in the wagon keeps about three times longer	货车里的食物保鲜时间延长约三倍	貨車裡的食物保鮮時間延長約三倍
+fish bites last longer and rare fish bite twice as often	鱼咬钩更久，稀有鱼咬钩的机会翻倍	魚咬鉤更久，稀有魚咬鉤的機會翻倍
+cheese pizza can go on the menu	芝士披萨可以加入菜单	起司披薩可以加入菜單
+the mill, bakery and bun tables work faster and hold more	磨坊、面点台和面包台更快，容量更大	磨坊、麵點台和麵包台更快，容量更大
+the dairy works faster and holds more	乳品坊更快，容量更大	乳品坊更快，容量更大
+jam, pickles and drying go faster and hold more	果酱、腌菜和晾晒更快，容量更大	果醬、醃菜和晾曬更快，容量更大
+a pig for meat: burgers and steamed meat buns	养一头猪产肉：汉堡和肉包	養一頭豬產肉：漢堡和肉包
+Tomato salad	番茄沙拉	番茄沙拉
+Mushroom soup	蘑菇汤	蘑菇湯
+Pancakes	煎饼	煎餅
+Carrot buns	胡萝卜包	胡蘿蔔包
+Steamed fish	清蒸鱼	清蒸魚
+Cheese pizza	芝士披萨	起司披薩
+Honey cake	蜂蜜蛋糕	蜂蜜蛋糕
+Cucumber salad	黄瓜沙拉	黃瓜沙拉
+Onion soup	洋葱汤	洋蔥湯
+Honey carrot cake	蜂蜜胡萝卜蛋糕	蜂蜜胡蘿蔔蛋糕
+Steamed prawn buns	鲜虾包	鮮蝦包
+Cucumber sushi	黄瓜寿司	黃瓜壽司
+Steamed meat buns	肉包	肉包
+Burger	汉堡	漢堡
+Cheeseburger	芝士汉堡	起司漢堡
 Homestead	家园	家園
+Greenvale Forest	青谷森林	青谷森林
+Sunridge Meadow	向阳草甸	向陽草甸
+the Festival Grounds	节庆广场	節慶廣場
+the Forgotten Coast	遗忘海岸	遺忘海岸
+find the old trail sign in Greenvale Forest	在青谷森林找到旧路标	在青谷森林找到舊路標
+the coast road opens in chapter {0}	通往海岸的路在第 {0} 章开放	通往海岸的路在第 {0} 章開放
+open on day {0}	第 {0} 天开放	第 {0} 天開放
+open once the team is invited (chapter 5)	受邀后开放（第 5 章）	受邀後開放（第 5 章）
+no way there yet	还没有路可去	還沒有路可去
+comes with chapter {0}	第 {0} 章解锁	第 {0} 章解鎖
+needs the {0}	需要“{0}”	需要「{0}」
+needs meadow honey: find the old trail in Greenvale Forest	需要草甸的蜂蜜：在青谷森林找到旧小径	需要草甸的蜂蜜：在青谷森林找到舊小徑
+a sailor's recipe: search the wreck on the coast	水手的菜谱：去海岸搜查沉船	水手的食譜：去海岸搜查沉船
+not yet	尚未	尚未
+The wreck: a sailor's log with a cucumber sushi recipe	沉船：一本水手日志，里面有黄瓜寿司的菜谱	沉船：一本水手日誌，裡面有黃瓜壽司的食譜
+An old shipwreck	一艘旧沉船	一艘舊沉船
+Old trail: to Sunridge Meadow	旧小径：通往向阳草甸	舊小徑：通往向陽草甸
+An old trail sign	一块旧路标	一塊舊路標
+Chapter 1: A New Beginning	第 1 章：新的开始	第 1 章：新的開始
+Chapter 2: Growing Roots	第 2 章：扎根	第 2 章：紮根
+Chapter 3: Beyond the Borders	第 3 章：越过边界	第 3 章：越過邊界
+Chapter 4: The Golden Age	第 4 章：黄金时代	第 4 章：黃金時代
+Chapter 5: The Grand Culinary Festival	第 5 章：美食大会	第 5 章：美食大會
+Legend of the Frontier	边疆传奇	邊疆傳奇
+The frontier is yours	边疆属于你们	邊疆屬於你們
+days with a profit {0}	盈利天数 {0}	盈利天數 {0}
+upgrades bought {0}	已购升级 {0}	已購升級 {0}
+reputation {0}	声望 {0}	聲望 {0}
+find the old trail in Greenvale	在青谷找到旧小径	在青谷找到舊小徑
+rare finds {0}	稀有发现 {0}	稀有發現 {0}
+every dish served once {0}	每道菜都上过一次 {0}	每道菜都上過一次 {0}
+dishes served {0}	已出餐 {0}	已出餐 {0}
+crops harvested {0}	已收获作物 {0}	已收穫作物 {0}
+goods made at the workshop {0}	工坊产出 {0}	工坊產出 {0}
+honey cake served {0}	已上蜂蜜蛋糕 {0}	已上蜂蜜蛋糕 {0}
+merchant contracts filled {0}	已完成商人合同 {0}	已完成商人合約 {0}
+catering orders filled {0}	已完成宴会订单 {0}	已完成宴會訂單 {0}
+win the Grand Culinary Festival	赢得美食大会	贏得美食大會
 Yes	是	是
 No	否	否
+This plot opens with the {0} upgrade.	购买“{0}”升级后才能使用这块地。	購買「{0}」升級後才能使用這塊地。
+Every chapter is done. Festivals still come each week, and harder each time.	所有章节都完成了。美食大会每周照常举办，一次比一次难。	所有章節都完成了。美食大會每週照常舉辦，一次比一次難。
+No catering order today. Orders come at dawn now and then.	今天没有宴会订单。黎明时不时会来单。	今天沒有宴會訂單。黎明時不時會來單。
+Catering orders come once the restaurant is known (chapter 4).	餐厅出名后才会有宴会订单（第 4 章）。	餐廳出名後才會有宴會訂單（第 4 章）。
+Catering plates come in as tickets while the restaurant is open. Due by the end of day {0}.	餐厅营业时，宴会的菜会以订单形式陆续来。第 {0} 天结束前完成。	餐廳營業時，宴會的菜會以訂單形式陸續來。第 {0} 天結束前完成。
+A catering order: {0} plates within {1} days, {2} coins in all: each plate pays its price at the pass, the last one the rest. Missing it costs reputation. Accept?	宴会订单：{1} 天内 {0} 盘，共 {2} 金币：每盘在出餐口按价付款，最后一盘付清余款。逾期会损失声望。接下吗？	宴會訂單：{1} 天內 {0} 盤，共 {2} 金幣：每盤在出餐口按價付款，最後一盤付清餘款。逾期會損失聲望。接下嗎？
+{0} opens with the {1}.	购买“{1}”后{0}才开放。	購買「{1}」後{0}才開放。
+The {0} needs {1} wood from the woodpile to be repaired.	{0}需要柴堆上的 {1} 块木材来修理。	{0}需要柴堆上的 {1} 塊木材來修理。
+Repair the {0} with {1} wood?	用 {1} 块木材修理{0}吗？	用 {1} 塊木材修理{0}嗎？
+{0}: water and pen are fine, health {1}%. Feed: {2}.	{0}：水和圈舍都很好，健康 {1}%。喂食：{2}。	{0}：水和圈舍都很好，健康 {1}%。餵食：{2}。
+{0}: put {1} here; each takes {2} min{3}.	{0}：把{1}放在这里；每份需要 {2} 分钟{3}。	{0}：把{1}放在這裡；每份需要 {2} 分鐘{3}。
+, only while the sky is dry	，仅限天晴时	，僅限天晴時
+The menu needs at least one dish.	菜单至少要有一道菜。	菜單至少要有一道菜。
+The merchant comes back at dawn with a new offer.	商人会在黎明带着新订单回来。	商人會在黎明帶著新訂單回來。
+Put {0} on this board: {1} of {2} delivered. Due by the end of day {3}.	把{0}放到这块告示板上：已交 {1}/{2}。截止到第 {3} 天结束。	把{0}放到這塊告示板上：已交 {1}/{2}。截止到第 {3} 天結束。
+A merchant wants {0} {1} within {2} days and pays {3} coins. Missing the deadline costs reputation. Accept?	一位商人要在 {2} 天内收购 {0} 份{1}，付 {3} 金币。逾期会损失声望。接下吗？	一位商人要在 {2} 天內收購 {0} 份{1}，付 {3} 金幣。逾期會損失聲望。接下嗎？
+{0}: already fully upgraded.	{0}：已升到最高级。	{0}：已升到最高級。
+{0} needs {1} coins; the team has {2}.	{0}需要 {1} 金币；团队现有 {2}。	{0}需要 {1} 金幣；團隊現有 {2}。
+{0} needs {1} wood on the woodpile; it has {2}. Wood comes from the forest and the meadow.	{0}需要柴堆上有 {1} 块木材；现在有 {2} 块。木材来自森林和草甸。	{0}需要柴堆上有 {1} 塊木材；現在有 {2} 塊。木材來自森林和草甸。
+{0}: {1}. Buy it for {2} coins and {3} wood?	{0}：{1}。花 {2} 金币和 {3} 木材购买吗？	{0}：{1}。花 {2} 金幣和 {3} 木材購買嗎？
+{0}: {1}. Buy it for {2} coins?	{0}：{1}。花 {2} 金币购买吗？	{0}：{1}。花 {2} 金幣購買嗎？
 Open the restaurant?	要开门营业吗？	要開門營業嗎？
 Close the restaurant?	要打烊吗？	要打烊嗎？
+The festival grounds open on day {0}.	节庆广场在第 {0} 天开放。	節慶廣場在第 {0} 天開放。
+The festival grounds open once the team is invited (chapter 5).	受邀之后节庆广场才开放（第 5 章）。	受邀之後節慶廣場才開放（第 5 章）。
 You are already in {0}.	全队已经在{0}了。	全隊已經在{0}了。
 Travel to {0}? The whole team goes.	前往{0}？全队会一起出发。	前往{0}？全隊會一起出發。
 The game's connection cannot be reached, so online Last Frontier cannot start.	无法连接到游戏的网络连接，因此无法开始联机 Last Frontier。	無法連接到遊戲的網路連線，因此無法開始連線 Last Frontier。
@@ -84,3 +323,13 @@ Sunny	晴	晴
 Cloudy	多云	多雲
 Rain	雨	雨
 Storm	暴风雨	暴風雨
+Yesterday	昨天	昨天
+Earned	收入	收入
+Spent (upkeep {0})	支出（维护费 {0}）	支出（維護費 {0}）
+Net	净赚	淨賺
+Served	已上菜	已上菜
+Left	离开	離開
+Sold	已卖出	已賣出
+Harvested	收获	收穫
+Reputation	声望	聲望
+Market prices have changed.	市场价格已变动。	市場價格已變動。
