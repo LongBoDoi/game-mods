@@ -166,6 +166,7 @@ namespace LastFrontier.Game
         {
             try
             {
+                if (!ScenesInstalled()) { MissingScenes(); return; }
                 if (!FrontierStore.Exists()) { PickSlot(); return; }
                 T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
                 if (dialog == null) { PickSlot(); return; }
@@ -198,6 +199,43 @@ namespace LastFrontier.Game
             dialog.DLC = dlc.m_DLCID;
             selected.SetValue(null, FirstScene);
             dialog.Show(s_tab.CurrentGamepadUser, s_tab, null, false);
+        }
+
+        /// <summary>Whether the DIY pack has our level set (its <c>levels\&lt;set&gt;\s_lf_homestead</c>). Without
+        /// it the slot dialog still opens, but the load after the slot fails inside the loader and nothing
+        /// happens. True when the pack's folder cannot be found, so an unusual layout is never blocked.</summary>
+        internal static bool ScenesInstalled()
+        {
+            try
+            {
+                Type mgr = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
+                string dll = mgr != null ? mgr.Assembly.Location : null;
+                if (string.IsNullOrEmpty(dll)) return true;
+                string levels = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(dll), "levels");
+                if (!System.IO.Directory.Exists(levels)) return true;
+                foreach (string set in System.IO.Directory.GetDirectories(levels))
+                    if (System.IO.File.Exists(System.IO.Path.Combine(set, FirstScene))) return true;
+                Plugin.Log.LogWarning("Last Frontier: " + FirstScene + " is not in any level set under " + levels
+                    + "; reinstall LastFrontier (installer or Mod Updater) to add its scenes.");
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Menu.ScenesInstalled", e);
+                return true;
+            }
+        }
+
+        private static void MissingScenes()
+        {
+            T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
+            if (dialog == null) return;
+            dialog.Initialize(Caps(Lang.T("Last Frontier", "Last Frontier")),
+                Lang.T("Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.",
+                    "Chưa cài các màn chơi của Last Frontier. Hãy cài lại LastFrontier bằng trình cài đặt hoặc Mod Updater, rồi khởi động lại trò chơi."),
+                Quote(Lang.T("Back", "Quay lại")), null, null,
+                T17DialogBox.Symbols.Unassigned, false, false);
+            dialog.Show();
         }
 
         private static string Caps(string text) { return text.ToUpper(CultureInfo.InvariantCulture); }

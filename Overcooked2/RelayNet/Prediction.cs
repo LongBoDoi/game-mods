@@ -22,6 +22,9 @@ namespace RelayNet
     /// again, in the same frame and before the game's own code runs. If the host says no (the
     /// other player took it first, the counter refused it), no answer comes, and after about
     /// two round trips (plus a margin) the copy goes and the item shows where it really is.
+    /// When the host swaps the item for a new object before handing it over (the last chop on a
+    /// chopping board), the guess follows the new object on that station and still counts as
+    /// right. Only real refusals count as "undone" and get a log line with the reason.
     ///
     /// Only what can be known in advance is predicted: an item lying loose or on a counter,
     /// carried to the hand; an item put on an empty counter that accepts it. Crates, plate
@@ -37,6 +40,8 @@ namespace RelayNet
             internal ClientPlayerAttachmentCarrier Carrier;
             internal GameObject Item;
             internal bool PickUp;           // else a put-down
+            internal ClientAttachStation Source;   // pick-up: the station the item lay on, if any
+            internal Transform Spot;        // where the copy is drawn
             internal GameObject Copy;
             internal readonly List<Renderer> Hidden = new List<Renderer>();
             internal float Deadline, Wait;
@@ -93,14 +98,23 @@ namespace RelayNet
                 // The item the host will hand over, when it can be known now.
                 IClientHandlePickup handler = PlayerControlsHelper.GetControllingPickupHandler_Client(_object);
                 GameObject item = null;
-                if (handler is ClientCarryableItem) item = ((ClientCarryableItem)handler).gameObject;
-                else if (handler is ClientAttachStation) item = ((ClientAttachStation)handler).InspectItem();
+                ClientAttachStation source = null;
+                if (handler is ClientCarryableItem)
+                {
+                    item = ((ClientCarryableItem)handler).gameObject;
+                    source = StationHolding(item);
+                }
+                else if (handler is ClientAttachStation)
+                {
+                    source = (ClientAttachStation)handler;
+                    item = source.InspectItem();
+                }
                 if (item == null || Pending(item) || !HandsOverItself(item)) return;
 
                 IHandleAttachTarget target = item.GetComponent(typeof(IHandleAttachTarget)) as IHandleAttachTarget;
                 Transform hand = hands.GetAttachPoint(target != null ? target.PlayerAttachTarget : PlayerAttachTarget.Default);
                 if (hand == null) return;
-                Begin(carrier, item, true, hand);
+                Begin(carrier, item, true, hand, source);
             }
             catch (Exception error)
             {
@@ -126,7 +140,7 @@ namespace RelayNet
                 if (!station.CanHandlePlacement(carrier, direction, new PlacementContext(PlacementContext.Source.Player))) return;
                 Transform spot = station.GetAttachPoint(item);
                 if (spot == null) return;
-                Begin(carrier, item, false, spot);
+                Begin(carrier, item, false, spot, null);
             }
             catch (Exception error)
             {
@@ -146,7 +160,10 @@ namespace RelayNet
                 {
                     Guess g = guesses[i];
                     if (g.Item != _object && g.Carrier != __instance) continue;
-                    bool right = g.PickUp && g.Carrier == __instance && g.Item == _object;
+                    // Replaced: the host swapped the item for a new one before handing it over
+                    // (the last chop turns Blackberry into a new ChoppedBlackberry object). The
+                    // pick-up went through; only the picture showed the old object.
+                    bool right = g.PickUp && g.Carrier == __instance && (g.Item == _object || Replaced(g));
                     End(i, right, right ? null : g.Carrier == __instance ? "chủ phòng đưa vật khác: " + Name(_object) : "người khác lấy mất");
                 }
             }
@@ -178,8 +195,17 @@ namespace RelayNet
             for (int i = guesses.Count - 1; i >= 0; i--)
             {
                 Guess g = guesses[i];
-                if (!active || g.Item == null || g.Carrier == null || g.Copy == null)
+                // Session over, chef or copy gone with the scene: nothing was refused, not counted.
+                if (!active || g.Carrier == null || g.Copy == null || g.Spot == null)
                     End(i, false, null);
+                else if (g.Item == null && !g.PickUp)
+                    End(i, false, "vật trong tay biến mất");
+                else if (g.Item == null && !Follow(g))
+                {
+                    // The item was destroyed and nothing replaced it yet: wait for the host's
+                    // answer or the deadline, the copy stays in the hand meanwhile.
+                    if (now >= g.Deadline) End(i, false, "vật bị xoá, chủ phòng không trả lời sau " + Mathf.RoundToInt(g.Wait * 1000f) + " ms");
+                }
                 else if (now >= g.Deadline)
                     End(i, false, "chủ phòng không trả lời sau " + Mathf.RoundToInt(g.Wait * 1000f) + " ms");
             }
@@ -198,16 +224,60 @@ namespace RelayNet
             return false;
         }
 
-        private static void Begin(ClientPlayerAttachmentCarrier carrier, GameObject item, bool pickUp, Transform spot)
+        private static void Begin(ClientPlayerAttachmentCarrier carrier, GameObject item, bool pickUp, Transform spot, ClientAttachStation source)
         {
             // One guess per chef: a new request replaces an unanswered one.
             for (int i = guesses.Count - 1; i >= 0; i--)
                 if (guesses[i].Carrier == carrier) End(i, false, "bấm thao tác mới trước khi chủ phòng trả lời");
 
+            Guess g = new Guess { Carrier = carrier, Item = item, PickUp = pickUp, Source = source, Spot = spot };
+            if (!Show(g, item)) return;
+            g.Wait = Wait();
+            g.Deadline = Time.realtimeSinceStartup + g.Wait;
+            guesses.Add(g);
+            Predicted++;
+        }
+
+        /// <summary>
+        /// A pick-up whose item the host destroyed and put a new one in its place (the last chop
+        /// on a chopping board: Blackberry becomes a new ChoppedBlackberry object). The host hands
+        /// over the new one, so the guess moves to it: its meshes hide on the station and the copy
+        /// in the hand is redrawn from it. False when there is nothing to follow (yet).
+        /// </summary>
+        private static bool Follow(Guess g)
+        {
+            if (!g.PickUp || g.Source == null) return false;
+            GameObject next = g.Source.InspectItem();
+            if (next == null || Pending(next) || !HandsOverItself(next)) return false;
+            if (g.Copy != null) UnityEngine.Object.Destroy(g.Copy);
+            g.Copy = null;
+            g.Hidden.Clear();   // the old item's meshes went with it
+            g.Item = next;
+            return Show(g, next);   // on false the copy is gone and Tick ends the guess next frame
+        }
+
+        /// <summary>The guessed item is no longer the one on the station it was picked from.</summary>
+        private static bool Replaced(Guess g)
+        {
+            return g.Item == null || (g.Source != null && g.Source.InspectItem() != g.Item);
+        }
+
+        /// <summary>The station an item sits on, when it lies on one.</summary>
+        private static ClientAttachStation StationHolding(GameObject item)
+        {
+            Transform parent = item.transform.parent;
+            ClientAttachStation station = parent != null ? parent.GetComponentInParent<ClientAttachStation>() : null;
+            return station != null && station.InspectItem() == item ? station : null;
+        }
+
+        /// <summary>Hides the item's meshes and draws a copy of them at the guess's spot.</summary>
+        private static bool Show(Guess g, GameObject item)
+        {
+            Transform spot = g.Spot;
             renderers.Clear();
             item.GetComponentsInChildren(false, renderers);
             foreach (Renderer r in renderers)
-                if (r is SkinnedMeshRenderer && r.enabled) return;   // animated meshes: no faithful copy
+                if (r is SkinnedMeshRenderer && r.enabled) { renderers.Clear(); return false; }   // animated meshes: no faithful copy
 
             Transform source = item.transform;
             GameObject copy = new GameObject("RelayNet prediction");
@@ -217,7 +287,7 @@ namespace RelayNet
             root.localRotation = Quaternion.identity;
             root.localScale = Divide(source.lossyScale, spot.lossyScale);
 
-            Guess g = new Guess { Carrier = carrier, Item = item, PickUp = pickUp, Copy = copy };
+            g.Copy = copy;
             foreach (Renderer r in renderers)
             {
                 MeshRenderer mesh = r as MeshRenderer;
@@ -253,12 +323,10 @@ namespace RelayNet
             if (g.Hidden.Count == 0)
             {
                 UnityEngine.Object.Destroy(copy);
-                return;
+                g.Copy = null;
+                return false;
             }
-            g.Wait = Wait();
-            g.Deadline = Time.realtimeSinceStartup + g.Wait;
-            guesses.Add(g);
-            Predicted++;
+            return true;
         }
 
         /// <summary>
@@ -283,7 +351,8 @@ namespace RelayNet
         }
 
         /// <summary>Removes the stand-in and shows the real item again, wherever it now is.
-        /// <paramref name="why"/>: why a guess was undone, for the log (null: not worth a line).</summary>
+        /// <paramref name="why"/>: why a guess was undone, for the log and the overlay's count
+        /// (null: not a refusal, such as the session or scene ending; neither logged nor counted).</summary>
         private static void End(int index, bool confirmed, string why)
         {
             Guess g = guesses[index];
@@ -293,7 +362,8 @@ namespace RelayNet
             foreach (Renderer r in g.Hidden)
                 if (r != null) r.enabled = true;
             if (g.Copy != null) UnityEngine.Object.Destroy(g.Copy);
-            if (confirmed) Confirmed++; else Undone++;
+            if (confirmed) Confirmed++;
+            else if (why != null) Undone++;
         }
 
         /// <summary>About two round trips to the host, from the game's own measurement.</summary>

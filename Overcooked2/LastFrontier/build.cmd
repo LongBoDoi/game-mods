@@ -61,4 +61,21 @@ if errorlevel 1 (
 )
 rmdir /s /q "%OUT%"
 echo Built: %DEST%\LastFrontier.dll
+
+rem Installing into the game: its scenes too (the installer does the same), or a slot pick loads nothing.
+if defined OC2_BUILD_OUT goto done
+set "SET_SRC=%~dp0..\CustomLevels\lastfrontier"
+set "LEVELS=%GAME_DIR%\BepInEx\plugins\OC2DIYLevel\levels"
+if not exist "%LEVELS%" (
+    echo Warning: the OC2DIYLevel pack is not installed, so Last Frontier's scenes were not copied.
+    goto done
+)
+if exist "%LEVELS%\lastfrontier" rmdir /s /q "%LEVELS%\lastfrontier"
+xcopy "%SET_SRC%" "%LEVELS%\lastfrontier\" /e /i /y /q >nul
+if errorlevel 1 (
+    echo Could not copy the scenes into "%LEVELS%\lastfrontier". Close Overcooked! 2 and try again.
+    exit /b 1
+)
+echo Scenes: %LEVELS%\lastfrontier
+:done
 endlocal
