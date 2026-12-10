@@ -134,7 +134,7 @@ A passive special: always on. Your passives' levels add up to at most 3	被动�
 A second passive special: always on. Your passives' levels add up to at most 3	第二个被动技能：始终生效。所有被动技能等级合计最多 3 级	第二個被動特殊技能：永遠生效。被動技能等級合計最多 3
 Optional drawback that gives you skill points to spend	可选的负面效果，换取可分配的技能点	可選的缺點，換來可分配的技能點數
 A third passive special: always on. Your passives' levels add up to at most 3	第三个被动技能：始终生效。所有被动技能等级合计最多 3 级	第三個被動特殊技能：永遠生效。被動技能等級合計最多 3
-A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer	第二个主动技能：用切换键选中，用技能键发动。有两个主动技能时，冷却时间延长 25%	第二個主動特殊技能：用切換鍵選取，用技能鍵使用。有兩個主動技能時，冷卻時間延長 25%
+A second active special: your SWITCH KEY selects it, your SKILL KEY uses it	第二个主动技能：用切换键选中，用技能键发动	第二個主動特殊技能：用切換鍵選取，用技能鍵使用
 VAULT	翻越	翻越
 Hop over whatever is right in front of you (walls too), landing just past it	跳过正前方的任何东西（包括墙），落在它后面	跳過正前方的任何東西（牆也行），落在它後面
 BLINK	闪现	閃現
@@ -371,13 +371,6 @@ TUNNEL VISION	一根筋	一根筋
 You can only work at the first board or sink you use	你只能在第一个使用的菜板或水槽工作	只能在第一個使用的砧板或水槽工作
 LONE WOLF	独狼	獨行俠
 Teammates' specials and auras don't affect you	队友的特殊技能和光环对你无效	隊友的特殊技能與光環對你無效
-Specials	特殊技能	特殊技能
-Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.	允许玩家选择特殊技能（最多 2 个主动技能、最多 3 个被动技能且等级合计不超过 3 级、1 个怪癖）。在线时使用主机的设定。	讓玩家選擇特殊技能（最多 2 個主動、最多 3 個被動且等級合計不超過 3、1 個怪癖）。線上遊戲以主機的設定為準。
-Special skills on	启用特殊技能	啟用特殊技能
-Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.	允许使用妨碍对手的特殊技能（推搡、扒手、油渍、喷嚏炸弹、诅咒、假订单）。使用主机的设定。	允許妨礙對手的特殊技能（推擠、扒手、油膩足跡、噴嚏炸彈、詛咒、假訂單）。以主機的設定為準。
-Specials that hinder opponents	妨碍对手的特殊技能	妨礙對手的特殊技能
-A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.	拥有两个主动技能的厨师：冷却时间乘以此值（1.25 = 延长 25%；口袋、驮骡和每关一次的技能除外）。使用主机的设定。	有兩個主動特殊技能的廚師，冷卻時間乘以此值（1.25 = 延長 25%；口袋、搬運工與每關一次的技能除外）。以主機的設定為準。
-Cooldown with two actives	两个主动技能时的冷却	兩個主動技能時的冷卻
 MOVEMENT	移动	移動
 CARRYING & THROWING	搬运与投掷	搬運與投擲
 PREP STATIONS	备菜台	備料站

@@ -195,27 +195,6 @@ namespace ChefSkills
             return Mathf.Clamp(1f + PercentOf(skill) * level / 100f, MinMultiplier, MaxMultiplier);
         }
 
-        /// <summary>
-        /// This machine's own rules, as the host publishes them: the special-skill switches (see
-        /// SpecialCatalog.OwnFlags). The skill numbers are fixed, so they needn't be sent.
-        /// </summary>
-        internal static string FormatOwnRules()
-        {
-            return SpecialCatalog.OwnFlags().ToString(CultureInfo.InvariantCulture);
-        }
-
-        /// <summary>
-        /// Uses the host's rules (from <see cref="FormatOwnRules"/> on the host) instead of this
-        /// machine's own; null or unreadable goes back to this machine's own config.
-        /// </summary>
-        internal static void UseHostRules(string rules)
-        {
-            int flags = 0;
-            bool read = !string.IsNullOrEmpty(rules) &&
-                int.TryParse(rules, NumberStyles.Integer, CultureInfo.InvariantCulture, out flags);
-            SpecialCatalog.UseHostFlags(read ? (int?)flags : null);
-        }
-
         /// <summary>The change in percent a level makes, e.g. +36 or -24.</summary>
         internal static int PercentChange(Skill skill, int level)
         {

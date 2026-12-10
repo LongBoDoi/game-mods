@@ -139,19 +139,19 @@ namespace ChefSkills
         /// </summary>
         internal static int RowCount
         {
-            get { return SkillStats.Count + (SpecialCatalog.Enabled ? 2 : 0); }
+            get { return SkillStats.Count + 2; }
         }
 
-        /// <summary>The EDIT SKILLS button, which opens the special picker (-1 with specials off).</summary>
+        /// <summary>The EDIT SKILLS button, which opens the special picker </summary>
         internal static int EditRow
         {
-            get { return SpecialCatalog.Enabled ? SkillStats.Count : -1; }
+            get { return SkillStats.Count; }
         }
 
-        /// <summary>The SETTINGS button, which opens the keys and skill bar panel (-1 with specials off).</summary>
+        /// <summary>The SETTINGS button, which opens the keys and skill bar panel </summary>
         internal static int SettingsRow
         {
-            get { return SpecialCatalog.Enabled ? SkillStats.Count + 1 : -1; }
+            get { return SkillStats.Count + 1; }
         }
 
         /// <summary>The rows of the SETTINGS panel, in order: the keys in the order they are used
@@ -198,8 +198,7 @@ namespace ChefSkills
         {
             get
             {
-                return SpecialCatalog.Enabled ? RowCentre(SettingsRow) - ButtonHeight / 2f
-                    : RowY(SkillStats.Count - 1) - RowStep / 2f;
+                return RowCentre(SettingsRow) - ButtonHeight / 2f;
             }
         }
 
@@ -461,7 +460,6 @@ namespace ChefSkills
         private float _closeScale;
         private float _closeDim;
         private float _closePeekAlpha;
-        private bool _builtSpecials;
         private int _builtMaxLevel = -1;
         private Image _tagBack;
         // The ready tag's text is worked out again only when its state changes (see TagState).
@@ -789,7 +787,6 @@ namespace ChefSkills
         {
             if (SameCards(infos)) return;
             _builtMaxLevel = SkillStats.MaxLevel;
-            _builtSpecials = SpecialCatalog.Enabled;
 
             foreach (Card card in _cards)
                 if (card.Root != null) Object.Destroy(card.Root.gameObject);
@@ -805,7 +802,7 @@ namespace ChefSkills
         /// </summary>
         private bool SameCards(List<CardInfo> infos)
         {
-            if (_builtMaxLevel != SkillStats.MaxLevel || _builtSpecials != SpecialCatalog.Enabled || _cards.Count != infos.Count)
+            if (_builtMaxLevel != SkillStats.MaxLevel || _cards.Count != infos.Count)
                 return false;
             for (int i = 0; i < infos.Count; i++)
             {
@@ -885,14 +882,11 @@ namespace ChefSkills
             // under them: other players' cards show what they picked, not their keys and settings.
             card.Icons = new SlotIcon[0];
             card.IconPunchAt = new float[0];
-            if (SpecialCatalog.Enabled)
+            BuildIcons(card, rows);
+            if (info.IsLocal)
             {
-                BuildIcons(card, rows);
-                if (info.IsLocal)
-                {
-                    card.EditButton = BuildButton(rows, "Edit", RowCentre(EditRow), Lang.T("CHOOSE SKILLS", "CHỌN KỸ NĂNG"));
-                    card.SettingsButton = BuildButton(rows, "Settings", RowCentre(SettingsRow), Lang.T("SETTINGS", "CÀI ĐẶT"));
-                }
+                card.EditButton = BuildButton(rows, "Edit", RowCentre(EditRow), Lang.T("CHOOSE SKILLS", "CHỌN KỸ NĂNG"));
+                card.SettingsButton = BuildButton(rows, "Settings", RowCentre(SettingsRow), Lang.T("SETTINGS", "CÀI ĐẶT"));
             }
 
             // Only this machine's players get arrows: they're the ones who can change a level here.
@@ -908,7 +902,7 @@ namespace ChefSkills
 
             // Over the rows, under the description (which explains the highlighted setting).
             card.Settings = new SettingRow[0];
-            if (info.IsLocal && SpecialCatalog.Enabled) BuildSettingsPanel(card, arrowIndex);
+            if (info.IsLocal) BuildSettingsPanel(card, arrowIndex);
 
             RectTransform description = Child("About", card.Root, new Vector2(0f, DescriptionY), new Vector2(292f, DescriptionHeight));
             card.Description = AddText(description, _art.Body, 22, NeutralColour, TextAnchor.MiddleCenter, "", true);

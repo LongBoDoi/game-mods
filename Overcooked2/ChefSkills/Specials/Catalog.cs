@@ -168,15 +168,6 @@ namespace ChefSkills
         private static readonly Dictionary<Special, SpecialInfo> Infos = new Dictionary<Special, SpecialInfo>();
         private static readonly List<SpecialInfo> Ordered = new List<SpecialInfo>();
 
-        private static ConfigEntry<bool> _enabled;
-        private static ConfigEntry<bool> _versus;
-        private static ConfigEntry<float> _secondActiveCooldown;
-
-        // Online, the host's switches replace this machine's own (null: use the config).
-        private static bool? s_hostEnabled;
-        private static bool? s_hostVersus;
-        private static float? s_hostSecondActive;
-
         private static readonly string[] SlotNamesEn =
         {
             // lang-keys
@@ -201,7 +192,7 @@ namespace ChefSkills
             "Kỹ năng đặc biệt bị động thứ hai: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
             "Tật tùy chọn, đổi lại bạn có thêm điểm kỹ năng để cộng",
             "Kỹ năng đặc biệt bị động thứ ba: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó. Có hai kỹ năng chủ động thì hồi chiêu lâu hơn 25%",
+            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó.",
         };
 
         private static readonly string[] SlotHelpEn =
@@ -212,7 +203,7 @@ namespace ChefSkills
             "A second passive special: always on. Your passives' levels add up to at most 3",
             "Optional drawback that gives you skill points to spend",
             "A third passive special: always on. Your passives' levels add up to at most 3",
-            "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer",
+            "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it.",
             // lang-keys end
         };
 
@@ -552,69 +543,10 @@ namespace ChefSkills
             Ordered.Add(info);
         }
 
-        internal static void Bind(ConfigFile config)
-        {
-            _enabled = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "Enabled", true,
-                new ConfigDescription(Lang.T("Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.",
-                    "Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng."), null,
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Special skills on", "Bật kỹ năng đặc biệt"), Order = 0, CategoryOrder = 30 }));
-            _versus = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "VersusSpecials", false,
-                new ConfigDescription(Lang.T("Allows the special skills that hinder opponents (Shove, Pickpocket, Grease Trail, Sneeze Bomb, Hex, Decoy Order). The host's setting is used.",
-                    "Cho phép các kỹ năng đặc biệt phá đối thủ (Xô đẩy, Móc túi, Vệt dầu, Bom hắt xì, Nguyền rủa, Đơn giả). Dùng cài đặt của chủ phòng."), null,
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Specials that hinder opponents", "Kỹ năng đặc biệt phá đối thủ"), Order = -1, CategoryOrder = 30 }));
-            _secondActiveCooldown = config.Bind(Lang.Key("Specials", "Kỹ năng đặc biệt"), "SecondActiveCooldown", 1.25f,
-                new ConfigDescription(Lang.T("A chef with two active specials: cooldowns are multiplied by this (1.25 = 25% longer; not Pocket, Pack Mule or once-per-level specials). The host's setting is used.",
-                    "Đầu bếp có hai kỹ năng chủ động: hồi chiêu nhân với số này (1.25 = lâu hơn 25%; không tính Túi áo, Thồ hàng hay kỹ năng mỗi màn một lần). Dùng cài đặt của chủ phòng."), null,
-                    new ConfigurationManagerAttributes { DispName = Lang.T("Cooldown with two actives", "Hồi chiêu khi có hai kỹ năng chủ động"), Order = -2, CategoryOrder = 30 }));
-        }
-
-        /// <summary>
-        /// Cooldowns of a chef with two actives are this much longer (host: it sets every
-        /// cooldown, so its value is what everyone gets).
-        /// </summary>
-        internal static float SecondActiveCooldown
-        {
-            get
-            {
-                if (s_hostSecondActive.HasValue) return s_hostSecondActive.Value;
-                return _secondActiveCooldown != null ? Mathf.Clamp(_secondActiveCooldown.Value, 1f, 3f) : 1.25f;
-            }
-        }
-
-        internal static bool Enabled
-        {
-            get { return s_hostEnabled ?? (_enabled == null || _enabled.Value); }
-        }
-
+        /// <summary>The specials that hinder opponents are offered on versus levels only.</summary>
         internal static bool VersusAllowed
         {
-            get { return s_hostVersus ?? (_versus != null && _versus.Value); }
-        }
-
-        /// <summary>
-        /// This machine's switches as the host publishes them: flag bits, with the second-active
-        /// cooldown tax in hundredths above them (so every machine shows the cooldowns the host sets).
-        /// </summary>
-        internal static int OwnFlags()
-        {
-            int tax = Mathf.RoundToInt((_secondActiveCooldown != null ? Mathf.Clamp(_secondActiveCooldown.Value, 1f, 3f) : 1.25f) * 100f);
-            return (_enabled == null || _enabled.Value ? 1 : 0) | (_versus != null && _versus.Value ? 2 : 0) | (tax << 2);
-        }
-
-        /// <summary>Uses the host's switches (null: this machine's own config).</summary>
-        internal static void UseHostFlags(int? flags)
-        {
-            if (flags == null)
-            {
-                s_hostEnabled = null;
-                s_hostVersus = null;
-                s_hostSecondActive = null;
-                return;
-            }
-            s_hostEnabled = (flags.Value & 1) != 0;
-            s_hostVersus = (flags.Value & 2) != 0;
-            int tax = flags.Value >> 2;
-            s_hostSecondActive = tax >= 100 && tax <= 300 ? tax / 100f : (float?)null;
+            get { return CompetitiveLevel; }
         }
 
         internal static SpecialInfo Info(Special id)
@@ -824,8 +756,8 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// The level being picked for has rival teams (set by the skill screen as it opens). Only
-        /// changes what the picker offers, never what a loadout may hold, so machines can't disagree.
+        /// The level being picked for has rival teams (set by the skill screen as it opens, on every
+        /// machine from the same level, so machines agree). Versus specials are allowed only then.
         /// </summary>
         internal static bool CompetitiveLevel;
 
@@ -878,13 +810,13 @@ namespace ChefSkills
         /// <summary>
         /// A loadout under the rules in use: unknown, wrong-kind, versus-when-off, clashing or
         /// over-budget picks are dropped (later slots give way to earlier ones, so the third passive
-        /// goes first), and nothing at all when specials are turned off. Every machine runs this on
+        /// goes first). Every machine runs this on
         /// every loadout, so they all agree.
         /// </summary>
         internal static int[] Enforce(int[] loadout)
         {
             int[] result = Empty();
-            if (loadout == null || !Enabled) return result;
+            if (loadout == null) return result;
             for (int i = 0; i < SlotCount && i < loadout.Length; i++)
             {
                 Special pick = (Special)loadout[i];

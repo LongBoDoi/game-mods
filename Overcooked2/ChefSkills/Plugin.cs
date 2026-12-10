@@ -40,7 +40,6 @@ namespace ChefSkills
                     "Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng của kỹ năng."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Chef Skills on", "Bật Chef Skills"), Order = 0, CategoryOrder = 40 }));
             SkillStats.Bind(Config);
-            SpecialCatalog.Bind(Config);
             SpecialInput.Bind(Config);
             SkillBarSettings.Bind(Config);
 

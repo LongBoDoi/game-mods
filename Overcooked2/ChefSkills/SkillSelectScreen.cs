@@ -719,7 +719,7 @@ namespace ChefSkills
                         if (taken.Contains((Special)pick)) clash = (Special)pick;
                     if (clash != Special.None)
                         Deny(slot, Lang.F("{0} IS TAKEN: ONE PER KITCHEN", "{0} ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT", SpecialCatalog.NameOf(clash)));
-                    else if (SpecialCatalog.Enabled && SpecialCatalog.TwoActives(SpecialCatalog.Enforce(slot.Specials)) &&
+                    else if (SpecialCatalog.TwoActives(SpecialCatalog.Enforce(slot.Specials)) &&
                              SpecialInput.SwitchNameFor(slot.Player) == null && SpecialInput.Skill2NameFor(slot.Player) == null)
                         // Without a SKILL 2 or switch key the skill in slot 2 could never be used.
                         Deny(slot, Lang.T("TWO ACTIVES NEED A SKILL 2 OR SWITCH KEY: SET ONE IN SETTINGS",
@@ -946,7 +946,6 @@ namespace ChefSkills
         /// <summary>Opens the SETTINGS panel (keys and skill bar) over this player's card.</summary>
         private static void OpenSettings(Slot slot)
         {
-            if (!SpecialCatalog.Enabled) return;
             slot.SettingsOpen = true;
             slot.Setting = 0;
             slot.Selected = SkillSelectView.SettingsRow;
@@ -1025,7 +1024,7 @@ namespace ChefSkills
         /// <summary>Opens the special picker for this player, with <paramref name="which"/> slot in focus.</summary>
         private static void OpenPicker(Slot slot, SpecialSlot which, bool byMouse)
         {
-            if (_view == null || _view.Overlay == null || !SpecialCatalog.Enabled) return;
+            if (_view == null || _view.Overlay == null) return;
             slot.Selected = SkillSelectView.EditRow;
             string owner = _slots != null && _slots.Count > 1 ? slot.Title : null;
             try

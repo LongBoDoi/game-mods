@@ -1106,16 +1106,12 @@ namespace ChefSkills
 
         /// <summary>
         /// Host: the cooldown <paramref name="special"/> starts when used by a chef with this
-        /// loadout: its catalog cooldown, times the second-active tax when both slots are filled
-        /// (not for a near-instant toggle like Pocket, nor a once-per-level one).
+        /// loadout: its catalog cooldown (two actives cost nothing extra).
         /// </summary>
         internal static float CooldownFor(int[] loadout, Special special)
         {
             SpecialInfo info = SpecialCatalog.Info(special);
-            float cooldown = info != null ? info.Cooldown : 10f;
-            if (SpecialCatalog.TwoActives(loadout) && cooldown >= 1f && cooldown < 999f)
-                cooldown *= SpecialCatalog.SecondActiveCooldown;
-            return cooldown;
+            return info != null ? info.Cooldown : 10f;
         }
 
         /// <summary>Server: use a chef's active if it's ready and has something to work on.</summary>

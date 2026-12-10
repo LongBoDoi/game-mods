@@ -77,7 +77,6 @@ namespace ChefSkills
 
         private const string MemberKey = "chefskills";
         private const string RoundKey = "chefskills.round";
-        private const string RulesKey = "chefskills.rules";
         // "round|table": the points each quirk frees on that round's level (LevelQuirks.Format).
         private const string QuirksKey = "chefskills.quirks";
         // 4: dashes are reported by the player's machine and followed by the host (DashSync),
@@ -122,9 +121,6 @@ namespace ChefSkills
 
         // This machine is the host and skipped this level's round for everyone.
         private static bool s_hostSkipped;
-
-        // What the host last wrote as its rules.
-        private static string s_writtenRules;
 
         // Chef entity ID -> the skill levels its player picked on their own machine, for every
         // chef on another machine (kept on every machine, see the class comment).
@@ -329,8 +325,6 @@ namespace ChefSkills
                 s_hostSkipped = false;
                 s_remote.Clear();
                 s_remoteSpecials.Clear();
-                // The screen's limits and percentages are the host's from the start.
-                SyncRules(lobby, host);
                 if (host)
                 {
                     sync.Round = Math.Max(ReadRound(lobby), LastRound(lobby)) + 1;
@@ -526,8 +520,6 @@ namespace ChefSkills
                     s_remote.Clear();
                     s_remoteSpecials.Clear();
                     s_levelRound = 0;
-                    s_writtenRules = null;
-                    SkillStats.UseHostRules(null);
                     return;
                 }
                 CSteamID self = SteamUser.GetSteamID();
@@ -544,7 +536,6 @@ namespace ChefSkills
                     SteamMatchmaking.SetLobbyMemberData(lobby, MemberKey, Format(0, Phase.Idle, null));
 
                 bool host = coordinator.IsHost();
-                SyncRules(lobby, host);
                 if (!host && s_owesDone)
                 {
                     int round = ReadRound(lobby);
@@ -590,29 +581,6 @@ namespace ChefSkills
             if (!LevelQuirks.UseHost(value.Substring(prefix.Length)))
                 Plugin.Log.LogWarning("Không đọc được điểm tật của chủ phòng, dùng điểm của máy này: " + value);
             return true;
-        }
-
-        /// <summary>
-        /// The host writes its special-skill switches into the lobby; everyone else uses them in
-        /// place of their own, so the same specials are on (and versus picks allowed) everywhere.
-        /// </summary>
-        private static void SyncRules(CSteamID lobby, bool host)
-        {
-            if (host)
-            {
-                SkillStats.UseHostRules(null);
-                string rules = SkillStats.FormatOwnRules();
-                if (rules != s_writtenRules || SteamMatchmaking.GetLobbyData(lobby, RulesKey) != rules)
-                {
-                    SteamMatchmaking.SetLobbyData(lobby, RulesKey, rules);
-                    s_writtenRules = rules;
-                }
-            }
-            else
-            {
-                s_writtenRules = null;
-                SkillStats.UseHostRules(SteamMatchmaking.GetLobbyData(lobby, RulesKey));
-            }
         }
 
         /// <summary>
