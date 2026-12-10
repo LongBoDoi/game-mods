@@ -47,6 +47,7 @@ namespace LastFrontier.Tests
             Section("clock and day rollover", DayTests);
             Section("weather", WeatherTests);
             Section("determinism and reload", Determinism);
+            Section("review: moved goods keep their stage, pickles wait for salt, drought forecast", ReviewFixes);
             Console.WriteLine(fail == 0 ? "PASS " + pass : "FAIL " + fail + " of " + (pass + fail));
             return fail;
         }
@@ -981,6 +982,46 @@ namespace LastFrontier.Tests
             Eq(2, StatOf(w, "spoiled"), "stats spoiled");
             var f = w.feed.FindLast(x => x.kind == "spoiled");
             Check(f != null && f.a == "fish" && f.b == "pantry" && f.n == 2, "feed spoiled");
+        }
+
+        private static void ReviewFixes()
+        {
+            // A day in the cold room is still Fresh when it leaves, and still Fresh packed on the wagon (cargo ages faster).
+            var w = Dry();
+            w.stock.Clear();
+            Stocks.Deposit(w, "cold", "fish", new Lot { qty = 1, born = w.minutes });
+            Sim.Tick(w, 1450, Rate);
+            Lot moved;
+            Check(Stocks.Withdraw(w, "cold", "fish", out moved), "withdraw cold fish");
+            Eq("Fresh", Stocks.Stage(w, "fish", moved, "world"), "cold fish fresh out of the cold room");
+            Stocks.Deposit(w, "cargo", "fish", moved);
+            var cargo = w.stock.Find(x => x.loc == "cargo" && x.good == "fish");
+            Check(cargo != null && cargo.lots.Count == 1, "fish on the wagon");
+            Eq("Fresh", Stocks.Stage(w, "fish", cargo.lots[0], "cargo"), "and fresh there");
+            Sim.Tick(w, 5, Rate);
+            Eq(1, Stocks.Count(w, "cargo", "fish"), "not spoiled on the next step");
+
+            // Before the coast opens, no contract asks for pickles.
+            w = Dry();
+            for (int i = 0; i < 300; i++)
+            {
+                w.contract = null;
+                Contracts.Offer(w);
+                if (w.contract.good == "pickles") { Bad("pickles contract in chapter " + w.chapter); break; }
+            }
+            w.chapter = Defs.CoastChapter;
+            bool seen = false;
+            for (int i = 0; i < 300 && !seen; i++) { w.contract = null; Contracts.Offer(w); seen = w.contract.good == "pickles"; }
+            Check(seen, "pickles contracts once the coast is open");
+
+            // A dry spell: forecast rain shows as cloud, and the bridge shows no flood time.
+            w = Dry();
+            w.forecast = "rain";
+            w.weatherUntil = w.minutes + 60;
+            Check(Hazards.FloodAt(w) > 0, "rain forecast: a flood time");
+            Events.Schedule(w, "drought", "", Sim.Day(w));
+            Eq("cloud", Sim.Forecast(w), "drought: rain shows as cloud");
+            Eq(-1.0, Hazards.FloodAt(w), "drought: no flood time");
         }
 
         private static void FarmTests()

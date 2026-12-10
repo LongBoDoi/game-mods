@@ -1,0 +1,74 @@
+# Homestead layout mode: move a crate, a hob with its pot, the 2-tile pass and the coop group; refusals; the layout
+# survives a save and a trip. Run: STEPS=steps-layout.txt run.sh (fresh campaign). One command per line (FrontierProbe.cs).
+# Tiles are (column,row) of levels/homestead.txt; MoveUnit fc fr c r q moves the unit standing on (fc,fr).
+
+LOADLF homestead
+WAIT 3
+# A fresh campaign starts the tutorial; these steps test other things.
+LF TutorialSkip 0
+EXPECT ok step=none
+LF Grid
+EXPECT bad=0
+LF Units
+EXPECTRE crate\|pantry\.tomato@2,1,
+LF LayoutMode 1
+EXPECT ok layout=1
+TOP layout_before
+
+# The tomato crate from the pantry wall to the yard.
+LF MoveUnit 2 1 3 13 0
+EXPECT ok
+WAIT 1
+LF Units
+EXPECTRE crate\|pantry\.tomato@3,13,0
+LF Grid
+EXPECT bad=0
+
+# A hob: its pot must ride along (see the shot).
+LF MoveUnit 12 1 4 15 0
+EXPECT ok
+WAIT 1
+TOP layout_pot
+LF Grid
+EXPECT bad=0
+
+# The pass stands on two tiles: does it still hold its grid cell?
+LF MoveUnit 11 5 3 17 0
+EXPECT ok
+WAIT 1
+LF Grid
+EXPECT bad=0
+
+# The coop with its hen house and hens, walls and all.
+LF MoveUnit 23 8 8 17 0
+EXPECT ok
+WAIT 1
+TOP layout_group
+LF MoveTo 0 work coop
+SHOT layout_coop
+
+# Refusals: a door, a chef spawn, the pond.
+LF MoveUnit 3 13 18 2 0
+EXPECT floor
+LF MoveUnit 3 13 5 12 0
+EXPECT floor
+LF MoveUnit 3 13 33 11 0
+EXPECT floor
+
+# The layout is saved and comes back after a trip.
+LF LayoutMode 0
+EXPECT ok layout=0
+LF Save
+EXPECT ok saved
+LOADLF greenvale
+WAIT 3
+LOADLF homestead
+WAIT 3
+LF Units
+EXPECTRE crate\|pantry\.tomato@3,13,0
+EXPECTRE LF\|work\|coop@8,17,
+LF Grid
+EXPECT bad=0
+LF NetLoopback
+EXPECT ok loopback
+TOP layout_after

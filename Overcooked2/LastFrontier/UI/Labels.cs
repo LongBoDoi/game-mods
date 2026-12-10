@@ -1,4 +1,7 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,6 +11,8 @@ namespace LastFrontier.UI
     /// Badges over stations, on one overlay canvas, projected from their world anchor each frame
     /// (the FxLabels way: size follows the camera zoom). A badge is a row of icons and short numbers;
     /// the station nearest a chef shows its words instead. Optional progress bar under the row.
+    /// With ChefCam's split views, each view gets copies of the labels on a canvas of its own UI camera,
+    /// placed through that view's camera and cut off at its edge.
     /// </summary>
     public static class Labels
     {
@@ -49,6 +54,23 @@ namespace LastFrontier.UI
             internal RectTransform Bar, Fill;
             internal Image FillImage;
             internal bool HasBar;
+            internal int Version;   // bumped when the look changes, so the views' copies are made again
+        }
+
+        /// <summary>A ChefCam split view and its copies of the labels.</summary>
+        private sealed class View
+        {
+            internal Camera World, Ui;
+            internal Canvas Canvas;
+            internal RectTransform Layer;
+            internal readonly Dictionary<Entry, Copy> Copies = new Dictionary<Entry, Copy>();
+        }
+
+        private sealed class Copy
+        {
+            internal RectTransform Rect, Fill;
+            internal Image FillImage;
+            internal int Version;
         }
 
         private static readonly Dictionary<object, Entry> s_entries = new Dictionary<object, Entry>();
@@ -56,6 +78,10 @@ namespace LastFrontier.UI
         private static readonly List<Vector3> s_chefs = new List<Vector3>();
         private static Canvas s_canvas;
         private static RectTransform s_layer;
+        private static readonly List<View> s_views = new List<View>();
+        private static readonly List<Camera> s_wanted = new List<Camera>();   // world, UI, world, UI...
+        private static FieldInfo s_chefCamAll, s_viewWorld, s_viewUi;
+        private static bool s_chefCamLooked;
 
         /// <summary>
         /// Adds or updates the label under <paramref name="key"/>: <paramref name="far"/> for everyone, <paramref name="near"/>
@@ -89,6 +115,7 @@ namespace LastFrontier.UI
             if (bar != entry.HasBar)
             {
                 entry.HasBar = bar;
+                entry.Version++;
                 entry.Bar.gameObject.SetActive(bar);
                 entry.Row.anchoredPosition = new Vector2(0f, bar ? BarHeight + 6f : 0f);
             }
@@ -107,6 +134,7 @@ namespace LastFrontier.UI
             if (key == null || !s_entries.TryGetValue(key, out entry)) return;
             s_entries.Remove(key);
             if (entry.Rect != null) Object.Destroy(entry.Rect.gameObject);
+            foreach (View v in s_views) Drop(v, entry);
         }
 
         public static void Clear()
@@ -114,6 +142,7 @@ namespace LastFrontier.UI
             foreach (Entry entry in s_entries.Values)
                 if (entry.Rect != null) Object.Destroy(entry.Rect.gameObject);
             s_entries.Clear();
+            DropViews();
         }
 
         // Rebuilds the row when the wanted text changed (rare: values change by the game minute).
@@ -122,8 +151,14 @@ namespace LastFrontier.UI
             string want = entry.NearNow && entry.Near != null ? entry.Near : entry.Far;
             if (want == entry.Shown) return;
             entry.Shown = want;
+            entry.Version++;
             foreach (Part part in entry.Parts)
-                if (part.G != null) Object.Destroy(part.G.gameObject);
+                if (part.G != null)
+                {
+                    // Out of the row first: Destroy waits for the frame's end, and a view's copy made before then would keep it.
+                    part.G.transform.SetParent(null, false);
+                    Object.Destroy(part.G.gameObject);
+                }
             entry.Parts.Clear();
             string[] bits = want.Split(Mark);
             for (int i = 0; i < bits.Length; i++)
@@ -160,6 +195,7 @@ namespace LastFrontier.UI
         private static void Paint(Entry entry)
         {
             bool dim = entry.Tint == Dim;
+            entry.Version++;
             foreach (Part part in entry.Parts)
             {
                 if (part.G == null) continue;
@@ -171,11 +207,19 @@ namespace LastFrontier.UI
         internal static void Frame(bool hidden)
         {
             if (s_canvas == null) return;
+            bool split = SyncViews();
             Camera camera = Ui.GameCamera();
             bool show = !hidden && camera != null && s_entries.Count > 0;
-            if (s_canvas.enabled != show) s_canvas.enabled = show;
+            bool whole = show && !split;
+            if (s_canvas.enabled != whole) s_canvas.enabled = whole;
+            int order = Ui.BaseOrder();
+            foreach (View v in s_views)
+            {
+                if (v.Canvas.enabled != show) v.Canvas.enabled = show;
+                v.Canvas.sortingOrder = order;
+            }
             if (!show) return;
-            s_canvas.sortingOrder = Ui.BaseOrder();
+            s_canvas.sortingOrder = order;
             float scale = Mathf.Max(0.01f, s_canvas.scaleFactor);
             float now = Time.unscaledTime;
             s_gone.Clear();
@@ -195,20 +239,145 @@ namespace LastFrontier.UI
                     entry.Top = TopOf(entry.Anchor);
                 }
                 Vector3 at = entry.Anchor.position + Vector3.up * entry.Top;
-                Vector3 screen = camera.WorldToScreenPoint(at);
                 Show(entry);
-                bool visible = screen.z > 0f && entry.Anchor.gameObject.activeInHierarchy && (entry.Parts.Count > 0 || entry.HasBar);
-                if (entry.Rect.gameObject.activeSelf != visible) entry.Rect.gameObject.SetActive(visible);
-                if (!visible) continue;
-                float perMetre = Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(at + camera.transform.up) - (Vector2)screen).magnitude);
-                float height = Mathf.Clamp(Metres * perMetre, MinPixels, MaxPixels) / scale;
-                Vector2 local;
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(s_layer, screen, null, out local)) continue;
-                entry.Rect.anchoredPosition = local;
-                float size = height / FontSize;
-                entry.Rect.localScale = new Vector3(size, size, 1f);
+                bool live = entry.Anchor.gameObject.activeInHierarchy && (entry.Parts.Count > 0 || entry.HasBar);
+                if (!split)
+                {
+                    Place(entry.Rect, camera, null, s_layer, scale, at, live);
+                    continue;
+                }
+                foreach (View v in s_views)
+                {
+                    Copy copy = CopyOf(v, entry);
+                    if (copy.Fill != null)
+                    {
+                        copy.Fill.anchorMax = entry.Fill.anchorMax;
+                        copy.FillImage.color = entry.FillImage.color;
+                    }
+                    Place(copy.Rect, v.World, v.Ui, v.Layer, Mathf.Max(0.01f, v.Canvas.scaleFactor), at, live);
+                }
             }
             for (int i = 0; i < s_gone.Count; i++) Remove(s_gone[i]);
+        }
+
+        /// <summary>Puts a label over its world point as <paramref name="camera"/> sees it (ui: the canvas's camera, null for an overlay).</summary>
+        private static void Place(RectTransform rect, Camera camera, Camera ui, RectTransform layer, float scale, Vector3 at, bool live)
+        {
+            Vector3 screen = camera.WorldToScreenPoint(at);
+            bool visible = live && screen.z > 0f;
+            if (rect.gameObject.activeSelf != visible) rect.gameObject.SetActive(visible);
+            if (!visible) return;
+            float perMetre = Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(at + camera.transform.up) - (Vector2)screen).magnitude);
+            float height = Mathf.Clamp(Metres * perMetre, MinPixels, MaxPixels) / scale;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, screen, ui, out local)) return;
+            rect.anchoredPosition = local;
+            float size = height / FontSize;
+            rect.localScale = new Vector3(size, size, 1f);
+        }
+
+        /// <summary>
+        /// Follows ChefCam's views (read by name, as it is optional): true when there are two or more, each with
+        /// its own UI camera. ChefCam makes them again when players or settings change; so are the canvases here.
+        /// </summary>
+        private static bool SyncViews()
+        {
+            s_wanted.Clear();
+            IList all = ChefCamViews();
+            if (all != null && all.Count > 1)
+                foreach (object view in all)
+                {
+                    var world = s_viewWorld.GetValue(view) as Camera;
+                    var ui = s_viewUi.GetValue(view) as Camera;
+                    if (world == null || ui == null)
+                    {
+                        s_wanted.Clear();
+                        break;
+                    }
+                    s_wanted.Add(world);
+                    s_wanted.Add(ui);
+                }
+            bool same = s_wanted.Count == s_views.Count * 2;
+            for (int i = 0; same && i < s_views.Count; i++)
+                same = s_views[i].Canvas != null && s_views[i].World == s_wanted[2 * i] && s_views[i].Ui == s_wanted[2 * i + 1];
+            if (!same)
+            {
+                DropViews();
+                for (int i = 0; i + 1 < s_wanted.Count; i += 2) s_views.Add(MakeView(s_wanted[i], s_wanted[i + 1], i / 2));
+            }
+            return s_views.Count > 0;
+        }
+
+        /// <summary>ChefCam splits the screen into two or more views (one screen point means nothing then).</summary>
+        internal static bool Split
+        {
+            get
+            {
+                IList all = ChefCamViews();
+                return all != null && all.Count > 1;
+            }
+        }
+
+        private static IList ChefCamViews()
+        {
+            if (!s_chefCamLooked)
+            {
+                s_chefCamLooked = true;
+                System.Type views = AccessTools.TypeByName("ChefCam.Views");
+                System.Type view = AccessTools.TypeByName("ChefCam.Views+View");
+                if (views != null && view != null)
+                {
+                    s_chefCamAll = AccessTools.Field(views, "All");
+                    s_viewWorld = AccessTools.Field(view, "World");
+                    s_viewUi = AccessTools.Field(view, "Ui");
+                }
+                if (s_chefCamAll == null || s_viewWorld == null || s_viewUi == null) s_chefCamAll = null;
+                else Plugin.Log.LogInfo("Last Frontier: có Chef Cam, nhãn sẽ hiện trong từng góc nhìn.");
+            }
+            return s_chefCamAll == null ? null : s_chefCamAll.GetValue(null) as IList;
+        }
+
+        private static View MakeView(Camera world, Camera ui, int index)
+        {
+            var go = new GameObject("LF_Labels view " + (index + 1), typeof(RectTransform));
+            Object.DontDestroyOnLoad(go);
+            go.layer = s_canvas.gameObject.layer;   // the UI layer, which ChefCam's UI cameras draw
+            Canvas canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = ui;
+            canvas.planeDistance = 10f;
+            canvas.enabled = false;
+            var v = new View { World = world, Ui = ui, Canvas = canvas, Layer = Ui.Child(go.transform, "LF_Words") };
+            Ui.Stretch(v.Layer);
+            return v;
+        }
+
+        private static Copy CopyOf(View v, Entry entry)
+        {
+            Copy copy;
+            if (v.Copies.TryGetValue(entry, out copy) && copy.Rect != null && copy.Version == entry.Version) return copy;
+            Drop(v, entry);
+            var rect = (RectTransform)Object.Instantiate(entry.Rect.gameObject, v.Layer, false).transform;
+            copy = new Copy { Rect = rect, Version = entry.Version, Fill = rect.Find("LF_Bar/LF_Track/LF_Fill") as RectTransform };
+            if (copy.Fill != null) copy.FillImage = copy.Fill.GetComponent<Image>();
+            if (copy.FillImage == null) copy.Fill = null;
+            v.Copies[entry] = copy;
+            return copy;
+        }
+
+        private static void Drop(View v, Entry entry)
+        {
+            Copy copy;
+            if (!v.Copies.TryGetValue(entry, out copy)) return;
+            v.Copies.Remove(entry);
+            if (copy.Rect != null) Object.Destroy(copy.Rect.gameObject);
+        }
+
+        private static void DropViews()
+        {
+            foreach (View v in s_views)
+                if (v.Canvas != null) Object.Destroy(v.Canvas.gameObject);   // its copies with it
+            s_views.Clear();
         }
 
         // Each chef reads the one labelled station nearest to it (words of every station in reach would overlap).

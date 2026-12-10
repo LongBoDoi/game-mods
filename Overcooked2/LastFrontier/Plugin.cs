@@ -23,6 +23,8 @@ namespace LastFrontier
     [BepInPlugin(Id, "Last Frontier", Version)]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
+    // Loads after ChefCam when it is installed, so its views can be patched (chapter pans) and read (labels).
+    [BepInDependency("com.manhl.overcooked2.chefcam", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("dev.gua.overcooked.diylevel", "0.10.0")]
     [BepInProcess("Overcooked2.exe")]
     public sealed class Plugin : BaseUnityPlugin

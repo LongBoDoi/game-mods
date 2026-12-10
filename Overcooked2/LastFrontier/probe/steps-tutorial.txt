@@ -1,0 +1,137 @@
+# The tutorial: a fresh campaign walks the guided first day step by step, each step ended by the real action
+# (Core/Tour.cs), plus the guide book's "show me" and a restart. Run with an absolute path:
+#   STEPS="$PWD/probe/steps-tutorial.txt" bash probe/run.sh
+# LF Use skips the station's prompt, so the welcome step (a real Use at the goals board) is ended with TutorialNext.
+
+LOADLF homestead
+WAIT 3
+# Titles are checked in English whatever the machine's language is.
+LF Language en
+LF Weather sun
+LF Tutorial
+EXPECT ok step=welcome 1/17
+EXPECT shown=True
+SHOT tut_01_welcome
+LF TutorialNext
+EXPECT step=menu
+
+# Walking up to a menu board ends the menu step.
+LF MoveTo 0 menu tomato_salad
+WAIT 1
+LF Tutorial
+EXPECT step=seed
+SHOT tut_03_seed
+LF PickFrom 0 crate seed.lettuce
+WAIT 1
+LF Tutorial
+EXPECT step=plant
+LF PlaceOn 0 plot 01
+WAIT 1
+LF Tutorial
+EXPECT step=open
+SHOT tut_05_open
+LF Use 0 sign restaurant
+EXPECT ok open
+WAIT 1
+LF Tutorial
+EXPECT step=cook
+SHOT tut_06_cook
+WAIT 30
+LF Serve
+EXPECT ok served
+WAIT 1
+LF Tutorial
+EXPECT step=sell
+LF Give 0 mushroom
+LF PlaceOn 0 sell market
+WAIT 1
+LF Tutorial
+EXPECT step=buy
+LF Use 0 buy lettuce
+WAIT 1
+LF Tutorial
+EXPECT step=harvest
+EXPECT title=Let it grow
+SHOT tut_09_grow
+# Lettuce grows in 480 world minutes; the plot runs dry on the way, and the card says so.
+LF Advance 450
+WAIT 1
+LF Tutorial
+EXPECT title=It's thirsty
+SHOT tut_09_thirsty
+LF Use 0 plot 01
+LF Advance 200
+WAIT 2
+LF Tutorial
+EXPECT title=Harvest!
+SHOT tut_09_ripe
+LF PickFrom 0 plot 01
+WAIT 1
+LF Tutorial
+EXPECT step=travel
+
+# The trip: forage, load two wood, home, unload, stack the wood, buy the fishing rod.
+LF TravelTo greenvale
+SCENE greenvale
+WAIT 3
+LF Tutorial
+EXPECT step=forage
+SHOT tut_11_forage
+LF PickFrom 0 forage wood.01
+WAIT 1
+LF Tutorial
+EXPECT step=pack
+LF PlaceOn 0 intake cargo
+WAIT 1
+LF Tutorial
+EXPECT step=pack
+SHOT tut_12_pack
+LF Give 0 wood
+LF PlaceOn 0 intake cargo
+WAIT 1
+LF Tutorial
+EXPECT step=home
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
+LF Tutorial
+EXPECT step=unload
+SHOT tut_14_unload
+LF PickFrom 0 unload cargo
+WAIT 1
+LF Tutorial
+EXPECT step=woodpile
+LF PlaceOn 0 intake yard
+LF PickFrom 0 unload cargo
+LF PlaceOn 0 intake yard
+WAIT 1
+LF Tutorial
+EXPECT step=upgrade
+SHOT tut_16_upgrade
+LF Coins 300
+LF Use 0 upgrade rod
+WAIT 1
+LF Tutorial
+EXPECT step=finish
+SHOT tut_17_finish
+WAIT 22
+LF Tutorial
+EXPECT step=none
+SHOT tut_done
+
+# The guide book's "show me", in Vietnamese too, and a restart.
+LF TutorialLook farm
+EXPECT look=farm
+WAIT 1
+SHOT tut_look_farm
+LF Language vi
+LF TutorialLook trips
+WAIT 1
+SHOT tut_look_trips_vi
+LF Language en
+LF TutorialSkip 1
+EXPECT step=welcome
+LF TutorialSkip 0
+EXPECT step=none
+LF Language restore
+QUIT

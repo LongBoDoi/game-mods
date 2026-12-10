@@ -1,6 +1,6 @@
 # M1 loop: plant, grow, harvest, store, sell, travel to Greenvale, forage, cart it home, unload, save.
 # M2: buy at the shop, open the restaurant, serve an order, get paid.
-# M2+: water a plot, more shop goods, the dawn card with upkeep and new prices, the four upgrade posts.
+# M2+: water a plot, more shop goods, the dawn card with upkeep and new prices, the builder's upgrades.
 # M3: mill, hens, cow, dairy, compost: farm to kitchen.
 # One command per line (FrontierProbe.cs). EXPECT/EXPECTRE look at the last LF result; State is the world JSON.
 # run.sh starts every run on a fresh campaign: 120 coins, pantry tomato 4 and mushroom 3 (Sim.New).
@@ -8,6 +8,9 @@
 LOADLF homestead
 SHOT first_homestead
 WAIT 3
+# A fresh campaign starts the tutorial; these steps test other things.
+LF TutorialSkip 0
+EXPECT ok step=none
 LF Stations
 EXPECT plot:01@
 EXPECT intake:pantry@
@@ -132,8 +135,10 @@ WAIT 1
 LF State
 EXPECTRE "loc":"yard","good":"wood","lots":\[\{"qty":1
 
-# M2: the shop crates by the market: a take costs coins (tomato 9); sell it back (6).
-LF PickFrom 0 crate shop.tomato
+# M2: the general store by the market: a buy costs coins (tomato 9) and goes to the pantry; sell one back (6).
+LF Use 0 buy tomato
+EXPECT ok buy
+LF PickFrom 0 crate pantry.tomato
 EXPECT ok took tomato
 LF PlaceOn 0 sell market
 WAIT 1
@@ -153,11 +158,9 @@ EXPECTRE "served":1[,}]
 EXPECTRE "kind":"served","who":"[^"]*","a":"[a-z_]+"
 SHOT homestead_served
 
-# M2+: the new shop goods (milk into the cold room).
-LF PickFrom 0 crate shop.milk
-EXPECT ok took milk
-LF PlaceOn 0 intake cold
-WAIT 1
+# M2+: the new shop goods (milk goes to the cold room).
+LF Use 0 buy milk
+EXPECT ok buy
 LF State
 EXPECTRE "loc":"cold","good":"milk"
 
@@ -170,7 +173,7 @@ EXPECTRE "upkeep":[1-9]
 EXPECTRE "prices":\{"
 EXPECT "day":2
 
-# M2+: the upgrade posts. Bed 2 refuses seeds until bought; the wagon grows; the sprinkler and cold room are recorded.
+# M2+: the builder's upgrades. Bed 2 refuses seeds until bought; the wagon grows; the sprinkler and cold room are recorded.
 LF Coins 1000
 LF Give 0 tomato
 LF PlaceOn 0 plot 05
@@ -393,7 +396,7 @@ LF Use 0 upgrade coldbox
 EXPECT ok upgrade
 LF Use 0 upgrade rod
 EXPECT ok upgrade
-LF MoveTo 0 upgrade coldbox
+LF MoveTo 0 store upgrades
 WAIT 2
 SHOT gear
 LF MoveTo 0 intake yard
@@ -480,7 +483,7 @@ WAIT 2
 SHOT lang_en
 LF Language restore
 
-# M6: warned events. A dry spell announced for tomorrow shows its card; a shortage today closes that shop crate.
+# M6: warned events. A dry spell announced for tomorrow shows its card; a shortage today takes that good off the store.
 LF Event drought - 1
 EXPECTRE ^ok event drought day \d+
 WAIT 2
@@ -488,8 +491,8 @@ SHOT m6_event_card
 LF Event shortage tomato 0
 EXPECTRE ^ok event shortage
 WAIT 1
-LF PickFrom 0 crate shop.tomato
-EXPECTRE ^(refused|error: nothing taken)
+LF Use 0 buy tomato
+EXPECT refused buy
 SHOT m6_shortage
 # A mill breakdown today: repaired with 2 wood from the woodpile.
 LF Event breakdown - 0

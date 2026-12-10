@@ -1,0 +1,16 @@
+# seconds|actions|screenshot
+1|SET:Mode=Off;SET:EveryChef=false|
+1|ENGAGE:One|
+40|LOAD:s_orbitgalley_1|
+35|DUMP;CHEFS|1_game_camera
+3|SET:Mode=SplitScreen|
+3|DUMP|2_one_view
+2|SET:EveryChef=true|
+3|DUMP|3_two_views
+2|MOVE:0,8,0|
+3|CHEFS|4_chef_moved
+3|SET:Mode=Monitors|
+3|DUMP|5_monitors
+2|SET:Mode=Off|
+3|DUMP|6_off_again
+1|QUIT|

@@ -24,6 +24,11 @@ namespace LastFrontier.Game
         private static bool s_lit;
         private static Scene s_litScene;
 
+        // World cameras' own background and far clip, put back on End (a camera may outlive the scene).
+        private static readonly Dictionary<Camera, Color> s_background = new Dictionary<Camera, Color>();
+        private static readonly Dictionary<Camera, float> s_farClip = new Dictionary<Camera, float>();
+        private const float FarClip = 110f;   // the scenery ring's far corners are about 90 m from the camera
+
         private static readonly Color Night = new Color(0.45f, 0.55f, 1f);
         private static readonly Color Warm = new Color(1f, 0.68f, 0.42f);
 
@@ -40,6 +45,11 @@ namespace LastFrontier.Game
             s_ambient = RenderSettings.ambientLight;
             s_litScene = SceneManager.GetActiveScene();
             s_lit = true;
+            foreach (Camera cam in WorldCameras())
+            {
+                Plugin.Log.LogInfo("Last Frontier: camera " + cam.name + " far=" + cam.farClipPlane);
+                if (cam.farClipPlane < FarClip && !s_farClip.ContainsKey(cam)) { s_farClip[cam] = cam.farClipPlane; cam.farClipPlane = FarClip; }
+            }
             if (s_suns.Count == 0) Plugin.Log.LogWarning("Last Frontier: cảnh không có đèn mặt trời (Art/Lights); chỉ đổi ánh sáng môi trường.");
         }
 
@@ -66,6 +76,24 @@ namespace LastFrontier.Game
             ambient = Color.Lerp(ambient, s_ambient * Warm, warmth * 0.35f);
             ambient.a = s_ambient.a;
             RenderSettings.ambientLight = ambient;
+
+            // Past the scenery ring (ultrawide screens, ChefCam at a corner) the camera shows its background: the land's far haze.
+            Color far = LastFrontier.Art.Scenery.Far * Mathf.Lerp(0.25f, 1f, day);
+            far.a = 1f;
+            foreach (Camera cam in WorldCameras())
+            {
+                if (!s_background.ContainsKey(cam)) s_background[cam] = cam.backgroundColor;
+                cam.backgroundColor = far;
+            }
+        }
+
+        /// <summary>Enabled cameras that draw the world with a solid background (UI cameras clear depth only).</summary>
+        private static List<Camera> WorldCameras()
+        {
+            var list = new List<Camera>();
+            foreach (Camera cam in Camera.allCameras)
+                if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor && (cam.cullingMask & 1) != 0) list.Add(cam);
+            return list;
         }
 
         /// <summary>Scene left: put back what was changed (if it still exists).</summary>
@@ -90,6 +118,12 @@ namespace LastFrontier.Game
                 // RenderSettings belong to the active scene: never write one scene's ambient into the next.
                 if (SceneManager.GetActiveScene() == s_litScene) RenderSettings.ambientLight = s_ambient;
             }
+            foreach (KeyValuePair<Camera, Color> kv in s_background)
+                if (kv.Key != null) kv.Key.backgroundColor = kv.Value;
+            foreach (KeyValuePair<Camera, float> kv in s_farClip)
+                if (kv.Key != null) kv.Key.farClipPlane = kv.Value;
+            s_background.Clear();
+            s_farClip.Clear();
             s_suns.Clear();
             s_sunColour.Clear();
             s_sunIntensity.Clear();

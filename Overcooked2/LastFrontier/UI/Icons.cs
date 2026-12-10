@@ -63,6 +63,7 @@ namespace LastFrontier.UI
                 case "crate": colour = new Color(0.8f, 0.56f, 0.32f, 1f); break;
                 case "wheat": colour = new Color(0.93f, 0.77f, 0.32f, 1f); break;
                 case "arrow": colour = new Color(1f, 0.95f, 0.85f, 1f); break;
+                case "down": colour = new Color(1f, 0.8f, 0.25f, 1f); break;
                 case "house": colour = new Color(0.88f, 0.42f, 0.32f, 1f); break;
                 case "pine": colour = new Color(0.36f, 0.7f, 0.4f, 1f); break;
                 case "flower": colour = new Color(1f, 0.8f, 0.28f, 1f); break;

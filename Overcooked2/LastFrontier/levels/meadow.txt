@@ -7,7 +7,8 @@
 #!crates h=supply.honey q=supply.berries 5=supply.wood
 #!marks Z=intake|cargo <=travel|homestead r=forage|honey.r1
 #!auto n=forage|honey.{:02d} b=forage|berries.{:02d} w=forage|wood.{:02d}
-#!props Y=tree A=pine %=bush *=flowers L=lamp ^=log
+#!props Y=tree A=pine %=bush L=lamp ^=log
+#!walkprops *=flowers
 #!zone trailhead 1 17 12 21
 #!zone meadow 2 1 31 20
 #!zone clearing 26 1 31 5

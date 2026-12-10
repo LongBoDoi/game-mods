@@ -64,7 +64,7 @@ namespace LastFrontier.Game
                 Slot s = Make(m);
                 if (s == null) continue;
                 s_slots.Add(s);
-                if (s.kind == "sign" || s.kind == "travel" || s.kind == "upgrade" || s.kind == "plot" || s.kind == "menu"
+                if (s.kind == "sign" || s.kind == "travel" || s.kind == "store" || s.kind == "plot" || s.kind == "menu"
                     || s.kind == "contract" || s.kind == "landmark" || s.kind == "goals" || s.kind == "catering" || s.kind == "map"
                     || (s.kind == "work" && s.state != "compost")) s_use.Add(s);   // works: tend the animals, repair, or read
                 if (host && w != null)
@@ -121,8 +121,8 @@ namespace LastFrontier.Game
                 case "sign":
                 case "travel":
                     break;
-                case "upgrade":
-                    if (Defs.Upgrade(id) == null) return null;
+                case "store":
+                    if (id != "goods" && id != "upgrades") return null;
                     break;
                 case "menu":
                     if (Defs.Dish(id) == null) return null;
@@ -239,7 +239,7 @@ namespace LastFrontier.Game
                 switch (s.kind)
                 {
                     case "crate":
-                        return s.loc != "supply" && s.loc != "shop";   // the shop takes nothing back
+                        return s.loc != "supply";
                     case "intake":
                         if (Goods.Of(item) == "") return false;
                         if (s.loc == "yard") return Goods.Of(item) == "wood";   // the woodpile
@@ -280,7 +280,7 @@ namespace LastFrontier.Game
                 switch (s.kind)
                 {
                     case "crate":
-                        if (s.loc == "supply" || s.loc == "shop" || good != s.good) return;
+                        if (s.loc == "supply" || good != s.good) return;
                         Stocks.Deposit(w, s.loc, good, Goods.MetaOf(item));
                         break;
                     case "intake":
@@ -404,11 +404,6 @@ namespace LastFrontier.Game
             if (s == null) return false;
             if (s.loc == "supply" || !FrontierSync.HasSnapshot) return true;
             World w = Frontier.W;
-            if (s.loc == "shop")
-            {
-                int price = Market.BuyPrice(w, s.good);
-                return w == null || price <= 0 || w.coins < price;
-            }
             return w != null && Stocks.Count(w, From(w, s), s.good) <= 0;
         }
 
@@ -418,7 +413,7 @@ namespace LastFrontier.Game
             return s.loc == "cargo" && Frontier.SceneKey == "festival" ? Stocks.FestivalLoc(w, s.good) : s.loc;
         }
 
-        private static bool HasCrate(string loc, string good)
+        internal static bool HasCrate(string loc, string good)
         {
             foreach (Slot c in s_crates.Values)
                 if (c.loc == loc && c.good == good) return true;
@@ -433,7 +428,7 @@ namespace LastFrontier.Game
             World w = Frontier.W;
             if (s == null || w == null) return;
             Lot lot;
-            if (s.loc == "shop" ? !Market.Buy(w, s.good, "", out lot) : !Stocks.Withdraw(w, From(w, s), s.good, out lot)) return;
+            if (!Stocks.Withdraw(w, From(w, s), s.good, out lot)) return;
             var hands = carrier as ICarrierPlacement;
             GameObject item = hands != null ? hands.InspectCarriedItem() : null;
             if (item != null && lot != null) Goods.Meta(item, lot);
@@ -656,23 +651,6 @@ namespace LastFrontier.Game
                 case "crate":
                 {
                     if (s.loc == "supply") return;
-                    if (s.loc == "shop" && Events.Short(w, s.good))
-                    {
-                        far = Labels.I("cross");
-                        near = Lang.F("{0}: sold out today", "{0}: hôm nay hết hàng", Goods.Name(s.good));
-                        tint = warm;
-                        break;
-                    }
-                    if (s.loc == "shop")
-                    {
-                        int price = Market.BuyPrice(w, s.good);
-                        int pct = Market.Pct(w, s.good);
-                        far = coin + Num(price);
-                        near = Goods.Name(s.good) + " " + far;
-                        // Green: cheap today; orange: dear today; grey: more than the team has.
-                        tint = w.coins < price ? dim : pct <= 95 ? good : pct >= 105 ? warm : plain;
-                        break;
-                    }
                     int n = Stocks.Count(w, s.loc, s.good);
                     far = "×" + Num(n);  // the lid shows the good
                     near = Goods.Name(s.good) + " ×" + Num(n);
@@ -855,24 +833,11 @@ namespace LastFrontier.Game
                     }
                     break;
                 }
-                case "upgrade":
-                {
-                    int price = Upgrades.NextPrice(w, s.m.id);
-                    if (price <= 0)
-                    {
-                        far = Labels.I("tick");
-                        near = Lang.F("{0}: done", "{0}: xong", UpgradeName(s.m.id));
-                        tint = good;
-                    }
-                    else
-                    {
-                        int logs = Upgrades.NextWood(w, s.m.id);
-                        far = coin + Num(price) + (logs > 0 ? "  " + wood + Num(logs) : "");
-                        near = UpgradeName(s.m.id) + ": " + far;
-                        if (w.coins < price || Stocks.Count(w, "yard", "wood") < logs) tint = dim;
-                    }
+                case "store":
+                    far = coin;
+                    near = s.m.id == "goods" ? Lang.T("General store: buy goods", "Cửa hàng tạp hóa: mua hàng")
+                        : Lang.T("Builder: buy upgrades", "Thợ xây: mua nâng cấp");
                     break;
-                }
                 case "menu":
                 {
                     string dish = s.m.id;
@@ -1117,6 +1082,7 @@ namespace LastFrontier.Game
                 case "pickle": return Lang.T("2 cucumbers and salt", "2 dưa leo và muối");
                 case "dryer": return Lang.T("2 mushrooms", "2 nấm");
                 case "sty": return Lang.T("2 feed or scraps", "2 thức ăn hoặc rau thừa");
+                case "compost": return Lang.T("food scraps", "rau thừa");
                 default: return "";
             }
         }
@@ -1142,7 +1108,7 @@ namespace LastFrontier.Game
             }
         }
 
-        private static string UpgradeEffect(string id, int value)
+        internal static string UpgradeEffect(string id, int value)
         {
             switch (id)
             {
@@ -1371,6 +1337,22 @@ namespace LastFrontier.Game
             return best;
         }
 
+        /// <summary>This chapter's goals and how far along each is, as a long toast (the guide book's first row).</summary>
+        internal static void ShowGoals(World w)
+        {
+            if (w == null) return;
+            ChapterDef ch = Defs.Chapter(w.chapter);
+            if (ch == null)
+            {
+                Toasts.Push(Lang.T("Every chapter is done. Festivals still come each week, and harder each time.",
+                    "Mọi chương đã xong. Lễ hội vẫn đến mỗi tuần, mỗi lần một khó hơn."));
+                return;
+            }
+            var goals = new List<string>();
+            foreach (GoalDef g in ch.goals) goals.Add("- " + GoalText(w, g));
+            Toasts.Push(ChapterTitle(w.chapter) + "\n" + string.Join("\n", goals.ToArray()), 8f);
+        }
+
         private static void Ask(Slot s, int seat)
         {
             World w = Frontier.W;
@@ -1388,16 +1370,8 @@ namespace LastFrontier.Game
             }
             if (s.kind == "goals")
             {
-                ChapterDef ch = Defs.Chapter(w.chapter);
-                if (ch == null)
-                {
-                    Toasts.Push(Lang.T("Every chapter is done. Festivals still come each week, and harder each time.",
-                        "Mọi chương đã xong. Lễ hội vẫn đến mỗi tuần, mỗi lần một khó hơn."));
-                    return;
-                }
-                var goals = new List<string>();
-                foreach (GoalDef g in ch.goals) goals.Add("- " + GoalText(w, g));
-                Toasts.Push(ChapterTitle(w.chapter) + "\n" + string.Join("\n", goals.ToArray()), 8f);
+                Tutorial.Used(s.kind);
+                Tutorial.OpenBook(seat, 0);
                 return;
             }
             if (s.kind == "catering")
@@ -1487,32 +1461,19 @@ namespace LastFrontier.Game
                     });
                 return;
             }
-            if (s.kind == "upgrade")
+            if (s.kind == "store")
             {
-                string id = s.m.id;
-                int price = Upgrades.NextPrice(w, id);
-                if (price <= 0)
-                    Toasts.Push(Lang.F("{0}: already fully upgraded.", "{0}: đã nâng cấp tối đa.", UpgradeName(id)));
-                else if (w.coins < price)
-                    Toasts.Push(Lang.F("{0} needs {1} coins; the team has {2}.", "{0} cần {1} xu; cả đội đang có {2}.", UpgradeName(id), price, w.coins));
-                else if (Stocks.Count(w, "yard", "wood") < Upgrades.NextWood(w, id))
-                    Toasts.Push(Lang.F("{0} needs {1} wood on the woodpile; it has {2}. Wood comes from the forest and the meadow.",
-                        "{0} cần {1} gỗ trên đống gỗ; hiện có {2}. Gỗ lấy từ rừng và đồng cỏ.", UpgradeName(id), Upgrades.NextWood(w, id), Stocks.Count(w, "yard", "wood")));
-                else
-                {
-                    int wood = Upgrades.NextWood(w, id);
-                    string q = wood > 0
-                        ? Lang.F("{0}: {1}. Buy it for {2} coins and {3} wood?", "{0}: {1}. Mua với giá {2} xu và {3} gỗ?", UpgradeName(id), UpgradeEffect(id, Upgrades.NextValue(w, id)), price, wood)
-                        : Lang.F("{0}: {1}. Buy it for {2} coins?", "{0}: {1}. Mua với giá {2} xu?", UpgradeName(id), UpgradeEffect(id, Upgrades.NextValue(w, id)), price);
-                    Prompt.Ask(seat, q, yes, no, delegate(bool ok)
-                    {
-                        Answer(ok, new Op { kind = "upgrade", a = id, who = who });
-                    });
-                }
+                if (s.m.id == "goods") Store.OpenGoods(seat, who, -1);
+                else Store.OpenUpgrades(seat, who);
                 return;
             }
             if (s.kind == "sign")
             {
+                if (w.layoutMode)
+                {
+                    Toasts.Push(Lang.T("Finish rearranging at the builder first.", "Hãy kết thúc sắp xếp ở chỗ thợ xây trước."));
+                    return;
+                }
                 bool open = !w.restaurantOpen;
                 string question = open
                     ? Lang.T("Open the restaurant?", "Mở cửa nhà hàng?")
@@ -1571,6 +1532,7 @@ namespace LastFrontier.Game
                 {
                     case "open":
                         bool open = op.n != 0;
+                        if (open && w.layoutMode) return false;
                         if (w.restaurantOpen != open)
                         {
                             Restaurant.SetOpen(w, open, op.who ?? "");
@@ -1580,6 +1542,10 @@ namespace LastFrontier.Game
                         return true;
                     case "travel":
                         return Journey.Go(op.a);
+                    case "layout":
+                    case "place":
+                    case "relayout":
+                        return Rearrange.HandleOp(w, op);
                     case "water":
                         // Only plots of this scene: a request carries the plot's full id.
                         if (op.a == null || !op.a.StartsWith(Frontier.SceneKey + ".", StringComparison.Ordinal)) return false;
@@ -1587,9 +1553,19 @@ namespace LastFrontier.Game
                         FrontierSync.Commit();
                         return true;
                     case "upgrade":
-                        if (!Upgrades.Buy(w, op.a, op.who ?? "")) return false;
+                        if (Bind.Find("store", "upgrades") == null || !Upgrades.Buy(w, op.a, op.who ?? "")) return false;
                         FrontierSync.Commit();
                         return true;
+                    case "buy":
+                    {
+                        // Into the store whose crate gives it back; only where the general store stands.
+                        string loc = Bind.Find("store", "goods") != null ? Store.Home(op.a) : "";
+                        Lot lot;
+                        if (loc == "" || !Market.Buy(w, op.a, op.who ?? "", out lot)) return false;
+                        Stocks.Deposit(w, loc, op.a, lot);
+                        FrontierSync.Commit();
+                        return true;
+                    }
                     case "tend":
                         // The animals all live at home.
                         if (Frontier.SceneKey != "homestead" || !Animals.Tend(w, op.a, op.who ?? "")) return false;

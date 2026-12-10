@@ -30,7 +30,7 @@ namespace LastFrontier.Game
                 open.Add(Travel.CanGo(w, key));
             }
             string title = Lang.F("Map — now {0}, next {1}", "Bản đồ — giờ {0}, sắp tới {1}",
-                Hud.WeatherWord(w.weather), Hud.WeatherWord(w.forecast));
+                Hud.WeatherWord(w.weather), Hud.WeatherWord(Sim.Forecast(w)));
             Prompt.Choose(seat, title, rows.ToArray(), open.ToArray(), Lang.T("Travel", "Lên đường"), Lang.T("Back", "Quay lại"), delegate(int i)
             {
                 if (i < 0 || i >= keys.Count || !Frontier.Active) return;

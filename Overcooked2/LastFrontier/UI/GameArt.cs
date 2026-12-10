@@ -426,6 +426,8 @@ namespace LastFrontier.UI
                         bool frame = x < 13f || x > 51f || y < 15f || y > 43f;
                         return frame || Mathf.Abs(y - 29f) > 3f ? (frame ? 1f : 0.55f) : 1f;
                     };
+                case "down":    // pointing down, the tutorial's marker over a station
+                    return (x, y) => (y >= 28f && y <= 58f && Mathf.Abs(x - 32f) <= 8f) || (y >= 6f && y <= 32f && Mathf.Abs(x - 32f) <= (y - 6f) * 0.95f) ? 1f : 0f;
                 case "arrow":   // pointing right
                     return (x, y) => (x >= 6f && x <= 36f && Mathf.Abs(y - 32f) <= 7f) || (x >= 34f && x <= 58f && Mathf.Abs(y - 32f) <= (58f - x) * 0.92f) ? 1f : 0f;
                 case "house":   // the homestead: walls, a roof, a carved door and window
@@ -791,6 +793,8 @@ namespace LastFrontier.UI
             bool hidden = Ui.Hidden();
             try { Hud.Frame(hidden); }
             catch (Exception e) { Plugin.Fail("UI.Hud", e); }
+            try { Tutorial.Frame(hidden); }
+            catch (Exception e) { Plugin.Fail("UI.Tutorial", e); }
             try { Labels.Frame(hidden); }
             catch (Exception e) { Plugin.Fail("UI.Labels", e); }
             try { Results.Frame(hidden); }

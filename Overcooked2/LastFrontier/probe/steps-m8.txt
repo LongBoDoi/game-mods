@@ -4,6 +4,9 @@
 
 LOADLF homestead
 WAIT 3
+# A fresh campaign starts the tutorial; these steps test other things.
+LF TutorialSkip 0
+EXPECT ok step=none
 LF Weather sun
 EXPECT ok weather=sun
 LF Stations
@@ -12,7 +15,8 @@ EXPECT work:pickle@
 EXPECT work:dryer@
 EXPECT work:sty@
 EXPECT work:buns@
-EXPECT upgrade:pigpen@
+EXPECT store:upgrades@
+EXPECT store:goods@
 EXPECT map:board@
 EXPECT travel:coast@
 EXPECT crate:pantry.jam@

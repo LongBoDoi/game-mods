@@ -16,7 +16,7 @@ namespace LastFrontier.Net
     internal static class FrontierNet
     {
         internal const string MemberKey = "lastfrontier";
-        internal const int Protocol = 1;
+        internal const int Protocol = 2;   // 2: World v8 (homestead layout)
 
         internal sealed class Message
         {

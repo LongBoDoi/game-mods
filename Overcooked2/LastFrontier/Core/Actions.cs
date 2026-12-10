@@ -40,7 +40,8 @@ namespace LastFrontier.Core
             }
             if (oldest < 0) return false;
             var src = s.lots[oldest];
-            lot = new Lot { qty = 1, born = src.born, quality = src.quality, rare = src.rare };
+            // Out of the store the lot ages at the world rate: carry its age over as world minutes.
+            lot = new Lot { qty = 1, born = w.minutes - (w.minutes - src.born) * Factor(w, loc), quality = src.quality, rare = src.rare };
             if (--src.qty <= 0) s.lots.RemoveAt(oldest);
             return true;
         }
@@ -52,6 +53,8 @@ namespace LastFrontier.Core
             int qty = lot == null ? 1 : lot.qty;
             if (qty <= 0) return;
             double born = lot == null ? w.minutes : lot.born;
+            double f = Factor(w, loc);
+            if (f > 0) born = w.minutes - (w.minutes - born) / f;   // world age to this store's rate, so the stage is kept
             int quality = lot == null ? 1 : Math.Max(1, Math.Min(3, lot.quality));
             bool rare = lot != null && lot.rare;
 
@@ -96,14 +99,20 @@ namespace LastFrontier.Core
             return "cargo";
         }
 
+        /// <summary>How fast goods age in a location, against the open world's 1 (0: they keep).</summary>
+        public static double Factor(World w, string loc)
+        {
+            double factor = Defs.LocSpoilFactor(loc);
+            if (loc == "cold" && Upgrades.Level(w, "coldroom") > 0) factor *= Defs.ColdRoomUpgradeFactor;
+            if (loc == "cargo" && Upgrades.Level(w, "coldbox") > 0) factor *= Defs.ColdBoxFactor;
+            return factor;
+        }
+
         public static string Stage(World w, string good, Lot lot, string loc)
         {
             var g = Defs.Good(good);
             if (w == null || lot == null || g == null || g.shelfMinutes <= 0) return "Fresh";
-            double factor = Defs.LocSpoilFactor(loc);
-            if (loc == "cold" && Upgrades.Level(w, "coldroom") > 0) factor *= Defs.ColdRoomUpgradeFactor;
-            if (loc == "cargo" && Upgrades.Level(w, "coldbox") > 0) factor *= Defs.ColdBoxFactor;
-            double life = g.shelfMinutes / factor;
+            double life = g.shelfMinutes / Factor(w, loc);
             double r = (w.minutes - lot.born) / life;
             if (r < 0.5) return "Fresh";
             if (r < 0.8) return "Aging";
@@ -573,7 +582,10 @@ namespace LastFrontier.Core
         public static void Offer(World w)
         {
             if (w == null || (w.contract != null && w.contract.accepted)) return;
-            var d = Defs.Contracts[Math.Min((int)(Sim.Roll(w) * Defs.Contracts.Count), Defs.Contracts.Count - 1)];
+            int i = Math.Min((int)(Sim.Roll(w) * Defs.Contracts.Count), Defs.Contracts.Count - 1);
+            // Pickles need salt, and salt only comes from the coast: no pickles order before its road opens.
+            if (Defs.Contracts[i].good == "pickles" && w.chapter < Defs.CoastChapter) i = (i + 1) % Defs.Contracts.Count;
+            var d = Defs.Contracts[i];
             int qty = d.min + Math.Min((int)(Sim.Roll(w) * (d.max - d.min + 1)), d.max - d.min);
             var g = Defs.Good(d.good);
             w.contract = new Contract { good = d.good, qty = qty, reward = (int)Math.Ceiling(qty * g.price * Defs.ContractPayFactor) };
@@ -640,7 +652,9 @@ namespace LastFrontier.Core
 
         public static void Arrive(World w, string sceneKey)
         {
-            if (w == null || string.IsNullOrEmpty(sceneKey) || w.scene == sceneKey) return;
+            if (w == null) return;
+            w.layoutMode = false;   // a load or a trip ends rearranging
+            if (string.IsNullOrEmpty(sceneKey) || w.scene == sceneKey) return;
             w.scene = sceneKey;
             FeedLog.Push(w, "arrived", "", sceneKey, "", 0);
         }
@@ -658,7 +672,8 @@ namespace LastFrontier.Core
         public static double FloodAt(World w)
         {
             if (w == null) return -1;
-            bool wetNext = w.forecast == "rain" || w.forecast == "storm";
+            string next = Sim.Forecast(w);
+            bool wetNext = next == "rain" || next == "storm";
             return Flooded(w) != wetNext ? w.weatherUntil : -1;
         }
 

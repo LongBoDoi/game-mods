@@ -12,7 +12,10 @@
 #!crates k=supply.mushroom q=supply.berries 5=supply.wood g=supply.fish
 #!marks Z=intake|cargo <=travel|homestead r=forage|mushroom.r1 §=landmark|old_trail
 #!auto m=forage|mushroom.{:02d} b=forage|berries.{:02d} w=forage|wood.{:02d} f=fish|{:02d}
-#!props Y=tree A=pine %=bush "=cattails '=reeds *=flowers ;=mushrooms L=lamp ^=log
+#!props Y=tree A=pine %=bush L=lamp ^=log
+# Decor walled in by the tree border stays a blocked prop (its tile would be unreachable floor).
+#!props ɱ=mushrooms ɸ=flowers
+#!walkprops "=cattails '=reeds *=flowers ;=mushrooms
 #!walkprops /=log:wood
 #!zone trailhead 1 17 13 21
 #!zone stream 16 1 17 22
@@ -21,7 +24,7 @@
 #!zone forest_west 1 1 15 16
 #!zone forest_east 18 1 32 21
 AYAYAAYAYAYYAYAAYAYAYAAYAYAYYAYAYA
-AYAY;YAYAAYA;YAY~~YA;YAYAYAYAYAYAY
+AYAYɱYAYAAYA;YAY~~YA;YAYAYAYAYAYAY
 AY..m,,.A..%..AY~~Y..A.YAYA*§..*YA
 AA.Y.,Y..A..,.Y"~~"..,..AAY.;.r.AY
 AY.A.,,,.;.,,.."~~'.,,,A........YA
@@ -41,6 +44,6 @@ AA.,...A..,,..Y"~f,.,..Y..,....YAA
 AY...Z.L.,..A.Y"~~'.,.Y.A.,.Y.AYAY
 A<,,,,,,,,,,,.A"~~".,.Y.,..AY.Y.AA
 AA.1234.*,.Y..A'~~'..Y.,.A..Y...YY
-AY.*..L...Y*A.Y"~~".,..Y.AYAYAYAYA
-AAYA;YAYYAYA;YAY~~"YAY%AYAYAYkq5gA
+AY.*..L...YɸA.Y"~~".,..Y.AYAYAYAYA
+AAYA;YAYYAYAɱYAY~~"YAY%AYAYAYkq5gA
 AYAYAAYAYAYYAYAAYAYAYAAYAYAYYAYAYA

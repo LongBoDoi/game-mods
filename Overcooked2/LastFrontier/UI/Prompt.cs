@@ -54,10 +54,19 @@ namespace LastFrontier.UI
         }
 
         /// <summary>A list for that seat: up/down moves, confirm picks an enabled row, back closes (-1).</summary>
-        public static bool Choose(int playerSeat, string title, string[] rows, bool[] enabled, string pick, string back, Action<int> choice)
+        public static bool Choose(int playerSeat, string title, string[] rows, bool[] enabled, string pick, string back, Action<int> choice, int start = -1)
         {
             if (rows == null || enabled == null || rows.Length == 0 || rows.Length != enabled.Length) return false;
-            return Open(playerSeat, title, pick, back, null, choice, rows, enabled);
+            if (!Open(playerSeat, title, pick, back, null, choice, rows, enabled)) return false;
+            Seat seat = s_open[s_open.Count - 1];
+            if (start >= 0 && start < enabled.Length)
+            {
+                // A store reopened after a buy: same row (a faded one ignores the press), no pop-in.
+                seat.Index = start;
+                seat.Opened -= 0.15f;
+                Mark(seat);
+            }
+            return true;
         }
 
         private static bool Open(int playerSeat, string question, string yes, string no, Action<bool> answer, Action<int> choice, string[] rows, bool[] enabled)

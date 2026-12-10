@@ -3,6 +3,7 @@ rem Double-click and it stays open: pick what to install, it does it, then asks 
 rem list refreshed. Choose Q to close.
 rem   ChefSkills       trade skill levels each level, plus special skills
 rem   SlotPicker       pick your starting spot in each kitchen
+rem   ChefCam          a camera per player that follows their chef (split screen or monitors)
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
 rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
 rem   LastFrontier     co-op farm, restaurant and trips campaign (needs OC2DIYLevel)

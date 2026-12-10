@@ -359,7 +359,8 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>Stands a chef just south of a station (the camera follows the chef: the probe's way to frame a shot).</summary>
+        /// <summary>Stands a chef beside a station: on the homestead the first open tile next to it (south first), elsewhere
+        /// just south (the camera follows the chef: the probe's way to frame a shot).</summary>
         public static string MoveTo(int chef, string kind, string id)
         {
             return Safe("MoveTo", delegate
@@ -371,7 +372,8 @@ namespace LastFrontier.Game
                 Marker m = Bind.Find(kind, id);
                 Transform at = m != null ? (m.station != null ? m.station.transform : m.t) : null;
                 if (at == null) return "error: no station " + kind + "|" + id;
-                Vector3 to = at.position + new Vector3(0f, 0f, -1.2f);
+                Vector3 to;
+                if (!Rearrange.Beside(Frontier.W, at.position, out to)) to = at.position + new Vector3(0f, 0f, -1.2f);
                 Rigidbody body = controls.GetComponent<Rigidbody>();
                 if (body != null) body.position = to;
                 controls.transform.position = to;
@@ -475,6 +477,43 @@ namespace LastFrontier.Game
             });
         }
 
+        /// <summary>The tutorial on this machine: "ok step=id i/n look=topic shown=bool title=...".</summary>
+        public static string Tutorial()
+        {
+            return Safe("Tutorial", delegate { return "ok " + LastFrontier.UI.Tutorial.State(); });
+        }
+
+        /// <summary>Marks the running tutorial step done (for steps only a real press or walk ends).</summary>
+        public static string TutorialNext()
+        {
+            return Safe("TutorialNext", delegate
+            {
+                LastFrontier.UI.Tutorial.Next();
+                return "ok " + LastFrontier.UI.Tutorial.State();
+            });
+        }
+
+        /// <summary>Skips the tutorial, or starts it again (restart=1).</summary>
+        public static string TutorialSkip(int restart)
+        {
+            return Safe("TutorialSkip", delegate
+            {
+                if (restart != 0) LastFrontier.UI.Tutorial.Restart();
+                else LastFrontier.UI.Tutorial.Skip();
+                return "ok " + LastFrontier.UI.Tutorial.State();
+            });
+        }
+
+        /// <summary>Opens a guide topic's "show me" on this machine.</summary>
+        public static string TutorialLook(string topic)
+        {
+            return Safe("TutorialLook", delegate
+            {
+                LastFrontier.UI.Tutorial.Look(topic, true);
+                return "ok " + LastFrontier.UI.Tutorial.State();
+            });
+        }
+
         /// <summary>Announces an event for in-days days from today (0 = it runs now).</summary>
         public static string Event(string kind, string good, int inDays)
         {
@@ -533,7 +572,9 @@ namespace LastFrontier.Game
                 if (!Frontier.Running) return "error: not running";
                 PlayerControls controls = Chef(chef);
                 if (controls == null) return "error: no chef " + chef;
-                if (Bind.Find(kind, id) == null) return "error: no station " + kind + "|" + id;
+                // Upgrades and goods are bought at the two stores: "upgrade <id>", "buy <good>".
+                string at = kind == "upgrade" ? "store|upgrades" : kind == "buy" ? "store|goods" : kind + "|" + id;
+                if (Bind.Find(at.Split('|')[0], at.Substring(at.IndexOf('|') + 1)) == null) return "error: no station " + at;
                 var op = new Op { who = Who(controls) };
                 if (kind == "sign")
                 {
@@ -546,9 +587,9 @@ namespace LastFrontier.Game
                     op.kind = "travel";
                     op.a = id;
                 }
-                else if (kind == "upgrade")
+                else if (kind == "upgrade" || kind == "buy")
                 {
-                    op.kind = "upgrade";
+                    op.kind = kind;
                     op.a = id;
                 }
                 else if (kind == "work")
@@ -579,6 +620,121 @@ namespace LastFrontier.Game
                 if (FrontierSync.IsHost) return LastFrontier.Game.Stations.HandleOp(op) ? "ok " + op.kind : "refused " + op.kind;
                 FrontierSync.Request(op);
                 return "ok requested " + op.kind;
+            });
+        }
+
+        /// <summary>Layout mode on (1) or off (0), as the builder's row asks for it.</summary>
+        public static string LayoutMode(int on)
+        {
+            return Safe("LayoutMode", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                return Rearrange.HandleOp(Frontier.W, new Op { kind = "layout", n = on }) ? "ok layout=" + on : "refused layout";
+            });
+        }
+
+        /// <summary>Moves the unit standing on (fc,fr) to (c,r) turned q, as a chef putting it down would: "ok" or the refusal.
+        /// Units are found by tile: kitchen names hold spaces the probe would split.</summary>
+        public static string MoveUnit(int fc, int fr, int c, int r, int q)
+        {
+            return Safe("MoveUnit", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                World w = Frontier.W;
+                string key = Rearrange.At(w, fc, fr);
+                if (key == null) return "error: no unit at " + fc + "," + fr;
+                string why = Rearrange.Why(w, key, c, r, q);
+                if (why != null) return why;
+                Place from = Layout.Where(w, Rearrange.Units.Find(u => u.key == key));
+                var op = new Op { kind = "place", a = key, b = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4}", from.c, from.r, c, r, q) };
+                return Rearrange.HandleOp(w, op) ? "ok" : "refused";
+            });
+        }
+
+        /// <summary>Every movable unit where the World has it: "key@c,r,q;..."</summary>
+        public static string Units()
+        {
+            return Safe("Units", delegate
+            {
+                if (!Rearrange.On || Frontier.W == null) return "error: layout off";
+                var text = new StringBuilder();
+                foreach (Unit u in Rearrange.Units)
+                {
+                    Place p = Layout.Where(Frontier.W, u);
+                    text.Append(u.key).Append('@').Append(p.c).Append(',').Append(p.r).Append(',').Append(p.q).Append(';');
+                }
+                return text.ToString();
+            });
+        }
+
+        /// <summary>Probe.cs GRID: each station must hold the grid cell it stands on, or chefs cannot use it. "ok total=N bad=M ..."</summary>
+        public static string Grid()
+        {
+            return Safe("Grid", delegate
+            {
+                int total = 0, bad = 0;
+                var text = new StringBuilder();
+                foreach (StaticGridLocation g in UnityEngine.Object.FindObjectsOfType<StaticGridLocation>())
+                {
+                    total++;
+                    GridManager gm = g.AccessGridManager;
+                    GridIndex reg = g.GridIndex;
+                    GridIndex real = gm != null ? gm.GetUnclampedGridLocationFromPos(g.transform.position) : reg;
+                    if (gm != null && g.IsGridOccupant() && reg.X == real.X && reg.Z == real.Z) continue;
+                    bad++;
+                    if (bad <= 5) text.Append(' ').Append(g.transform.parent != null ? g.transform.parent.name : g.name).Append(" reg=").Append(reg.X).Append(',').Append(reg.Z)
+                        .Append(" real=").Append(real.X).Append(',').Append(real.Z);
+                }
+                return "ok total=" + total + " bad=" + bad + text;
+            });
+        }
+
+        /// <summary>The scenery ring's numbers in this scene (build count, vertices, renderers, ms, budget).</summary>
+        public static string Scenery()
+        {
+            return Safe("Scenery", delegate { return LastFrontier.Art.Scenery.Stats(); });
+        }
+
+        private static GameObject s_debugCam;
+
+        /// <summary>Shows the map from a camera of its own at the game camera's angle and far distance (56 m), aimed at a
+        /// map corner or side (nw n ne e se s sw w, or c for the centre). The game's follow camera keeps running underneath.</summary>
+        public static string CameraFar(string where)
+        {
+            return Safe("CameraFar", delegate
+            {
+                float x0, z0, x1, z1;
+                if (!LastFrontier.Art.SceneryPlan.Bounds(LastFrontier.Art.Ground.Areas(Bind.All), out x0, out z0, out x1, out z1)) return "error: no map bounds";
+                MultiplayerCamera game = UnityEngine.Object.FindObjectOfType<MultiplayerCamera>();
+                Camera src = game != null ? game.GetComponentInChildren<Camera>() : Camera.main;
+                if (src == null) return "error: no game camera";
+                string w = (where ?? "").ToLowerInvariant();
+                float x = w.Contains("w") ? x0 : w.Contains("e") ? x1 : (x0 + x1) * 0.5f;
+                float z = w.Contains("n") ? z1 : w.Contains("s") ? z0 : (z0 + z1) * 0.5f;
+                if (s_debugCam == null)
+                {
+                    s_debugCam = new GameObject("LF_DebugCamera");
+                    Camera c = s_debugCam.AddComponent<Camera>();
+                    c.CopyFrom(src);
+                    c.rect = new Rect(0f, 0f, 1f, 1f);
+                    c.depth = src.depth + 50f;
+                }
+                s_debugCam.transform.rotation = src.transform.rotation;
+                s_debugCam.transform.position = new Vector3(x, 0f, z) - s_debugCam.transform.forward * 56f;
+                return "ok " + w;
+            });
+        }
+
+        /// <summary>Removes CameraFar's camera.</summary>
+        public static string CameraFree()
+        {
+            return Safe("CameraFree", delegate
+            {
+                if (s_debugCam != null) UnityEngine.Object.Destroy(s_debugCam);
+                s_debugCam = null;
+                return "ok";
             });
         }
 

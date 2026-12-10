@@ -25,6 +25,8 @@ namespace LastFrontier.Game
         // The scene a load was started from: locked until it is replaced, and never retried.
         private static string s_leaving;
 
+        internal static void Reset() { s_leaving = null; }
+
         public static bool Go(string sceneKey)
         {
             try

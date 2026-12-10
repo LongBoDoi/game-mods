@@ -27,6 +27,8 @@ Discovery: {0}! Word spreads: your name grows.	新发现：{0}！消息传开，
 Catering accepted: its tickets come in while the restaurant is open.	已接下宴会订单：餐厅营业时会陆续来单。	已接下宴會訂單：餐廳營業時會陸續來單。
 Catering filled: +{0} coins and a better name.	宴会订单完成：+{0} 金币，声望提升。	宴會訂單完成：+{0} 金幣，聲望提升。
 The catering order ran out. Reputation lost.	宴会订单已过期。声望下降。	宴會訂單已過期。聲望下降。
+Rearranging: with empty hands, PICK UP a station to lift it, then PICK UP again to put it down on a green tile. Finish at the builder.	正在布置：空着手对一个工作台按拿起即可搬起，再按一次拿起放到绿色格子上。在建筑师那里结束布置。	正在佈置：空著手對一個工作台按拿起即可搬起，再按一次拿起放到綠色格子上。在建築師那裡結束佈置。
+Rearranging done.	布置完成。	佈置完成。
 The fish got away.	鱼跑掉了。	魚跑掉了。
 Travel failed. Leave the level from the pause menu.	出行失败。请从暂停菜单离开关卡。	出行失敗。請從暫停選單離開關卡。
 Travel is not possible: the level loader was not found.	无法出行：找不到关卡加载器。	無法出行：找不到關卡載入器。
@@ -40,6 +42,11 @@ honey cake	蜂蜜蛋糕	蜂蜜蛋糕
 cucumber salad	黄瓜沙拉	黃瓜沙拉
 onion soup	洋葱汤	洋蔥湯
 honey carrot cake	蜂蜜胡萝卜蛋糕	蜂蜜胡蘿蔔蛋糕
+steamed prawn buns	鲜虾包	鮮蝦包
+cucumber sushi	黄瓜寿司	黃瓜壽司
+steamed meat buns	肉包	肉包
+burgers	汉堡	漢堡
+cheeseburgers	芝士汉堡	起司漢堡
 a dish	一道菜	一道菜
 pantry	食品库	食品庫
 cold room	冷藏室	冷藏室
@@ -50,6 +57,8 @@ storage	仓库	倉庫
 Golden Morel	金色羊肚菌	金色羊肚菌
 Silver Trout	银鳟鱼	銀鱒魚
 Golden Honeycomb	金色蜂巢	金色蜂巢
+King Prawn	帝王虾	帝王蝦
+The Shipwreck	沉船	沉船
 Chapter complete	章节完成	章節完成
 Today	今天	今天
 Tomorrow	明天	明天
@@ -134,7 +143,14 @@ Last Frontier	最后的边疆	最後的邊疆
 Continue your campaign, or start a new one? The old one is kept in a backup folder.	继续你的战役，还是开始新的战役？旧战役会保留在备份文件夹中。	繼續你的戰役，還是開始新的戰役？舊戰役會保留在備份資料夾中。
 Continue	继续	繼續
 New campaign	新战役	新戰役
-{0}: sold out today	{0}：今天售罄	{0}：今天售罄
+Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.	未安装 Last Frontier 的关卡场景。请用安装程序或 Mod Updater 重新安装 LastFrontier，然后重启游戏。	未安裝 Last Frontier 的關卡場景。請用安裝程式或 Mod Updater 重新安裝 LastFrontier，然後重新啟動遊戲。
+Some stations could not stay where they were put and went back to their usual spot.	有些工作台无法留在放置的位置，已回到原处。	有些工作台無法留在放置的位置，已回到原處。
+A chef is standing there.	有厨师站在那里。	有廚師站在那裡。
+Something already stands there.	那里已经有东西了。	那裡已經有東西了。
+That would cut off a path: every station and every open tile must stay reachable.	这样会挡住通路：每个工作台和每块空地都必须能走到。	這樣會擋住通路：每個工作台和每塊空地都必須能走到。
+It cannot stand there: put it on open ground.	不能放在那里：请放在空地上。	不能放在那裡：請放在空地上。
+Someone is working there.	有人正在那里干活。	有人正在那裡幹活。
+Put it down on a green tile	放到绿色格子上	放到綠色格子上
 Wagon {0}/{1}	货车 {0}/{1}	貨車 {0}/{1}
 Woodpile ×{0}	柴堆 ×{0}	柴堆 ×{0}
 {0}: put goods here ({1})	{0}：把货物放在这里（{1}）	{0}：把貨物放在這裡（{1}）
@@ -155,7 +171,8 @@ hungry	饿了	餓了
 {0}: full	{0}：已满	{0}：已滿
 {0}: needs {1}	{0}：需要{1}	{0}：需要{1}
 {0}: waits for dry weather	{0}：等待天晴	{0}：等待天晴
-{0}: done	{0}：已完成	{0}：已完成
+General store: buy goods	杂货店：购买货物	雜貨店：購買貨物
+Builder: buy upgrades	建筑师：购买升级	建築師：購買升級
 {0}: off	{0}：未上架	{0}：未上架
 {0}: on	{0}：供应中	{0}：供應中
 {0}: out of {1}	{0}：缺{1}	{0}：缺{1}
@@ -202,6 +219,7 @@ flour	面粉	麵粉
 2 cucumbers and salt	2 根黄瓜和盐	2 根黃瓜和鹽
 2 mushrooms	2 个蘑菇	2 個蘑菇
 2 feed or scraps	2 份饲料或剩菜	2 份飼料或剩菜
+food scraps	剩菜	剩菜
 Bigger wagon	更大的货车	更大的貨車
 Second farm bed	第二块田地	第二塊田地
 Farm sprinkler	农田洒水器	農田灑水器
@@ -282,10 +300,10 @@ honey cake served {0}	已上蜂蜜蛋糕 {0}	已上蜂蜜蛋糕 {0}
 merchant contracts filled {0}	已完成商人合同 {0}	已完成商人合約 {0}
 catering orders filled {0}	已完成宴会订单 {0}	已完成宴會訂單 {0}
 win the Grand Culinary Festival	赢得美食大会	贏得美食大會
+Every chapter is done. Festivals still come each week, and harder each time.	所有章节都完成了。美食大会每周照常举办，一次比一次难。	所有章節都完成了。美食大會每週照常舉辦，一次比一次難。
 Yes	是	是
 No	否	否
 This plot opens with the {0} upgrade.	购买“{0}”升级后才能使用这块地。	購買「{0}」升級後才能使用這塊地。
-Every chapter is done. Festivals still come each week, and harder each time.	所有章节都完成了。美食大会每周照常举办，一次比一次难。	所有章節都完成了。美食大會每週照常舉辦，一次比一次難。
 No catering order today. Orders come at dawn now and then.	今天没有宴会订单。黎明时不时会来单。	今天沒有宴會訂單。黎明時不時會來單。
 Catering orders come once the restaurant is known (chapter 4).	餐厅出名后才会有宴会订单（第 4 章）。	餐廳出名後才會有宴會訂單（第 4 章）。
 Catering plates come in as tickets while the restaurant is open. Due by the end of day {0}.	餐厅营业时，宴会的菜会以订单形式陆续来。第 {0} 天结束前完成。	餐廳營業時，宴會的菜會以訂單形式陸續來。第 {0} 天結束前完成。
@@ -300,23 +318,38 @@ The menu needs at least one dish.	菜单至少要有一道菜。	菜單至少要
 The merchant comes back at dawn with a new offer.	商人会在黎明带着新订单回来。	商人會在黎明帶著新訂單回來。
 Put {0} on this board: {1} of {2} delivered. Due by the end of day {3}.	把{0}放到这块告示板上：已交 {1}/{2}。截止到第 {3} 天结束。	把{0}放到這塊告示板上：已交 {1}/{2}。截止到第 {3} 天結束。
 A merchant wants {0} {1} within {2} days and pays {3} coins. Missing the deadline costs reputation. Accept?	一位商人要在 {2} 天内收购 {0} 份{1}，付 {3} 金币。逾期会损失声望。接下吗？	一位商人要在 {2} 天內收購 {0} 份{1}，付 {3} 金幣。逾期會損失聲望。接下嗎？
-{0}: already fully upgraded.	{0}：已升到最高级。	{0}：已升到最高級。
-{0} needs {1} coins; the team has {2}.	{0}需要 {1} 金币；团队现有 {2}。	{0}需要 {1} 金幣；團隊現有 {2}。
-{0} needs {1} wood on the woodpile; it has {2}. Wood comes from the forest and the meadow.	{0}需要柴堆上有 {1} 块木材；现在有 {2} 块。木材来自森林和草甸。	{0}需要柴堆上有 {1} 塊木材；現在有 {2} 塊。木材來自森林和草甸。
-{0}: {1}. Buy it for {2} coins and {3} wood?	{0}：{1}。花 {2} 金币和 {3} 木材购买吗？	{0}：{1}。花 {2} 金幣和 {3} 木材購買嗎？
-{0}: {1}. Buy it for {2} coins?	{0}：{1}。花 {2} 金币购买吗？	{0}：{1}。花 {2} 金幣購買嗎？
+Finish rearranging at the builder first.	请先在建筑师那里结束布置。	請先在建築師那裡結束佈置。
 Open the restaurant?	要开门营业吗？	要開門營業嗎？
 Close the restaurant?	要打烊吗？	要打烊嗎？
 The festival grounds open on day {0}.	节庆广场在第 {0} 天开放。	節慶廣場在第 {0} 天開放。
 The festival grounds open once the team is invited (chapter 5).	受邀之后节庆广场才开放（第 5 章）。	受邀之後節慶廣場才開放（第 5 章）。
 You are already in {0}.	全队已经在{0}了。	全隊已經在{0}了。
 Travel to {0}? The whole team goes.	前往{0}？全队会一起出发。	前往{0}？全隊會一起出發。
+sold out today	今天售罄	今天售罄
+{0} coins	{0} 金币	{0} 金幣
+(cheap today)	（今天便宜）	（今天便宜）
+(dear today)	（今天贵）	（今天貴）
+have {0}	现有 {0}	現有 {0}
+General store — the team has {0} coins. Bought goods go into storage.	杂货店 — 团队有 {0} 金币。买到的货物会放进仓库。	雜貨店 — 團隊有 {0} 金幣。買到的貨物會放進倉庫。
+Buy	购买	購買
+Finish rearranging	结束布置	結束佈置
+Rearrange the homestead (close the restaurant first)	重新布置家园（请先关闭餐厅）	重新佈置家園（請先關閉餐廳）
+Rearrange the homestead	重新布置家园	重新佈置家園
+Put everything back	全部放回原处	全部放回原處
+built	已建成	已建成
+{0} wood	{0} 木材	{0} 木材
+Builder — the team has {0} coins and {1} wood on the woodpile.	建筑师 — 团队有 {0} 金币，柴堆上有 {1} 木材。	建築師 — 團隊有 {0} 金幣，柴堆上有 {1} 木材。
+Pick	选择	選擇
+Put every station back where it first stood?	把所有工作台放回最初的位置？	把所有工作台放回最初的位置？
+{0}: {1}. Buy it for {2} coins and {3} wood?	{0}：{1}。花 {2} 金币和 {3} 木材购买吗？	{0}：{1}。花 {2} 金幣和 {3} 木材購買嗎？
+{0}: {1}. Buy it for {2} coins?	{0}：{1}。花 {2} 金币购买吗？	{0}：{1}。花 {2} 金幣購買嗎？
 The game's connection cannot be reached, so online Last Frontier cannot start.	无法连接到游戏的网络连接，因此无法开始联机 Last Frontier。	無法連接到遊戲的網路連線，因此無法開始連線 Last Frontier。
 Saving is off: the save format check failed (see the log).	存档已关闭：存档格式检查失败（见日志）。	存檔已關閉：存檔格式檢查失敗（見日誌）。
 This save comes from a newer Last Frontier (format {0}). Update the mod; the save is left untouched.	这个存档来自更新版本的 Last Frontier（格式 {0}）。请更新模组；存档未被改动。	這個存檔來自更新版本的 Last Frontier（格式 {0}）。請更新模組；存檔未被更動。
 The save was damaged; a backup was restored.	存档已损坏，已恢复备份。	存檔已損壞，已還原備份。
 No readable save was found; the damaged files were kept as .corrupt.	没有找到可读取的存档；损坏的文件已保留为 .corrupt。	沒有找到可讀取的存檔；損壞的檔案已保留為 .corrupt。
 The save could not be read (see the log).	无法读取存档（见日志）。	無法讀取存檔（見日誌）。
+LAYOUT	布置中	佈置中
 OPEN	营业	營業
 CLOSED	打烊	打烊
 Sunny	晴	晴
@@ -333,4 +366,108 @@ Sold	已卖出	已賣出
 Harvested	收获	收穫
 Reputation	声望	聲望
 Market prices have changed.	市场价格已变动。	市場價格已變動。
-Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.	未安装 Last Frontier 的关卡场景。请用安装程序或 Mod Updater 重新安装 LastFrontier，然后重启游戏。	未安裝 Last Frontier 的關卡場景。請用安裝程式或 Mod Updater 重新安裝 LastFrontier，然後重新啟動遊戲。
+Tutorial	教程	教學
+Welcome to the Homestead!	欢迎来到家园！	歡迎來到家園！
+Follow the card on the right: the arrow shows where to go, and each step ends when you have done it.	跟着右边的卡片走：箭头指示要去哪里，完成后这一步就结束。	跟著右邊的卡片走：箭頭指示要去哪裡，完成後這一步就結束。
+Tutorial complete!	教程完成！	教學完成！
+Use the goals board any time to read the guide again.	随时可以到目标板重新阅读指南。	隨時可以到目標板重新閱讀指南。
+GUIDE	指南	指南
+LOOK	查看	查看
+WELL DONE! STEP {0} OF {1}	做得好！第 {0}/{1} 步	做得好！第 {0}/{1} 步
+TUTORIAL · STEP {0} OF {1}	教程 · 第 {0}/{1} 步	教學 · 第 {0}/{1} 步
+Head home	回家园	回家園
+The next step is at the Homestead. Press USE at the road sign home: the whole team travels.	下一步在家园。在回家的路牌前按使用：全队一起出发。	下一步在家園。在回家的路牌前按使用：全隊一起出發。
+TRAVEL	出发	出發
+Back to Greenvale	回到青谷	回到青谷
+This step is out in the wild. Press USE at the road sign to Greenvale.	这一步在野外。在通往青谷的路牌前按使用。	這一步在野外。在通往青谷的路牌前按使用。
+Your goals	你们的目标	你們的目標
+Walk to the goals board beside the restaurant sign and press USE. It shows this chapter's goals and opens this guide again whenever you need it.	走到餐厅招牌旁的目标板前按使用。它会显示本章目标，需要时也能再次打开这本指南。	走到餐廳招牌旁的目標板前按使用。它會顯示本章目標，需要時也能再次打開這本指南。
+USE	使用	使用
+Today's menu	今日菜单	今日菜單
+These boards are the menu: customers only order dishes that are on. USE turns a dish on or off. Walk up to a board to see if its dish is on, or which ingredient has run out.	这些板子就是菜单：顾客只点已开启的菜。按使用可开启或关闭一道菜。走到板子前，可看这道菜是否开启，或缺了哪种食材。	這些板子就是菜單：顧客只點已開啟的菜。按使用可開啟或關閉一道菜。走到板子前，可看這道菜是否開啟，或缺了哪種食材。
+WALK HERE	走到这里	走到這裡
+Take a seed	拿一颗种子	拿一顆種子
+The seed shed holds your seed stock: the number over a crate is how many you have. Pick up a lettuce seed, it grows fastest.	种子棚存放你们的种子：箱子上的数字就是存量。拿起一颗生菜种子，它长得最快。	種子棚存放你們的種子：箱子上的數字就是存量。拿起一顆生菜種子，它長得最快。
+TAKE	拿取	拿取
+Plant it	种下去	種下去
+Carry it to the farm and put it down on an empty plot. Any vegetable or wheat can be planted, even one from the pantry.	把它带到农场，放在一块空地上。任何蔬菜或小麦都能种，食品库里的也可以。	把它帶到農場，放在一塊空地上。任何蔬菜或小麥都能種，食品庫裡的也可以。
+PLANT	种植	種植
+Open the restaurant	开门营业	開門營業
+Press USE at the sign by the door and answer Yes. Customers start to come in, and their orders show as tickets at the top left.	在门边的招牌前按使用，然后选择是。顾客会开始进店，他们的点单会显示在左上角的订单里。	在門邊的招牌前按使用，然後選擇是。顧客會開始進店，他們的點單會顯示在左上角的訂單裡。
+Cook and serve	烹饪并上菜	烹飪並上菜
+Take what a ticket needs from the pantry and cold room crates, chop or cook it, put it on a plate and hand it in at the pass. Tomato salad is chopped tomato and lettuce.	从食品库和冷藏室的箱子里拿出订单需要的食材，切好或煮好，装盘后送到出餐口。番茄沙拉就是切好的番茄和生菜。	從食品庫和冷藏室的箱子裡拿出訂單需要的食材，切好或煮好，裝盤後送到出餐口。番茄沙拉就是切好的番茄和生菜。
+SERVE	上菜	上菜
+The restaurant is closed, so no orders come. Press USE at the sign by the door to open it again.	餐厅已打烊，所以没有订单。在门边的招牌前按使用重新开门营业。	餐廳已打烊，所以沒有訂單。在門邊的招牌前按使用重新開門營業。
+Sell at the market	在市场卖货	在市場賣貨
+Put a spare good on the market stall by the road: it pays today's price at once. The general store's list shows what is cheap or dear today.	把多余的货物放到路边的市场摊位上：会立刻按今天的价格付钱。杂货店的列表会标出今天哪些便宜、哪些贵。	把多餘的貨物放到路邊的市場攤位上：會立刻按今天的價格付錢。雜貨店的列表會標出今天哪些便宜、哪些貴。
+SELL	出售	出售
+Restock at the store	去商店补货	去商店補貨
+Press USE at the general store and pick a good. What you buy goes straight into the pantry, cold room or seed shed.	在杂货店前按使用并选一件货物。买到的东西会直接放进食品库、冷藏室或种子棚。	在雜貨店前按使用並選一件貨物。買到的東西會直接放進食品庫、冷藏室或種子棚。
+BUY	购买	購買
+Into the wild	前往野外	前往野外
+Upgrades cost coins and wood, and wood only grows out in the wild. Press USE at the road sign to Greenvale: the whole team travels together.	升级需要金币和木材，而木材只在野外生长。在通往青谷的路牌前按使用：全队一起出发。	升級需要金幣和木材，而木材只在野外生長。在通往青谷的路牌前按使用：全隊一起出發。
+Forage	采集	採集
+Mushrooms, berries, wood and fish wait out here. Pick up something from a marked spot; a spot grows back after a while.	这里有蘑菇、浆果、木材和鱼。从标记的地点拿起一样东西；采过的地点过一阵子会再长出来。	這裡有蘑菇、漿果、木材和魚。從標記的地點拿起一樣東西；採過的地點過一陣子會再長出來。
+PICK UP	拿起	拿起
+Load the wagon	装货车	裝貨車
+Wood piles lie across the stream: cross the log bridge (it floods in the rain). Put at least {0} wood in the wagon at the trailhead; anything else you load comes home too.	木材堆在小溪对岸：走过独木桥（下雨时会被淹）。在小径入口往货车里装至少 {0} 块木材；装上的其他东西也会一起运回家。	木材堆在小溪對岸：走過獨木橋（下雨時會被淹）。在小徑入口往貨車裡裝至少 {0} 塊木材；裝上的其他東西也會一起運回家。
+LOAD	装货	裝貨
+Press USE at the road sign home. The wagon and its cargo travel with you.	在回家的路牌前按使用。货车和货物会跟你们一起走。	在回家的路牌前按使用。貨車和貨物會跟你們一起走。
+Unload the wagon	卸货车	卸貨車
+Your cargo waits on the wagon by the road. Pick each good up and take it where it belongs.	货物在路边的货车上。把每件货物拿起来，送到它该去的地方。	貨物在路邊的貨車上。把每件貨物拿起來，送到它該去的地方。
+Cargo left: {0}	剩余货物：{0}	剩餘貨物：{0}
+Stack the wood	堆放木材	堆放木材
+Put the wood on the woodpile next to the builder. Upgrades take their wood from there.	把木材放到建筑师旁边的柴堆上。升级用的木材就从那里取。	把木材放到建築師旁邊的柴堆上。升級用的木材就從那裡取。
+STACK	堆放	堆放
+Buy an upgrade	购买升级	購買升級
+Press USE at the builder and pick an upgrade. The fishing rod costs {0} coins and {1} wood. Short of coins? Serve and sell a little more first.	在建筑师前按使用并选一项升级。好钓竿要 {0} 金币和 {1} 木材。金币不够？先多上几道菜、多卖点东西。	在建築師前按使用並選一項升級。好釣竿要 {0} 金幣和 {1} 木材。金幣不夠？先多上幾道菜、多賣點東西。
+BUILD	建造	建造
+Coins	金币	金幣
+You know the loop!	你们已经掌握玩法了！	你們已經掌握玩法了！
+Cook, farm, trade, travel and build: that is the frontier. Finish this chapter's goals for a reward. The goals board opens the guide whenever you need it.	烹饪、种田、交易、出行和建造：这就是边疆生活。完成本章目标即可获得奖励。需要时随时可以在目标板打开指南。	烹飪、種田、交易、出行和建造：這就是邊疆生活。完成本章目標即可獲得獎勵。需要時隨時可以在目標板打開指南。
+Plant again	再种一次	再種一次
+No crop is growing. Put a seed or a vegetable on an empty plot.	没有作物在生长。把种子或蔬菜放到一块空地上。	沒有作物在生長。把種子或蔬菜放到一塊空地上。
+Harvest!	收获！	收穫！
+Your crop is ripe: pick it up. Cook with it, or put it back on its crate to store it.	作物成熟了：把它拿起来。可以拿去做菜，或放回它的箱子里储存。	作物成熟了：把它拿起來。可以拿去做菜，或放回它的箱子裡儲存。
+HARVEST	收获	收穫
+It's thirsty	它渴了	它渴了
+The plot has dried out and grows slowly now. Press USE next to it to water it. Rain waters every plot.	这块地干了，现在长得很慢。站在旁边按使用来浇水。下雨会浇灌所有田地。	這塊地乾了，現在長得很慢。站在旁邊按使用來澆水。下雨會澆灌所有田地。
+WATER	浇水	澆水
+Let it grow	等它长大	等它長大
+Crops grow with the clock. Keep cooking while you wait. If the plot dries out, press USE next to it to water it.	作物会随时间生长。等待时继续做菜吧。如果地干了，站在旁边按使用来浇水。	作物會隨時間生長。等待時繼續做菜吧。如果地乾了，站在旁邊按使用來澆水。
+GROWING	生长中	生長中
+{0}% grown	已生长 {0}%	已生長 {0}%
+Chapter goals	本章目标	本章目標
+Skip the tutorial	跳过教程	跳過教學
+Start the tutorial again	重新开始教程	重新開始教學
+Frontier guide	边疆指南	邊疆指南
+Read	阅读	閱讀
+Close	关闭	關閉
+The tutorial starts again: follow the card on the right.	教程重新开始：跟着右边的卡片走。	教學重新開始：跟著右邊的卡片走。
+Skip the tutorial? You can start it again from this guide.	要跳过教程吗？之后可以在这本指南里重新开始。	要跳過教學嗎？之後可以在這本指南裡重新開始。
+Skip	跳过	跳過
+Show me where	带我去看	帶我去看
+Back to the guide	返回指南	返回指南
+Select	选择	選擇
+Restaurant and menu	餐厅和菜单	餐廳和菜單
+Crates, stock and freshness	箱子、存货和新鲜度	箱子、存貨和新鮮度
+Farming	种田	種田
+Market and general store	市场和杂货店	市場和雜貨店
+Workshop and animals	工坊和动物	工坊和動物
+Trips and the wagon	出行和货车	出行和貨車
+Upgrades and wood	升级和木材	升級和木材
+Contracts, catering and the festival	合同、宴会订单和美食大会	合約、宴會訂單和美食大會
+Days, weather and events	日子、天气和事件	日子、天氣和事件
+Open or close the restaurant with USE at the sign by the door. Customers only order dishes that are on at the menu boards, and a board warns when its dish runs out of an ingredient. Quick service earns tips and reputation; a customer who gives up costs reputation.	在门边的招牌处按使用来开门营业或打烊。顾客只点菜单板上已开启的菜，菜缺食材时菜单板会提醒。上菜快能赚小费和声望；顾客等不及离开会损失声望。	在門邊的招牌處按使用來開門營業或打烊。顧客只點菜單板上已開啟的菜，菜缺食材時菜單板會提醒。上菜快能賺小費和聲望；顧客等不及離開會損失聲望。
+A crate is stock: its number is what you have, and an empty crate gives nothing. Put a good back on its crate, or on the pantry or cold room counter, to store it. Food ages from fresh to spoiled; the cold room keeps it longer.	箱子就是存货：上面的数字就是存量，空箱子拿不出东西。把货物放回它的箱子，或放到食品库或冷藏室的台面上，就能储存。食物会从新鲜慢慢变坏；冷藏室能保存更久。	箱子就是存貨：上面的數字就是存量，空箱子拿不出東西。把貨物放回它的箱子，或放到食品庫或冷藏室的檯面上，就能儲存。食物會從新鮮慢慢變壞；冷藏室能保存更久。
+Put a seed or a vegetable on an empty plot to plant it. Press USE next to a plot to water it; rain waters them all. Pick the crop when it is ripe. Tired soil grows less: put a compost sack from the bin on it.	把种子或蔬菜放到空地上就能种下。站在田地旁按使用来浇水；下雨会浇灌所有田地。作物成熟时就收获。地力衰退的土地产量会变少：从堆肥箱拿一袋堆肥放上去。	把種子或蔬菜放到空地上就能種下。站在田地旁按使用來澆水；下雨會澆灌所有田地。作物成熟時就收穫。地力衰退的土地產量會變少：從堆肥箱拿一袋堆肥放上去。
+Put any good on the market stall to sell it at today's price. USE at the general store opens its list; what you buy goes straight into storage, at a higher price than it sells for.	把任何货物放到市场摊位上，就能按今天的价格卖出。在杂货店按使用会打开商品列表；买到的东西直接进仓库，价格比卖出价高。	把任何貨物放到市場攤位上，就能按今天的價格賣出。在雜貨店按使用會打開商品列表；買到的東西直接進倉庫，價格比賣出價高。
+Put a workshop's input on its counter and the product appears there when it is done; when the shelf is full, the work stops. Animals eat what you put on their counter; press USE next to them to fill the water and clean the pen.	把原料放到工坊的台面上，做好后成品会出现在那里；架子放满时就会停工。动物吃你放在它们台面上的东西；站在它们旁边按使用可加水和清理圈舍。	把原料放到工坊的檯面上，做好後成品會出現在那裡；架子放滿時就會停工。動物吃你放在牠們檯面上的東西；站在牠們旁邊按使用可加水和清理圈舍。
+The road signs and the map board take the whole team to another region. Forage, fish and cut wood there, put what you want to keep in the wagon, then travel home: the cargo waits on the wagon by the road.	路牌和地图板能带全队前往其他地区。在那里采集、钓鱼和砍柴，把想留下的东西装进货车，然后回家：货物会在路边的货车上等着。	路牌和地圖板能帶全隊前往其他地區。在那裡採集、釣魚和砍柴，把想留下的東西裝進貨車，然後回家：貨物會在路邊的貨車上等著。
+The builder sells upgrades for coins and wood. Wood comes from the wild: stack it on the woodpile next to the builder. The builder also lets you rearrange the homestead.	建筑师出售升级，需要金币和木材。木材来自野外：把它堆到建筑师旁边的柴堆上。在建筑师那里还可以重新布置家园。	建築師出售升級，需要金幣和木材。木材來自野外：把它堆到建築師旁邊的柴堆上。在建築師那裡還可以重新佈置家園。
+The merchant offers a contract each day: accept it with USE, then put the goods on the board. From chapter 4, catering orders bring big batches of tickets. In chapter 5 the Grand Culinary Festival invites you on its day.	商人每天提供一份合同：按使用接下，然后把货物放到告示板上。从第 4 章起，宴会订单会一次带来大批订单。第 5 章时，美食大会会邀请你们在当天参加。	商人每天提供一份合約：按使用接下，然後把貨物放到告示板上。從第 4 章起，宴會訂單會一次帶來大批訂單。第 5 章時，美食大會會邀請你們在當天參加。
+At midnight a card sums up the day and a small upkeep is paid. Rain and storms water the farm and flood the Greenvale bridge. From chapter 2, events are announced a day ahead in the top bar.	午夜会有一张卡片总结当天，并支付一小笔维护费。下雨和暴风雨会浇灌农田，也会淹没青谷的桥。从第 2 章起，事件会提前一天在顶部栏预告。	午夜會有一張卡片總結當天，並支付一小筆維護費。下雨和暴風雨會澆灌農田，也會淹沒青谷的橋。從第 2 章起，事件會提前一天在頂部欄預告。
+Use	使用	使用
+Pick up	拿起	拿起
+Guide and skip: USE at the goals board	指南和跳过：在目标板前按使用	指南和跳過：在目標板前按使用
+More in the guide at the goals board	更多内容见目标板的指南	更多內容見目標板的指南

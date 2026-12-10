@@ -86,6 +86,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'SlotPicker'; Kind = 'Mod'
         Blurb = 'pick your starting spot in each kitchen; everyone online needs it'
         Id = 'com.manhl.overcooked2.slotpicker'; LegacyId = $null; Files = @(); Requires = $null }
+    [pscustomobject]@{ Key = 'ChefCam'; Kind = 'Mod'
+        Blurb = 'a camera per player that follows their chef: split screen or a monitor each'
+        Id = 'com.manhl.overcooked2.chefcam'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'EmoteSync'; Kind = 'Mod'
         Blurb = 'Arcade MOD (HostTools) emote texts follow each player, synced online'
         Id = 'com.manhl.overcooked2.emotesync'; LegacyId = $null; Files = @(); Requires = $null }

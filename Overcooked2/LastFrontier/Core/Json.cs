@@ -434,6 +434,8 @@ namespace LastFrontier.Core
             w.history.Add(new Ledger { day = 3, income = 1, expense = 2, served = 3, lost = 4, sold = 5, harvested = 6 });
             w.stats["spoiled"] = 4;
             w.stats["khoá \"lạ\""] = -1;
+            w.layout.Add(new Place { unit = "Kitchen Counter (3)", c = 3, r = 13, q = 2 });
+            w.layoutMode = true;
             return w;
         }
 

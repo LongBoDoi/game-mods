@@ -42,6 +42,9 @@ namespace LastFrontier.Game
         // Host: the campaign kept in memory between Frontier scenes, so travel never depends on the last save succeeding.
         private static World s_carry;
 
+        /// <summary>New campaign: the world carried from the last scene must not come back over the fresh start.</summary>
+        internal static void DropCarry() { s_carry = null; }
+
         public static bool Active { get { return SceneName().StartsWith(ScenePrefix, StringComparison.Ordinal); } }
 
         public static string SceneKey
@@ -110,6 +113,7 @@ namespace LastFrontier.Game
                 s_nextWait = 0f;
                 s_lobbyWarned = false;
                 Part("Bind.Scan", Bind.Scan);
+                Part("Rearrange.Scan", Rearrange.Scan);
                 Part("Goods.Learn", Goods.Learn);
                 Part("Dress.Scene", delegate { Dress.Scene(Bind.All); });
                 s_prepared = true;
@@ -150,6 +154,7 @@ namespace LastFrontier.Game
                 string status = "";
                 World w = s_carry;
                 s_carry = null;
+                Journey.Reset();   // a scene runs: the scene the last trip left from may be travelled from again
                 if (w == null) w = FrontierStore.Load(out status);
                 if (w == null)
                 {
@@ -246,6 +251,7 @@ namespace LastFrontier.Game
             {
                 Plugin.Fail("Stations.PollUse", e);
             }
+            Part("Rearrange.PollCarry", Rearrange.PollCarry);
 
             if (now >= s_nextSlow)
             {
@@ -267,10 +273,12 @@ namespace LastFrontier.Game
                         FrontierSync.Commit();
                     }
                 }
+                Part("Rearrange.Apply", delegate { Rearrange.Apply(w); });
                 Part("Stations.Refresh", Stations.Refresh);
                 Part("Tickets.Refresh", delegate { Tickets.Refresh(w); });
                 Part("Hud.Refresh", delegate { Hud.Refresh(w); });
                 Part("Clock.Refresh", delegate { Clock.Refresh(w); });
+                Part("Tutorial.Refresh", delegate { Tutorial.Refresh(w); });
                 Part("Frontier.Feed", delegate { ToastFeed(w, host); });
             }
 
@@ -322,9 +330,11 @@ namespace LastFrontier.Game
             FrontierSync.OnSnapshot = null;
             s_prepared = false;
             Bind.Clear();
+            Rearrange.Reset();
             Goods.Reset();
             Tickets.Reset();
             Cutscene.Reset();
+            Tutorial.Reset();
             if (s_started)
             {
                 if (FrontierSync.IsHost && W != null) s_carry = W;
@@ -356,7 +366,7 @@ namespace LastFrontier.Game
                 long h = w.feedSeq;
                 h = h * 31 + w.coins;
                 h = h * 31 + w.reputation;
-                h = h * 31 + (w.restaurantOpen ? 1 : 0);
+                h = h * 31 + (w.restaurantOpen ? 1 : 0) + (w.layoutMode ? 2 : 0);
                 h = h * 31 + (w.scene ?? "").GetHashCode();
                 h = h * 31 + (w.weather ?? "").GetHashCode();
                 h = h * 31 + (long)Math.Floor(w.minutes / 60);
@@ -391,6 +401,9 @@ namespace LastFrontier.Game
                     foreach (Part p in w.catering.parts) h = h * 31 + p.dish.GetHashCode() + p.done + (w.catering.accepted ? 17 : 0);
                 if (w.contract != null)
                     h = h * 31 + w.contract.good.GetHashCode() + w.contract.done * 7 + (w.contract.accepted ? 1 : 0);
+                if (w.layout != null)
+                    foreach (Place p in w.layout)
+                        if (p != null) h = h * 31 + (p.unit ?? "").GetHashCode() + p.c * 7 + p.r * 101 + p.q * 3;
                 return h;
             }
         }
@@ -459,6 +472,11 @@ namespace LastFrontier.Game
                     if (f.b == "done") return Lang.F("Catering filled: +{0} coins and a better name.", "Đã xong đơn đặt tiệc: +{0} xu và danh tiếng tăng.", f.n);
                     if (f.b == "failed") return Lang.T("The catering order ran out. Reputation lost.", "Đơn đặt tiệc đã quá hạn. Mất danh tiếng.");
                     return null;
+                case "layout":
+                    return f.n != 0
+                        ? Lang.T("Rearranging: with empty hands, PICK UP a station to lift it, then PICK UP again to put it down on a green tile. Finish at the builder.",
+                            "Đang sắp xếp: tay không, bấm NHẶT vào một trạm để nhấc lên, rồi bấm NHẶT lần nữa để đặt xuống ô màu xanh. Kết thúc ở chỗ thợ xây.")
+                        : Lang.T("Rearranging done.", "Đã sắp xếp xong.");
                 case "fish_away": return Lang.T("The fish got away.", "Con cá đã thoát mất.");
                 case "travel_failed": return Lang.T("Travel failed. Leave the level from the pause menu.",
                     "Không lên đường được. Hãy rời màn chơi từ menu tạm dừng.");
@@ -482,6 +500,11 @@ namespace LastFrontier.Game
                 case "cucumber_salad": return Lang.T("cucumber salad", "salad dưa leo");
                 case "onion_soup": return Lang.T("onion soup", "súp hành");
                 case "carrot_cake": return Lang.T("honey carrot cake", "bánh cà rốt mật ong");
+                case "steamed_prawns": return Lang.T("steamed prawn buns", "bánh bao tôm");
+                case "cucumber_sushi": return Lang.T("cucumber sushi", "sushi dưa leo");
+                case "steamed_meat": return Lang.T("steamed meat buns", "bánh bao thịt");
+                case "burger": return Lang.T("burgers", "bánh burger");
+                case "cheeseburger": return Lang.T("cheeseburgers", "burger phô mai");
                 default: return Lang.T("a dish", "một món");
             }
         }
@@ -506,6 +529,8 @@ namespace LastFrontier.Game
                 case "golden_morel": return Lang.T("Golden Morel", "Nấm moren vàng");
                 case "silver_trout": return Lang.T("Silver Trout", "Cá hồi bạc");
                 case "golden_comb": return Lang.T("Golden Honeycomb", "Tổ mật vàng");
+                case "king_prawn": return Lang.T("King Prawn", "Tôm vua");
+                case "shipwreck": return Lang.T("The Shipwreck", "Xác tàu");
                 default: return id ?? "";
             }
         }

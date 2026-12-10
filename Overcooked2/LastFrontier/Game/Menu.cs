@@ -12,7 +12,8 @@ using UnityEngine.UI;
 namespace LastFrontier.Game
 {
     /// <summary>Last Frontier is its own mode, so its level set stays out of the DIY loader's More Levels
-    /// list. The loader still makes the button (its menu code expects one per set); it is just hidden.</summary>
+    /// list: its button is never built. Hiding a built one did not hold, as list mods (the sorting /
+    /// search ones) turn every row back on. The loader and those mods all accept a null button.</summary>
     [HarmonyPatch]
     internal static class HideFromMoreLevels
     {
@@ -26,15 +27,16 @@ namespace LastFrontier.Game
 
         private static MethodBase TargetMethod() { return Target(); }
 
-        private static void Postfix(object __0, Component __result)
+        private static bool Prefix(object __0)
         {
             try
             {
-                if (__result != null && Ours(__0)) __result.gameObject.SetActive(false);
+                return !Ours(__0);
             }
             catch (Exception e)
             {
                 Plugin.Fail("Menu.HideFromMoreLevels", e);
+                return true;
             }
         }
 
@@ -176,7 +178,7 @@ namespace LastFrontier.Game
                     Quote(Lang.T("Continue", "Chơi tiếp")), Quote(Lang.T("New campaign", "Chiến dịch mới")), Quote(Lang.T("Back", "Quay lại")),
                     T17DialogBox.Symbols.Unassigned, false, false);
                 dialog.OnConfirm = delegate { PickSlot(); };
-                dialog.OnDecline = delegate { if (FrontierStore.Archive() != null) PickSlot(); };
+                dialog.OnDecline = delegate { Frontier.DropCarry(); if (FrontierStore.Archive() != null) PickSlot(); };
                 dialog.Show();
             }
             catch (Exception e)

@@ -5,7 +5,7 @@ Reuses the CustomLevels generator (build_level.py + lvgen, imported, never edite
 per-scene grid half size, invisible walls (wall1 prototype), a rescaled KillPlane, a following camera,
 SOs from common02/03 (external-aware pointers), and the plugin's markers:
   station stubs named LF|<kind>|<id> under Design/Counters (crate, intake, unload, plot, forage, fish, sell, sign, travel,
-  upgrade, work, menu, contract, landmark, goals, catering, stage)
+  store, work, menu, contract, landmark, goals, catering, stage)
   Transform-only LF|prop|<kind>|<n>, LF|ground|<type>|<w>x<h>, LF|water|<w>x<h>, LF|zone|<name>|<w>x<h> under
   Design/LF_Markers (w x h in tiles of 1.2 m, at the rectangle centre; prop yaw in the marker rotation).
 Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_homestead, s_lf_greenvale, s_lf_meadow, s_lf_festival, s_lf_coast}.
@@ -93,7 +93,7 @@ LEVELS = [
                "unload|cargo": 1, "sell|market": 1, "sign|restaurant": 1, "travel|greenvale": 1,
                "crate|pantry": 18, "crate|cold": 6, "crate|seed": 7, "menu": 15, "contract|merchant": 1,
                "travel|meadow": 1, "intake|yard": 1, "travel|festival": 1, "goals|board": 1, "catering|board": 1,
-               "intake|cargo": 1, "travel|coast": 1, "map|board": 1, "crate|feed": 1, "crate|supply": 2}),
+               "intake|cargo": 1, "travel|coast": 1, "map|board": 1, "crate|feed": 1, "crate|supply": 2, "store|goods": 1, "store|upgrades": 1}),
     dict(key="greenvale", scene="s_lf_greenvale", info_key="LF_Greenvale", template="LevelInfo_Test_1",
          name="Greenvale Forest", name_zh="青谷森林", layout="greenvale.txt", recipes=["Salad_Tomato"], kitchen=False,
          cargo_from=(), plates=0, cam=(24.0, 52.0),
@@ -188,6 +188,13 @@ class Layout:
                 if good not in GOODS:
                     self.problems.append(((c, r), self.grid[r][c], f"unknown good {good}"))
                 self.goods[(c, r)] = good
+        # Groups (homestead layout mode): a zone holding a work|<zone name> mark moves as one piece with the props
+        # inside it. Their blocked tiles get their own wall under the prop marker instead of a merged Col_Wall.
+        self.grouped = set()
+        for zname, c0, r0, c1, r1 in leg["zones"]:
+            inside = [(c, r) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)]
+            if "LF|work|" + zname in (self.names.get(p) for p in inside):
+                self.grouped |= {p for p in inside if self.at(*p) in leg["props"] or self.at(*p) in leg["walkprops"]}
 
     def at(self, c, r):
         return self.grid[r][c] if 0 <= r < self.H and 0 <= c < self.W else " "
@@ -212,19 +219,21 @@ class Layout:
 
     def ground(self, c, r):
         """Ground type drawn under a tile: its own for walkable tiles; a station takes the commonest type of its
-        walkable neighbours; a prop takes grass unless all its walkable neighbours agree (tables in the dining room)."""
+        walkable neighbours; a prop, or a walkprop with no ':<ground>' (flowers, reeds), takes grass unless all its
+        walkable neighbours agree (tables in the dining room)."""
         ch = self.at(c, r)
+        own = lambda q: self.leg["walkprops"].get(q, "").partition(":")[2]
         if ch in GROUND:
             return GROUND[ch]
-        if ch in self.leg["walkprops"]:
-            return self.leg["walkprops"][ch].split(":")[1]
+        if own(ch):
+            return own(ch)
         votes = collections.Counter()
         for dc, dr in bl.N4:
             q = self.at(c + dc, r + dr)
             if q in GROUND:
                 votes[GROUND[q]] += 1
-            elif q in self.leg["walkprops"]:
-                votes[self.leg["walkprops"][q].split(":")[1]] += 1
+            elif own(q):
+                votes[own(q)] += 1
         if not votes or (self.cls(c, r) != "station" and len(votes) > 1):
             return "grass"
         return min(votes.items(), key=lambda kv: (-kv[1], kv[0]))[0]
@@ -273,6 +282,13 @@ class Layout:
                 _, _, needs, kit = RECIPES[name]
                 bad += [((0, 0), " ", f"{name} needs a {g} crate") for g in needs.split() if g not in crate_goods]
                 bad += [((0, 0), k, f"{name} needs a {bl.COOKS[k]}") for k in kit if not count[k]]
+        if lv["need"].get("store|goods"):
+            # The general store (Game/Store.cs) puts what it sells into the pantry, cold room or seed shed: each needs a crate there.
+            defs = open(os.path.join(HERE, "..", "Core", "Defs.cs"), encoding="utf-8").read()
+            sold = defs.split("ShopGoods = {", 1)[1].split("}", 1)[0].replace('"', "").replace(" ", "").split(",")
+            kept = {self.names[p].split("|")[2] for p in self.goods if self.names[p].startswith("LF|crate|")}
+            bad += [((0, 0), " ", f"the store sells {g} but no pantry, cold or seed crate gives it back")
+                    for g in sold if not {"pantry." + g, "cold." + g, "seed." + g} & kept]
         bad += [b for b in bl.check_reach(self.classic())]
         return bad
 
@@ -281,6 +297,21 @@ class Layout:
                  "    " + "".join(str(c % 10) for c in range(self.W))]
         lines += [f"{r:3d} {row}" for r, row in enumerate(self.grid)]
         return "\n".join(lines)
+
+    def layout_grid(self):
+        """The tile classes the plugin's layout mode reads (levels/<key>.grid, embedded in the DLL): '.' a unit may
+        stand there (ground, default station tiles, group tiles), ',' walkable but not placeable (ungrouped
+        walkprops: doors, dock, flowers), '1'-'4' chef spawns, ' ' water, ungrouped props, supply crates, fishing spots."""
+        out = []
+        for r in range(self.H):
+            row = ""
+            for c in range(self.W):
+                k, ch = self.cls(c, r), self.at(c, r)
+                fish = self.names.get((c, r), "").startswith("LF|fish|")
+                row += ch if ch in SPAWNS else "." if ((c, r) in self.grouped or ch in GROUND or k == "station" and not fish) \
+                    else "," if k == "walk" else " "
+            out.append(row)
+        return out
 
     def report(self):
         """build_level's kitchen numbers (crates named by good) plus the marker counts."""
@@ -311,6 +342,8 @@ def yaw_of(lay, c, r, kind):
             return 90 if lay.at(c, r - 1) == ch or lay.at(c, r + 1) == ch else 0
         return 90 if (not same(lay.at(c - 1, r)) and not same(lay.at(c + 1, r))
                       and (same(lay.at(c, r - 1)) or same(lay.at(c, r + 1)))) else 0
+    if kind == "wreck":  # Props squeezes its keel to one tile along +Z; a turn would push the ends onto the sand
+        return 0
     if kind == "chair":
         for dc, dr, yaw in ((0, -1, 0), (1, 0, 90), (0, 1, 180), (-1, 0, 270)):
             if lay.leg["props"].get(lay.at(c + dc, r + dr)) == "table":
@@ -474,14 +507,15 @@ def build(lay, no_cr):
         s.tt(st)["plateReturns"] = [{"m_FileID": 0, "m_PathID": back}]
 
     # ---- props (Transform-only markers, numbered per kind in reading order)
-    pn = collections.Counter()
+    pn, prop_go = collections.Counter(), {}
     for r in range(H):
         for c in range(W):
             ch = at(c, r)
             kind = lay.leg["props"].get(ch) or (lay.leg["walkprops"][ch].split(":")[0] if ch in lay.leg["walkprops"] else None)
             if kind and kind != "none":
                 pn[kind] += 1
-                marker(f"LF|prop|{kind}|{pn[kind]}", *pos(c, r), yaw_of(lay, c, r, kind))
+                yaw = yaw_of(lay, c, r, kind)
+                prop_go[(c, r)] = marker(f"LF|prop|{kind}|{pn[kind]}", *pos(c, r), yaw), yaw
 
     def rect_centre(c0, r0, c1, r1):
         (x0, z0), (x1, z1) = pos(c0, r0), pos(c1, r1)
@@ -513,20 +547,23 @@ def build(lay, no_cr):
         marker(f"LF|zone|{name}|{w}x{h}", cx, cz)
 
     # ---- invisible walls: blocked tiles (merged) and a ring just outside the map
-    def wall(x, z, sx, sz):
-        g = s.copy_subtree(s, proto["wall"], collision)
+    def wall(x, z, sx, sz, parent=collision, yaw=0):
+        g = s.copy_subtree(s, proto["wall"], parent)
         s.tt(g)["m_Name"] = nm("Col_Wall")
         t = s.tt(s.transform_of(g))
         t["m_LocalPosition"] = {"x": round(x, 4), "y": 0.0, "z": round(z, 4)}
-        t["m_LocalRotation"] = bl.yaw_quat(0)
+        t["m_LocalRotation"] = bl.yaw_quat(yaw)
         t["m_LocalScale"] = {"x": 1.0, "y": 1.0, "z": 1.0}
         for comp in s.components(g):
             if s.objs[comp].type.name == "BoxCollider":
                 s.tt(comp)["m_Size"] = {"x": round(sx, 4), "y": 3.0, "z": round(sz, 4)}
                 s.tt(comp)["m_Center"] = {"x": 0.0, "y": 1.1, "z": 0.0}  # -0.4 .. 2.6 m
-    for rc in bl.rectangles([[lay.cls(c, r) == "blocked" for c in range(W)] for r in range(H)]):  # not on supply crates: they spawn items
+    for rc in bl.rectangles([[lay.cls(c, r) == "blocked" and (c, r) not in lay.grouped for c in range(W)] for r in range(H)]):  # not on supply crates: they spawn items
         cx, cz, w, h = rect_centre(*rc)
         wall(cx, cz, w * T, h * T)
+    for c, r in sorted(lay.grouped):  # a group's walls ride on its prop markers (turned back to the map axes)
+        if lay.cls(c, r) == "blocked":
+            wall(0.0, 0.0, T, T, prop_go[(c, r)][0], -prop_go[(c, r)][1])
     (x0, z0), (x1, z1) = pos(0, 0), pos(W - 1, H - 1)
     mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
     wm, hm = W * T, H * T
@@ -583,7 +620,7 @@ def picture(lay, path):
                     flowers=(236, 120, 160), lamp=(250, 210, 90), well=(120, 120, 130), rock=(130, 130, 136),
                     barrel=(140, 90, 50), crate_stack=(160, 120, 70), table=(150, 100, 60), chair=(180, 130, 80),
                     mushrooms=(220, 200, 180), log=(110, 76, 46), dock=(160, 112, 66), door_frame=(110, 70, 40))
-    kind_col = dict(crate=(222, 196, 130), intake=(90, 170, 220), unload=(200, 120, 60), plot=(110, 70, 40),
+    kind_col = dict(store=(240, 160, 40), crate=(222, 196, 130), intake=(90, 170, 220), unload=(200, 120, 60), plot=(110, 70, 40),
                     forage=(200, 90, 150), fish=(60, 120, 220), sell=(240, 200, 60), sign=(240, 90, 60),
                     travel=(250, 240, 120), upgrade=(150, 90, 200), work=(120, 160, 90), menu=(250, 150, 110),
                     contract=(90, 200, 170), landmark=(230, 220, 120), goals=(250, 210, 80), catering=(240, 240, 240),
@@ -692,6 +729,9 @@ def build_all(no_cr):
         facts[lv["key"]] = f
         pic = os.path.join(HERE, f"picture_{lv['key']}.png")
         picture(lay, pic)
+        if lv["key"] == "homestead":  # only the hub has a layout mode (Game/Rearrange.cs); build.sh embeds the file
+            with open(os.path.join(HERE, lv["key"] + ".grid"), "w", encoding="ascii", newline="\n") as fh:
+                fh.write("\n".join(lay.layout_grid()) + "\n")
         built.append(s)
         infos.append(dict(template=lv["template"], key=lv["info_key"], name=lv["name"], name_zh=lv["name_zh"],
                           scene=lv["scene"], recipes=[(info_ext[RECIPES[r][0]], RECIPES[r][1]) for r in recipes],
@@ -763,6 +803,20 @@ def verify(lays, facts, no_cr):
         assert all(p == 3 for p in pots)
         chefs = {s.tt(p)["m_Name"]: s.tt(s.transform_of(p))["m_LocalPosition"] for p in s.children(s.find_go("Chefs")[0])}
         assert len(chefs) == 4
+        group_walls = [w for g in s.children(mk[0]) for w in s.children(g) if s.tt(w)["m_Name"].startswith("Col_Wall")]
+        assert len(group_walls) == sum(1 for p in lay.grouped if lay.cls(*p) == "blocked"), ("group walls", len(group_walls))
+        if lv["key"] == "homestead":  # the layout grid must match this bundle: every movable stub's tiles '.', 4 spawns
+            grid = open(os.path.join(HERE, lv["key"] + ".grid"), encoding="ascii").read().split("\n")[:-1]
+            assert len(grid) == lay.H and all(len(row) == lay.W for row in grid), "grid size"
+            assert sorted(ch for row in grid for ch in row if ch not in ". ,") == list(SPAWNS), "grid spawns"
+            for g in s.children(s.find_go("Counters")[0]):
+                if s.tt(g)["m_Name"].startswith(("LF|crate|supply.", "LF|fish|")):
+                    continue
+                p = s.tt(s.transform_of(g))["m_LocalPosition"]
+                fc, fr = p["x"] / T + oc, orow - p["z"] / T  # a 2-tile sink or pass stands between its tiles
+                for c in {math.floor(fc + 1e-3), math.ceil(fc - 1e-3)}:
+                    for r in {math.floor(fr + 1e-3), math.ceil(fr - 1e-3)}:
+                        assert grid[r][c] == ".", ("grid", s.tt(g)["m_Name"], c, r, grid[r][c])
         ext = [e.path.split("/")[-1] for e in s.scene.externals]
         assert any(e.endswith(CAB.lower()) for e in ext), "scene not linked to our info CAB"
         ab = [o.read_typetree() for o in s.shared.objects.values() if o.type.name == "AssetBundle"][0]

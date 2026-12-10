@@ -43,6 +43,7 @@ echo Building LastFrontier.dll...
   /r:"%MANAGED%\UnityEngine.AssetBundleModule.dll" ^
   /r:"%MANAGED%\UnityEngine.JSONSerializeModule.dll" ^
   /resource:"%~dp0lang.tsv",LastFrontier.lang.tsv ^
+  /resource:"%~dp0levels\homestead.grid",LastFrontier.homestead.grid ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
   "%~dp0*.cs" "%~dp0Core\*.cs" "%~dp0Net\*.cs" "%~dp0Game\*.cs" "%~dp0Art\*.cs" "%~dp0UI\*.cs"

@@ -13,17 +13,36 @@ namespace LastFrontier.Art
     /// </summary>
     public static class Ground
     {
-        private const float Tile = 1.2f, Cell = 0.6f, Top = 0.004f, WaterTop = -0.14f;
+        private const float Tile = 1.2f, Cell = 0.6f;
+        internal const float Top = 0.004f, WaterTop = -0.14f;
 
-        private sealed class Area
+        // The map's bounds while building: water reaching them carries on in the scenery, so it gets no bank or foam there.
+        private static float s_x0, s_z0, s_x1, s_z1;
+
+        /// <summary>Every valid ground and water rectangle of the scene's markers (water typed "water").</summary>
+        internal static List<Patch> Areas(List<Marker> markers)
         {
-            public string type;
-            public float x0, z0, x1, z1;
-
-            public bool Has(float x, float z)
+            var areas = new List<Patch>();
+            if (markers == null) return areas;
+            foreach (Marker m in markers)
             {
-                return x >= x0 - 0.001f && x <= x1 + 0.001f && z >= z0 - 0.001f && z <= z1 + 0.001f;
+                if (m == null || m.t == null || (m.kind != "ground" && m.kind != "water")) continue;
+                string[] parts = (m.id ?? "").Split('|');
+                string type = m.kind == "water" ? "water" : parts[0];
+                string dims = m.kind == "water" ? parts[0] : (parts.Length > 1 ? parts[1] : "");
+                float w, h;
+                if (!Dress.ParseSize(dims, out w, out h))
+                {
+                    Plugin.Log.LogWarning("Last Frontier: kích thước nền sai: " + m.t.name);
+                    continue;
+                }
+                // Rectangles are axis-aligned; a marker turned by 90° swaps its sides.
+                float yaw = m.t.eulerAngles.y;
+                if (Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > 0.7f) { float s = w; w = h; h = s; }
+                Vector3 c = m.t.position;
+                areas.Add(new Patch { type = type, x0 = c.x - w * Tile * 0.5f, x1 = c.x + w * Tile * 0.5f, z0 = c.z - h * Tile * 0.5f, z1 = c.z + h * Tile * 0.5f });
             }
+            return areas;
         }
 
         public static void Build(List<Marker> markers)
@@ -31,27 +50,10 @@ namespace LastFrontier.Art
             try
             {
                 if (markers == null) return;
-                var land = new List<Area>();
-                var water = new List<Area>();
-                foreach (Marker m in markers)
-                {
-                    if (m == null || m.t == null || (m.kind != "ground" && m.kind != "water")) continue;
-                    string[] parts = (m.id ?? "").Split('|');
-                    string type = m.kind == "water" ? "water" : parts[0];
-                    string dims = m.kind == "water" ? parts[0] : (parts.Length > 1 ? parts[1] : "");
-                    float w, h;
-                    if (!Dress.ParseSize(dims, out w, out h))
-                    {
-                        Plugin.Log.LogWarning("Last Frontier: kích thước nền sai: " + m.t.name);
-                        continue;
-                    }
-                    // Rectangles are axis-aligned; a marker turned by 90° swaps its sides.
-                    float yaw = m.t.eulerAngles.y;
-                    if (Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > 0.7f) { float s = w; w = h; h = s; }
-                    Vector3 c = m.t.position;
-                    var a = new Area { type = type, x0 = c.x - w * Tile * 0.5f, x1 = c.x + w * Tile * 0.5f, z0 = c.z - h * Tile * 0.5f, z1 = c.z + h * Tile * 0.5f };
-                    (type == "water" ? water : land).Add(a);
-                }
+                List<Patch> areas = Areas(markers);
+                var land = areas.FindAll(a => a.type != "water");
+                var water = areas.FindAll(a => a.type == "water");
+                SceneryPlan.Bounds(areas, out s_x0, out s_z0, out s_x1, out s_z1);
                 Transform root = Dress.Root();
                 Transform old = root.Find("LF_Ground");
                 if (old != null) Object.DestroyImmediate(old.gameObject);
@@ -60,19 +62,19 @@ namespace LastFrontier.Art
                 var holder = new GameObject("LF_Ground");
                 holder.transform.SetParent(root, false);
                 var owned = holder.AddComponent<OwnedAssets>();
-                var all = new List<Area>(land);
+                var all = new List<Patch>(land);
                 all.AddRange(water);
 
                 var b = new B();
                 b.AoMin = 1f;
-                foreach (Area a in land)
+                foreach (Patch a in land)
                 {
                     if (a.type == "wood") Planks(b, a);
                     else if (a.type == "stone") Flagstones(b, a);
                     else Soft(b, a, all);
                     if (b.Count > MeshKit.MaxVertices) Flush(b, holder.transform, owned, (int)MatKind.Scenery, false);
                 }
-                foreach (Area a in water)
+                foreach (Patch a in water)
                 {
                     Banks(b, a, water);
                     if (b.Count > MeshKit.MaxVertices) Flush(b, holder.transform, owned, (int)MatKind.Scenery, false);
@@ -85,7 +87,7 @@ namespace LastFrontier.Art
                     surface.transform.SetParent(holder.transform, false);
                     var wb = new B();
                     wb.AoMin = 1f;
-                    foreach (Area a in water)
+                    foreach (Patch a in water)
                     {
                         Surface(wb, a, water);
                         if (wb.Count > MeshKit.MaxVertices) Flush(wb, surface.transform, owned, (int)MatKind.Water, true);
@@ -115,7 +117,7 @@ namespace LastFrontier.Art
         // ---- land ----
 
         /// <summary>Grass or dirt: a soft-shaded grid with value-noise colour, blended toward the neighbour at its edges.</summary>
-        private static void Soft(B b, Area a, List<Area> all)
+        private static void Soft(B b, Patch a, List<Patch> all)
         {
             int nx = Mathf.Max(1, Mathf.RoundToInt((a.x1 - a.x0) / Cell)), nz = Mathf.Max(1, Mathf.RoundToInt((a.z1 - a.z0) / Cell));
             var p = new List<Vector3>((nx + 1) * (nz + 1));
@@ -127,7 +129,7 @@ namespace LastFrontier.Art
                     Color32 col = Paint(a.type, x, z);
                     if (i == 0 || j == 0 || i == nx || j == nz)
                     {
-                        Area other = Neighbour(all, a, x, z, i == 0 ? -1 : i == nx ? 1 : 0, j == 0 ? -1 : j == nz ? 1 : 0);
+                        Patch other = Neighbour(all, a, x, z, i == 0 ? -1 : i == nx ? 1 : 0, j == 0 ? -1 : j == nz ? 1 : 0);
                         if (other != null) col = Palette.Mix(col, Edge(other.type), 0.45f);
                     }
                     p.Add(new Vector3(x, Top, z));
@@ -147,10 +149,10 @@ namespace LastFrontier.Art
         }
 
         /// <summary>A different area just outside this border point (dx, dz = outward sides), or null.</summary>
-        private static Area Neighbour(List<Area> all, Area self, float x, float z, int dx, int dz)
+        private static Patch Neighbour(List<Patch> all, Patch self, float x, float z, int dx, int dz)
         {
             const float probe = 0.35f;
-            foreach (Area o in all)
+            foreach (Patch o in all)
             {
                 if (o == self || o.type == self.type) continue;
                 if (dx != 0 && o.Has(x + dx * probe, z)) return o;
@@ -159,7 +161,7 @@ namespace LastFrontier.Art
             return null;
         }
 
-        private static Color32 Paint(string type, float x, float z)
+        internal static Color32 Paint(string type, float x, float z)
         {
             float big = Noise(x * 0.35f, z * 0.35f), small = Noise(x * 1.3f + 17.3f, z * 1.3f - 5.1f);
             Color32 c = type == "dirt"
@@ -184,7 +186,7 @@ namespace LastFrontier.Art
         }
 
         /// <summary>Wood floor: planks along X with staggered joints over a dark underlay that shows in the gaps.</summary>
-        private static void Planks(B b, Area a)
+        private static void Planks(B b, Patch a)
         {
             const float W = 0.3f, gap = 0.008f;
             Flat(b, a, Top - 0.002f, Palette.Shade(Palette.WoodDark, 0.6f));
@@ -210,7 +212,7 @@ namespace LastFrontier.Art
         }
 
         /// <summary>Stone floor: slightly irregular flagstones on 0.6 m cells over mortar.</summary>
-        private static void Flagstones(B b, Area a)
+        private static void Flagstones(B b, Patch a)
         {
             Flat(b, a, Top - 0.002f, Palette.Shade(Palette.StoneDark, 0.8f));
             int nx = Mathf.Max(1, Mathf.RoundToInt((a.x1 - a.x0) / Cell)), nz = Mathf.Max(1, Mathf.RoundToInt((a.z1 - a.z0) / Cell));
@@ -233,7 +235,7 @@ namespace LastFrontier.Art
             return (float)r.NextDouble() * 0.03f;
         }
 
-        private static void Flat(B b, Area a, float y, Color32 c)
+        private static void Flat(B b, Patch a, float y, Color32 c)
         {
             b.Quad(new Vector3(a.x0, y, a.z0), new Vector3(a.x0, y, a.z1), new Vector3(a.x1, y, a.z1), new Vector3(a.x1, y, a.z0), c, false);
         }
@@ -241,7 +243,7 @@ namespace LastFrontier.Art
         // ---- water ----
 
         /// <summary>Water surface: shallow toward the shore (with a light foam line on it), deep in the middle.</summary>
-        private static void Surface(B b, Area a, List<Area> water)
+        private static void Surface(B b, Patch a, List<Patch> water)
         {
             int nx = Mathf.Max(1, Mathf.RoundToInt((a.x1 - a.x0) / Cell)), nz = Mathf.Max(1, Mathf.RoundToInt((a.z1 - a.z0) / Cell));
             var p = new List<Vector3>((nx + 1) * (nz + 1));
@@ -272,26 +274,32 @@ namespace LastFrontier.Art
         }
 
         /// <summary>Rough distance to land in 0.6 m steps (0 = on the shore line, 2.4 = open water).</summary>
-        private static float Shore(List<Area> water, float x, float z)
+        private static float Shore(List<Patch> water, float x, float z)
         {
             for (int s = 0; s <= 4; s++)
             {
                 float d = s == 0 ? 0.3f : s * Cell;
-                if (!InAny(water, x + d, z) || !InAny(water, x - d, z) || !InAny(water, x, z + d) || !InAny(water, x, z - d))
+                if (!Wet(water, x + d, z) || !Wet(water, x - d, z) || !Wet(water, x, z + d) || !Wet(water, x, z - d))
                     return s * Cell;
             }
             return 5 * Cell;
         }
 
-        private static bool InAny(List<Area> areas, float x, float z)
+        /// <summary>Water here, or past the map's edge (where the scenery carries the water on).</summary>
+        private static bool Wet(List<Patch> water, float x, float z)
         {
-            foreach (Area a in areas)
+            return InAny(water, x, z) || SceneryPlan.Outside(s_x0, s_z0, s_x1, s_z1, x, z) > 0f;
+        }
+
+        private static bool InAny(List<Patch> areas, float x, float z)
+        {
+            foreach (Patch a in areas)
                 if (a.Has(x, z)) return true;
             return false;
         }
 
         /// <summary>Earth banks from the ground down below the water line, only where the outside is not water.</summary>
-        private static void Banks(B b, Area a, List<Area> water)
+        private static void Banks(B b, Patch a, List<Patch> water)
         {
             Edge(b, water, new Vector3(a.x0, 0f, a.z0), new Vector3(a.x1, 0f, a.z0), new Vector3(0f, 0f, -1f));
             Edge(b, water, new Vector3(a.x0, 0f, a.z1), new Vector3(a.x1, 0f, a.z1), new Vector3(0f, 0f, 1f));
@@ -299,14 +307,14 @@ namespace LastFrontier.Art
             Edge(b, water, new Vector3(a.x1, 0f, a.z0), new Vector3(a.x1, 0f, a.z1), new Vector3(1f, 0f, 0f));
         }
 
-        private static void Edge(B b, List<Area> water, Vector3 from, Vector3 to, Vector3 outward)
+        private static void Edge(B b, List<Patch> water, Vector3 from, Vector3 to, Vector3 outward)
         {
             int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(from, to) / Cell));
             for (int i = 0; i < n; i++)
             {
                 Vector3 p0 = Vector3.Lerp(from, to, (float)i / n), p1 = Vector3.Lerp(from, to, (float)(i + 1) / n);
                 Vector3 mid = (p0 + p1) * 0.5f + outward * 0.3f;
-                if (InAny(water, mid.x, mid.z)) continue;
+                if (Wet(water, mid.x, mid.z)) continue;
                 float yTop = Top, yBot = WaterTop - 0.08f;
                 Color32 top = Palette.DirtDark, bottom = Palette.SoilWet;
                 var pts = new[] { new Vector3(p0.x, yTop, p0.z), new Vector3(p1.x, yTop, p1.z), new Vector3(p1.x, yBot, p1.z), new Vector3(p0.x, yBot, p0.z) };
@@ -318,7 +326,7 @@ namespace LastFrontier.Art
 
         // ---- noise ----
 
-        private static int Hash(int x, int z)
+        internal static int Hash(int x, int z)
         {
             unchecked
             {
@@ -329,7 +337,7 @@ namespace LastFrontier.Art
         }
 
         /// <summary>Smooth value noise in 0..1.</summary>
-        private static float Noise(float x, float z)
+        internal static float Noise(float x, float z)
         {
             int ix = Mathf.FloorToInt(x), iz = Mathf.FloorToInt(z);
             float fx = x - ix, fz = z - iz;

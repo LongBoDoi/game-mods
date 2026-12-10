@@ -4,7 +4,7 @@ namespace LastFrontier.Core
 {
     public sealed class World
     {
-        public int version = 7;          // 2: upgrades, daily prices, ledger upkeep; 3: works, compost; 4: menu, contract, critic; 5: meadow, woodpile; 6: chapters, events, catering, festival; 7: events list, animal care, compost item, coast
+        public int version = 8;          // 2: upgrades, daily prices, ledger upkeep; 3: works, compost; 4: menu, contract, critic; 5: meadow, woodpile; 6: chapters, events, catering, festival; 7: events list, animal care, compost item, coast; 8: homestead layout
         public string id = "";
         public int seed;
         public int rng;                 // Rng.State, so a reloaded save continues the same random sequence
@@ -43,6 +43,18 @@ namespace LastFrontier.Core
         public int festivalDay;         // the day of the next Grand Culinary Festival, 0 = not invited yet
         public int festivalServed;      // dishes served at it so far
         public int festivalTarget = Defs.FestivalTarget;
+        public List<Place> layout = new List<Place>();   // units moved off their default spot
+        public bool layoutMode;         // the team is rearranging the homestead (the restaurant stays closed)
+    }
+
+    /// <summary>A unit moved off its default spot: its tile and quarter turn (Core/Layout.cs).</summary>
+    // shortcut: homestead only, no scene field; add one (missing = homestead) when another scene gets layouts.
+    public sealed class Place
+    {
+        public string unit = "";
+        public int c;
+        public int r;
+        public int q;
     }
 
     /// <summary>A warned event: announced the day before, it runs for its whole day.</summary>

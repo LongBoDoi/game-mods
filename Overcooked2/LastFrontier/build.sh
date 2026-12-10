@@ -17,6 +17,7 @@ for d in mscorlib System System.Core Assembly-CSharp Assembly-CSharp-firstpass U
 refs+=("-r:$C/BepInEx.dll" "-r:$C/0Harmony.dll")
 res=()
 if [ -f "$SRC/lang.tsv" ]; then res+=("-resource:$SRC/lang.tsv,LastFrontier.lang.tsv"); else echo "warning: lang.tsv missing, not embedded"; fi
+res+=("-resource:$SRC/levels/homestead.grid,LastFrontier.homestead.grid")
 srcs=()
 while IFS= read -r -d '' f; do srcs+=("$f"); done < <(find "$SRC" -name '*.cs' -not -path "$SRC/tests/*" -not -path "$SRC/probe/*" -print0 | sort -z)
 [ ${#srcs[@]} -gt 0 ] || { echo "no .cs files under $SRC"; exit 1; }

@@ -1,0 +1,267 @@
+# Scenery past the map edge: every scene's ring from the camera's far distance at each corner and side, at night,
+# and after a rearrange (the ring is built once per scene). Run: STEPS=steps-scenery.txt run.sh (fresh campaign).
+# One command per line (FrontierProbe.cs). Look at every sc_* shot: no black, no seam, nothing tall over the south edge.
+
+LOADLF homestead
+WAIT 3
+# A fresh campaign starts the tutorial; these steps test other things.
+LF TutorialSkip 0
+EXPECT ok step=none
+LF Weather sun
+EXPECT ok weather=sun
+LF Scenery
+EXPECT builds=1
+EXPECT theme=homestead
+# The session's first build also pays the one-time JIT of the scenery code: its time is checked on the next visit.
+LF CameraFar nw
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_nw
+LF CameraFar n
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_n
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_ne
+LF CameraFar e
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_e
+LF CameraFar se
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_se
+LF CameraFar s
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_s
+LF CameraFar sw
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_sw
+LF CameraFar w
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_w
+LF CameraFree
+
+# A rearrange runs Dress.Scene again: the ring must not be rebuilt.
+LF LayoutMode 1
+EXPECT ok layout=1
+WAIT 1
+LF LayoutMode 0
+EXPECT ok layout=0
+WAIT 1
+LF Scenery
+EXPECT builds=1
+
+# Night: the ring and the background darken with the sun.
+LF AdvanceTo 23
+EXPECTRE ^ok
+WAIT 2
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_homestead_night
+LF CameraFree
+LF AdvanceTo 10
+EXPECTRE ^ok
+
+# Greenvale: the stream carries on north and south; the old trail sign opens the meadow.
+LF TravelTo greenvale
+EXPECT ok travelling to greenvale
+SCENE greenvale
+WAIT 3
+LF Weather sun
+LF Scenery
+EXPECT builds=1
+EXPECT theme=greenvale
+EXPECT budget=ok
+EXPECT strips=N:water
+LF CameraFar nw
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_nw
+LF CameraFar n
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_n
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_ne
+LF CameraFar e
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_e
+LF CameraFar se
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_se
+LF CameraFar s
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_s
+LF CameraFar sw
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_sw
+LF CameraFar w
+EXPECT ok
+WAIT 1
+SHOT sc_greenvale_w
+LF CameraFree
+LF MoveTo 0 landmark old_trail
+LF Use 0 landmark old_trail
+EXPECT ok discover
+
+LF TravelTo meadow
+EXPECT ok travelling to meadow
+SCENE meadow
+WAIT 3
+LF Scenery
+EXPECT builds=1
+EXPECT theme=meadow
+EXPECT budget=ok
+LF CameraFar nw
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_nw
+LF CameraFar n
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_n
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_ne
+LF CameraFar e
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_e
+LF CameraFar se
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_se
+LF CameraFar s
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_s
+LF CameraFar sw
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_sw
+LF CameraFar w
+EXPECT ok
+WAIT 1
+SHOT sc_meadow_w
+LF CameraFree
+
+# The coast opens in chapter 3: the sea carries on north and down the sides.
+LF Chapter 3
+EXPECT ok chapter=3
+WAIT 8
+LF TravelTo coast
+EXPECT ok travelling to coast
+SCENE coast
+WAIT 3
+LF Scenery
+EXPECT builds=1
+EXPECT theme=coast
+EXPECT budget=ok
+EXPECT N:water
+LF CameraFar nw
+EXPECT ok
+WAIT 1
+SHOT sc_coast_nw
+LF CameraFar n
+EXPECT ok
+WAIT 1
+SHOT sc_coast_n
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_coast_ne
+LF CameraFar e
+EXPECT ok
+WAIT 1
+SHOT sc_coast_e
+LF CameraFar se
+EXPECT ok
+WAIT 1
+SHOT sc_coast_se
+LF CameraFar s
+EXPECT ok
+WAIT 1
+SHOT sc_coast_s
+LF CameraFar sw
+EXPECT ok
+WAIT 1
+SHOT sc_coast_sw
+LF CameraFar w
+EXPECT ok
+WAIT 1
+SHOT sc_coast_w
+LF CameraFree
+
+# The festival grounds open on the festival day.
+LF TravelTo homestead
+SCENE homestead
+WAIT 3
+LF Scenery
+EXPECT builds=1
+EXPECT theme=homestead
+EXPECT budget=ok
+LF Chapter 5
+EXPECT ok chapter=5
+WAIT 8
+LF AdvanceTo 9
+EXPECTRE ^ok
+LF FestivalToday 3
+EXPECTRE ^ok festival day \d+ target 3
+LF Deposit cargo tomato 4
+LF TravelTo festival
+EXPECT ok travelling to festival
+SCENE festival
+WAIT 4
+LF Scenery
+EXPECT builds=1
+EXPECT theme=festival
+EXPECT budget=ok
+LF CameraFar nw
+EXPECT ok
+WAIT 1
+SHOT sc_festival_nw
+LF CameraFar n
+EXPECT ok
+WAIT 1
+SHOT sc_festival_n
+LF CameraFar ne
+EXPECT ok
+WAIT 1
+SHOT sc_festival_ne
+LF CameraFar e
+EXPECT ok
+WAIT 1
+SHOT sc_festival_e
+LF CameraFar se
+EXPECT ok
+WAIT 1
+SHOT sc_festival_se
+LF CameraFar s
+EXPECT ok
+WAIT 1
+SHOT sc_festival_s
+LF CameraFar sw
+EXPECT ok
+WAIT 1
+SHOT sc_festival_sw
+LF CameraFar w
+EXPECT ok
+WAIT 1
+SHOT sc_festival_w
+LF CameraFree
+
+QUIT

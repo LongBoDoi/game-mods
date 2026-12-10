@@ -204,6 +204,13 @@ namespace LastFrontier.Core
             return (Math.Floor(minutes / Defs.HalfDayMinutes) + 1) * Defs.HalfDayMinutes;
         }
 
+        /// <summary>Tomorrow's weather as it will come: a dry spell turns forecast rain into cloud (see Step).</summary>
+        public static string Forecast(World w)
+        {
+            bool wet = w.forecast == "rain" || w.forecast == "storm";
+            return wet && Events.Active(w, "drought") ? "cloud" : w.forecast;
+        }
+
         private static string RollWeather(World w)
         {
             double r = Roll(w);

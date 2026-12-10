@@ -56,12 +56,16 @@ namespace LastFrontier.Art
             {
                 case "tree": k.Organic(); Tree(k); return true;
                 case "pine": k.Organic(); Pine(k); return true;
+                case "far_pine": k.Organic(); FarPine(k); return true;   // scenery past the map edge: low detail
+                case "far_tree": k.Organic(); FarTree(k); return true;
+                case "tent": Tent(k); return true;
+                case "flag": Flag(k); return true;
                 case "bush": k.Organic(); Bush(k, Vector3.zero, 1f, false, false); return true;
                 case "berrybush": k.Organic(); Bush(k, Vector3.zero, 1f, true, true); return true;
                 case "rock": k.Organic(); Rock(k); return true;
                 case "fence": Fence(k); return true;
                 case "hedge": Hedge(k); return true;
-                case "log": k.Organic(); Log(k, Vector3.zero, 1.1f, 0.2f); return true;
+                case "log": Log(k, Vector3.zero, 1.1f, 0.2f); return true;   // no random turn: bridge logs run along the walk (yaw_of)
                 case "reeds": k.Organic(); Reeds(k, false); return true;
                 case "cattails": k.Organic(); Reeds(k, true); return true;
                 case "flowers": k.Organic(); Flowers(k); return true;
@@ -99,7 +103,7 @@ namespace LastFrontier.Art
                 case "jampot": JamPot(k); return true;
                 case "crock": Crock(k); return true;
                 case "rack": DryingRack(k); return true;
-                case "wreck": Wreck(k); return true;
+                case "wreck": k.at *= Matrix4x4.Scale(new Vector3(1f, 1f, 0.55f)); Wreck(k); return true;   // the 2.2 m keel fits its one walled tile
                 case "map_board": MapBoard(k); return true;
             }
             k.Use(0).Box(new Vector3(0f, 0.2f, 0f), new Vector3(0.4f, 0.4f, 0.4f), Palette.Magenta);
@@ -242,6 +246,56 @@ namespace LastFrontier.Art
                 float y = (0.45f + t * 0.62f) * tall;
                 f.Prism(P(0f, y, 0f), 7, 0.98f - t * 0.26f, 0f, (1.15f - t * 0.1f) * tall, Palette.Shade(pine, 0.82f), Palette.Mix(pine, Palette.PineLight, 0.8f), true);
             }
+        }
+
+        /// <summary>A distant pine, about 5 m: two five-sided cones on a stub (about 50 vertices).</summary>
+        private static void FarPine(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.Prism(Vector3.zero, 4, 0.22f, 0.16f, 0.9f, Palette.Bark, Palette.Bark, false);
+            B f = k.Use(MatKind.Foliage);
+            f.AoMin = 1f;
+            f.Sway = 0.15f; f.SwayFrom = 1f; f.SwayTo = 5f;
+            Color32 pine = k.V(Palette.Pine, 0.07f);
+            f.Prism(P(0f, 0.7f, 0f), 5, 1.5f, 0f, 2.6f, Palette.Shade(pine, 0.78f), Palette.Mix(pine, Palette.PineLight, 0.6f), false);
+            f.Prism(P(0f, 2.3f, 0f), 5, 1.05f, 0f, 2.7f, Palette.Shade(pine, 0.85f), Palette.Mix(pine, Palette.PineLight, 0.85f), false);
+        }
+
+        /// <summary>A distant broadleaf, about 4.5 m: one soft crown on a trunk (about 40 vertices).</summary>
+        private static void FarTree(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            Color32 bark = k.V(Palette.Bark, 0.06f);
+            s.Prism(Vector3.zero, 4, 0.24f, 0.14f, 2f, Palette.Shade(bark, 0.85f), bark, false);
+            B f = k.Use(MatKind.Foliage);
+            f.Flat = false;
+            f.AoMin = 1f;
+            f.Sway = 0.15f; f.SwayFrom = 1.5f; f.SwayTo = 4.5f;
+            Color32 leaf = k.V(k.r.Next(3) == 0 ? Palette.LeafLight : Palette.Leaf, 0.06f);
+            float rr = k.F(1.3f, 1.6f);
+            f.Blob(P(0f, 3.1f, 0f), P(rr, rr * 0.85f, rr), 0, 0.15f, k.seed, Palette.Mix(Palette.LeafDark, leaf, 0.3f), leaf);
+        }
+
+        /// <summary>A pitched tent, 2.4 m wide and 2 m tall, its roof in a colour picked by the seed, a door flap on its +Z end.</summary>
+        private static void Tent(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            // A coloured roof over canvas ends, so a crowd of tents reads as a fair, not as rocks.
+            Color32[] roofs = { Palette.Awning, Palette.FlowerYellow, Palette.FlowerBlue, Palette.Canvas };
+            Color32 roof = k.V(roofs[k.r.Next(roofs.Length)], 0.04f), canvas = Palette.Canvas;
+            s.Extrude(new[] { new Vector2(-1.2f, 0f), new Vector2(0f, 2f), new Vector2(1.2f, 0f) }, -1.3f, 1.3f, canvas, roof);
+            s.Quad(P(-0.45f, 0f, 1.31f), P(-0.08f, 1.38f, 1.31f), P(0.08f, 1.38f, 1.31f), P(0.45f, 0f, 1.31f), Palette.Shade(roof, 0.7f), false);
+            s.Rod(P(0f, 2f, -1.45f), P(0f, 2f, 1.45f), 0.04f, 0.04f, 4, Palette.WoodDark, Palette.WoodDark);
+        }
+
+        /// <summary>A 3 m pole with a pennant in a colour picked by the seed.</summary>
+        private static void Flag(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.Rod(Vector3.zero, P(0f, 3f, 0f), 0.05f, 0.035f, 4, Palette.WoodDark, Palette.Wood);
+            Color32[] colours = { Palette.FlowerRed, Palette.FlowerYellow, Palette.FlowerBlue, Palette.FlowerPink, Palette.FlowerWhite };
+            Color32 c = colours[k.r.Next(colours.Length)];
+            s.Add(new[] { P(0f, 2.95f, 0f), P(0.9f, 2.7f, 0f), P(0f, 2.4f, 0f) }, new[] { c, c, c }, new[] { 0, 1, 2 }, true);
         }
 
         internal static void Bush(Kit k, Vector3 at, float size, bool berries, bool ripe)

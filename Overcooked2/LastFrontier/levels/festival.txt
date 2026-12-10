@@ -8,7 +8,8 @@
 #!crates t=cargo.tomato l=cargo.lettuce ć=cargo.cucumber k=cargo.mushroom o=cargo.onion
 #!crates n=cargo.flour Ð=cargo.dough z=cargo.cheese c=cargo.carrot g=cargo.fish e=cargo.egg
 #!marks Σ=stage|festival <=travel|homestead
-#!props ä=stall L=lamp *=flowers (=table )=chair Y=tree A=pine U=barrel N=crate_stack
+#!props ä=stall L=lamp (=table )=chair Y=tree A=pine U=barrel N=crate_stack
+#!walkprops *=flowers
 #!zone square 1 1 28 4
 #!zone kitchen 6 5 27 7
 #!zone dining 1 8 28 11

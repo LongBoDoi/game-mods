@@ -34,12 +34,14 @@ namespace LastFrontier.UI
         // The signature of what is shown.
         private static int s_lastDay = -1, s_lastHour = -1, s_lastMinute = -1, s_lastCoins = int.MinValue, s_lastRep = -1;
         private static string s_lastWeather, s_lastCode;
-        private static bool s_lastOpen;
+        private static bool s_lastOpen, s_lastLayout;
 
         public static void Show(bool on)
         {
             Ui.Ensure();
             s_wanted = on;
+            // A new session: hide the strip until its own data comes, and no coin pop against the last session's coins.
+            if (on) { s_hasData = false; s_lastCoins = int.MinValue; s_lastDay = -1; }
         }
 
         public static void Refresh(World w)
@@ -55,7 +57,7 @@ namespace LastFrontier.UI
                 foreach (Core.Event e in w.events)
                     if (e != null) evt += e.kind + "|" + e.good + "|" + (e.day > day ? "t" : "n") + (e.fixedUp ? "f" : "") + ";";
             bool same = evt == s_lastEvent && s_hasData && day == s_lastDay && hour == s_lastHour && minute == s_lastMinute && w.coins == s_lastCoins
-                && w.reputation == s_lastRep && w.weather == s_lastWeather && w.restaurantOpen == s_lastOpen && code == s_lastCode;
+                && w.reputation == s_lastRep && w.weather == s_lastWeather && w.restaurantOpen == s_lastOpen && w.layoutMode == s_lastLayout && code == s_lastCode;
             if (same) return;
             s_lastDay = day;
             s_lastHour = hour;
@@ -64,6 +66,7 @@ namespace LastFrontier.UI
             s_lastRep = w.reputation;
             s_lastWeather = w.weather;
             s_lastOpen = w.restaurantOpen;
+            s_lastLayout = w.layoutMode;
             s_lastCode = code;
             s_lastEvent = evt;
             s_hasData = true;
@@ -77,8 +80,9 @@ namespace LastFrontier.UI
             s_coins.text = w.coins.ToString(CultureInfo.InvariantCulture);
             float stars = Mathf.Clamp(w.reputation / 200f, 0f, 5f);
             for (int i = 0; i < s_stars.Length; i++) s_stars[i].fillAmount = Mathf.Clamp01(stars - i);
-            s_open.text = w.restaurantOpen ? Lang.T("OPEN", "MỞ CỬA") : Lang.T("CLOSED", "ĐÓNG CỬA");
-            s_openPill.color = w.restaurantOpen ? new Color(0.27f, 0.66f, 0.3f, 1f) : new Color(0.78f, 0.27f, 0.22f, 1f);
+            // Rearranging keeps the restaurant closed, so the pill says that instead.
+            s_open.text = w.layoutMode ? Lang.T("LAYOUT", "SẮP XẾP") : w.restaurantOpen ? Lang.T("OPEN", "MỞ CỬA") : Lang.T("CLOSED", "ĐÓNG CỬA");
+            s_openPill.color = w.layoutMode ? new Color(0.25f, 0.5f, 0.85f, 1f) : w.restaurantOpen ? new Color(0.27f, 0.66f, 0.3f, 1f) : new Color(0.78f, 0.27f, 0.22f, 1f);
             foreach (Text text in new[] { s_day, s_time, s_weather, s_coins, s_open })
                 if (text.font != font) text.font = font;
         }

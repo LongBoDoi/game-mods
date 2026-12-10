@@ -7,7 +7,8 @@
 #!crates 6=supply.prawn 7=supply.seaweed 8=supply.salt 9=supply.fish
 #!marks Z=intake|cargo <=travel|homestead r=forage|prawn.r1 §=landmark|shipwreck
 #!auto p=forage|prawn.{:02d} w=forage|seaweed.{:02d} n=forage|salt.{:02d} f=fish|{:02d}
-#!props Y=tree A=pine %=bush '=reeds *=flowers L=lamp o=rock Ω=wreck
+#!props Y=tree A=pine %=bush L=lamp o=rock Ω=wreck
+#!walkprops '=reeds *=flowers
 #!walkprops +=dock:wood
 #!zone trailhead 1 17 12 22
 #!zone beach 1 9 32 14

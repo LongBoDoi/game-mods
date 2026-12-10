@@ -43,6 +43,7 @@ namespace LastFrontier.Art
                 root.GetComponent<ArtTicker>().DriveWind = Object.FindObjectOfType<MaterialTimeController>() == null;
 
                 Ground.Build(all);
+                Scenery.Build(all);
                 s_gated.Clear();
 
                 var chunks = new Dictionary<long, B[]>();
@@ -134,7 +135,6 @@ namespace LastFrontier.Art
                 }
                 case "sign":
                 case "travel":
-                case "upgrade":
                 case "menu":
                 case "contract":
                 case "landmark":
@@ -145,9 +145,23 @@ namespace LastFrontier.Art
                 {
                     Footprint(m.station, out center, out size, out top);
                     bool sign = m.kind != "travel";
-                    Vector3 at = center + new Vector3(sign ? -size.x * 0.5f + 0.06f : size.x * 0.5f - 0.1f, 0f, size.z * 0.5f + 0.14f);
-                    Props.Append(m.kind == "map" ? "map_board" : sign ? "sign_board" : "signpost", seed, Bucket(chunks, at, holder, owned), Matrix4x4.TRS(at, Quaternion.identity, Vector3.one));
-                    if (m.kind == "upgrade") Preview(m.id, seed, new Vector3(center.x, top, center.z), chunks, holder, owned);
+                    // On the counter's own back edge: the generator turns each stub's +Z away from its walkable side.
+                    Quaternion q = Quaternion.Euler(0f, m.t.eulerAngles.y, 0f);
+                    Vector3 at = center + q * new Vector3(sign ? -size.x * 0.5f + 0.06f : size.x * 0.5f - 0.1f, 0f, size.z * 0.5f - 0.06f);
+                    Props.Append(m.kind == "map" ? "map_board" : sign ? "sign_board" : "signpost", seed, Bucket(chunks, at, holder, owned), Matrix4x4.TRS(at, q, Vector3.one));
+                    return true;
+                }
+                case "store":
+                {
+                    // A stall with its awning at the back; crates on the general store, logs on the builder's.
+                    Footprint(m.station, out center, out size, out top);
+                    Quaternion q = Quaternion.Euler(0f, m.t.eulerAngles.y, 0f);
+                    B[] into = Bucket(chunks, center, holder, owned);
+                    bool goods = m.id == "goods";
+                    Props.Append("stall_frame", seed, into, Matrix4x4.TRS(center, q, Vector3.one), new Vector3(size.x, top - center.y, size.z));
+                    Vector3 side = new Vector3(center.x, top, center.z) + q * new Vector3(size.x * 0.5f - 0.3f, 0f, size.z * 0.5f - 0.3f);
+                    Props.Append(goods ? "crate_stack" : "log", seed, into, Matrix4x4.TRS(side, q, Vector3.one * 0.5f));
+                    Cover(m.station, "LF_Store", seed, goods ? CoverStyle.Cloth : CoverStyle.Planks);
                     return true;
                 }
                 case "sell":
@@ -162,7 +176,10 @@ namespace LastFrontier.Art
                     Footprint(m.station, out center, out size, out top);
                     Vector3 foot = new Vector3(size.x, top - center.y, size.z);
                     B[] into = Bucket(chunks, center, holder, owned);
-                    Vector3 side = center + new Vector3(size.x * 0.5f + 0.45f, 0f, 0f);
+                    // Side props stand at half size on the counter's own back corner (beside it they landed on the next tile).
+                    Quaternion q = Quaternion.Euler(0f, m.t.eulerAngles.y, 0f);
+                    Vector3 side = new Vector3(center.x, top, center.z) + q * new Vector3(size.x * 0.5f - 0.25f, 0f, size.z * 0.5f - 0.25f);
+                    Matrix4x4 sideAt = Matrix4x4.TRS(side, q, Vector3.one * 0.5f);
                     switch (m.id)
                     {
                         case "mill":
@@ -170,7 +187,7 @@ namespace LastFrontier.Art
                             Cover(m.station, "LF_Mill", seed, CoverStyle.Planks);
                             return true;
                         case "dairy":
-                            Props.Append("churn", seed, Bucket(chunks, side, holder, owned), Matrix4x4.TRS(side, Quaternion.identity, Vector3.one));
+                            Props.Append("churn", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_Dairy", seed, CoverStyle.Planks);
                             return true;
                         case "coop":   // the hen house and the hens are map props around it
@@ -189,7 +206,7 @@ namespace LastFrontier.Art
                         case "jam":
                         case "pickle":
                         case "dryer":
-                            Props.Append(m.id == "jam" ? "jampot" : m.id == "pickle" ? "crock" : "rack", seed, Bucket(chunks, side, holder, owned), Matrix4x4.TRS(side, Quaternion.identity, Vector3.one));
+                            Props.Append(m.id == "jam" ? "jampot" : m.id == "pickle" ? "crock" : "rack", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_" + m.id, seed, CoverStyle.Planks);
                             return true;
                         case "sty":   // the pigs are map props, shown once the pen is built
@@ -214,34 +231,6 @@ namespace LastFrontier.Art
                 }
             }
             return false;
-        }
-
-        // A small model of what an upgrade post sells, on its counter: the post reads without its words.
-        private static void Preview(string id, int seed, Vector3 at, Dictionary<long, B[]> chunks, Transform holder, OwnedAssets owned)
-        {
-            string kind;
-            float scale;
-            switch (id)
-            {
-                case "wagon": kind = "wagon"; scale = 0.45f; break;
-                case "bed2": kind = "seedbed"; scale = 0.9f; break;
-                case "sprinkler": kind = "sprinkler"; scale = 0.95f; break;
-                case "coldroom": kind = "icebox"; scale = 0.9f; break;
-                case "coldbox": kind = "icebox"; scale = 0.55f; at.x += 0.25f; break;
-                case "rod": kind = "rod"; scale = 0.9f; break;
-                case "tables": kind = "table"; scale = 0.7f; break;
-                case "decor": kind = "planter"; scale = 1.1f; break;
-                case "oven": kind = "oven"; scale = 0.8f; break;
-                case "mill2": kind = "mill_frame"; scale = 0.35f; break;
-                case "dairy2": kind = "churn"; scale = 0.7f; break;
-                case "preserve2": kind = "jampot"; scale = 0.9f; break;
-                case "pigpen": kind = "pig"; scale = 0.9f; break;
-                default: return;
-            }
-            B[] into = Bucket(chunks, at, holder, owned);
-            Props.Append(kind, seed, into, Matrix4x4.TRS(at, Quaternion.identity, Vector3.one * scale));
-            if (id == "tables") Props.Append("chair", seed + 1, into, Matrix4x4.TRS(at + new Vector3(0.42f, 0f, 0.05f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * scale));
-            if (id == "coldbox") Props.Append("wagon", seed, into, Matrix4x4.TRS(at + new Vector3(-0.47f, 0f, 0f), Quaternion.identity, Vector3.one * 0.32f));
         }
 
         // ---- shared helpers (Crops and Ground use them too) ----
@@ -477,7 +466,8 @@ namespace LastFrontier.Art
                 _time += dt;
                 // The plant shader sways by the global _ControlledTime, which only the game's MaterialTimeController advances.
                 if (DriveWind) Shader.SetGlobalFloat("_ControlledTime", _time);
-                float bob = Mathf.Sin(_time * 0.8f) * 0.012f;
+                // Level time, not _time: the scenery's own ticker must bob its sea in phase with the map's.
+                float bob = Mathf.Sin(Time.timeSinceLevelLoad * 0.8f) * 0.012f;
                 for (int i = 0; i < Water.Count; i++)
                     if (Water[i] != null) Water[i].localPosition = new Vector3(0f, bob, 0f);
                 for (int i = 0; i < Spin.Count; i++)

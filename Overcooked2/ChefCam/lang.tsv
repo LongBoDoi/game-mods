@@ -1,0 +1,12 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+General	常规	一般
+Off: the game's shared camera. SplitScreen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is SplitScreen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.	Off：游戏共用的镜头。SplitScreen：分割窗口，本机每位玩家一块。Monitors：本机每位玩家一台自己的显示器（其上一个全屏窗口）；玩家多于显示器时，同一显示器上的玩家分割它（仅限 Windows；其他系统同 SplitScreen）。无论哪种，每个镜头都让自己的厨师保持在中央；本机只有一位玩家时（联机），整个画面跟随该厨师。	Off：遊戲共用的鏡頭。SplitScreen：分割視窗，本機每位玩家一塊。Monitors：本機每位玩家一台自己的顯示器（其上一個全螢幕視窗）；玩家多於顯示器時，同一顯示器上的玩家分割它（僅限 Windows；其他系統同 SplitScreen）。無論哪種，每個鏡頭都讓自己的廚師保持在中央；本機只有一位玩家時（連線），整個畫面跟隨該廚師。
+View	视角	視角
+Monitors mode: the monitor of player 1, 2, 3 and 4 on this PC, e.g. 2,1 (monitor 1 is the main one; the others follow the order Windows gives them). Empty: player 1 on monitor 1, player 2 on monitor 2 and so on, starting again from monitor 1 when there are more players than monitors. A monitor that has been opened stays black until the game closes.	Monitors 模式：本机玩家 1、2、3、4 各自的显示器，例如 2,1（显示器 1 为主显示器；其余按 Windows 的顺序）。留空：玩家 1 用显示器 1，玩家 2 用显示器 2，依此类推，玩家多于显示器时从显示器 1 重新开始。打开过的显示器会保持黑屏直到关闭游戏。	Monitors 模式：本機玩家 1、2、3、4 各自的顯示器，例如 2,1（顯示器 1 為主顯示器；其餘按 Windows 的順序）。留空：玩家 1 用顯示器 1，玩家 2 用顯示器 2，依此類推，玩家多於顯示器時從顯示器 1 重新開始。開啟過的顯示器會保持黑屏直到關閉遊戲。
+Monitor of each player	每位玩家的显示器	每位玩家的顯示器
+A view for every chef on this PC instead of every player, so a player alone with two chefs sees both at once.	本机每位厨师一个视角，而不是每位玩家一个，这样独自操控两名厨师的玩家能同时看到两人。	本機每位廚師一個視角，而不是每位玩家一個，這樣獨自操控兩名廚師的玩家能同時看到兩人。
+A view for each chef	每位厨师一个视角	每位廚師一個視角
