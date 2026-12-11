@@ -109,6 +109,12 @@ namespace ChefSkills
             HostWork(container, skill, multiplier);
         }
 
+        /// <summary>A dirty stack being water-gunned by a chef whose WASHING isn't 0 (host only).</summary>
+        internal static void SprayWashing(GameObject stack, float multiplier)
+        {
+            HostWork(stack, Skill.Washing, multiplier);
+        }
+
         /// <summary>A fire being sprayed by a chef whose FIREFIGHTING isn't 0 (host only).</summary>
         internal static void Firefighting(GameObject burning, GameObject chef, float multiplier)
         {

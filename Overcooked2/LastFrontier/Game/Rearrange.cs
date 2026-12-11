@@ -58,7 +58,6 @@ namespace LastFrontier.Game
         internal static void Scan()
         {
             Reset();
-            if (Frontier.SceneKey != "homestead") return;
             string text = null;
             Stream stream = typeof(Rearrange).Assembly.GetManifestResourceStream("LastFrontier.homestead.grid");
             if (stream != null)
@@ -102,6 +101,7 @@ namespace LastFrontier.Game
             foreach (Transform stub in sign.t.parent)
             {
                 string name = stub.name ?? "";
+                if (Where.Of(stub.position) != "homestead") continue;   // only the Homestead has a layout mode
                 if (name.StartsWith("LF|crate|supply.", StringComparison.Ordinal) || name.StartsWith("LF|fish|", StringComparison.Ordinal)) continue;
                 Piece p;
                 if (!groups.TryGetValue(stub, out p)) p = new Piece { u = new Unit() };

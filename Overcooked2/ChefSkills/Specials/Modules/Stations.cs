@@ -110,6 +110,12 @@ namespace ChefSkills.Specials
         private static readonly FieldInfo RackConfig = AccessTools.Field(typeof(ServerPlateReturnStation), "m_returnStation");
         private static readonly FieldInfo StackItems = AccessTools.Field(typeof(ServerPlateStackBase), "m_stack");
         private static readonly FieldInfo PendingPlates = AccessTools.Field(typeof(PlateReturnController), "m_platesToReturn");
+        // A dirty stack the water gun washes where it stands (its own timer, not a sink's).
+        private static readonly FieldInfo WashableWashers = AccessTools.Field(typeof(ServerWashable), "m_activeWashers");
+        private static readonly FieldInfo WashableProgress = AccessTools.Field(typeof(ServerWashable), "m_progress");
+        private static readonly FieldInfo WashableDuration = AccessTools.Field(typeof(ServerWashable), "m_washDuration");
+        private static readonly FieldInfo WashableTimes = AccessTools.Field(typeof(ServerWashable), "m_durationMultiplier");
+        private static readonly MethodInfo WashableSync = AccessTools.Method(typeof(ServerWashable), "SynchroniseWashingProgress");
 
         // PlateReturnController's pending-plate entries are a private class in a FastList<T>;
         // their members are looked up from the runtime types on first use.
@@ -158,6 +164,13 @@ namespace ChefSkills.Specials
             public float Timer;
         }
 
+        private sealed class GunJob
+        {
+            public ChefState Chef;
+            public float Rate;
+            public float Scrub;
+        }
+
         private sealed class ButlerPlate
         {
             public ServerWashingStation Sink;
@@ -173,6 +186,8 @@ namespace ChefSkills.Specials
             public PlateReturnController Controller;
             public ServerPlateReturnStation Rack;
             public float GiveUpAt;
+            // No sink in this kitchen: the plate lands dirty on Rack and its washing is done for it.
+            public bool Rinse;
         }
 
         // --- per-level state ----------------------------------------------------------------------
@@ -187,6 +202,8 @@ namespace ChefSkills.Specials
         private static readonly List<CleanPlate> s_clean = new List<CleanPlate>();
         private static readonly Dictionary<ServerWashingStation, float> s_scrub = new Dictionary<ServerWashingStation, float>();
         private static readonly Dictionary<ServerWashingStation, float> s_sinkSyncAt = new Dictionary<ServerWashingStation, float>();
+        // Water gun: who last sprayed each dirty stack, at what base rate (MULTITASK), and its LUCKY CHARM scrub.
+        private static readonly Dictionary<ServerWashable, GunJob> s_gunJobs = new Dictionary<ServerWashable, GunJob>();
         private static readonly Dictionary<int, GameObject> s_templates = new Dictionary<int, GameObject>();
         // DASH-CHOP: when each board can take a dash's strokes again.
         private static readonly Dictionary<ServerWorkstation, float> s_dashReadyAt = new Dictionary<ServerWorkstation, float>();
@@ -262,6 +279,7 @@ namespace ChefSkills.Specials
             s_clean.Clear();
             s_scrub.Clear();
             s_sinkSyncAt.Clear();
+            s_gunJobs.Clear();
             s_dashReadyAt.Clear();
             s_conjured.Clear();
             s_spentSpares.Clear();
@@ -474,10 +492,13 @@ namespace ChefSkills.Specials
 
         private static List<AimTarget> SinkTargets(ChefState state)
         {
-            return Around<ClientWashingStation>(state, SinkReach, delegate(ClientWashingStation sink)
+            List<AimTarget> targets = Around<ClientWashingStation>(state, SinkReach, delegate(ClientWashingStation sink)
             {
                 return ClientSinkPlates == null || (int)ClientSinkPlates.GetValue(sink) > 0;
             });
+            // Dirty stacks a water gun would wash (only when no sink is in reach: WashBurst takes a sink first).
+            if (targets.Count > 0) return targets;
+            return Around<ClientWashable>(state, SinkReach, delegate(ClientWashable stack) { return stack.ProgressPercent < 1f; });
         }
 
         private static List<AimTarget> PanTargets(ChefState state)
@@ -1003,6 +1024,16 @@ namespace ChefSkills.Specials
                 alone = alive && !Busy(board);
                 return;
             }
+            ServerWashable washable = station as ServerWashable;
+            if (washable != null)
+            {
+                // A dirty stack stays the chef's while they were the last to spray it.
+                GunJob gun;
+                alive = s_gunJobs.TryGetValue(washable, out gun) && gun.Chef == chef && !washable.HasFinished();
+                IList sprays = alive && WashableWashers != null ? WashableWashers.GetValue(washable) as IList : null;
+                alone = sprays != null && sprays.Count == 0 && PlatesIn(washable) > 0;
+                return;
+            }
             ServerWashingStation sink = station as ServerWashingStation;
             if (sink == null || SinkInteractor == null || SinkPlates == null) return;
             // A sink stays the chef's while they were the last to wash there.
@@ -1282,6 +1313,146 @@ namespace ChefSkills.Specials
             }
         }
 
+        // --- the water gun ------------------------------------------------------------------------
+
+        private static FieldInfo s_dataSource, s_dataRate;
+
+        /// <summary>
+        /// Server, a dirty stack's frame (ServerWashable.CalculateWashRate): the water guns
+        /// spraying it wash at their chefs' WASHING (FOCUS and INSPIRING included); a GERMAPHOBE,
+        /// TUNNEL VISION elsewhere, dozing SLEEPY or HEXED chef's spray doesn't wash; ZEN, HELPING
+        /// HAND and LUCKY CHARM work as at a sink; MULTITASK keeps a stack its chef stopped
+        /// spraying going. The game sends the rate (and any jump in progress) to every machine.
+        /// </summary>
+        internal static float WashableRate(ServerWashable washable, float rate)
+        {
+            IList washers = WashableWashers != null ? WashableWashers.GetValue(washable) as IList : null;
+            if (washers == null || WashableProgress == null) return rate;
+            if (washers.Count == 0) return LeftSprayed(washable, rate);
+            // Not allowed to wash (an empty stack): the game said 0, and so do we.
+            if (rate <= 0f) return rate;
+            if (s_dataSource == null)
+            {
+                Type data = washers[0].GetType();
+                s_dataSource = AccessTools.Field(data, "Source");
+                s_dataRate = AccessTools.Field(data, "Rate");
+                if (s_dataSource == null || s_dataRate == null) return rate;
+            }
+            float dt = TimeManager.GetDeltaTime(washable.gameObject);
+            float total = 0f;
+            ChefState zen = null;
+            bool lucky = false;
+            for (int i = 0; i < washers.Count; i++)
+            {
+                float own = (float)s_dataRate.GetValue(washers[i]);
+                ServerSprayingUtensil gun = s_dataSource.GetValue(washers[i]) as ServerSprayingUtensil;
+                GameObject carrier = gun != null ? gun.Carrier : null;
+                float skill = Plugin.Skills.Multiplier(carrier, Skill.Washing);
+                ChefState chef = SpecialRuntime.StateOf(carrier);
+                if (chef == null)
+                {
+                    total += own * skill;
+                    continue;
+                }
+                Mine mine = Of(chef);
+                mine.LastWork = Now;
+                if (GunBlocked(chef, mine, gun.gameObject)) continue;
+                if (chef.Has(Special.Multitask)) TouchJob(mine, washable);
+                GunJob job;
+                if (!s_gunJobs.TryGetValue(washable, out job)) s_gunJobs[washable] = job = new GunJob();
+                job.Chef = chef;
+                job.Rate = own;
+                if (MovementSpecials.Dozing(chef)) continue;
+                if (HexWashing(mine, true))
+                {
+                    // Nothing draws a water-gun bar from this machine's count, so it runs down here too.
+                    mine.HexWashServer -= dt;
+                    mine.HexWashClient -= dt;
+                    continue;
+                }
+                if (mine.ZenCharged) zen = chef;
+                if (chef.Has(Special.LuckyCharm)) lucky = true;
+                total += own * skill;
+                StationFx.SprayWashing(washable.gameObject, skill);
+            }
+            float done = WashableDone(washable);
+            if (zen != null)
+            {
+                // The game's own update finishes the stack right after this (progress at its end).
+                Special charge = ChargeOf(zen);
+                SetZen(zen, false);
+                WashableProgress.SetValue(washable, done);
+                SpecialFx.BurstAll(washable.transform.position, charge);
+                SpecialFx.TextAll(washable.gameObject, Lang.BothF("{0}!", "{0}!", SpecialFx.NamePart(charge)), charge);
+                return total;
+            }
+            if (lucky && total > 0f) LuckySpray(washable, total, done, dt);
+            return total;
+        }
+
+        /// <summary>Server: LUCKY CHARM on a sprayed stack, the same odds as a sink's scrubs.</summary>
+        private static void LuckySpray(ServerWashable washable, float rate, float done, float dt)
+        {
+            GunJob job = s_gunJobs[washable];
+            job.Scrub += dt;
+            if (job.Scrub < ScrubSeconds) return;
+            job.Scrub -= ScrubSeconds;
+            if (UnityEngine.Random.value >= LuckyCharmChance) return;
+            float progress = Mathf.Min((float)WashableProgress.GetValue(washable) + ScrubSeconds * rate, done);
+            WashableProgress.SetValue(washable, progress);
+            // A stack this finishes is cleaned by the game this frame; otherwise the bars jump too.
+            if (progress < done && WashableSync != null && WashableDuration != null)
+                WashableSync.Invoke(washable, new object[] { progress, (float)WashableDuration.GetValue(washable) });
+            SpecialFx.TextAll(washable.gameObject, Lang.Both("LUCKY x2", "MAY MẮN x2"), Special.LuckyCharm);
+        }
+
+        /// <summary>Server: MULTITASK, nobody sprays the stack its chef left; it washes on at 40% of their rate.</summary>
+        private static float LeftSprayed(ServerWashable washable, float rate)
+        {
+            GunJob job;
+            if (!s_gunJobs.TryGetValue(washable, out job) || job.Chef == null || !job.Chef.Has(Special.Multitask)) return rate;
+            // One of the chef's two jobs (PruneJobs dropped it if not), and something left to wash.
+            if (!Of(job.Chef).Jobs.Contains(washable) || PlatesIn(washable) <= 0) return rate;
+            SpecialFx.MarkAll(washable.gameObject, Special.Multitask, 1f, null);
+            return job.Rate * MultitaskRate * Plugin.Skills.Multiplier(job.Chef.Chef, Skill.Washing);
+        }
+
+        /// <summary>
+        /// Server: GERMAPHOBE can't wash with a water gun; TUNNEL VISION locks to the first gun
+        /// (as to a sink) and can't wash with it when locked to a board or another sink or gun.
+        /// </summary>
+        private static bool GunBlocked(ChefState chef, Mine mine, GameObject gun)
+        {
+            bool germaphobe = chef.Has(Special.Germaphobe), tunnel = chef.Has(Special.TunnelVision);
+            if (!germaphobe && !tunnel) return false;
+            if (tunnel && mine.TunnelMode == 0) BeganInteract(gun, chef.Chef);
+            bool blocked = germaphobe || (mine.TunnelMode != 0 && !TunnelAllows(mine, gun, true));
+            if (blocked && Now - mine.BlockedTextAt >= BlockedTextSeconds && chef.Chef != null)
+            {
+                mine.BlockedTextAt = Now;
+                SpecialFx.TextAll(chef.Chef, germaphobe ? Lang.Both("NO WASHING", "KHÔNG RỬA ĐÂU")
+                    : mine.TunnelMode == ModeChop ? Lang.Both("THIS BOARD ONLY", "CHỈ THỚT NÀY") : Lang.Both("NOT YOUR WASHING SPOT", "KHÔNG PHẢI CHỖ RỬA CỦA BẠN"),
+                    germaphobe ? Special.Germaphobe : Special.TunnelVision);
+            }
+            return blocked;
+        }
+
+        /// <summary>The progress at which a dirty stack is clean.</summary>
+        private static float WashableDone(ServerWashable washable)
+        {
+            float duration = WashableDuration != null ? (float)WashableDuration.GetValue(washable) : 1f;
+            int times = WashableTimes != null ? (int)WashableTimes.GetValue(washable) : 1;
+            return duration * times;
+        }
+
+        /// <summary>How many plates the dirty stack holds (0: nothing to wash).</summary>
+        private static int PlatesIn(ServerWashable washable)
+        {
+            ServerPlateStackBase stack = washable != null ? washable.GetComponent<ServerPlateStackBase>() : null;
+            ServerStack items = stack != null && StackItems != null ? StackItems.GetValue(stack) as ServerStack : null;
+            return items != null ? items.GetSize() : 0;
+        }
+
         // --- deliveries: DISHWASHER and BUTLER ----------------------------------------------------
 
         private static bool ReadListTypes(object list)
@@ -1354,7 +1525,11 @@ namespace ChefSkills.Specials
             if (!ReadEntryTypes(entry)) return;
 
             ServerWashingStation sink = NearestSink(plateType, chef.Position);
-            if (sink == null) return; // plates come back clean anyway in kitchens without a sink
+            if (sink == null)
+            {
+                NoSinkReturn(chef, entry, controller, dishwasher, butler);
+                return;
+            }
             if (dishwasher)
             {
                 Mine mine = Of(chef);
@@ -1375,6 +1550,46 @@ namespace ChefSkills.Specials
                 s_listRemoveAt.Invoke(list, new object[] { count - 1 });
                 s_butler.Add(new ButlerPlate { Sink = sink, Timer = timer, Entry = entry, Controller = controller });
             }
+        }
+
+        /// <summary>
+        /// Server, no sink for this plate: a kitchen whose plates come back clean needs nothing;
+        /// in a water-gun kitchen they come back dirty to a plate return, so BUTLER brings them
+        /// there twice as fast and DISHWASHER's every second one gets its washing done on arrival.
+        /// </summary>
+        private static void NoSinkReturn(ChefState chef, object entry, PlateReturnController controller, bool dishwasher, bool butler)
+        {
+            ServerPlateReturnStation rack = s_entryStation.GetValue(entry) as ServerPlateReturnStation;
+            PlateReturnStation config = rack != null && RackConfig != null ? RackConfig.GetValue(rack) as PlateReturnStation : null;
+            if (config == null || config.m_stackPrefab == null || config.m_stackPrefab.GetComponent<DirtyPlateStack>() == null) return;
+            if (dishwasher && ++Of(chef).Dishes % DishwasherEvery == 0)
+            {
+                s_clean.Add(new CleanPlate { Entry = entry, Controller = controller, Rack = rack, GiveUpAt = Now + 120f, Rinse = true });
+                SpecialFx.TextAll(chef.Chef, Lang.Both("RETURNS CLEAN", "VỀ SẠCH"), Special.Dishwasher);
+            }
+            if (butler) s_entryTimer.SetValue(entry, (float)s_entryTimer.GetValue(entry) / ButlerSpeed);
+        }
+
+        /// <summary>
+        /// Server: a DISHWASHER plate landed dirty on a plate return (no sink). The stack there is
+        /// washed by one plate's share: all of it when it's alone, else its part of the stack's time.
+        /// True when that finishes it (shown as CLEAN! like a sink's plate).
+        /// </summary>
+        private static bool Rinse(ServerPlateReturnStation rack)
+        {
+            ServerPlateStackBase stack = RackStack != null ? RackStack.GetValue(rack) as ServerPlateStackBase : null;
+            ServerWashable washable = stack != null ? stack.GetComponent<ServerWashable>() : null;
+            int plates = PlatesIn(washable);
+            if (plates <= 0 || washable.HasFinished() || WashableProgress == null) return false;
+            float done = WashableDone(washable);
+            float progress = Mathf.Min((float)WashableProgress.GetValue(washable) + done / plates, done);
+            WashableProgress.SetValue(washable, progress);
+            // Finished: the game cleans it next frame. Otherwise the bars jump to it.
+            if (progress >= done) return true;
+            if (WashableSync != null && WashableDuration != null)
+                WashableSync.Invoke(washable, new object[] { progress, (float)WashableDuration.GetValue(washable) });
+            SpecialFx.TextAll(rack.gameObject, Lang.Both("+1 WASHED", "+1 ĐÃ RỬA"), Special.Dishwasher);
+            return false;
         }
 
         /// <summary>The sink whose drying rack gives back this kind of plate, nearest first.</summary>
@@ -1434,6 +1649,7 @@ namespace ChefSkills.Specials
                 if (pending) continue;
                 s_clean.RemoveAt(i);
                 if (Now >= plate.GiveUpAt || plate.Rack == null || !plate.Rack.gameObject.activeInHierarchy) continue;
+                if (plate.Rinse && !Rinse(plate.Rack)) continue;
                 SpecialFx.BurstAll(plate.Rack.transform.position, Special.Dishwasher);
                 SpecialFx.TextAll(plate.Rack.gameObject, Lang.Both("CLEAN!", "SẠCH!"), Special.Dishwasher);
             }
@@ -1585,15 +1801,15 @@ namespace ChefSkills.Specials
         }
 
         /// <summary>
-        /// Server: a TUNNEL VISION chef's first board or sink is the only station their player
-        /// may chop or wash at (both chefs, for a player alone).
+        /// Server: a TUNNEL VISION chef's first board or sink (or water gun) is the only station
+        /// their player may chop or wash at (both chefs, for a player alone).
         /// </summary>
         internal static void BeganInteract(GameObject station, GameObject interacter)
         {
             ChefState chef = SpecialRuntime.StateOf(interacter);
             if (chef == null || !chef.Has(Special.TunnelVision) || Of(chef).TunnelMode != 0) return;
             int mode = station.GetComponent<Workstation>() != null ? ModeChop
-                : station.GetComponent<WashingStation>() != null ? ModeWash : 0;
+                : station.GetComponent<WashingStation>() != null || station.GetComponent<WaterGunSpray>() != null ? ModeWash : 0;
             if (mode == 0) return;
             uint key = StationKey(station);
             Vector3 at = station.transform.position;
@@ -1867,6 +2083,7 @@ namespace ChefSkills.Specials
                 best = sink;
                 bestDistance = distance;
             }
+            if (best == null && !full && WashBurstStack(state, from, forward)) return true;
             if (best == null) return state.Refuse(full ? Lang.Both("DRYING RACK BLOCKED", "GIÁ PHƠI BỊ CHẶN") : Lang.Both("NOTHING TO WASH IN FRONT", "KHÔNG CÓ GÌ ĐỂ RỬA TRƯỚC MẶT"));
             int plates = (int)SinkPlates.GetValue(best);
             ServerPlateReturnStation bestRack = SinkRack != null ? SinkRack.GetValue(best) as ServerPlateReturnStation : null;
@@ -1875,6 +2092,30 @@ namespace ChefSkills.Specials
             SpecialFx.BeamAll(state.Position, best.transform.position, Special.WashBurst, 0.4f);
             SpecialFx.BurstAll(best.transform.position, Special.WashBurst);
             SpecialFx.TextAll(bestRack != null ? bestRack.gameObject : best.gameObject, Lang.BothF("CLEAN x{0}", "SẠCH x{0}", plates.ToString()), Special.WashBurst);
+            return true;
+        }
+
+        /// <summary>WASH BURST in a water-gun kitchen: the dirty stack faced is washed at once.</summary>
+        private static bool WashBurstStack(ChefState state, Vector3 from, Vector3 forward)
+        {
+            if (WashableProgress == null) return false;
+            ServerWashable best = null;
+            float bestDistance = float.MaxValue;
+            foreach (ServerWashable stack in Object.FindObjectsOfType<ServerWashable>())
+            {
+                if (stack == null || !stack.gameObject.activeInHierarchy || stack.HasFinished() || PlatesIn(stack) <= 0) continue;
+                float distance;
+                if (!Reaches(state, from, forward, stack.transform.position, SinkReach, FaceArc, out distance) || distance >= bestDistance) continue;
+                best = stack;
+                bestDistance = distance;
+            }
+            if (best == null) return false;
+            int plates = PlatesIn(best);
+            // The game's own update finishes it next frame (clean stack spawned, clients told).
+            WashableProgress.SetValue(best, WashableDone(best));
+            SpecialFx.BeamAll(state.Position, best.transform.position, Special.WashBurst, 0.4f);
+            SpecialFx.BurstAll(best.transform.position, Special.WashBurst);
+            SpecialFx.TextAll(best.gameObject, Lang.BothF("CLEAN x{0}", "SẠCH x{0}", plates.ToString()), Special.WashBurst);
             return true;
         }
 
@@ -2539,6 +2780,26 @@ namespace ChefSkills.Specials
             catch (Exception error)
             {
                 SpecialRuntime.Fail("Stations.ClientWashPostfix", error);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The water gun: a dirty stack's wash rate on the host (WASHING and the washing specials,
+    /// see StationsModule.WashableRate). The game sends the rate to every machine's bar itself.
+    /// </summary>
+    [HarmonyPatch(typeof(ServerWashable), "CalculateWashRate")]
+    internal static class StationsWashablePatch
+    {
+        private static void Postfix(ServerWashable __instance, ref float __result)
+        {
+            try
+            {
+                __result = StationsModule.WashableRate(__instance, __result);
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("Stations.WashableRate", error);
             }
         }
     }

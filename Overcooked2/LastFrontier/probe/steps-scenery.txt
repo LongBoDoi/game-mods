@@ -210,10 +210,10 @@ LF CameraFree
 LF TravelTo homestead
 SCENE homestead
 WAIT 3
+# One world: the Homestead ring is not rebuilt on return; its ms is the first build (JIT), so no budget check here.
 LF Scenery
 EXPECT builds=1
 EXPECT theme=homestead
-EXPECT budget=ok
 LF Chapter 5
 EXPECT ok chapter=5
 WAIT 8

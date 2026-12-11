@@ -26,6 +26,7 @@ namespace LastFrontier.Game
         {
             internal Marker m;
             internal string kind = "", loc = "", good = "", state = "";
+            internal string place = "";          // the place of the one-world level it stands in
             internal bool rare;
             internal ServerAttachStation srv;
             internal ClientAttachStation cli;
@@ -88,8 +89,8 @@ namespace LastFrontier.Game
         private static Slot Make(Marker m)
         {
             string id = m.id ?? "";
-            var s = new Slot { m = m, kind = m.kind ?? "" };
-            string scene = Frontier.SceneKey;
+            var s = new Slot { m = m, kind = m.kind ?? "", place = Where.Of(m.t.position) };
+            string scene = s.place;
             int dot = id.IndexOf('.');
             switch (s.kind)
             {
@@ -390,11 +391,12 @@ namespace LastFrontier.Game
             return null;
         }
 
-        /// <summary>Any machine: the spawner is a seed crate (its items are drawn as seed pouches).</summary>
-        internal static bool FromSeedCrate(Component spawner)
+        /// <summary>Any machine: a chef took the item from a seed crate (drawn as a seed pouch). Host-made goods also spawn
+        /// through a crate, a seed crate when it is the good's only one (wheat), but turned (Goods.Spawn).</summary>
+        internal static bool FromSeedCrate(Component spawner, Quaternion spawned)
         {
             Slot s = spawner != null ? CrateOf(spawner.gameObject) : null;
-            return s != null && s.loc == "seed";
+            return s != null && s.loc == "seed" && !Goods.HostMade(spawned);
         }
 
         /// <summary>Any machine: this crate gives nothing (supply crate, or no stock in its copy of the world).</summary>
@@ -410,7 +412,7 @@ namespace LastFrontier.Game
         // The festival kitchen's crates: the wagon first, then the stock sent from home.
         private static string From(World w, Slot s)
         {
-            return s.loc == "cargo" && Frontier.SceneKey == "festival" ? Stocks.FestivalLoc(w, s.good) : s.loc;
+            return s.loc == "cargo" && s.place == "festival" ? Stocks.FestivalLoc(w, s.good) : s.loc;
         }
 
         internal static bool HasCrate(string loc, string good)
@@ -834,9 +836,8 @@ namespace LastFrontier.Game
                     break;
                 }
                 case "store":
-                    far = coin;
-                    near = s.m.id == "goods" ? Lang.T("General store: buy goods", "Cửa hàng tạp hóa: mua hàng")
-                        : Lang.T("Builder: buy upgrades", "Thợ xây: mua nâng cấp");
+                    far = Labels.I(s.m.id == "goods" ? "crate" : "hammer") + coin;
+                    near = far + " " + (s.m.id == "goods" ? Lang.T("General store", "Cửa hàng tạp hóa") : Lang.T("Builder", "Thợ xây"));
                     break;
                 case "menu":
                 {
@@ -1279,7 +1280,7 @@ namespace LastFrontier.Game
                     Slot near = NearestUse(p.transform.position);
                     if (near == null) continue;
                     int seat;
-                    if (Use.Pressed(p.gameObject, out seat)) Ask(near, seat);
+                    if (Use.Pressed(p.gameObject, out seat)) Ask(near, seat, p.GetComponent<PlayerControls>());
                 }
             }
             catch (Exception e)
@@ -1353,7 +1354,7 @@ namespace LastFrontier.Game
             Toasts.Push(ChapterTitle(w.chapter) + "\n" + string.Join("\n", goals.ToArray()), 8f);
         }
 
-        private static void Ask(Slot s, int seat)
+        private static void Ask(Slot s, int seat, PlayerControls chef)
         {
             World w = Frontier.W;
             if (w == null) return;
@@ -1430,7 +1431,7 @@ namespace LastFrontier.Game
             }
             if (s.kind == "map")
             {
-                Map.Open(seat, who);
+                Map.Open(seat, who, chef);
                 return;
             }
             if (s.kind == "menu")
@@ -1497,15 +1498,25 @@ namespace LastFrontier.Game
                 Toasts.Push(SceneName(key) + ": " + LockedShort(w, key));
                 return;
             }
-            if (!Travel.CanGo(w, key))
+            if (!Travel.CanGo(w, Where.OfChef(chef), key))
             {
-                Toasts.Push(Lang.F("You are already in {0}.", "Cả đội đang ở {0} rồi.", SceneName(key)));
+                Toasts.Push(Lang.F("You are already in {0}.", "Bạn đang ở {0} rồi.", SceneName(key)));
                 return;
             }
-            Prompt.Ask(seat, Lang.F("Travel to {0}? The whole team goes.", "Đi đến {0}? Cả đội sẽ cùng đi.", SceneName(key)),
+            bool alone = Split.Allowed;
+            if (alone ? Journey.Holding(chef) : Journey.Chefs().Exists(Journey.Holding))
+            {
+                Toasts.Push(alone ? Lang.T("Put it down first. Goods travel in the wagon.", "Hãy đặt đồ xuống trước. Hàng hoá đi bằng xe kéo.")
+                    : Lang.T("Everyone must put down what they carry first. Goods travel in the wagon.",
+                        "Mọi người cần đặt đồ đang cầm xuống trước. Hàng hoá đi bằng xe kéo."));
+                return;
+            }
+            uint id = EntitySerialisationRegistry.GetId(chef.gameObject);
+            Prompt.Ask(seat, alone ? Lang.F("Travel to {0}?", "Đi đến {0}?", SceneName(key))
+                    : Lang.F("Travel to {0}? The whole team goes.", "Đi đến {0}? Cả đội sẽ cùng đi.", SceneName(key)),
                 yes, no, delegate(bool ok)
                 {
-                    Answer(ok, new Op { kind = "travel", a = key, who = who });
+                    Answer(ok, new Op { kind = "travel", a = key, n = (int)id, who = who });
                 });
         }
 
@@ -1541,14 +1552,14 @@ namespace LastFrontier.Game
                         Orders.Apply();
                         return true;
                     case "travel":
-                        return Journey.Go(op.a);
+                        return Journey.Go(op.a, (uint)op.n, op.who);
                     case "layout":
                     case "place":
                     case "relayout":
                         return Rearrange.HandleOp(w, op);
                     case "water":
-                        // Only plots of this scene: a request carries the plot's full id.
-                        if (op.a == null || !op.a.StartsWith(Frontier.SceneKey + ".", StringComparison.Ordinal)) return false;
+                        // Only plots of this level: a request carries the plot's full id.
+                        if (!s_slots.Exists(x => x.kind == "plot" && x.state == op.a)) return false;
                         if (!Farm.Water(w, op.a, op.who ?? "")) return false;
                         FrontierSync.Commit();
                         return true;
@@ -1567,8 +1578,7 @@ namespace LastFrontier.Game
                         return true;
                     }
                     case "tend":
-                        // The animals all live at home.
-                        if (Frontier.SceneKey != "homestead" || !Animals.Tend(w, op.a, op.who ?? "")) return false;
+                        if (!Animals.Tend(w, op.a, op.who ?? "")) return false;
                         FrontierSync.Commit();
                         return true;
                     case "menu":

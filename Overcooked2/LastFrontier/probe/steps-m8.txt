@@ -41,7 +41,9 @@ WAIT 1
 LF Give 0 wheat
 LF Held 0
 EXPECT ok held wheat mesh LF_wheat_sheaf
-LF PlaceOn 0 intake pantry
+# No pantry crate for wheat: the grain goes back to the seed shed.
+LF PlaceOn 0 crate seed.wheat
+EXPECT ok placed wheat
 WAIT 1
 LF PickFrom 0 crate seed.tomato
 EXPECT ok took tomato

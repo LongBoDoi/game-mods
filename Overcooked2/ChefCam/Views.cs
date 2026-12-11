@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.PostProcessing;
 using Object = UnityEngine.Object;
@@ -28,6 +30,7 @@ namespace ChefCam
             internal Camera Ui;
             internal int Display;
             internal Rect Rect;
+            internal Vector3 Pos;   // the view's own position: never read back from the camera, which the game may move
             internal Vector3 Velocity;
         }
 
@@ -37,13 +40,29 @@ namespace ChefCam
         private static Camera s_main;
         private static Rect s_mainRect;
         private static int s_mainDisplay;
+        private static Vector3 s_mainLocalPos;
+        private static Quaternion s_mainLocalRot;
+        private static Quaternion s_rotation;
+        private static FixedAspectRatioManager s_ratio;
+        private static GenericVoid<Rect, float, float> s_ratioCallback;
+        private static int s_vsync = -1, s_fps;
         private static float s_distance;
         private static float s_floor;
         private static string s_key;
         private static float s_nextScan;
         private static bool s_broken;
         private static PlayerSwitchingManager s_switching;
-        private static readonly List<Behaviour> s_paused = new List<Behaviour>();
+        private static readonly List<Held> s_paused = new List<Held>();
+
+        /// <summary>A game camera script kept off while the views run, and whether the game wants it on.</summary>
+        private sealed class Held
+        {
+            internal Behaviour B;
+            internal bool On;
+        }
+
+        private static readonly FieldInfo RatioManager = AccessTools.Field(typeof(FixedAspectRatioCamera), "m_ratioManager");
+        private static readonly MethodInfo RatioChanged = AccessTools.Method(typeof(FixedAspectRatioCamera), "OnResolutionChanged");
 
         internal static void Tick()
         {
@@ -60,6 +79,7 @@ namespace ChefCam
                 Rescan(main, rig, mode);
             }
             if (All.Count == 0) return;
+            KeepPaused();
             Follow();
             if (All.Count > 1) UiMirror.Tick();
         }
@@ -83,7 +103,7 @@ namespace ChefCam
         {
             bool everyChef = Plugin.EveryChef.Value;
             var views = new List<View>();
-            foreach (PlayerIDProvider provider in Object.FindObjectsOfType<PlayerIDProvider>().OrderBy(p => (int)p.GetID()).ThenBy(p => p.name))
+            foreach (PlayerIDProvider provider in Object.FindObjectsOfType<PlayerIDProvider>().OrderBy(p => (int)p.GetID()).ThenBy(p => p.GetInstanceID()))
             {
                 if (!provider.IsLocallyControlled()) continue;
                 PlayerControls chef = provider.GetComponent<PlayerControls>();
@@ -110,12 +130,24 @@ namespace ChefCam
             s_main = main;
             s_mainRect = main.rect;
             s_mainDisplay = main.targetDisplay;
+            s_mainLocalPos = main.transform.localPosition;
+            s_mainLocalRot = main.transform.localRotation;
+            s_rotation = main.transform.rotation;
             s_switching = Object.FindObjectOfType<PlayerSwitchingManager>();
 
             // The game's camera scripts would move it back and reset its viewport every frame.
             Pause(rig);
             foreach (Behaviour b in main.GetComponents<Behaviour>())
                 if (b is FixedAspectRatioCamera || b is LockCameraAspectRatio) Pause(b);
+            // Paused, FixedAspectRatioCamera still resets the viewport on every screen size change (a monitor opening,
+            // alt-tab, a window resize): take it off the game's list until the views end.
+            var ratioCam = main.GetComponent<FixedAspectRatioCamera>();
+            s_ratio = ratioCam != null ? RatioManager.GetValue(ratioCam) as FixedAspectRatioManager : null;
+            if (s_ratio != null)
+            {
+                s_ratioCallback = (GenericVoid<Rect, float, float>)Delegate.CreateDelegate(typeof(GenericVoid<Rect, float, float>), ratioCam, RatioChanged);
+                s_ratio.UnregisterOnResolutionChanged(s_ratioCallback);
+            }
 
             // How far ahead of the camera the kitchen floor is: each view keeps that distance to its chef.
             Vector3 forward = main.transform.forward;
@@ -132,6 +164,7 @@ namespace ChefCam
                 View v = views[i];
                 v.Display = displays[i];
                 v.Rect = rects[i];
+                v.Pos = main.transform.position;
                 if (v.Display > 0 && !Display.displays[v.Display].active) Display.displays[v.Display].Activate();
                 v.World = i == 0 ? main : Copy(main, i);
                 v.World.rect = v.Rect;
@@ -141,6 +174,15 @@ namespace ChefCam
                 All.Add(v);
             }
             if (split) UiMirror.Start();
+            // Two monitors each waiting for their own vsync make the frame rate jump between their refresh rates:
+            // pace the frames by the main monitor instead.
+            if (displays.Distinct().Count() > 1)
+            {
+                s_vsync = QualitySettings.vSyncCount;
+                s_fps = Application.targetFrameRate;
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = Screen.currentResolution.refreshRate > 0 ? Screen.currentResolution.refreshRate : 60;
+            }
             Plugin.Log.LogInfo("Chef Cam: " + string.Join("; ", All.Select(v =>
                 "player " + ((int)v.Player + 1) + " (" + string.Join(", ", v.Chefs.Select(c => c.name).ToArray()) + ") on display " + (v.Display + 1) + " " + v.Rect).ToArray())
                 + ", distance " + s_distance.ToString("0.0"));
@@ -160,43 +202,74 @@ namespace ChefCam
                 s_main.rect = s_mainRect;
                 s_main.targetDisplay = s_mainDisplay;
                 s_main.ResetAspect();
+                s_main.transform.localPosition = s_mainLocalPos;
+                s_main.transform.localRotation = s_mainLocalRot;
             }
-            foreach (Behaviour b in s_paused)
-                if (b != null) b.enabled = true;
+            if (s_ratio != null && s_ratioCallback != null)
+            {
+                s_ratio.RegisterOnResolutionChanged(s_ratioCallback);
+                if (s_main != null) s_ratio.InitialiseComponent(s_ratioCallback);   // the viewport for the screen as it is now
+            }
+            s_ratio = null;
+            s_ratioCallback = null;
+            if (s_vsync >= 0)
+            {
+                QualitySettings.vSyncCount = s_vsync;
+                Application.targetFrameRate = s_fps;
+                s_vsync = -1;
+            }
+            foreach (Held h in s_paused)
+                if (h.B != null) h.B.enabled = h.On;
             s_paused.Clear();
             s_main = null;
             s_key = null;
             s_switching = null;
         }
 
+        /// <summary>Takes a game camera script, on or off: the game may switch it on later (the group camera after the intro).</summary>
         private static void Pause(Behaviour b)
         {
-            if (b == null || !b.enabled) return;
+            if (b == null) return;
+            s_paused.Add(new Held { B = b, On = b.enabled });
             b.enabled = false;
-            s_paused.Add(b);
         }
 
+        /// <summary>Whatever the game switched back on goes off again, remembered for when the views end.</summary>
+        private static void KeepPaused()
+        {
+            foreach (Held h in s_paused)
+                if (h.B != null && h.B.enabled)
+                {
+                    h.On = true;
+                    h.B.enabled = false;
+                }
+        }
+
+        /// <summary>Each view from its own state only: whatever the game does to the kitchen camera (its group framing
+        /// moving the parent, shakes, viewport resets) never reaches a view, and no view reads another.</summary>
         private static void Follow()
         {
-            Quaternion rotation = s_main.transform.rotation;
-            Vector3 back = rotation * Vector3.forward * s_distance;
+            Vector3 back = s_rotation * Vector3.forward * s_distance;
             float dt = Time.unscaledDeltaTime;
             foreach (View v in All)
             {
                 Transform chef = Target(v);
-                if (chef == null) continue;
-                Transform t = v.World.transform;
-                if (v.World != s_main) t.rotation = rotation;
-                // shortcut: the floor height is taken once per level, so a chef falling or jumping doesn't drag the
-                // camera down; a kitchen with floors at different heights would need the chef's height when grounded.
-                Vector3 want = Aim(chef.position) - back;
-                // A respawn or a teleport: cut to it rather than sweep across the kitchen.
-                if ((want - t.position).sqrMagnitude > 64f)
+                if (chef != null)
                 {
-                    t.position = want;
-                    v.Velocity = Vector3.zero;
+                    // shortcut: the floor height is taken once per level, so a chef falling or jumping doesn't drag the
+                    // camera down; a kitchen with floors at different heights would need the chef's height when grounded.
+                    Vector3 want = Aim(chef.position) - back;
+                    // A respawn or a teleport: cut to it rather than sweep across the kitchen.
+                    if ((want - v.Pos).sqrMagnitude > 64f)
+                    {
+                        v.Pos = want;
+                        v.Velocity = Vector3.zero;
+                    }
+                    else v.Pos = Vector3.SmoothDamp(v.Pos, want, ref v.Velocity, 0.15f, Mathf.Infinity, dt);
                 }
-                else t.position = Vector3.SmoothDamp(t.position, want, ref v.Velocity, 0.15f, Mathf.Infinity, dt);
+                v.World.transform.SetPositionAndRotation(v.Pos, s_rotation);
+                if (v.World.rect != v.Rect) v.World.rect = v.Rect;
+                if (v.World.targetDisplay != v.Display) v.World.targetDisplay = v.Display;
             }
         }
 

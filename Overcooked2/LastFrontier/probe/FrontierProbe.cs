@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 
 // Test driver for The Last Frontier, installed only by probe/run.sh. Reads BepInEx/frontier-probe/steps.txt,
 // one command per line ("#" comments), runs them in order and ends with "PROBE DONE fails=<n>" in the log.
-// Commands: LOADLF <key> [timeout] | SCENE <key> [timeout] | WAIT <s> | SHOT <name> | TOP <name>
+// Commands: LOADLF homestead|world [timeout] | SCENE <place> [timeout] (chef 0 is there) | WAIT <s> | SHOT <name> | TOP <name>
 //           | MENU (engage pad One at the start screen: the main menu) | DUMP <name> (front-end hierarchy to <name>.txt)
 //           | LF <method> <args...> | EXPECT <substring> | EXPECTRE <regex> | QUIT
 [BepInPlugin("zz.probe.lastfrontier", "FrontierProbe", "0.1.0")]
@@ -185,9 +185,13 @@ public class FrontierProbe : BaseUnityPlugin
         Logger.LogInfo("SHOT " + file);
     }
 
+    // The one-world level holds every place; a fresh campaign starts everyone at the Homestead.
+    private const string World = "s_lf_world";
+
     private IEnumerator LoadLf(int n, string line, string key, float timeout)
     {
-        string scene = "s_lf_" + key;
+        string scene = World;
+        if (key != "homestead" && key != "world") { Fail(n, line, "LOADLF starts at the Homestead (homestead or world); travel with LF TravelTo"); yield break; }
         if (SceneManager.GetActiveScene().name == "StartScreen")
         {
             Engage();
@@ -209,10 +213,11 @@ public class FrontierProbe : BaseUnityPlugin
         while (wait.MoveNext()) yield return wait.Current;
     }
 
-    // Ready = the scene is active and Frontier has bound its stations (DebugApi.Stations lists "kind:id@x,z").
+    // Ready = the scene is active and Frontier has bound its stations (DebugApi.Stations lists "kind:id@x,z"),
+    // and chef 0 stands in place <key> ("world": anywhere).
     private IEnumerator WaitScene(int n, string line, string key, float timeout)
     {
-        string scene = "s_lf_" + key;
+        string scene = World;
         float start = Time.realtimeSinceStartup;
         while (SceneManager.GetActiveScene().name != scene)
         {
@@ -236,7 +241,19 @@ public class FrontierProbe : BaseUnityPlugin
             }
             yield return new WaitForSecondsRealtime(1f);
         }
-        Logger.LogInfo("SCENE ready " + scene + " after " + (int)(Time.realtimeSinceStartup - start) + " s");
+        while (key != "world")
+        {
+            bool ok;
+            string r = Call("Where", new[] { "0" }, out ok);
+            if (ok && r == "ok place=" + key) break;
+            if (Time.realtimeSinceStartup - start > timeout)
+            {
+                Fail(n, line, "chef 0 is not in " + key + " within " + timeout + " s (Where: " + r + ")");
+                yield break;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+        Logger.LogInfo("SCENE ready " + scene + (key != "world" ? " in " + key : "") + " after " + (int)(Time.realtimeSinceStartup - start) + " s");
     }
 
     private IEnumerator Top(int n, string line, string name)

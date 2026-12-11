@@ -8,7 +8,7 @@ The six rows under the skills on each card are **ACTIVE 1**, **ACTIVE 2**, **PAS
 
 - **Active**: press your **skill key** in the kitchen to use it. On a controller it is **RB** (**LB** on the left half of a shared controller); on the keyboard it is the game's **EMOTE** key. Change it on the **SKILL KEY** row of the card's **SETTINGS** (Select, then press any key or button: shoulders, triggers and the d-pad work too; Y on a controller goes back to EMOTE). The **skill bar** (at the bottom of the screen or wherever you put it, at the size you choose; small over your chef; or hidden: the **DISPLAY**, **BAR SIZE** and **BAR POSITION** rows of the card's **SETTINGS**) shows it as a round button: glowing when ready, otherwise a cooldown sweep with the seconds left, a ring while its effect lasts, and the key. When there's nothing to use it on, the button shakes, the reason floats up over your chef (for example **NO COUNTER IN FRONT**), and no cooldown starts.
 - **Two actives.** With an active in both active slots, the **skill key** uses the *selected* one and the **switch key** changes which one is selected: **RT** on a controller (**LT** on a left half), and on the keyboard the first of Q, R, F, Z, X, C, G the game doesn't use (for the right-hand player of a shared keyboard: R CONTROL, PERIOD, COMMA...). Change it on the **SWITCH KEY** row of the card's **SETTINGS**. Switching is free and instant, even while one is recharging; pressing it while holding the skill key to choose a target cancels the choice, and nothing is used. The skill bar shows the selected active as the big button and the other one smaller and dimmed beside it, each with its own cooldown, and the switch key under it. Each round starts on active 1. The card won't lock in two actives without a switch key.
-  - Each active has its **own cooldown** (two actives don't make them longer). After using either, neither can be used for 0.5 s, so the pair can't go off in the same instant.
+  - Each active has its **own cooldown**, but with two actives every cooldown is **25% longer** (not Pocket, Pack Mule or a once-per-level active). After using either, neither can be used for 0.5 s, so the pair can't go off in the same instant.
   - A chef can have only one of each: **carry** (Pocket, Pack Mule), **jump** (Vault, Blink, Grapple; Recall goes with any of them), **teammate move** (Swap, Summon), **stun** (Sneeze Bomb, Grease Trail), **reach** (Telekinesis, Air Mail), and **one-per-kitchen active** (Time Out, Rally Cry, Reroll, Skip the Line, Safety Rope, Belt Rush).
   - On a controller, if the game already uses RB or RT for that player (for example to switch chefs when playing alone), the default moves to the next free button (the log line at the skill screen lists them).
 - **Choosing a target.** Actives that work on something in front of you (**Swap**, **Summon**, **Telekinesis**, **Hex**, **Power Chop**, **Wash Burst**, **Spare Pan**, **Rescue**, **Overclock**) and the ones that work on a teammate (**Helping Hand**, **Air Mail**, **Escort**) and the jumps (**Vault**, **Blink**, **Grapple**) let you choose. **Hold** the skill key: rings show everything in reach (for a jump, where it would land each way round you), with the one it would pick anyway (the one you face, or the nearest) highlighted. Your chef stands still while you hold it. Move (keys or stick) to move the highlight to the next target that way; **let go** to use it on the highlighted one, even one behind you. A quick tap still uses it on the one in front, as before.
@@ -47,6 +47,8 @@ Every special shows when it does something, to every player, in its group's colo
 - a beam for teleports, pulls, swaps and passes;
 - a short word when a passive kicks in (**SAVED!**, **BLOCKED!**, **CAUGHT!**, **LUCKY!**, **COMBO KEPT!**).
 
+**Water guns.** Everything that works on washing at a sink works on a dirty stack you spray with a water gun too: WASHING, Focus, Inspiring, Zen, Helping Hand, Lucky Charm, Multitask, Wash Burst, Hex, Sleepy, Germaphobe and Tunnel Vision. Each chef spraying a stack washes at their own rate, and the host sends the stack's speed to every PC.
+
 "Your" pots and pans (Sizzle Master, Steady Mixer, Cold Hands, Fire Marshal) are the ones you carry or put food in: picking one up makes it yours alone, and adding food (by hand or by throwing it in) adds you to its owners (a Strong Arm toss that lands in a station counts as putting it there), until another chef picks it up. The chef who last put food in a pot (or set it down) also decides its COOKING and SLOW BURN speed.
 
 ## Online
@@ -70,7 +72,7 @@ The host decides what happens: items, orders, fire, scores and where every chef 
 | **TELEKINESIS** | Pull the item you face, up to 6 m away, into your hands. It pulls through walls and out of crates. Not with Air Mail | 8 s |
 | **SWEEP** | Hold a plate, pot, pan or mixing bowl: up to 3 pieces of food lying on counters, boards or the floor within 2.5 m that it would take if you put them in by hand jump into it, nearest first (chopped food for a salad, the parts of a burger...). Never from a crate, another chef's hands, inside another pot or plate, or through a wall. In versus, not food a rival chef is nearer to | 15 s |
 | **POWER CHOP** | Finish the item on the board you face at once | 10 s |
-| **WASH BURST** | Wash every plate, glass or cup in the sink you face at once (refused when its drying rack is full) | 40 s |
+| **WASH BURST** | Wash every plate, glass or cup in the sink you face at once (refused when its drying rack is full). With no sink in reach, the dirty stack you face (water-gun kitchens) is washed at once instead | 40 s |
 | **PLATE CONJURER** | Conjure a clean plate, glass, cup or tray in your empty hands: the kind the oldest order is served on (the nearest free clean rack when no order needs one). It is used once: once its dish is handed in, it doesn't come back | 30 s |
 | **SPARE PAN** | Conjure a copy of the empty pan, pot or mixing bowl you face. One copy out at a time (**SPARE STILL OUT**); a copy disappears once it has been emptied (onto a plate, or a bowl into a pan) | 25 s |
 | **RESCUE** | Un-burn the pot or pan you hold or face, put out its cooker's fire, and hold it at done for 10 s | 30 s |
@@ -89,7 +91,7 @@ The host decides what happens: items, orders, fire, scores and where every chef 
 | **ESCORT** | The teammate you choose (any distance), for 12 s: they can't be knocked back or slip (as Bodyguard's guard), and a fall into a pit or water puts them back on their last firm spot (as Lifeguard, without using their own Safety Net). Not yourself, not a Lone Wolf | 25 s |
 | **FRENZY** | All your skills +2 for 10 s, then -1 for 4 s | 30 s |
 | **OVERDRIVE** | No dash recharge and +20% speed for 6 s | 30 s |
-| **FOCUS** | For 6 s you chop and wash twice as fast, on top of CHOPPING and WASHING (a sink shared with a teammate goes at the average). Needs a board or sink within 2.5 m | 25 s |
+| **FOCUS** | For 6 s you chop and wash twice as fast, on top of CHOPPING and WASHING (a sink shared with a teammate goes at the average). Needs a board, sink or water gun (in your hands counts) within 2.5 m | 25 s |
 | **BULLSEYE** | For 10 s, food you throw toward a pot, pan or mixing bowl that can take it (within 30 degrees, 8 m times THROWING) flies into it, and you count as having filled it. A throw at a teammate with Homing Throw still goes to them. In versus, not into a pot a rival is nearer to. Not with Weak Arm | 25 s |
 | **GREASE TRAIL** | For 4 s you leave a slippery trail (each patch lasts 6 s); chefs who step on it slip. In versus your own team is safe; in co-op party play it trips everyone but you (versus) | 20 s |
 | **SNEEZE BOMB** | Every chef within 4 m of you (teammates too) sneezes, drops what they hold and freezes for 2 s (versus) | 20 s |
@@ -127,13 +129,13 @@ The level is how much of the 3-level budget a passive takes (see Picking).
 | **ASSEMBLY LINE** | 1 | Take from a crate, then face a teammate with free hands within 2.5 s: it flies to them (range scaled by THROWING) |
 | **JUGGLER** | 1 | Re-throw within 2 s of a catch, or of taking from a crate, for a 50% longer throw. A throw aimed at a teammate (Homing Throw, Assembly Line, Strong Arm) goes no further, it only gets there sooner |
 | **HAND-OFF** | 1 | PICK UP facing a teammate within 3 m gives them what you hold (it never takes) |
-| **MULTITASK** | 3 | Up to 2 boards or sinks you leave keep working at 40% speed (a third replaces the oldest). Playing alone, it is 2 for both chefs together, not 2 each |
+| **MULTITASK** | 3 | Up to 2 boards, sinks or water-gunned dirty stacks you leave keep working at 40% speed (a third replaces the oldest). Playing alone, it is 2 for both chefs together, not 2 each |
 | **ECHO KNIFE** | 3 | 60% of your chops also chop the last other board you used, if it is within 6 m |
 | **LUCKY KNIFE** | 2 | Each chop has a 10% chance to finish the item at once (about 30-40% faster chopping) |
 | **PREP COOK** | 2 | Every 15 s, an ingredient you take from a crate comes chopped |
 | **DASH-CHOP** | 2 | Dashing past a loaded board chops it 3 times (each board at most once every 2 s) |
-| **DISHWASHER** | 3 | Every second dish you hand in comes back clean, on a sink's drying rack |
-| **BUTLER** | 1 | Your dirty plates, glasses and cups come back twice as fast, straight into a sink |
+| **DISHWASHER** | 3 | Every second dish you hand in comes back clean, on a sink's drying rack. In a water-gun kitchen (no sink) it lands dirty and gets its washing done on arrival: the whole stack when it's alone, else its share of the stack's time |
+| **BUTLER** | 1 | Your dirty plates, glasses and cups come back twice as fast, straight into a sink (in a water-gun kitchen, to the dirty plate return) |
 | **HOT HANDS** | 1 | A pot or pan you carry cooks 25% faster than on a cooker, and stops when done |
 | **COLD HANDS** | 2 | Pots and pans you carry or fill wait 8 s at done before they burn |
 | **SIZZLE MASTER** | 3 | Pots and pans you carry or fill cook (and burn) twice as fast |
@@ -182,12 +184,12 @@ The level is how much of the 3-level budget a passive takes (see Picking).
 | **WEAK ARM** | You can't throw. THROWING can't go below 0 | +1 point |
 | **BUTTERFINGERS** | You can't catch thrown items | +1 point |
 | **PYROPHOBE** | Fire extinguishers won't spray for you | Can't be picked where nothing can catch fire; +2 on levels that start fires themselves (fire hazards, flamethrowers); +1 otherwise |
-| **GERMAPHOBE** | You can't wash plates, glasses or cups. WASHING can't go below 0 | Can't be picked on a level with no sinks; +2 on a level with sinks |
+| **GERMAPHOBE** | You can't wash plates, glasses or cups (a water gun still sprays, but washes nothing). WASHING can't go below 0 | Can't be picked on a level with no sinks or water guns; +2 on a level with either |
 | **VEGETARIAN** | You won't pick up or catch raw meat or fish (seafood and processed meat count); Homing Throw and Assembly Line passes skip you | Can't be picked with no raw meat or fish on the level; +2 when at least half the level's dishes need it; +1 otherwise |
 | **SLEEPY** | Every 30 s you doze off for 2 s: you can't move, chop or wash (a *yawn* warns you 2 s before) | +2 points |
 | **FRAGILE** | Respawning takes 5 s longer than the level's own respawn time | Can't be picked in a closed kitchen where nobody can fall out or die; +2 where a chef can walk into water, traffic or another respawn zone; +1 otherwise (edges or holes to fall from) |
 | **SHOW-OFF** | After every dish you hand in, you pose for 1 s | +1 point |
-| **TUNNEL VISION** | You can only work at the first board or sink you use (sinks side by side count as one). Playing alone, both chefs are held to it | Can't be picked with only one board or sink; +2 when the level has boards and sinks; +1 otherwise |
+| **TUNNEL VISION** | You can only work at the first board or sink you use (sinks side by side count as one; a water gun counts as a sink, so washing with it locks you to that gun). Playing alone, both chefs are held to it | Can't be picked with only one board or sink; +2 when the level has boards and sinks; +1 otherwise |
 | **LONE WOLF** | Teammates' specials and auras don't affect you (no Medic, Lifeguard, Swap or Summon either) | +1 point |
 
 ## Combinations to try

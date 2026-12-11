@@ -389,12 +389,12 @@ namespace LastFrontier.Tests
         {
             // The meadow is locked until the old trail sign is found; the find opens it and honey cake.
             var w = Sim.New("t", 3);
-            Check(Travel.CanGo(w, "greenvale") && !Travel.CanGo(w, "meadow") && Travel.Locked(w, "meadow"), "meadow locked");
+            Check(Travel.CanGo(w, "homestead", "greenvale") && !Travel.CanGo(w, "homestead", "meadow") && Travel.Locked(w, "meadow"), "meadow locked");
             Check(!Menu.Unlocked(w, "honey_cake") && !Menu.Toggle(w, "honey_cake", "a"), "honey cake locked");
             int rep = w.reputation;
             Check(Discoveries.Add(w, Defs.TrailDiscovery, "a") && !Discoveries.Add(w, Defs.TrailDiscovery, "a"), "the trail is found once");
             Eq(rep + 25, w.reputation, "a find spreads the word once");
-            Check(Travel.CanGo(w, "meadow") && Menu.Toggle(w, "honey_cake", "a"), "meadow and honey cake open");
+            Check(Travel.CanGo(w, "homestead", "meadow") && Menu.Toggle(w, "honey_cake", "a"), "meadow and honey cake open");
             Eq("Cake_Plain", Defs.Dish("honey_cake").recipe, "honey cake recipe");
             Check(Defs.DishByRecipe("Cake_Plain").id == "honey_cake" && Defs.DishByRecipe("Pancake_Plain").id == "pancake", "cake and pancake apart");
             Eq("golden_comb", Defs.RareDiscovery("honey"), "rare honey");
@@ -757,7 +757,7 @@ namespace LastFrontier.Tests
             // The coast opens with chapter 3.
             Check(Travel.Locked(w, "coast"), "no coast road in chapter 1");
             w.chapter = 3;
-            Check(!Travel.Locked(w, "coast") && Travel.CanGo(w, "coast"), "chapter 3 opens it");
+            Check(!Travel.Locked(w, "coast") && Travel.CanGo(w, "homestead", "coast"), "chapter 3 opens it");
             // The tide: high 02:00-05:00 and 14:00-17:00.
             w.minutes = 1440 + 3 * 60;
             Check(Hazards.HighTide(w), "03:00 high");
@@ -883,7 +883,7 @@ namespace LastFrontier.Tests
             Eq(5, w.coins, "given field");
             Eq(100, w.reputation, "missing int default");
             Eq(360.0, w.minutes, "missing double default");
-            Eq("homestead", w.scene, "missing string default");
+            Eq("sun", w.weather, "missing string default");
             Check(w.stock != null && w.stock.Count == 0, "null list keeps the empty default");
             Check(w.unlocks != null && w.stats != null && w.history != null && w.today != null, "collections present");
             Eq(1.0, w.plots[0].water, "nested missing water = 1");
@@ -1255,11 +1255,28 @@ namespace LastFrontier.Tests
             Restaurant.SetOpen(w, false, "a");
             Check(!w.restaurantOpen && Feeds(w, "closed") == 1, "closed");
 
-            Check(Travel.CanGo(w, "greenvale"), "can go greenvale");
-            Check(!Travel.CanGo(w, "homestead"), "not to the current scene");
-            Check(!Travel.CanGo(w, "atlantis"), "unknown scene");
-            Travel.Arrive(w, "greenvale");
-            Check(w.scene == "greenvale" && Feeds(w, "arrived") == 1, "arrive");
+            Check(Travel.CanGo(w, "homestead", "greenvale"), "can go greenvale");
+            Check(!Travel.CanGo(w, "greenvale", "greenvale"), "not to where the chef is");
+            Check(!Travel.CanGo(w, "homestead", "atlantis"), "unknown place");
+            Check(w.chapter < Defs.CoastChapter && !Travel.CanGo(w, "homestead", "coast"), "coast locked before its chapter");
+            Travel.Arrive(w, "Ann", "greenvale");
+            Check(Feeds(w, "arrived") == 1 && w.feed[w.feed.Count - 1].who == "Ann", "arrive names the chef");
+
+            // One order list for two kitchens: the restaurant closes for the festival's opening hours.
+            var fz = Dry();
+            fz.festivalDay = Sim.Day(fz);
+            Sim.Tick(fz, 60 * 3 - 1, Rate);   // 08:59
+            Restaurant.SetOpen(fz, true, "a");
+            Check(Festival.Open(fz) && !fz.restaurantOpen, "cannot open during the festival");
+            fz = Dry();
+            fz.festivalDay = Sim.Day(fz);
+            Sim.Tick(fz, 60 * 2 - 1, Rate);   // 07:59
+            Restaurant.SetOpen(fz, true, "a");
+            Check(fz.restaurantOpen, "open before the festival");
+            Sim.Tick(fz, 2, Rate);
+            Check(Festival.Open(fz) && !fz.restaurantOpen, "the festival closes the restaurant");
+            Eq(8, Defs.FestivalDishes.Length, "eight festival dishes");
+            foreach (string d in Defs.FestivalDishes) Check(Defs.Dish(d) != null, "festival dish " + d);
             Check(Discoveries.Add(w, "x", "a") && !Discoveries.Add(w, "x", "a"), "discovery once");
 
             for (int i = 0; i < 40; i++) FeedLog.Push(w, "k", null, null, null, i);

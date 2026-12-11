@@ -8,10 +8,12 @@ namespace LastFrontier.Tests
     public static class TourTests
     {
         private static int pass, fail;
+        private static string at = "homestead";   // where the local chef stands
 
         public static int Run()
         {
             pass = fail = 0;
+            at = "homestead";
             Section("steps", Steps);
             Section("walk", Walk);
             Section("veteran", Veteran);
@@ -34,43 +36,43 @@ namespace LastFrontier.Tests
             World w = Sim.New("tour", 7);
             Check(Tour.Fresh(w), "a new campaign is fresh");
             Dictionary<string, int> b = Tour.Base(w);
-            foreach (string s in Tour.Steps) Check(!Tour.Done(s, w, b) || s == "unload" || s == "home", s + " not done on a new campaign");
-            Check(Tour.Done("unload", w, b), "unload: an empty wagon has nothing to unload");
-            Check(Tour.Done("home", w, b), "home: a new campaign starts at home");
+            foreach (string s in Tour.Steps) Check(!Tour.Done(s, w, b, at) || s == "unload" || s == "home", s + " not done on a new campaign");
+            Check(Tour.Done("unload", w, b, at), "unload: an empty wagon has nothing to unload");
+            Check(Tour.Done("home", w, b, at), "home: a new campaign starts at home");
 
             Lot lot;
             Check(Stocks.Withdraw(w, "seed", "lettuce", out lot), "take a seed");
-            Check(Tour.Done("seed", w, b) && !Tour.Done("plant", w, b), "seed done, plant not yet");
+            Check(Tour.Done("seed", w, b, at) && !Tour.Done("plant", w, b, at), "seed done, plant not yet");
             Check(Farm.Plant(w, "homestead.01", "lettuce", lot, ""), "plant it");
-            Check(Tour.Done("plant", w, b), "plant done");
-            Check(Tour.Done("plant", w, Tour.Base(w)), "plant stays done while a crop is in the ground");
+            Check(Tour.Done("plant", w, b, at), "plant done");
+            Check(Tour.Done("plant", w, Tour.Base(w), at), "plant stays done while a crop is in the ground");
 
             Restaurant.SetOpen(w, true, "");
-            Check(Tour.Done("open", w, b), "open done");
+            Check(Tour.Done("open", w, b, at), "open done");
 
             Check(Stocks.Withdraw(w, "pantry", "tomato", out lot), "take a tomato");
             Market.Sell(w, "tomato", lot, "");
-            Check(Tour.Done("sell", w, b) && !Tour.Done("buy", w, b), "sell done, buy not");
+            Check(Tour.Done("sell", w, b, at) && !Tour.Done("buy", w, b, at), "sell done, buy not");
 
-            Travel.Arrive(w, "greenvale");
-            Check(Tour.Done("travel", w, b) && !Tour.Done("home", w, b), "travel done, home not");
+            at = "greenvale";
+            Check(Tour.Done("travel", w, b, at) && !Tour.Done("home", w, b, at), "travel done, home not");
             Dictionary<string, int> trip = Tour.Base(w);
             Stocks.Deposit(w, "cargo", "wood", new Lot { qty = 1 });
-            Check(!Tour.Done("pack", w, trip), "one wood is not enough");
+            Check(!Tour.Done("pack", w, trip, at), "one wood is not enough");
             Stocks.Deposit(w, "cargo", "wood", new Lot { qty = 1 });
-            Check(Tour.Done("pack", w, trip), "pack done with two wood");
+            Check(Tour.Done("pack", w, trip, at), "pack done with two wood");
 
-            Travel.Arrive(w, "homestead");
-            Check(Tour.Done("home", w, trip), "home done");
+            at = "homestead";
+            Check(Tour.Done("home", w, trip, at), "home done");
             Dictionary<string, int> back = Tour.Base(w);
-            Check(!Tour.Done("unload", w, back), "unload waits while the wagon is full");
+            Check(!Tour.Done("unload", w, back, at), "unload waits while the wagon is full");
             Check(Stocks.Withdraw(w, "cargo", "wood", out lot), "unload a wood");
-            Check(Tour.Done("unload", w, back), "unload done");
-            Check(!Tour.Done("woodpile", w, back), "woodpile not done yet");
+            Check(Tour.Done("unload", w, back, at), "unload done");
+            Check(!Tour.Done("woodpile", w, back, at), "woodpile not done yet");
             Stocks.Deposit(w, "yard", "wood", lot);
             Check(Stocks.Withdraw(w, "cargo", "wood", out lot), "unload the other wood");
             Stocks.Deposit(w, "yard", "wood", lot);
-            Check(Tour.Done("woodpile", w, back), "woodpile done");
+            Check(Tour.Done("woodpile", w, back, at), "woodpile done");
         }
 
         private static void Veteran()
@@ -86,10 +88,10 @@ namespace LastFrontier.Tests
             w = Sim.New("late", 5);
             Dictionary<string, int> b = Tour.Base(w);
             Sim.Stat(w, "fished", 1);
-            Check(Tour.Done("forage", w, b), "a fish ends the forage step");
-            Check(!Tour.Done("upgrade", w, b), "upgrade waits while something can be bought");
+            Check(Tour.Done("forage", w, b, at), "a fish ends the forage step");
+            Check(!Tour.Done("upgrade", w, b, at), "upgrade waits while something can be bought");
             foreach (UpgradeDef d in Defs.Upgrades) w.upgrades[d.id] = d.prices.Length;
-            Check(Tour.Done("upgrade", w, b), "nothing left to buy ends the upgrade step");
+            Check(Tour.Done("upgrade", w, b, at), "nothing left to buy ends the upgrade step");
         }
 
         private static void Section(string name, Action body)

@@ -19,8 +19,20 @@ namespace LastFrontier.Tests
             Oversize();
             Broken();
             Revisions();
+            Members();
             Console.WriteLine((s_fail == 0 ? "PASS " : "FAIL ") + s_pass + " passed, " + s_fail + " failed");
             return s_fail;
+        }
+
+        private static void Members()
+        {
+            Member m = Pieces.ParseMember("7|1.0.0|cc=1");
+            Check(m != null && m.proto == 7 && m.chefCam, "proto and ChefCam on");
+            m = Pieces.ParseMember("7|1.0.0");
+            Check(m != null && m.proto == 7 && !m.chefCam, "an older value has no ChefCam");
+            m = Pieces.ParseMember("3|8|cc=0");
+            Check(m != null && m.proto == 3 && !m.chefCam, "ChefCam off");
+            Check(Pieces.ParseMember("x") == null && Pieces.ParseMember("") == null && Pieces.ParseMember(null) == null, "garbage");
         }
 
         private static void Check(bool ok, string what)

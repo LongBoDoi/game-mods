@@ -78,6 +78,16 @@ namespace LastFrontier.Art
                         r.sharedMaterials = mats;
                     }
                 }
+                // Skinned stand-ins (tomato, lettuce...: their slicing is a blend shape) get a plain mesh in their place.
+                SkinnedMeshRenderer[] skins = item.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (skins.Length > 0 && skins[0].sharedMesh != null && skins[0].transform.Find("LF_look") == null)
+                {
+                    var look3d = new GameObject("LF_look");
+                    look3d.transform.SetParent(skins[0].transform, false);
+                    look3d.AddComponent<MeshFilter>().sharedMesh = LookFor(skins[0].sharedMesh, look);
+                    look3d.AddComponent<MeshRenderer>().sharedMaterial = food;
+                    foreach (SkinnedMeshRenderer skin in skins) skin.enabled = false;
+                }
             }
             catch (Exception e)
             {

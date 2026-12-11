@@ -358,7 +358,7 @@ namespace LastFrontier.UI
         private static readonly Dictionary<string, Sprite> s_shapes = new Dictionary<string, Sprite>();
 
         /// <summary>coin, log, lock, tick, cross, drop, clock, rain, wheat, crate, arrow, house, pine, flower, cloche, trophy,
-        /// jar, sack, wave, heart, bee, map; null for an unknown name.</summary>
+        /// jar, sack, wave, heart, bee, map, up, undo, hammer, wagon, snow, fish, table, flame, sprout, pig; null for an unknown name.</summary>
         internal static Sprite Shape(string name)
         {
             Sprite sprite;
@@ -531,8 +531,99 @@ namespace LastFrontier.UI
                         if (Mathf.Abs(x - 24f) < 1.5f || Mathf.Abs(x - 40f) < 1.5f) return 0.55f;
                         return Seg(x, y, 14f, 18f, 30f, 40f) < 3f || Seg(x, y, 30f, 40f, 48f, 30f) < 3f ? 0.55f : 1f;
                     };
+                case "up":      // the "down" marker turned over: a price gone up
+                {
+                    Func<float, float, float> down = ShapeOf("down");
+                    return (x, y) => down(x, 64f - y);
+                }
+                case "undo":    // a curling arrow, back the way it came
+                    return (x, y) =>
+                    {
+                        float d = Len(x - 34f, y - 30f), a = Mathf.Atan2(y - 30f, x - 34f);
+                        if (d >= 14f && d <= 22f && (a > -0.6f || a < -2.6f)) return 1f;
+                        // The head at the ring's left end, pointing down.
+                        return y <= 34f && y >= 14f && Mathf.Abs(x - 16f) <= (y - 14f) * 0.6f ? 1f : 0f;
+                    };
+                case "hammer":  // the builder: a head on a handle with a carved grip
+                    return (x, y) =>
+                    {
+                        if (x >= 12f && x <= 50f && y >= 42f && y <= 54f) return 1f;
+                        if (x >= 12f && x <= 20f && y >= 38f && y <= 58f) return 1f;
+                        return x >= 28f && x <= 36f && y >= 4f && y < 42f ? (y < 18f ? 0.55f : 1f) : 0f;
+                    };
+                case "wagon":   // a slatted cart on two wheels
+                    return (x, y) =>
+                    {
+                        float l = Len(x - 18f, y - 16f), r = Len(x - 46f, y - 16f);
+                        if (l <= 10f || r <= 10f) return l < 3.5f || r < 3.5f ? 0.55f : 1f;
+                        if (x >= 6f && x <= 58f && y >= 22f && y <= 44f) return Mathf.Abs(y - 33f) < 1.5f ? 0.55f : 1f;
+                        return 0f;
+                    };
+                case "snow":    // a snowflake: the cold room and cold box
+                    return (x, y) =>
+                    {
+                        if (Len(x - 32f, y - 32f) < 5f) return 1f;
+                        for (int k = 0; k < 6; k++)
+                        {
+                            float a = k * Mathf.PI / 3f, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                            if (Seg(x, y, 32f, 32f, 32f + c * 27f, 32f + s * 27f) < 3f) return 1f;
+                            float bx = 32f + c * 17f, by = 32f + s * 17f;
+                            for (int side = -1; side <= 1; side += 2)
+                            {
+                                float b = a + side * 0.8f;
+                                if (Seg(x, y, bx, by, bx + Mathf.Cos(b) * 9f, by + Mathf.Sin(b) * 9f) < 2.5f) return 1f;
+                            }
+                        }
+                        return 0f;
+                    };
+                case "fish":    // facing left: an eye, a gill line and a forked tail
+                    return (x, y) =>
+                    {
+                        if (Len((x - 28f) / 1.6f, y - 32f) < 13f)
+                            return Len(x - 15f, y - 35f) < 3f ? 0f : Seg(x, y, 23f, 24f, 23f, 40f) < 1.5f ? 0.55f : 1f;
+                        return x >= 44f && x <= 60f && Mathf.Abs(y - 32f) <= (x - 44f) * 0.95f ? 1f : 0f;
+                    };
+                case "table":   // a dining table: a top on two legs
+                    return (x, y) =>
+                    {
+                        if (x >= 6f && x <= 58f && y >= 38f && y <= 46f) return 1f;
+                        if (x >= 10f && x <= 54f && y >= 33f && y < 38f) return 0.55f;
+                        return ((x >= 11f && x <= 17f) || (x >= 47f && x <= 53f)) && y >= 6f && y < 38f ? 1f : 0f;
+                    };
+                case "flame":   // the oven's fire: a leaning tongue with a carved heart
+                    return (x, y) =>
+                    {
+                        bool inner = Len(x - 32f, y - 18f) < 7f || (y > 18f && y < 38f && Mathf.Abs(x - 32f - (y - 18f) * 0.1f) < 7f * (38f - y) / 20f);
+                        if (inner) return 0.55f;
+                        return Len(x - 32f, y - 22f) <= 16f || (y > 22f && y < 60f && Mathf.Abs(x - 32f - (y - 22f) * 0.18f) < 16f * (60f - y) / 38f) ? 1f : 0f;
+                    };
+                case "sprout":  // a new farm bed: two leaves on a stem over a mound
+                    return (x, y) =>
+                    {
+                        if (y >= 4f && y <= 10f && x >= 12f && x <= 52f) return 0.55f;
+                        if (Seg(x, y, 32f, 10f, 32f, 38f) < 2.5f) return 1f;
+                        return Leaf(x, y, 21f, 42f, 2.6f) || Leaf(x, y, 43f, 46f, 0.5f) ? 1f : 0f;
+                    };
+                case "pig":     // a round face, two ears, a carved snout
+                    return (x, y) =>
+                    {
+                        if (Len(x - 32f, y - 30f) <= 22f)
+                        {
+                            if (Len(x - 28f, y - 24f) < 2.2f || Len(x - 36f, y - 24f) < 2.2f) return 0f;
+                            if (Len((x - 32f) / 1.3f, y - 24f) < 8f) return 0.55f;
+                            return Len(x - 23f, y - 37f) < 3f || Len(x - 41f, y - 37f) < 3f ? 0f : 1f;
+                        }
+                        return y >= 40f && y <= 60f && (Mathf.Abs(x - 15f) <= (60f - y) * 0.45f || Mathf.Abs(x - 49f) <= (60f - y) * 0.45f) ? 1f : 0f;
+                    };
                 default: return null;
             }
+        }
+
+        /// <summary>Inside a leaf: an ellipse 24 by 12 around (cx, cy), its long side at angle <paramref name="a"/>.</summary>
+        private static bool Leaf(float x, float y, float cx, float cy, float a)
+        {
+            float dx = x - cx, dy = y - cy, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return Len((dx * c + dy * s) / 12f, (-dx * s + dy * c) / 6f) <= 1f;
         }
 
         private static float Len(float x, float y)

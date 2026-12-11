@@ -15,7 +15,6 @@ namespace LastFrontier.Core
         public int coins = 120;
         public int reputation = 100;
         public int chapter = 1;
-        public string scene = "homestead";
         public bool restaurantOpen;   // a new campaign starts closed: the team opens it at the sign
         public int cargoCap = 12;
         public List<string> unlocks = new List<string>();

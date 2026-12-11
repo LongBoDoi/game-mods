@@ -418,7 +418,6 @@ namespace LastFrontier.Core
             w.coins = -7;
             w.reputation = 1000;
             w.chapter = 3;
-            w.scene = "greenvale";
             w.restaurantOpen = false;
             w.cargoCap = 2147483647;
             w.unlocks.Add("mill");

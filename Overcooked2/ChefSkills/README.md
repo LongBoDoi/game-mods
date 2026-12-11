@@ -50,7 +50,7 @@ A move the rules don't allow (going past the top or bottom level, or locking in 
 | **Cooking** | 12% | +36% / −36% | How fast a pot, pan, tray or mixing bowl cooks or mixes. It goes at the speed of the chef who last put food in it or set it down on the heat or in the mixer, so that chef's Cooking and Slow burn decide the pot's speed |
 | **Slow burn** | 20% | +60% / −60% | Once that food is done, how long it lasts before it burns (or over-mixes). +60% lasts 1.6× as long; −60% burns 2.5× as fast |
 | **Chopping** | 12% | +36% / −36% | Chopping strokes count 1.36× (or 0.64×, etc.) toward each slice. What a stroke adds past the end of an item is kept for your next item, so a level is worth the same on every item |
-| **Washing** | 15% | +45% / −45% | How fast you wash plates, glasses and cups at a sink |
+| **Washing** | 15% | +45% / −45% | How fast you wash plates, glasses and cups at a sink or with a water gun |
 | **Serving** | 20% | +60% / −60% | When you hand in a dish at the pass, how soon that dish's plate (or glass, cup, tray) comes back. Thrown dishes use the normal time |
 | **Running** | 5% | +15% / −15% | Walking/running speed (not dash) |
 | **Dashing** | 8% | +24% / −24% | Dash speed (so distance) **and** how soon the dash recharges, so +3 is about 1.5× as much dashing and -3 a bit over half |
@@ -61,7 +61,7 @@ Specials and buffs can push a skill past its card level (Frenzy, Glass Cannon, S
 
 **Stations show it.** A station working at a raised or lowered skill shows it, in the skill card's colours (green faster, red slower), on every PC:
 
-- **Rings:** a ring on the board, sink, pot, pan or mixing bowl while it works at the chef's rate. A burning station gets one while your extinguisher sprays it. A plate return gets one from the moment you hand a dish in until its plate comes back.
+- **Rings:** a ring on the board, sink, pot, pan or mixing bowl while it works at the chef's rate. A burning station gets one while your extinguisher sprays it, and a dirty stack while your water gun washes it. A plate return gets one from the moment you hand a dish in until its plate comes back.
 - **Skill label:** the ring's label names the skill and its percentage (**CHOPPING +36%**) for as long as the station works at that rate. It is in smaller letters than the specials' labels, so a few of them stacked stay low over the station.
 - **Chop flashes:** on a board, a flash under each stroke the level added (green) or didn't count (red).
 - **Sparkles:** a faster sink, pot or fire gives off a sparkle now and then.

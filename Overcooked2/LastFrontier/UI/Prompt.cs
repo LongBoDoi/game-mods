@@ -13,9 +13,10 @@ namespace LastFrontier.UI
     /// Confirm/back are that seat's own UI buttons from the game's lookup (keyboard side, pad or half
     /// pad), plus A/B read straight from a whole pad.
     /// </summary>
-    public static class Prompt
+    public static partial class Prompt
     {
-        private const float Width = 540f, ListWidth = 820f, Bottom = 120f, Gap = 40f, IconSize = 42f;
+        private const float Width = 540f, ListWidth = 820f, Bottom = 120f, Gap = 40f, IconSize = 42f, RowIcon = 38f;
+        private static readonly Color Picked = new Color(1f, 0.82f, 0.4f, 0.45f);
         private const int TextSize = 32;
 
         private sealed class Seat
@@ -27,15 +28,30 @@ namespace LastFrontier.UI
             internal readonly List<Suppressor> Holds = new List<Suppressor>();
             internal Action<bool> Answer;
             internal Action<int> Choice;        // a list (Choose): the picked row, -1 = back
-            internal readonly List<Text> Rows = new List<Text>();
-            internal readonly List<string> Lines = new List<string>();
+            internal readonly List<Line> Rows = new List<Line>();
             internal bool[] Enabled;
             internal int Index;
-            internal ILogicalButton Up, Down;
+            internal ILogicalButton Up, Down, Left, Right;
+            internal Card[] Cards;              // a shop grid (Grid): its cards, their tiles by card, and the lines of card indices
+            internal readonly List<Tile> Tiles = new List<Tile>();
+            internal readonly List<List<int>> Lines = new List<List<int>>();
+            internal RectTransform Detail;
+            internal int Shown;
+            internal float Bought;
+            internal Text Plus;
+            internal float Width;
             internal RectTransform Rect;
             internal CanvasGroup Group;
             internal float Opened;
             internal bool Primed, PadA, PadB;
+        }
+
+        /// <summary>A list row: its highlight, its marker, and its words and icons with their own colours.</summary>
+        private sealed class Line
+        {
+            internal Image Back, Marker;
+            internal readonly List<Graphic> Parts = new List<Graphic>();
+            internal readonly List<Color> Base = new List<Color>();
         }
 
         private static readonly List<Seat> s_open = new List<Seat>();
@@ -50,14 +66,14 @@ namespace LastFrontier.UI
         /// <summary>Opens the panel for that seat; false when it already has one or no local chef plays on it.</summary>
         public static bool Ask(int playerSeat, string question, string yes, string no, Action<bool> answer)
         {
-            return Open(playerSeat, question, yes, no, answer, null, null, null);
+            return Open(playerSeat, question, yes, no, answer, null, null, null, null, null);
         }
 
         /// <summary>A list for that seat: up/down moves, confirm picks an enabled row, back closes (-1).</summary>
         public static bool Choose(int playerSeat, string title, string[] rows, bool[] enabled, string pick, string back, Action<int> choice, int start = -1)
         {
             if (rows == null || enabled == null || rows.Length == 0 || rows.Length != enabled.Length) return false;
-            if (!Open(playerSeat, title, pick, back, null, choice, rows, enabled)) return false;
+            if (!Open(playerSeat, title, pick, back, null, choice, rows, enabled, null, null)) return false;
             Seat seat = s_open[s_open.Count - 1];
             if (start >= 0 && start < enabled.Length)
             {
@@ -69,7 +85,15 @@ namespace LastFrontier.UI
             return true;
         }
 
-        private static bool Open(int playerSeat, string question, string yes, string no, Action<bool> answer, Action<int> choice, string[] rows, bool[] enabled)
+        /// <summary>Closes that seat's panel as "back" (the probe opens one panel after another).</summary>
+        internal static void Close(int playerSeat)
+        {
+            for (int i = s_open.Count - 1; i >= 0; i--)
+                if (s_open[i].Id == playerSeat) Finish(s_open[i], false);
+        }
+
+        private static bool Open(int playerSeat, string question, string yes, string no, Action<bool> answer, Action<int> choice, string[] rows, bool[] enabled,
+            Card[] cards, string[] rowNames)
         {
             Seat seat = null;
             try
@@ -92,21 +116,28 @@ namespace LastFrontier.UI
                     s_canvas = Ui.MakeCanvas("LF_Prompt", Ui.BaseOrder() + 10);
                     s_canvas.enabled = false;
                 }
-                Build(seat, question, yes, no, rows);
+                Build(seat, question, yes, no, rows, cards, rowNames);
                 seat.Yes = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISelect, seat.Player);
                 seat.No = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, seat.Player);
-                if (rows != null)
+                if (rows != null || cards != null)
                 {
                     seat.Up = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIUp, seat.Player);
                     seat.Down = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIDown, seat.Player);
                     seat.Index = Math.Max(0, Array.IndexOf(enabled, true));
-                    Mark(seat);
+                }
+                if (rows != null) Mark(seat);
+                if (cards != null)
+                {
+                    seat.Left = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UILeft, seat.Player);
+                    seat.Right = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIRight, seat.Player);
                 }
                 // Drop the press that opened it (and anything held): a held button stays claimed until released.
                 Discard(seat.Yes);
                 Discard(seat.No);
                 Discard(seat.Up);
                 Discard(seat.Down);
+                Discard(seat.Left);
+                Discard(seat.Right);
                 bool a, b;
                 PollPad(seat, out a, out b);
                 seat.Opened = Time.unscaledTime;
@@ -145,6 +176,8 @@ namespace LastFrontier.UI
                     Discard(seat.No);
                     Discard(seat.Up);
                     Discard(seat.Down);
+                    Discard(seat.Left);
+                    Discard(seat.Right);
                     continue;
                 }
                 bool yes = (seat.Yes != null && seat.Yes.JustPressed()) | padYes;
@@ -160,6 +193,18 @@ namespace LastFrontier.UI
                     }
                     if (yes && !seat.Enabled[seat.Index]) yes = false;   // a locked place cannot be picked
                 }
+                else if (seat.Cards != null)
+                {
+                    int across = (Pressed(seat.Left) ? -1 : 0) + (Pressed(seat.Right) ? 1 : 0);
+                    int down = (Pressed(seat.Up) ? -1 : 0) + (Pressed(seat.Down) ? 1 : 0);
+                    if (across != 0 || down != 0)
+                    {
+                        StepGrid(seat, across, down);
+                        MarkGrid(seat);
+                        Ui.PlaySound(GameOneShotAudioTag.UIHighlight);
+                    }
+                    if (yes && !seat.Enabled[seat.Index]) yes = false;
+                }
                 if (no) Finish(seat, false);
                 else if (yes) Finish(seat, true);
             }
@@ -173,15 +218,21 @@ namespace LastFrontier.UI
             s_sorted.AddRange(s_open);
             s_sorted.Sort(delegate(Seat x, Seat y) { return x.Id.CompareTo(y.Id); });
             float now = Time.unscaledTime;
+            // Side by side; shrunk together when wider than the screen (two shop grids).
+            float total = -Gap;
+            for (int i = 0; i < s_sorted.Count; i++) total += s_sorted[i].Width + Gap;
+            float fit = Mathf.Min(1f, 1880f / Mathf.Max(1f, total));
+            float left = -total * 0.5f * fit;
             for (int i = 0; i < s_sorted.Count; i++)
             {
                 Seat seat = s_sorted[i];
-                float x = (i - (s_sorted.Count - 1) * 0.5f) * ((seat.Rows.Count > 0 ? ListWidth : Width) + Gap);
-                seat.Rect.anchoredPosition = new Vector2(x, Bottom);
+                seat.Rect.anchoredPosition = new Vector2(left + seat.Width * 0.5f * fit, Bottom);
+                left += (seat.Width + Gap) * fit;
                 float t = Mathf.Clamp01((now - seat.Opened) / 0.15f);
-                float pop = Mathf.Lerp(0.85f, 1f, 1f - (1f - t) * (1f - t));
+                float pop = Mathf.Lerp(0.85f, 1f, 1f - (1f - t) * (1f - t)) * fit;
                 seat.Rect.localScale = new Vector3(pop, pop, 1f);
                 seat.Group.alpha = t;
+                if (seat.Cards != null) AnimateGrid(seat, now);
             }
         }
 
@@ -222,6 +273,11 @@ namespace LastFrontier.UI
             seat.Holds.Clear();
             if (seat.Rect != null) Object.Destroy(seat.Rect.gameObject);
             seat.Rect = null;
+        }
+
+        private static bool Pressed(ILogicalButton button)
+        {
+            return button != null && button.JustPressed();
         }
 
         private static void Discard(ILogicalButton button)
@@ -268,27 +324,80 @@ namespace LastFrontier.UI
             seat.PadB = b;
         }
 
-        // The picked row in ink with a marker, the others plain, locked ones faded.
+        // The picked row highlighted, bold and marked; locked rows faded, icons with them.
         private static void Mark(Seat seat)
         {
             for (int i = 0; i < seat.Rows.Count; i++)
             {
-                Text row = seat.Rows[i];
-                if (row == null) continue;
-                row.text = (i == seat.Index ? "▶ " : "    ") + seat.Lines[i];
-                Color c = seat.Enabled[i] ? Ui.Ink : new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.45f);
-                row.color = c;
-                row.fontStyle = i == seat.Index ? FontStyle.Bold : FontStyle.Normal;
+                Line row = seat.Rows[i];
+                bool on = i == seat.Index;
+                if (row.Back != null) row.Back.color = on ? Picked : Color.clear;
+                if (row.Marker != null) row.Marker.color = on ? Ui.Ink : Color.clear;
+                for (int p = 0; p < row.Parts.Count; p++)
+                {
+                    Graphic g = row.Parts[p];
+                    if (g == null) continue;
+                    Color c = row.Base[p];
+                    if (!seat.Enabled[i]) c.a *= 0.4f;
+                    g.color = c;
+                    Text t = g as Text;
+                    if (t != null) t.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
+                }
             }
         }
 
-        private static void Build(Seat seat, string question, string yes, string no, string[] rows)
+        /// <summary>
+        /// Words and icons (<see cref="Labels.I"/>) along a layout row; a tab pushes what follows to the right edge.
+        /// Words wrap when the row is short of room.
+        /// </summary>
+        private static void Fill(Transform row, string markup, int size, float icon, TextAnchor align, Line into)
+        {
+            string[] cells = (markup ?? "").Split('\t');
+            for (int c = 0; c < cells.Length; c++)
+            {
+                if (c > 0) Ui.Child(row, "LF_Push").gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+                string[] bits = cells[c].Split(Labels.Mark);
+                for (int i = 0; i < bits.Length; i++)
+                {
+                    if (bits[i].Length == 0) continue;
+                    Sprite sprite;
+                    Color colour;
+                    Graphic g;
+                    if (i % 2 == 1 && Icons.Get(bits[i], out sprite, out colour))
+                    {
+                        Image image = Ui.AddImage(row, "LF_Icon", sprite, colour);
+                        image.type = Image.Type.Simple;
+                        image.preserveAspect = true;
+                        LayoutElement layout = image.gameObject.AddComponent<LayoutElement>();
+                        // A coin sits beside its number like a currency mark, smaller than the pictures.
+                        layout.preferredWidth = layout.preferredHeight = bits[i] == "coin" ? icon * 0.7f : icon;
+                        // Pale icons (salt, milk) need an edge on the paper.
+                        Outline rim = image.gameObject.AddComponent<Outline>();
+                        rim.effectColor = new Color(0.22f, 0.15f, 0.11f, 0.6f);
+                        rim.effectDistance = new Vector2(1.5f, -1.5f);
+                        g = image;
+                    }
+                    else
+                    {
+                        Text text = Ui.AddText(row, GameArt.Header, size, Ui.Ink, align);
+                        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        text.text = i % 2 == 1 ? Icons.Word(bits[i]) : bits[i];
+                        g = text;
+                    }
+                    into.Parts.Add(g);
+                    into.Base.Add(g.color);
+                }
+            }
+        }
+
+        private static void Build(Seat seat, string question, string yes, string no, string[] rows, Card[] cards, string[] rowNames)
         {
             Font font = GameArt.Header;
             Image panel = Ui.AddImage(s_canvas.transform, "LF_PromptPanel", GameArt.RoundBox, Ui.Paper);
             RectTransform rect = panel.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
             rect.sizeDelta = new Vector2(Width, 160f);
+            seat.Width = rows != null ? ListWidth : Width;
             seat.Rect = rect;
             seat.Group = panel.gameObject.AddComponent<CanvasGroup>();
             seat.Group.alpha = 0f;
@@ -317,20 +426,47 @@ namespace LastFrontier.UI
             stripeRect.offsetMin = new Vector2(20f, -11f);
             stripeRect.offsetMax = new Vector2(-20f, -5f);
 
-            Text text = Ui.AddText(rect, font, TextSize, Ui.Ink, TextAnchor.MiddleCenter);
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.text = question ?? "";
+            question = question ?? "";
+            if (question.IndexOf(Labels.Mark) < 0)
+            {
+                Text text = Ui.AddText(rect, font, TextSize, Ui.Ink, TextAnchor.MiddleCenter);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                text.text = question;
+            }
+            else
+                foreach (string part in question.Split('\n'))
+                    Fill(Ui.Row(rect, "LF_Title", 8f), part, TextSize, RowIcon, TextAnchor.MiddleCenter, new Line());
             if (rows != null)
             {
                 rect.sizeDelta = new Vector2(ListWidth, 160f);
-                foreach (string line in rows)
+                RectTransform list = Ui.Child(rect, "LF_Rows");
+                VerticalLayoutGroup stack = list.gameObject.AddComponent<VerticalLayoutGroup>();
+                stack.spacing = 3f;
+                stack.childControlWidth = stack.childControlHeight = true;
+                stack.childForceExpandWidth = true;
+                stack.childForceExpandHeight = false;
+                Sprite arrow = GameArt.Shape("arrow");
+                foreach (string markup in rows)
                 {
-                    Text row = Ui.AddText(rect, font, TextSize - 8, Ui.Ink, TextAnchor.MiddleLeft);
-                    row.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    seat.Rows.Add(row);
-                    seat.Lines.Add(line ?? "");
+                    var line = new Line();
+                    RectTransform row = Ui.Row(list, "LF_Row", 10f);
+                    HorizontalLayoutGroup across = row.GetComponent<HorizontalLayoutGroup>();
+                    across.childAlignment = TextAnchor.MiddleLeft;
+                    across.padding = new RectOffset(8, 14, 2, 2);
+                    row.gameObject.AddComponent<LayoutElement>().minHeight = RowIcon + 6f;
+                    line.Back = Ui.AddImage(row, "LF_Back", GameArt.RoundBox, Color.clear);
+                    line.Back.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                    Ui.Stretch(line.Back.rectTransform);
+                    line.Marker = Ui.AddImage(row, "LF_Marker", arrow, Color.clear);
+                    line.Marker.preserveAspect = true;
+                    LayoutElement mark = line.Marker.gameObject.AddComponent<LayoutElement>();
+                    mark.preferredWidth = mark.preferredHeight = RowIcon * 0.55f;
+                    Fill(row, markup, TextSize - 6, RowIcon, TextAnchor.MiddleLeft, line);
+                    seat.Rows.Add(line);
                 }
             }
+
+            if (cards != null) BuildGrid(seat, rect, cards, rowNames);
 
             RectTransform legend = Ui.Row(rect, "LF_Legend", 10f);
             GameArt.AddButtonIcon(legend, PlayerInputLookup.LogicalButtonID.UISelect, seat.Player, IconSize, "A", font);

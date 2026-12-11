@@ -1,17 +1,29 @@
 # Main menu: LAST FRONTIER in the Story list (paper grown, ticket number visible), More Levels without the Frontier set,
-# and with a campaign on disk: the Continue / New campaign dialog, New campaign keeping the old save in old-<date>, then the save slots.
+# LAST FRONTIER's own three slots (never the game's save-slot dialog), and with a campaign in slot 1: the Continue / New campaign
+# dialog, New campaign keeping the old save in old-<date>, then the level starting. Slot 2 empty asks Start.
 MENU
 SHOT menu_main
 DUMP frontend
 LF MenuSave
 EXPECT ok saved
 LF MenuClick
-EXPECT ok selected=
+EXPECT ok gameSlotDialog=False anyDialog=True
 WAIT 1
+SHOT menu_slots
+LF MenuSlot 2
+EXPECT ok slot=2 exists=False anyDialog=True
+WAIT 1
+SHOT menu_empty_slot
+LF MenuSlot 3
+WAIT 1
+LF MenuClick
+EXPECT ok gameSlotDialog=False anyDialog=True
+LF MenuSlot 1
+EXPECT ok slot=1 exists=True anyDialog=True
 WAIT 1
 SHOT menu_choice
 LF MenuNew
-EXPECT ok saveLeft=False oldFolders=1 slotDialog=True
-WAIT 2
-SHOT menu_slots
+EXPECT ok saveLeft=False oldFolders=1 slot=1
+WAIT 20
+SHOT menu_started
 QUIT

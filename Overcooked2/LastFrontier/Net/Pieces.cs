@@ -6,6 +6,12 @@ namespace LastFrontier.Net
 {
     // Pure packet logic (no game, Unity or Steam types) so tests/NetTests.cs runs it under plain mono.
     // Packet: 00 FF 'L' 'F' 'N' | kind u8 | message id u32 | piece index u16 | piece count u16 | body.
+    public sealed class Member
+    {
+        public int proto;
+        public bool chefCam;   // ChefCam runs there with its views on: that machine shows each local player their own place
+    }
+
     public static class Pieces
     {
         public static readonly byte[] Prefix = { 0x00, 0xFF, (byte)'L', (byte)'F', (byte)'N' };
@@ -23,6 +29,18 @@ namespace LastFrontier.Net
 
         public const int ResendSeconds = 2;
         public const int FreshSeconds = 5;
+
+        /// <summary>A lobby member's "lastfrontier" value, "proto|version[|cc=0|1]" (no cc = an older build, no ChefCam); null if unreadable.</summary>
+        public static Member ParseMember(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return null;
+            string[] parts = value.Split('|');
+            int proto;
+            if (!int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out proto)) return null;
+            var m = new Member { proto = proto };
+            for (int i = 2; i < parts.Length; i++) if (parts[i] == "cc=1") m.chefCam = true;
+            return m;
+        }
 
         public static bool IsOurs(byte[] data, int size)
         {

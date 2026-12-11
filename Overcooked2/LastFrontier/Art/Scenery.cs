@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using LastFrontier.Core;
 using LastFrontier.Game;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -12,8 +13,8 @@ namespace LastFrontier.Art
     /// <summary>
     /// The land past the map's edge: a terrain ring (40 m south, 55 m elsewhere) with hills, the water and roads that
     /// leave the map, and low-detail trees and theme props, so a scene reads as a corner of a wider frontier.
-    /// Built once per scene under its own root (a rearrange rebuilds LF_Art, not this); seeded by the scene name
-    /// only, so every PC builds the same.
+    /// Built once per scene under its own root, one ring per place (a rearrange rebuilds LF_Art, not this); seeded by
+    /// the place only, so every PC builds the same.
     /// </summary>
     internal static class Scenery
     {
@@ -21,65 +22,49 @@ namespace LastFrontier.Art
         private const float Cell = SceneryPlan.Tile, Seam = 2f, Rise = 15f, SouthLow = 10f, Near = 35f;
         private const float Bed = Ground.WaterTop - 0.6f;
 
-        /// <summary>The theme's far haze colour, before daylight (the camera background); black before any build.</summary>
-        internal static Color Far = Color.black;
+        // Per place: the theme's far haze colour before daylight (the camera background), and the build's numbers.
+        private static readonly Dictionary<string, Color> s_far = new Dictionary<string, Color>();
+        private static readonly Dictionary<string, string> s_stats = new Dictionary<string, string>();
+        private static int s_scene = int.MinValue, s_builds;
 
-        private static int s_scene = int.MinValue, s_builds, s_verts, s_renderers;
-        private static long s_ms;
-        private static string s_theme = "", s_strips = "";
-
-        // One build's state (builds run on the main thread, one at a time).
+        // One place's build state (builds run on the main thread, one at a time).
         private static float x0, z0, x1, z1;
         private static string theme;
         private static int seed;
         private static List<Patch> areas;
         private static readonly List<Patch> s_wet = new List<Patch>(), s_road = new List<Patch>();
 
+        /// <summary>The far haze of the place holding a point (black outside every place or before any build).</summary>
+        internal static Color FarAt(Vector3 p)
+        {
+            Color c;
+            return s_far.TryGetValue(Where.Of(p), out c) ? c : Color.black;
+        }
+
+        /// <summary>A ring around every place of the scene, each with its place's theme and seed.</summary>
         internal static void Build(List<Marker> all)
         {
             try
             {
                 Scene scene = SceneManager.GetActiveScene();
-                if (scene.GetHashCode() != s_scene) { s_scene = scene.GetHashCode(); s_builds = 0; }
+                if (scene.GetHashCode() != s_scene) { s_scene = scene.GetHashCode(); s_builds = 0; s_far.Clear(); s_stats.Clear(); }
                 if (GameObject.Find(RootName) != null) return;
-                areas = Ground.Areas(all);
-                if (!SceneryPlan.Bounds(areas, out x0, out z0, out x1, out z1)) return;
-                Stopwatch clock = Stopwatch.StartNew();
-                theme = SceneryPlan.Theme(scene.name);
-                seed = Dress.Seed(scene.name);
-                var signs = new List<Spot>();
-                foreach (Marker m in all)
-                    if (m != null && m.t != null && m.kind == "travel") signs.Add(new Spot { x = m.t.position.x, z = m.t.position.z });
-                List<Strip> strips = SceneryPlan.Edges(areas, signs);
-                Regions(strips);
-
                 var root = new GameObject(RootName);
                 var owned = root.AddComponent<OwnedAssets>();
                 root.AddComponent<ArtTicker>().DriveWind = false;
-                long t0 = clock.ElapsedMilliseconds;
-                Terrain(root.transform, owned);
-                long t1 = clock.ElapsedMilliseconds;
-                Water(root.transform, owned);
-                Scatter(root.transform, owned);
-                long t2 = clock.ElapsedMilliseconds;
-
-                s_verts = 0;
-                MeshRenderer[] renderers = root.GetComponentsInChildren<MeshRenderer>(true);
-                foreach (MeshRenderer r in renderers)
+                List<Patch> ground = Ground.Areas(all);
+                foreach (Area place in Where.Areas)
                 {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    MeshFilter f = r.GetComponent<MeshFilter>();
-                    if (f != null && f.sharedMesh != null) s_verts += f.sharedMesh.vertexCount;
+                    areas = ground.FindAll(a => Inside(place, (a.x0 + a.x1) / 2f, (a.z0 + a.z1) / 2f));
+                    var signs = new List<Spot>();
+                    foreach (Marker m in all)
+                        if (m != null && m.t != null && m.kind == "travel" && Inside(place, m.t.position.x, m.t.position.z))
+                            signs.Add(new Spot { x = m.t.position.x, z = m.t.position.z });
+                    var part = new GameObject(RootName + "|" + place.key).transform;
+                    part.SetParent(root.transform, false);
+                    BuildPlace(place.key, signs, part, owned);
                 }
-                s_renderers = renderers.Length;
-                Far = Palette.Shade(Land(x1 + 55f, z1 + 55f, 55f, 1f), 0.55f);
-                s_ms = clock.ElapsedMilliseconds;
                 s_builds++;
-                s_theme = theme;
-                var names = new List<string>();
-                foreach (Strip s in strips) names.Add("NESW"[s.side] + ":" + s.type);
-                s_strips = names.Count == 0 ? "-" : string.Join(",", names.ToArray());
-                Plugin.Log.LogInfo("Last Frontier: cảnh xa " + theme + " " + s_verts + " đỉnh, " + s_renderers + " lưới, " + s_ms + " ms (" + t0 + "/" + (t1 - t0) + "/" + (t2 - t1) + "), " + s_strips);
             }
             catch (Exception e)
             {
@@ -87,11 +72,50 @@ namespace LastFrontier.Art
             }
         }
 
-        internal static string Stats()
+        private static bool Inside(Area a, float x, float z)
         {
-            bool ok = s_verts <= 150000 && s_renderers <= 8 && s_ms <= 100;
-            return "builds=" + s_builds + " theme=" + s_theme + " verts=" + s_verts + " renderers=" + s_renderers + " ms=" + s_ms
-                + " strips=" + s_strips + " budget=" + (ok ? "ok" : "over");
+            return x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1;
+        }
+
+        private static void BuildPlace(string key, List<Spot> signs, Transform root, OwnedAssets owned)
+        {
+            if (!SceneryPlan.Bounds(areas, out x0, out z0, out x1, out z1)) return;
+            Stopwatch clock = Stopwatch.StartNew();
+            theme = SceneryPlan.Theme(key);
+            seed = Dress.Seed("s_lf_" + key);   // the seed each place had as a scene of its own
+            List<Strip> strips = SceneryPlan.Edges(areas, signs);
+            Regions(strips);
+            long t0 = clock.ElapsedMilliseconds;
+            Terrain(root, owned);
+            long t1 = clock.ElapsedMilliseconds;
+            Water(root, owned);
+            Scatter(root, owned);
+            long t2 = clock.ElapsedMilliseconds;
+
+            int verts = 0;
+            MeshRenderer[] renderers = root.GetComponentsInChildren<MeshRenderer>(true);
+            foreach (MeshRenderer r in renderers)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                MeshFilter f = r.GetComponent<MeshFilter>();
+                if (f != null && f.sharedMesh != null) verts += f.sharedMesh.vertexCount;
+            }
+            s_far[key] = Palette.Shade(Land(x1 + 55f, z1 + 55f, 55f, 1f), 0.55f);
+            long ms = clock.ElapsedMilliseconds;
+            var names = new List<string>();
+            foreach (Strip s in strips) names.Add("NESW"[s.side] + ":" + s.type);
+            string strip = names.Count == 0 ? "-" : string.Join(",", names.ToArray());
+            bool ok = verts <= 150000 && renderers.Length <= 8 && ms <= 100;
+            s_stats[key] = "theme=" + theme + " verts=" + verts + " renderers=" + renderers.Length + " ms=" + ms
+                + " strips=" + strip + " budget=" + (ok ? "ok" : "over");
+            Plugin.Log.LogInfo("Last Frontier: cảnh xa " + key + " " + verts + " đỉnh, " + renderers.Length + " lưới, " + ms + " ms (" + t0 + "/" + (t1 - t0) + "/" + (t2 - t1) + "), " + strip);
+        }
+
+        /// <summary>The scene's build count and one place's numbers.</summary>
+        internal static string Stats(string place)
+        {
+            string line;
+            return "builds=" + s_builds + " " + (s_stats.TryGetValue(place ?? "", out line) ? line : "place=" + place + " not built");
         }
 
         // ---- where water and roads run ----
@@ -360,7 +384,7 @@ namespace LastFrontier.Art
                     Deep(ax0, az0), Deep(ax0, az1), Deep(ax1, az1), Deep(ax1, az0), false);
             }
             Flush(b, surface.transform, owned, "LF_SceneryWater", (int)MatKind.Water);
-            surface.transform.parent.GetComponent<ArtTicker>().Water.Add(surface.transform);
+            root.GetComponentInParent<ArtTicker>().Water.Add(surface.transform);
         }
 
         /// <summary>The scenery's water colour.</summary>

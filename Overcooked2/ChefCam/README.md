@@ -30,7 +30,7 @@ English, Vietnamese, Simplified Chinese and Traditional Chinese; any other game 
 
 ## How it works
 
-- **Views** (`Views.cs`): in a kitchen (a scene with `MultiplayerCamera`), it pauses the game's `MultiplayerCamera`, `FixedAspectRatioCamera` and `LockCameraAspectRatio`, keeps the kitchen camera as view 1 and copies it (with its post-processing profile) for the others, then sets each camera's `rect` and `targetDisplay`. Every half second it checks the local players (`PlayerIDProvider.IsLocallyControlled`), their chefs and the settings, and rebuilds when they change. Each `LateUpdate` it moves every camera over its chef (`PlayerSwitchingManager.SelectedAvatar`) at the original angle and distance.
+- **Views** (`Views.cs`): in a kitchen (a scene with `MultiplayerCamera`), it pauses the game's `MultiplayerCamera`, `FixedAspectRatioCamera` and `LockCameraAspectRatio`, keeps the kitchen camera as view 1 (taken off the game's screen-resize callback, and kept off if the game switches its group camera back on) and copies it (with its post-processing profile) for the others, then sets each camera's `rect` and `targetDisplay`. Every half second it checks the local players (`PlayerIDProvider.IsLocallyControlled`), their chefs and the settings, and rebuilds when they change. Each `LateUpdate` it moves every camera over its chef (`PlayerSwitchingManager.SelectedAvatar`) at the original angle and distance.
 - **Icons and HUD** (`UiMirror.cs`): with two or more views, each view gets a UI camera, and the game's `HoverIconCanvas` moves into view 1's camera-space canvas, which clips it to that view. Every other view gets a copy of that canvas, rebuilt in `Canvas.willRenderCanvases` from the original's images, texts and layout each frame, with every icon placed by that view's camera (`HoverIconUIController` places icons through the `_Offset` of a material, so each copy has its own material). The HUD stays one screen-wide overlay on the main monitor; in Monitors mode, the other monitors get copies of it the same way.
 - **Off, a scene change or an error** puts everything back: cameras, canvases, and the paused components.
 
@@ -38,10 +38,12 @@ English, Vietnamese, Simplified Chinese and Traditional Chinese; any other game 
 
 LastFrontier draws its station labels in every view and moves each view in its chapter pans: it reads `Views.All` and patches `Views.Aim` by name, so keep those names.
 
+Players can split up between LastFrontier's places (a road sign moves only the chef who used it) only when **every PC** in the room runs ChefCam with Mode not Off; LastFrontier reads `Plugin.Mode` by name for that, so keep it too. Otherwise the whole team travels together.
+
 ## Known limits
 
 - Other mods' labels placed with `Camera.main.WorldToScreenPoint` (SlotPicker's spot markers, ChefSkills' labels over chefs) follow view 1 only.
-- Monitors mode has not been tried on two real monitors yet.
+- With views on two or more monitors, vsync is off and the frame rate is capped at the main monitor's refresh rate (two monitors each waiting for their own vsync made it jump); the other monitor may tear. Vsync comes back when the views end.
 
 ## Build
 

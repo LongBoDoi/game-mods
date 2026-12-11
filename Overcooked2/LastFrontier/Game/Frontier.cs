@@ -18,6 +18,8 @@ namespace LastFrontier.Game
     public static class Frontier
     {
         internal const string ScenePrefix = "s_lf_";
+        /// <summary>The one level: every place side by side (levels/build_frontier.py PLACES).</summary>
+        internal const string WorldScene = "s_lf_world";
         private const float SlowStep = 0.25f;
         private const float HeartbeatSeconds = 2f;
         private const float SaveSeconds = 60f;
@@ -45,16 +47,7 @@ namespace LastFrontier.Game
         /// <summary>New campaign: the world carried from the last scene must not come back over the fresh start.</summary>
         internal static void DropCarry() { s_carry = null; }
 
-        public static bool Active { get { return SceneName().StartsWith(ScenePrefix, StringComparison.Ordinal); } }
-
-        public static string SceneKey
-        {
-            get
-            {
-                string name = SceneName();
-                return name.StartsWith(ScenePrefix, StringComparison.Ordinal) ? name.Substring(ScenePrefix.Length) : "";
-            }
-        }
+        public static bool Active { get { return SceneName() == WorldScene; } }
 
         public static World W { get { return FrontierSync.World; } }
 
@@ -113,6 +106,7 @@ namespace LastFrontier.Game
                 s_nextWait = 0f;
                 s_lobbyWarned = false;
                 Part("Bind.Scan", Bind.Scan);
+                Part("Where.Scan", delegate { Where.Scan(Bind.All); });
                 Part("Rearrange.Scan", Rearrange.Scan);
                 Part("Goods.Learn", Goods.Learn);
                 Part("Dress.Scene", delegate { Dress.Scene(Bind.All); });
@@ -154,11 +148,10 @@ namespace LastFrontier.Game
                 string status = "";
                 World w = s_carry;
                 s_carry = null;
-                Journey.Reset();   // a scene runs: the scene the last trip left from may be travelled from again
                 if (w == null) w = FrontierStore.Load(out status);
                 if (w == null)
                 {
-                    if (SaveExists())
+                    if (FrontierStore.Exists())
                     {
                         // A newer or unreadable save: never start over it, or the next save would overwrite it.
                         s_phase = Phase.Refused;
@@ -174,7 +167,7 @@ namespace LastFrontier.Game
                 // Recovered from a backup, or saving is off: the host should know.
                 if (!string.IsNullOrEmpty(status)) Toast(status);
                 s_feedSeen = w.feedSeq;
-                Travel.Arrive(w, SceneKey);
+                w.layoutMode = false;   // a load starts everyone at home, not rearranging
                 FrontierSync.Start(w);
             }
             else
@@ -201,14 +194,14 @@ namespace LastFrontier.Game
             s_saveNow = false;
             World world = W;
             s_signature = Signature(world);
-            s_lastOpen = world != null && world.restaurantOpen;
+            s_lastOpen = Orders.Serving;
             if (host)
             {
                 Part("Orders.Apply", Orders.Apply);
                 FrontierSync.Commit();
             }
             s_phase = Phase.Running;
-            Plugin.Log.LogInfo("Last Frontier: bắt đầu " + SceneKey + (host ? " (máy chủ)." : " (máy khách)."));
+            Plugin.Log.LogInfo("Last Frontier: bắt đầu" + (host ? " (máy chủ)." : " (máy khách)."));
         }
 
         private static void Run()
@@ -259,9 +252,9 @@ namespace LastFrontier.Game
                 if (host)
                 {
                     Part("Stations.Reconcile", Stations.Reconcile);
-                    if (w.restaurantOpen != s_lastOpen)
+                    if (Orders.Serving != s_lastOpen)   // the restaurant's sign, or the festival's opening hours
                     {
-                        s_lastOpen = w.restaurantOpen;
+                        s_lastOpen = Orders.Serving;
                         Part("Orders.Apply", Orders.Apply);
                     }
                     long signature = Signature(w);
@@ -274,6 +267,7 @@ namespace LastFrontier.Game
                     }
                 }
                 Part("Rearrange.Apply", delegate { Rearrange.Apply(w); });
+                Part("Journey.KeepRespawns", Journey.KeepRespawns);
                 Part("Stations.Refresh", Stations.Refresh);
                 Part("Tickets.Refresh", delegate { Tickets.Refresh(w); });
                 Part("Hud.Refresh", delegate { Hud.Refresh(w); });
@@ -367,7 +361,6 @@ namespace LastFrontier.Game
                 h = h * 31 + w.coins;
                 h = h * 31 + w.reputation;
                 h = h * 31 + (w.restaurantOpen ? 1 : 0) + (w.layoutMode ? 2 : 0);
-                h = h * 31 + (w.scene ?? "").GetHashCode();
                 h = h * 31 + (w.weather ?? "").GetHashCode();
                 h = h * 31 + (long)Math.Floor(w.minutes / 60);
                 foreach (Stock s in w.stock)
@@ -459,9 +452,12 @@ namespace LastFrontier.Game
                     if (f.b == "done") return Lang.F("Contract filled: +{0} coins and a better name.", "Đã hoàn thành hợp đồng: +{0} xu và danh tiếng tăng.", f.n);
                     if (f.b == "failed") return Lang.F("The merchant's contract ran out ({0} {1} missing). Reputation lost.", "Hợp đồng của thương lái đã hết hạn (thiếu {0} {1}). Mất danh tiếng.", f.n, Goods.Name(f.a).ToLowerInvariant());
                     return null;
+                case "arrived":
+                    return f.who == ""
+                        ? Lang.F("The team arrived at {0}.", "Cả đội đã đến {0}.", LastFrontier.Game.Stations.SceneName(f.b))
+                        : Lang.F("{0} set out for {1}.", "{0} đã lên đường tới {1}.", f.who, LastFrontier.Game.Stations.SceneName(f.b));
                 case "open":
                 case "closed":     // the top bar's pill
-                case "arrived":    // the loading card named the place
                     return null;
                 case "discovered":
                     if (f.a == Core.Defs.TrailDiscovery) return Lang.T("Discovery: an old trail to Sunridge Meadow! The road sign at home now leads there, and honey cake can go on the menu.",
@@ -532,18 +528,6 @@ namespace LastFrontier.Game
                 case "king_prawn": return Lang.T("King Prawn", "Tôm vua");
                 case "shipwreck": return Lang.T("The Shipwreck", "Xác tàu");
                 default: return id ?? "";
-            }
-        }
-
-        private static bool SaveExists()
-        {
-            try
-            {
-                return File.Exists(Path.Combine(Path.Combine(Paths.ConfigPath, "lastfrontier"), "slot1.json"));
-            }
-            catch (Exception)
-            {
-                return false;
             }
         }
 

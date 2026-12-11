@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using LastFrontier.Core;
 using LastFrontier.Net;
+using Team17.Online.Multiplayer.Messaging;
 using UnityEngine;
 
 namespace LastFrontier.Game
@@ -137,8 +138,10 @@ namespace LastFrontier.Game
                 if (carrier == null) return "error: no chef " + chef;
                 GameObject held = carrier.InspectCarriedItem();
                 if (held == null) return "error: empty hands";
-                MeshFilter f = held.GetComponentInChildren<MeshFilter>(true);
-                return "ok held " + Goods.Of(held) + " mesh " + (f != null && f.sharedMesh != null ? f.sharedMesh.name : "-");
+                string mesh = "-";   // the first filter that draws something (some items carry empty ones)
+                foreach (MeshFilter f in held.GetComponentsInChildren<MeshFilter>(true))
+                    if (f.sharedMesh != null) { mesh = f.sharedMesh.name; break; }
+                return "ok held " + Goods.Of(held) + " mesh " + mesh;
             });
         }
 
@@ -202,11 +205,12 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>Main menu: writes a fresh campaign save, so LAST FRONTIER asks Continue or New campaign.</summary>
+        /// <summary>Main menu: writes a fresh campaign into slot 1, so its slot asks Continue or New campaign.</summary>
         public static string MenuSave()
         {
             return Safe("MenuSave", delegate
             {
+                FrontierStore.Slot = 1;
                 return FrontierStore.Save(Sim.New("menu-probe", 1)) && FrontierStore.Exists() ? "ok saved" : "error: not saved";
             });
         }
@@ -224,9 +228,7 @@ namespace LastFrontier.Game
                 decline();
                 string dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "lastfrontier");
                 int old = System.IO.Directory.GetDirectories(dir, "old-*").Length;
-                bool slots = false;
-                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) slots |= d.gameObject.activeInHierarchy;
-                return "ok saveLeft=" + FrontierStore.Exists() + " oldFolders=" + old + " slotDialog=" + slots;
+                return "ok saveLeft=" + FrontierStore.Exists() + " oldFolders=" + old + " slot=" + FrontierStore.Slot;
             });
         }
 
@@ -240,11 +242,26 @@ namespace LastFrontier.Game
                     if (b.name == "LastFrontier_Mode" && b.gameObject.activeInHierarchy) entry = b.gameObject;
                 if (entry == null) return "error: no LAST FRONTIER entry on screen";
                 entry.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
-                Type ui = HarmonyLib.AccessTools.TypeByName("OC2DIYLevel.DIYLevelEntryUI");
-                object level = ui != null ? HarmonyLib.AccessTools.Field(ui, "selectedLevel").GetValue(null) : null;
                 bool slots = false;
                 foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) slots |= d.gameObject.activeInHierarchy;
-                return "ok selected=" + level + " slotDialog=" + slots + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
+                return "ok gameSlotDialog=" + slots + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
+            });
+        }
+
+        /// <summary>Main menu: presses button n (1-3) of the open LAST FRONTIER dialog.</summary>
+        public static string MenuSlot(int n)
+        {
+            return Safe("MenuSlot", delegate
+            {
+                T17DialogBox open = null;
+                foreach (T17DialogBox d in UnityEngine.Object.FindObjectsOfType<T17DialogBox>()) if (d.IsActive) open = d;
+                if (open == null) return "error: no open dialog";
+                // As the dialog's own buttons: 1-3 on the slot dialog; on the next one 1 = Continue / Start, 3 = Back.
+                if (n == 1) open.Confirm();
+                else if (n == 2) open.Decline();
+                else if (n == 3) open.Cancel();
+                else return "error: no button " + n;
+                return "ok slot=" + FrontierStore.Slot + " exists=" + FrontierStore.Exists() + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
             });
         }
 
@@ -287,26 +304,82 @@ namespace LastFrontier.Game
             });
         }
 
-        public static string TravelTo(string sceneKey)
+        public static string TravelTo(string place) { return TravelTo(place, 0); }
+
+        /// <summary>Chef n uses a road sign to a place: alone with ChefCam on every PC, else with the team.</summary>
+        public static string TravelTo(string place, int chef)
         {
             return Safe("TravelTo", delegate
             {
                 string error = HostReady();
                 if (error != null) return error;
-                return Journey.Go(sceneKey) ? "ok travelling to " + sceneKey : "refused";
+                PlayerControls controls = Chef(chef);
+                if (controls == null) return "error: no chef " + chef;
+                return Journey.Go(place, EntitySerialisationRegistry.GetId(controls.gameObject), Who(controls))
+                    ? "ok travelling to " + place + (Split.Allowed ? " alone" : " with the team") : "refused " + Journey.Refusal;
+            });
+        }
+
+        /// <summary>Player One's chef-switch button (a player alone controls two chefs).</summary>
+        public static string Switch()
+        {
+            return Safe("Switch", delegate
+            {
+                PlayerSwitchingManager sw = UnityEngine.Object.FindObjectOfType<PlayerSwitchingManager>();
+                if (sw == null) return "error: no chef switching";
+                sw.ForceSwitchToNext(PlayerInputLookup.Player.One);
+                PlayerControls now = sw.SelectedAvatar(PlayerInputLookup.Player.One);
+                return "ok selected " + (now != null ? now.name : "none");
+            });
+        }
+
+        /// <summary>Host: drops chef n into the nearest water of its place (to test where it respawns).</summary>
+        public static string Drown(int chef)
+        {
+            return Safe("Drown", delegate
+            {
+                string error = HostReady();
+                if (error != null) return error;
+                PlayerControls controls = Chef(chef);
+                if (controls == null) return "error: no chef " + chef;
+                string place = LastFrontier.Game.Where.OfChef(controls);
+                Marker best = null;
+                foreach (Marker m in Bind.OfKind("water"))
+                    if (LastFrontier.Game.Where.Of(m.t.position) == place
+                        && (best == null || (m.t.position - controls.transform.position).sqrMagnitude < (best.t.position - controls.transform.position).sqrMagnitude))
+                        best = m;
+                if (best == null) return "error: no water in " + place;
+                Journey.Move(controls, best.t.position + Vector3.up * 0.5f);
+                return "ok dropped into water in " + place;
+            });
+        }
+
+        /// <summary>The place chef n stands in.</summary>
+        public static string Where(int chef)
+        {
+            return Safe("Where", delegate
+            {
+                PlayerControls controls = Chef(chef);
+                if (controls == null) return "error: no chef " + chef;
+                return "ok place=" + LastFrontier.Game.Where.OfChef(controls);
             });
         }
 
         /// <summary>The pass gets the first open order's own dish through the game's FoodDelivered, so the
         /// game's order matching, tip and our payment run; only the chopping and plating are skipped.</summary>
-        public static string Serve()
+        public static string Serve() { return Serve("homestead"); }
+
+        /// <summary>The same at the pass of a place (the festival kitchen has its own).</summary>
+        public static string Serve(string place)
         {
             return Safe("Serve", delegate
             {
                 string error = HostReady();
                 if (error != null) return error;
                 var flow = UnityEngine.Object.FindObjectOfType<ServerKitchenFlowControllerBase>();
-                var pass = UnityEngine.Object.FindObjectOfType<ServerPlateStation>();
+                ServerPlateStation pass = null;
+                foreach (ServerPlateStation p in UnityEngine.Object.FindObjectsOfType<ServerPlateStation>())
+                    if (LastFrontier.Game.Where.Of(p.transform.position) == place) pass = p;
                 ServerOrderControllerBase orders = Orders.Controller();
                 var active = orders != null ? Orders.ActiveField.GetValue(orders) as List<OrderController.ServerOrderData> : null;
                 if (flow == null || pass == null) return "error: no kitchen";
@@ -527,7 +600,7 @@ namespace LastFrontier.Game
                 LastFrontier.Game.Stations.Reconcile();
                 FrontierSync.Commit();
                 Core.Event e = Events.Coming(w, kind);
-                return e != null ? "ok event " + kind + " " + e.good + " day " + e.day : "error: not scheduled";
+                return e != null ? "ok event " + kind + (string.IsNullOrEmpty(e.good) ? "" : " " + e.good) + " day " + e.day : "error: not scheduled";
             });
         }
 
@@ -586,6 +659,7 @@ namespace LastFrontier.Game
                 {
                     op.kind = "travel";
                     op.a = id;
+                    op.n = (int)EntitySerialisationRegistry.GetId(controls.gameObject);
                 }
                 else if (kind == "upgrade" || kind == "buy")
                 {
@@ -613,13 +687,33 @@ namespace LastFrontier.Game
                 else if (kind == "plot")
                 {
                     op.kind = "water";
-                    op.a = Frontier.SceneKey + "." + id;
+                    op.a = LastFrontier.Game.Where.OfChef(controls) + "." + id;
                 }
                 else return "error: nothing to use on " + kind;
                 // The host runs it as its own request would be run; a client sends it.
                 if (FrontierSync.IsHost) return LastFrontier.Game.Stations.HandleOp(op) ? "ok " + op.kind : "refused " + op.kind;
                 FrontierSync.Request(op);
                 return "ok requested " + op.kind;
+            });
+        }
+
+        /// <summary>Opens a store panel for chef's seat, as USE at it would: goods, upgrades, or an upgrade id's confirm question.</summary>
+        public static string OpenStore(int chef, string which)
+        {
+            return Safe("OpenStore", delegate
+            {
+                if (!Frontier.Running) return "error: not running";
+                PlayerControls controls = Chef(chef);
+                PlayerIDProvider id = controls != null ? controls.GetComponent<PlayerIDProvider>() : null;
+                if (id == null) return "error: no chef " + chef;
+                int seat = (int)id.GetID();
+                LastFrontier.UI.Prompt.Close(seat);
+                string who = Players.LocalKey(seat) ?? "";
+                if (which == "goods") Store.OpenGoods(seat, who, -1);
+                else if (which == "upgrades") Store.OpenUpgrades(seat, who);
+                else if (Defs.Upgrade(which) != null) Store.Confirm(seat, who, which);
+                else return "error: unknown " + which;
+                return LastFrontier.UI.Prompt.IsOpen ? "ok open " + which : "refused " + which;
             });
         }
 
@@ -691,22 +785,39 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>The scenery ring's numbers in this scene (build count, vertices, renderers, ms, budget).</summary>
+        /// <summary>Live network entities (the game allows 1022), the smoothed frame time in ms, and on the host the loose
+        /// items the level's cap counts (120 for every place together).</summary>
+        public static string Entities()
+        {
+            return Safe("Entities", delegate
+            {
+                var cap = UnityEngine.Object.FindObjectOfType<ServerLimitedQuantityItemManager>();
+                var items = cap != null ? HarmonyLib.Traverse.Create(cap).Field("m_AllObjects").GetValue() as FastList<ServerLimitedQuantityItem> : null;
+                return "ok entities=" + EntitySerialisationRegistry.m_Entities.Count
+                    + " ms=" + (Time.smoothDeltaTime * 1000f).ToString("0.0", CultureInfo.InvariantCulture)
+                    + " items=" + (items != null ? items.Count.ToString(CultureInfo.InvariantCulture) : "?");
+            });
+        }
+
+        /// <summary>The scenery ring's numbers in chef 0's place (build count, vertices, renderers, ms, budget).</summary>
         public static string Scenery()
         {
-            return Safe("Scenery", delegate { return LastFrontier.Art.Scenery.Stats(); });
+            return Safe("Scenery", delegate { return LastFrontier.Art.Scenery.Stats(LastFrontier.Game.Where.OfChef(Chef(0))); });
         }
 
         private static GameObject s_debugCam;
 
         /// <summary>Shows the map from a camera of its own at the game camera's angle and far distance (56 m), aimed at a
-        /// map corner or side (nw n ne e se s sw w, or c for the centre). The game's follow camera keeps running underneath.</summary>
+        /// corner or side of chef 0's place (nw n ne e se s sw w, or c for the centre). The game's follow camera keeps running underneath.</summary>
         public static string CameraFar(string where)
         {
             return Safe("CameraFar", delegate
             {
                 float x0, z0, x1, z1;
-                if (!LastFrontier.Art.SceneryPlan.Bounds(LastFrontier.Art.Ground.Areas(Bind.All), out x0, out z0, out x1, out z1)) return "error: no map bounds";
+                string place = LastFrontier.Game.Where.OfChef(Chef(0));
+                List<LastFrontier.Art.Patch> areas = LastFrontier.Art.Ground.Areas(Bind.All)
+                    .FindAll(a => LastFrontier.Game.Where.Of(new Vector3((a.x0 + a.x1) / 2f, 0f, (a.z0 + a.z1) / 2f)) == place);
+                if (!LastFrontier.Art.SceneryPlan.Bounds(areas, out x0, out z0, out x1, out z1)) return "error: no map bounds";
                 MultiplayerCamera game = UnityEngine.Object.FindObjectOfType<MultiplayerCamera>();
                 Camera src = game != null ? game.GetComponentInChildren<Camera>() : Camera.main;
                 if (src == null) return "error: no game camera";

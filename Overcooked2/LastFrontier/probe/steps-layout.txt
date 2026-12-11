@@ -48,6 +48,9 @@ LF MoveTo 0 work coop
 SHOT layout_coop
 
 # Refusals: a door, a chef spawn, the pond.
+# Chef 1 waits on its spawn, which would refuse as "chef" first.
+LF MoveTo 1 work coop
+EXPECT ok moved
 LF MoveUnit 3 13 18 2 0
 EXPECT floor
 LF MoveUnit 3 13 5 12 0
@@ -60,8 +63,8 @@ LF LayoutMode 0
 EXPECT ok layout=0
 LF Save
 EXPECT ok saved
-LOADLF greenvale
-WAIT 3
+LF TravelTo greenvale
+SCENE greenvale
 LOADLF homestead
 WAIT 3
 LF Units

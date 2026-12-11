@@ -1,0 +1,99 @@
+# The one-world level in split mode: run with ChefCam, WITH_CHEFCAM=1 STEPS=<abs>/probe/steps-world.txt bash probe/run.sh 600.
+# One player with two chefs: chef 0 travels alone, chef 1 stays home; respawn in the chef's place; hands must be empty.
+LOADLF world
+WAIT 5
+LF TutorialSkip 0
+LF Entities
+EXPECTRE ^ok entities=(\d{1,2}|[1-6]\d\d|700) ms=
+LF Where 0
+EXPECT ok place=homestead
+SHOT world_home
+
+# Split mode: ChefCam runs on the only PC, so the road sign moves chef 0 alone.
+LF TravelTo greenvale 0
+EXPECT ok travelling to greenvale alone
+SCENE greenvale 20
+LF Where 1
+EXPECT ok place=homestead
+LF Entities
+LF Scenery
+EXPECT theme=greenvale
+EXPECT budget=ok
+WAIT 2
+SHOT split_selected_chef
+
+# Switching to the chef at home cuts the view home (with its labels), and back.
+LF Switch
+EXPECTRE ^ok selected
+WAIT 2
+SHOT split_switched
+LF Switch
+EXPECTRE ^ok selected
+WAIT 2
+SHOT split_switched_back
+
+# Hands full: no trip (the wagon carries goods).
+LF Give 0 mushroom
+EXPECT ok gave mushroom
+LF TravelTo homestead 0
+EXPECT refused holding
+LF Where 0
+EXPECT ok place=greenvale
+
+# The coast opens with chapter 3; a drowned chef comes back at the coast.
+LF Chapter 3
+EXPECT ok chapter=3
+WAIT 8
+LF Give 1 tomato
+EXPECT ok gave tomato
+LF TravelTo coast 1
+EXPECT refused holding
+LF Where 1
+EXPECT ok place=homestead
+LF TravelTo coast 0
+EXPECT refused holding
+LF Drown 0
+EXPECT ok dropped into water in greenvale
+WAIT 8
+LF Where 0
+EXPECT ok place=greenvale
+LF Held 0
+EXPECTRE ^error: empty hands
+LF TravelTo coast 0
+EXPECT ok travelling to coast alone
+SCENE coast 20
+LF Drown 0
+EXPECT ok dropped into water in coast
+WAIT 8
+LF Where 0
+EXPECT ok place=coast
+LF Scenery
+EXPECT theme=coast
+SHOT world_coast
+
+# Festival day: the restaurant closes, the festival kitchen serves guests and counts its plates.
+LF Chapter 5
+EXPECT ok chapter=5
+WAIT 8
+LF AdvanceTo 9
+EXPECTRE ^ok
+LF FestivalToday 3
+EXPECTRE ^ok festival day \d+ target 3
+LF TravelTo festival 0
+EXPECT ok travelling to festival alone
+SCENE festival 20
+# Orders start with the festival's hours, with nobody at the restaurant sign.
+WAIT 30
+LF Tickets
+EXPECTRE ^ok
+LF Serve festival
+EXPECTRE ^ok served
+LF State
+EXPECTRE "festivalServed":1
+LF Use 1 sign restaurant
+EXPECTRE ^(refused|ok) 
+LF State
+EXPECTRE "restaurantOpen":false
+LF Entities
+SHOT world_festival
+QUIT

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LastFrontier.Core;
 using LastFrontier.Net;
 using LastFrontier.UI;
+using Team17.Online.Multiplayer.Messaging;
 
 namespace LastFrontier.Game
 {
@@ -15,8 +16,10 @@ namespace LastFrontier.Game
         // The order places appear on the map, nearest first.
         private static readonly string[] Places = { "homestead", "greenvale", "meadow", "coast", "festival" };
 
-        public static void Open(int seat, string who)
+        public static void Open(int seat, string who, PlayerControls chef)
         {
+            string here = Where.OfChef(chef);
+            uint id = EntitySerialisationRegistry.GetId(chef.gameObject);
             World w = Frontier.W;
             if (w == null) return;
             var rows = new List<string>();
@@ -26,24 +29,29 @@ namespace LastFrontier.Game
             {
                 if (Array.IndexOf(Defs.Scenes, key) < 0) continue;
                 keys.Add(key);
-                rows.Add(Row(w, key));
-                open.Add(Travel.CanGo(w, key));
+                rows.Add(Row(w, key, here));
+                open.Add(Travel.CanGo(w, here, key));
             }
             string title = Lang.F("Map — now {0}, next {1}", "Bản đồ — giờ {0}, sắp tới {1}",
                 Hud.WeatherWord(w.weather), Hud.WeatherWord(Sim.Forecast(w)));
             Prompt.Choose(seat, title, rows.ToArray(), open.ToArray(), Lang.T("Travel", "Lên đường"), Lang.T("Back", "Quay lại"), delegate(int i)
             {
                 if (i < 0 || i >= keys.Count || !Frontier.Active) return;
-                FrontierSync.Request(new Op { kind = "travel", a = keys[i], who = who });
+                if (Split.Allowed ? Journey.Holding(chef) : Journey.Chefs().Exists(Journey.Holding))
+                {
+                    Toasts.Push(Lang.T("Put everything down first. Goods travel in the wagon.", "Hãy đặt mọi thứ xuống trước. Hàng hoá đi bằng xe kéo."));
+                    return;
+                }
+                FrontierSync.Request(new Op { kind = "travel", a = keys[i], n = (int)id, who = who });
             });
         }
 
         // Name and state on the first line, what it gives and its route on the second.
-        private static string Row(World w, string key)
+        private static string Row(World w, string key, string here)
         {
             string name = Stations.SceneName(key);
             name = name.Length > 0 ? char.ToUpperInvariant(name[0]) + name.Substring(1) : name;
-            string state = w.scene == key ? Lang.T("you are here", "đang ở đây")
+            string state = here == key ? Lang.T("you are here", "đang ở đây")
                 : Travel.Locked(w, key) ? Stations.LockedShort(w, key) : Lang.T("open", "đi được");
             return name + " — " + state + "\n" + Details(w, key) + Finds(w, key);
         }

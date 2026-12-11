@@ -75,6 +75,7 @@ namespace LastFrontier.Core
             Works.Step(w, dt);
             Spoil(w);
             Festival.Step(w);
+            if (w.restaurantOpen && Festival.Open(w)) Restaurant.SetOpen(w, false, "");   // closed for the festival
             Campaign.Check(w);
         }
 

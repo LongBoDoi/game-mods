@@ -39,6 +39,21 @@ namespace LastFrontier.Game
             return null;
         }
 
+        /// <summary>The marker in a place (several places have a "travel|homestead" or "intake|cargo"); any place's if that place has none.</summary>
+        public static Marker Find(string kind, string id, string place)
+        {
+            List<Marker> list;
+            if (kind == null || !s_byKind.TryGetValue(kind, out list)) return null;
+            Marker any = null;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].id != id) continue;
+                if (Where.Of(list[i].t.position) == place) return list[i];
+                if (any == null) any = list[i];
+            }
+            return any;
+        }
+
         /// <summary>Every marker of a kind (shared list: do not change it).</summary>
         public static List<Marker> OfKind(string kind)
         {

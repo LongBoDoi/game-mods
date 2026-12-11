@@ -328,6 +328,9 @@ namespace LastFrontier.Core
         public const double SpoiledSellFactor = 0.2;
 
         public static readonly string[] Scenes = { "homestead", "greenvale", "meadow", "festival", "coast" };
+        /// <summary>What the festival kitchen cooks (levels/build_frontier.py FESTIVAL_RECIPES).</summary>
+        public static readonly string[] FestivalDishes =
+            { "tomato_salad", "cucumber_salad", "mushroom_soup", "onion_soup", "pancake", "carrot_bun", "steamed_fish", "pizza" };
         public const int CoastChapter = 3;                 // the coast road opens with chapter 3 (Beyond the Borders)
         public const string WreckDiscovery = "shipwreck";  // the landmark on the coast (a sailor's recipe: cucumber sushi)
         public const double TideHighFrom = 120, TideHighMinutes = 180, TidePeriod = 720;   // high tide 02:00-05:00 and 14:00-17:00

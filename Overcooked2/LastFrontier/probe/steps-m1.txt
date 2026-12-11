@@ -17,7 +17,6 @@ EXPECT intake:pantry@
 EXPECT sell:market@
 EXPECT travel:greenvale@
 LF State
-EXPECT "scene":"homestead"
 EXPECT "coins":120,
 EXPECT "restaurantOpen":false
 SHOT homestead_start
@@ -64,7 +63,11 @@ TOP homestead_top
 
 # Travel to Greenvale, forage a mushroom and load it on the wagon.
 LF TravelTo greenvale
+EXPECT ok travelling to greenvale with the team
 SCENE greenvale
+# Team mode (no ChefCam in the probe): the sign moved both chefs, and the game's camera frames Greenvale.
+LF Where 1
+EXPECT ok place=greenvale
 SHOT first_greenvale
 WAIT 3
 LF Stations
@@ -72,7 +75,8 @@ EXPECT travel:homestead@
 EXPECT forage:mushroom.01@
 EXPECT intake:cargo@
 LF State
-EXPECT "scene":"greenvale"
+LF Where 0
+EXPECT ok place=greenvale
 SHOT greenvale
 TOP greenvale_top
 LF PickFrom 0 forage mushroom.01
@@ -119,7 +123,6 @@ LF PickFrom 0 unload cargo
 LF PlaceOn 0 intake pantry
 WAIT 1
 LF State
-EXPECT "scene":"homestead"
 EXPECTRE "loc":"pantry","good":"mushroom","lots":\[\{[^\]]*\},\{
 # M5: the wood goes on the woodpile (it takes nothing else).
 LF PickFrom 0 unload cargo
@@ -222,9 +225,17 @@ LF PickFrom 0 work mill
 EXPECT ok took flour
 LF PlaceOn 0 intake pantry
 WAIT 1
+# The mill's feed goes into the feed bin; a chef carries it to the coop. Unfed and unwatered since day 1, the hens
+# are poorly (half speed) until care brings their health back: an egg takes about 300 minutes, not 180.
+LF PickFrom 0 crate feed.feed
+EXPECT ok took feed
+LF PlaceOn 0 work coop
+EXPECT ok placed feed
+LF Use 0 work coop
+EXPECT ok tend
 LF State
 EXPECTRE "id":"coop","input":1
-LF Advance 185
+LF Advance 320
 WAIT 2
 LF State
 EXPECTRE "id":"coop","input":0,"progress":[^,]*,"output":1
@@ -237,12 +248,15 @@ EXPECT ok placed carrot
 LF Give 0 carrot
 LF PlaceOn 0 work barn
 EXPECT ok placed carrot
+# The cow is poorly too: fed and tended, a milk takes about 530 minutes, not 360.
+LF Use 0 work barn
+EXPECT ok tend
 LF Give 0 tomato
 LF PlaceOn 0 work mill
 EXPECT refused tomato
 LF PlaceOn 0 work compost
 EXPECT ok placed tomato
-LF Advance 370
+LF Advance 560
 WAIT 2
 LF PickFrom 0 work barn
 EXPECT ok took milk
@@ -411,7 +425,8 @@ EXPECT forage:honey.01@
 EXPECT travel:homestead@
 EXPECT intake:cargo@
 LF State
-EXPECT "scene":"meadow"
+LF Where 0
+EXPECT ok place=meadow
 SHOT meadow
 TOP meadow_top
 LF MoveTo 0 forage honey.01
@@ -432,12 +447,12 @@ LF TravelTo homestead
 SCENE homestead
 WAIT 3
 LF PickFrom 0 unload cargo
-EXPECT ok took wood
-LF PlaceOn 0 intake yard
-WAIT 1
-LF PickFrom 0 unload cargo
 EXPECT ok took honey
 LF PlaceOn 0 intake pantry
+WAIT 1
+LF PickFrom 0 unload cargo
+EXPECT ok took wood
+LF PlaceOn 0 intake yard
 WAIT 1
 LF State
 EXPECTRE "loc":"pantry","good":"honey"
@@ -560,14 +575,19 @@ EXPECTRE stage:festival@
 WAIT 30
 LF Tickets
 EXPECTRE customers=.*guest
-LF Serve
+# One order list for the level: the restaurant's last tickets (the festival closed it) are still out, so serve more.
+LF Serve festival
 EXPECTRE ^ok served
 WAIT 1
-LF Serve
+LF Serve festival
 WAIT 15
-LF Serve
+LF Serve festival
 WAIT 15
-LF Serve
+LF Serve festival
+WAIT 15
+LF Serve festival
+WAIT 15
+LF Serve festival
 WAIT 2
 SHOT m6_festival_stage
 LF State

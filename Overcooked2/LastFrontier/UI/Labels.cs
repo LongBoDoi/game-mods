@@ -23,7 +23,7 @@ namespace LastFrontier.UI
         private const float BarWidth = 150f, BarHeight = 14f;
         // A chef this close (metres, flat) to a station reads its words.
         private const float NearReach = 1.7f;
-        private const char Mark = '\u0001';
+        internal const char Mark = '\u0001';
 
         /// <summary>The tint of a label that is out of reach or idle; its icons fade with it.</summary>
         public static readonly Color Dim = new Color(0.75f, 0.75f, 0.75f);

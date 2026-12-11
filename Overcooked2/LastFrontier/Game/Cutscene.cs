@@ -55,9 +55,11 @@ namespace LastFrontier.Game
             return Mathf.SmoothStep(0f, 1f, t < In ? t / In : t < In + Hold ? 1f : 1f - (t - In - Hold) / Out);
         }
 
-        /// <summary>The flat shift that pulls a camera centred on <paramref name="from"/> toward the place by k.</summary>
+        /// <summary>The flat shift that pulls a camera centred on <paramref name="from"/> toward the place by k
+        /// (none for a camera looking at another place of the level).</summary>
         internal static Vector3 Pull(Vector3 from, float k)
         {
+            if (Where.Of(from) != Where.Of(s_target)) return Vector3.zero;
             Vector3 d = s_target - from;
             d.y = 0f;
             return d * k;
@@ -116,6 +118,41 @@ namespace LastFrontier.Game
             {
                 Cutscene.Reset();
                 Plugin.Fail("Cutscene.ChefCam", e);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The game's one camera (team mode: no ChefCam on some PC) frames the chefs within a box around where it started,
+    /// the Homestead. Every machine moves that box to the place its chefs are in, and cuts the camera there on arrival.
+    /// </summary>
+    [HarmonyPatch(typeof(MultiplayerCamera), "GetCentralizedCameraPosition")]
+    internal static class TeamCamera
+    {
+        private static MultiplayerCamera s_cam;
+        private static Vector3 s_base, s_shift;
+
+        private static void Prefix(MultiplayerCamera __instance, ref Vector3 ___m_basePos, Transform[] ___m_avatars)
+        {
+            try
+            {
+                if (!Frontier.Active || ___m_avatars == null) return;
+                if (s_cam != __instance) { s_cam = __instance; s_base = ___m_basePos; s_shift = Vector3.zero; }
+                string place = "";
+                foreach (Transform t in ___m_avatars)
+                    if (t != null && (place = Where.Of(t.position)) != "") break;
+                if (place == "") return;
+                Vector3 shift = Where.Centre(place) - Where.Centre("homestead");
+                shift.y = 0f;
+                if (shift == s_shift) return;
+                __instance.transform.position += shift - s_shift;   // a cut, not a long glide over the gap between places
+                s_shift = shift;
+                ___m_basePos = s_base + shift;
+            }
+            catch (Exception e)
+            {
+                s_cam = null;
+                Plugin.Fail("TeamCamera", e);
             }
         }
     }

@@ -59,7 +59,16 @@ namespace LastFrontier.Game
             if (!s_spawner.TryGetValue(good, out spawner) || spawner == null) return null;
             PickupItemSpawner crate = spawner.GetComponent<PickupItemSpawner>();
             if (crate == null || crate.m_itemPrefab == null) return null;
-            return NetworkUtils.ServerSpawnPrefab(spawner, crate.m_itemPrefab, pos, Quaternion.identity);
+            return NetworkUtils.ServerSpawnPrefab(spawner, crate.m_itemPrefab, pos, Turned);
+        }
+
+        // Host-made goods spawn turned half round; a crate pickup spawns unturned. The spawn message carries only the spawner,
+        // position and rotation, so this is how every machine tells harvested wheat (sheaf) from seed wheat (pouch).
+        private static readonly Quaternion Turned = Quaternion.Euler(0f, 180f, 0f);
+
+        internal static bool HostMade(Quaternion spawned)
+        {
+            return Quaternion.Angle(spawned, Quaternion.identity) > 90f;
         }
 
         /// <summary>Host: remembers the lot of a live item.</summary>
@@ -214,7 +223,7 @@ namespace LastFrontier.Game
             try
             {
                 if (__result == null || !Frontier.Active) return;
-                Art.Crops.Restyle(__result, Art.Crops.LookOf(Goods.Of(__result), Stations.FromSeedCrate(__instance)));
+                Art.Crops.Restyle(__result, Art.Crops.LookOf(Goods.Of(__result), Stations.FromSeedCrate(__instance, __result.transform.rotation)));
             }
             catch (Exception e)
             {

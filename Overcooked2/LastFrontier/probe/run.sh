@@ -3,6 +3,7 @@
 # the run can change, installs both plugins and the level set, runs the steps (steps-m1.txt, or $STEPS) on a fresh campaign,
 # copies the log and screenshots to .tools/frontier-work/probe-out/<timestamp>/ and always puts the game folder back.
 # Usage: run.sh [timeout seconds, default 900]   |   run.sh --restore   (put back a backup that a killed run left behind)
+# WITH_CHEFCAM=1 also installs ChefCam (SplitScreen, a view per player), so road signs move one chef (split mode).
 # Exit: 0 every step passed, 1 a step failed or the probe did not finish, 2 could not start, 4 restore incomplete.
 set -u
 P="$(cd "$(dirname "$0")" && pwd)"; LF="$(dirname "$P")"; OC2="$(dirname "$LF")"
@@ -12,7 +13,7 @@ SAVE="$HOME/Library/Application Support/unity.Team17.Overcooked2"; DOMAIN=unity.
 M="$G/Overcooked2.app/Contents/Resources/Data/Managed"; C="$G/BepInEx/core"
 GAME="Overcooked2.app/Contents/MacOS"
 LOCK="$G/BepInEx/.probe-lock"; B="$WORK/probe-backup"; RUN="$G/BepInEx/frontier-probe"; LOG="$G/BepInEx/LogOutput.log"
-SET_SRC="$OC2/CustomLevels/lastfrontier"; SET_DST="$G/BepInEx/plugins/OC2DIYLevel/levels/lastfrontier"
+SET_SRC="${SET_SRC:-$OC2/CustomLevels/lastfrontier}"; SET_DST="$G/BepInEx/plugins/OC2DIYLevel/levels/lastfrontier"
 # Every path the run may change. restore() puts each back as it was, or removes it if it did not exist.
 KEEP=(
   "$SAVE"
@@ -21,6 +22,8 @@ KEEP=(
   "$G/BepInEx/config/com.manhl.overcooked2.lastfrontier.cfg"
   "$G/BepInEx/plugins/LastFrontier"
   "$G/BepInEx/plugins/FrontierProbe"
+  "$G/BepInEx/plugins/ChefCam"
+  "$G/BepInEx/config/com.manhl.overcooked2.chefcam.cfg"
   "$SET_DST"
   "$RUN"
   "$LOG"
@@ -144,6 +147,10 @@ rm -f "$BIN/FrontierProbe.dll"
 mcs -nologo -langversion:5 -nostdlib+ -noconfig -target:library -out:"$BIN/FrontierProbe.dll" "${refs[@]}" -r:"$C/BepInEx.dll" "$P/FrontierProbe.cs" \
   || fail_start "probe build failed"
 [ -f "$BIN/FrontierProbe.dll" ] || fail_start "probe build wrote no DLL"
+if [ "${WITH_CHEFCAM:-}" = 1 ]; then
+  echo "building ChefCam.dll"
+  bash "$OC2/ChefCam/build.sh" "$BIN/ChefCam.dll" || fail_start "ChefCam build failed"
+fi
 
 OUT="$WORK/probe-out/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT" || fail_start "cannot create $OUT"
 echo "lastfrontier probe $$ $(date)" > "$LOCK" || fail_start "cannot write $LOCK"
@@ -159,8 +166,14 @@ mkdir -p "$G/BepInEx/plugins/LastFrontier" "$G/BepInEx/plugins/FrontierProbe" "$
   && cp "$BIN/FrontierProbe.dll" "$G/BepInEx/plugins/FrontierProbe/" \
   && rm -rf "$SET_DST" && cp -Rp "$SET_SRC" "$SET_DST" \
   && cp "$STEPS_FILE" "$RUN/steps.txt" \
+  && rm -rf "$G/BepInEx/plugins/ChefCam" "$G/BepInEx/config/com.manhl.overcooked2.chefcam.cfg" \
   && : > "$LOG" \
   || { echo "install failed"; exit 2; }
+if [ "${WITH_CHEFCAM:-}" = 1 ]; then
+  mkdir -p "$G/BepInEx/plugins/ChefCam" && cp "$BIN/ChefCam.dll" "$G/BepInEx/plugins/ChefCam/" \
+    && printf '[General]\nMode = SplitScreen\nPlayerMonitors = \nEveryChef = false\n' > "$G/BepInEx/config/com.manhl.overcooked2.chefcam.cfg" \
+    || { echo "ChefCam install failed"; exit 2; }
+fi
 
 RESULT=1
 echo "starting the game (timeout $LIMIT s); steps: $STEPS_FILE"

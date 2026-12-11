@@ -192,7 +192,7 @@ namespace ChefSkills
             "Kỹ năng đặc biệt bị động thứ hai: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
             "Tật tùy chọn, đổi lại bạn có thêm điểm kỹ năng để cộng",
             "Kỹ năng đặc biệt bị động thứ ba: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó.",
+            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó. Có hai kỹ năng chủ động thì hồi chiêu lâu hơn 25%",
         };
 
         private static readonly string[] SlotHelpEn =
@@ -203,7 +203,7 @@ namespace ChefSkills
             "A second passive special: always on. Your passives' levels add up to at most 3",
             "Optional drawback that gives you skill points to spend",
             "A third passive special: always on. Your passives' levels add up to at most 3",
-            "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it.",
+            "A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer",
             // lang-keys end
         };
 
@@ -259,15 +259,15 @@ namespace ChefSkills
             A(Special.Sweep, "SWEEP", "Food on counters within 2.5 m that the plate, pot or bowl you hold can take jumps into it (up to 3)", 15f);
 
             // 3. Prep stations
-            P(Special.Multitask, "MULTITASK", "Up to 2 boards or sinks you leave keep working at 40% speed (2 per player, also in solo)", level: 3);
+            P(Special.Multitask, "MULTITASK", "Up to 2 boards, sinks or water-gunned stacks you leave keep working at 40% speed (2 per player, also in solo)", level: 3);
             P(Special.EchoKnife, "ECHO KNIFE", "60% of your chops also chop the last other board you used (within 6 m)", level: 3);
             A(Special.PowerChop, "POWER CHOP", "Finish the item on the board you face at once", 10f);
             P(Special.LuckyKnife, "LUCKY KNIFE", "Each chop has a 10% chance to finish the item at once (about 30-40% faster)", level: 2);
             P(Special.PrepCook, "PREP COOK", "Every 15 s, an ingredient you take from a crate comes chopped", level: 2);
             P(Special.DashChop, "DASH-CHOP", "Dashing past a loaded board chops it 3 times (each board once per 2 s)", level: 2);
-            A(Special.WashBurst, "WASH BURST", "Wash every plate, glass or cup in the sink you face at once (not when its rack is full)", 40f);
-            P(Special.Dishwasher, "DISHWASHER", "Every second dish you hand in comes back clean, on a sink's drying rack", level: 3);
-            P(Special.Butler, "BUTLER", "Your dirty plates, glasses and cups come back twice as fast, straight into a sink", level: 1);
+            A(Special.WashBurst, "WASH BURST", "Wash every plate, glass or cup in the sink (or dirty stack) you face at once (not when its rack is full)", 40f);
+            P(Special.Dishwasher, "DISHWASHER", "Every second dish you hand in comes back clean, on a sink's drying rack (no sink: washed as it lands)", level: 3);
+            P(Special.Butler, "BUTLER", "Your dirty plates, glasses and cups come back twice as fast, straight into a sink if there is one", level: 1);
             A(Special.PlateConjurer, "PLATE CONJURER", "Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in", 30f);
             A(Special.SparePan, "SPARE PAN", "Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied", 25f);
 
@@ -317,7 +317,7 @@ namespace ChefSkills
             // 7. Temporary buffs
             A(Special.Frenzy, "FRENZY", "All your skills +2 for 10 s, then -1 for 4 s", 30f);
             A(Special.Overdrive, "OVERDRIVE", "No dash recharge and +20% speed for 6 s", 30f);
-            A(Special.Focus, "FOCUS", "For 6 s, you chop and wash twice as fast (needs a board or sink near you)", 25f);
+            A(Special.Focus, "FOCUS", "For 6 s, you chop and wash twice as fast (needs a board, sink or water gun near you)", 25f);
             A(Special.Bullseye, "BULLSEYE", "For 10 s, food you throw toward a pot, pan or bowl that can take it (8 m) flies into it", 25f);
             P(Special.SecondWind, "SECOND WIND", "In the last 60 s, all skills +1 (RUNNING and DASHING +3)", level: 1);
             P(Special.Adrenaline, "ADRENALINE", "After a knock, slip, respawn or team mistake: +50% run speed, free dashes for 8 s", level: 1);
@@ -354,7 +354,7 @@ namespace ChefSkills
             Q(Special.Sleepy, "SLEEPY", "Every 30 s you doze off for 2 s: you can't move, chop or wash", 2, 0);
             Q(Special.Fragile, "FRAGILE", "Respawning takes 5 s longer", 1, 0);
             Q(Special.ShowOff, "SHOW-OFF", "After every dish you hand in, you pose for 1 s", 1, 0);
-            Q(Special.TunnelVision, "TUNNEL VISION", "You can only work at the first board or sink you use", 1, 0);
+            Q(Special.TunnelVision, "TUNNEL VISION", "You can only work at the first board, sink or water gun you use", 1, 0);
             Q(Special.LoneWolf, "LONE WOLF", "Teammates' specials and auras don't affect you", 1, 0);
             // lang-keys end
 
@@ -404,15 +404,15 @@ namespace ChefSkills
             Vi(Special.Sweep, "QUÉT GỌN", "Thức ăn trên quầy trong vòng 2.5 m mà đĩa, nồi hay bát bạn cầm nhận được sẽ nhảy vào đó (tối đa 3)");
 
             // 3. Prep stations
-            Vi(Special.Multitask, "ĐA NHIỆM", "Tối đa 2 thớt hay bồn rửa bạn rời đi vẫn chạy tiếp với 40% tốc độ (2 cho mỗi người chơi, cả khi chơi một mình)");
+            Vi(Special.Multitask, "ĐA NHIỆM", "Tối đa 2 thớt, bồn rửa hay chồng đĩa bắn nước bạn rời đi vẫn chạy tiếp với 40% tốc độ (2 cho mỗi người chơi, cả khi chơi một mình)");
             Vi(Special.EchoKnife, "DAO VỌNG", "60% nhát thái của bạn thái luôn thớt khác bạn dùng gần nhất (trong 6 m)");
             Vi(Special.PowerChop, "THÁI MẠNH", "Thái xong ngay món trên thớt bạn đang nhìn");
             Vi(Special.LuckyKnife, "DAO MAY MẮN", "Mỗi nhát thái có 10% cơ hội thái xong món ngay (nhanh hơn khoảng 30-40%)");
             Vi(Special.PrepCook, "PHỤ BẾP", "Cứ 15 s, nguyên liệu bạn lấy từ thùng đã được thái sẵn");
             Vi(Special.DashChop, "LƯỚT-THÁI", "Lướt ngang thớt có đồ sẽ thái nó 3 nhát (mỗi thớt một lần mỗi 2 s)");
-            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn rửa bạn đang nhìn (trừ khi giá phơi đã đầy)");
-            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ món thứ hai bạn giao, đĩa (hay ly, cốc) về sạch trên giá phơi của bồn rửa");
-            Vi(Special.Butler, "QUẢN GIA", "Đĩa, ly, cốc bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa");
+            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn rửa (hay chồng đĩa bẩn) bạn đang nhìn (trừ khi giá phơi đã đầy)");
+            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ món thứ hai bạn giao, đĩa (hay ly, cốc) về sạch trên giá phơi của bồn rửa (không có bồn rửa: rửa ngay khi về)");
+            Vi(Special.Butler, "QUẢN GIA", "Đĩa, ly, cốc bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa nếu có");
             Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Hóa ra một đĩa, ly hay cốc sạch (loại đơn cũ nhất cần) trên tay không của bạn; giao món xong thì nó biến mất");
             Vi(Special.SparePan, "CHẢO DỰ PHÒNG", "Hóa ra bản sao của nồi, chảo hay bát rỗng bạn đang nhìn (mỗi lúc một cái); đổ ra hết thì biến mất");
 
@@ -462,7 +462,7 @@ namespace ChefSkills
             // 7. Temporary buffs
             Vi(Special.Frenzy, "CUỒNG NHIỆT", "Mọi kỹ năng +2 trong 10 s, rồi -1 trong 4 s");
             Vi(Special.Overdrive, "BỨT TỐC", "Lướt không cần hồi và +20% tốc độ trong 6 s");
-            Vi(Special.Focus, "TẬP TRUNG", "Trong 6 s, bạn thái và rửa nhanh gấp đôi (cần thớt hay bồn rửa ở gần)");
+            Vi(Special.Focus, "TẬP TRUNG", "Trong 6 s, bạn thái và rửa nhanh gấp đôi (cần thớt, bồn rửa hay súng nước ở gần)");
             Vi(Special.Bullseye, "TRÚNG ĐÍCH", "Trong 10 s, đồ ăn bạn ném về phía nồi, chảo hay bát nhận được nó (8 m) sẽ bay vào đó");
             Vi(Special.SecondWind, "HỒI SỨC", "Trong 60 s cuối, mọi kỹ năng +1 (CHẠY và LƯỚT +3)");
             Vi(Special.Adrenaline, "ADRENALINE", "Sau khi bị đẩy, trượt, hồi sinh hay đội mắc lỗi: +50% tốc độ chạy, lướt không cần hồi trong 8 s");
@@ -499,7 +499,7 @@ namespace ChefSkills
             Vi(Special.Sleepy, "BUỒN NGỦ", "Cứ 30 s bạn ngủ gật 2 s: không đi, thái hay rửa được");
             Vi(Special.Fragile, "MONG MANH", "Hồi sinh lâu hơn 5 s");
             Vi(Special.ShowOff, "THÍCH KHOE", "Sau mỗi món bạn giao, bạn tạo dáng 1 s");
-            Vi(Special.TunnelVision, "MỘT VIỆC THÔI", "Bạn chỉ làm được ở thớt hay bồn rửa bạn dùng đầu tiên");
+            Vi(Special.TunnelVision, "MỘT VIỆC THÔI", "Bạn chỉ làm được ở thớt, bồn rửa hay súng nước bạn dùng đầu tiên");
             Vi(Special.LoneWolf, "SÓI ĐƠN ĐỘC", "Kỹ năng đặc biệt và hào quang của đồng đội không ảnh hưởng tới bạn");
         }
 

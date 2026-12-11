@@ -71,7 +71,13 @@ LF Tutorial
 EXPECT step=travel
 
 # The trip: forage, load two wood, home, unload, stack the wood, buy the fishing rod.
+# Hands must be empty to travel: the harvest goes in the pantry first.
+LF PlaceOn 0 intake pantry
+WAIT 1
+LF Tutorial
+EXPECT step=travel
 LF TravelTo greenvale
+EXPECT ok travelling to greenvale
 SCENE greenvale
 WAIT 3
 LF Tutorial

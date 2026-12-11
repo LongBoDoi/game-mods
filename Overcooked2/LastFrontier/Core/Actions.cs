@@ -446,6 +446,7 @@ namespace LastFrontier.Core
         public static void SetOpen(World w, bool open, string who)
         {
             if (w == null || w.restaurantOpen == open) return;
+            if (open && Festival.Open(w)) return;   // one order list: the festival's guests take it
             w.restaurantOpen = open;
             FeedLog.Push(w, open ? "open" : "closed", who, "", "", 0);
         }
@@ -554,7 +555,7 @@ namespace LastFrontier.Core
         public static double Interval(World w)
         {
             if (w == null) return 1;
-            if (w.scene == "festival") return Defs.FestivalInterval;
+            if (Festival.Open(w)) return Defs.FestivalInterval;
             double f = 1.5 - 0.12 * (Menu.Count(w) - 1) - 0.5 * w.reputation / Defs.ReputationMax - 0.15 * Upgrades.Level(w, "tables");
             return Math.Max(0.5, Math.Min(1.6, f));
         }
@@ -562,7 +563,7 @@ namespace LastFrontier.Core
         /// <summary>Orders open at once.</summary>
         public static int MaxOrders(World w)
         {
-            if (w != null && w.scene == "festival") return 5;
+            if (Festival.Open(w)) return 5;
             int v = Upgrades.Level(w, "tables") > 0 ? Defs.Upgrade("tables").values[Upgrades.Level(w, "tables") - 1] : Defs.BaseOrders;
             return Math.Min(5, v);
         }
@@ -637,9 +638,10 @@ namespace LastFrontier.Core
 
     public static class Travel
     {
-        public static bool CanGo(World w, string sceneKey)
+        /// <summary>A chef in place <paramref name="from"/> may set out for <paramref name="to"/>.</summary>
+        public static bool CanGo(World w, string from, string to)
         {
-            return w != null && Array.IndexOf(Defs.Scenes, sceneKey) >= 0 && sceneKey != w.scene && !Locked(w, sceneKey);
+            return w != null && Array.IndexOf(Defs.Scenes, to) >= 0 && to != from && !Locked(w, to);
         }
 
         /// <summary>Sunridge Meadow stays off the map until the team finds the old trail sign in Greenvale.</summary>
@@ -650,13 +652,13 @@ namespace LastFrontier.Core
             return sceneKey == "meadow" && (w == null || w.discoveries == null || !w.discoveries.Contains(Defs.TrailDiscovery));
         }
 
-        public static void Arrive(World w, string sceneKey)
+        /// <summary>A chef (or, with who "", the whole team) reached a place.</summary>
+        public static void Arrive(World w, string who, string to)
         {
             if (w == null) return;
-            w.layoutMode = false;   // a load or a trip ends rearranging
-            if (string.IsNullOrEmpty(sceneKey) || w.scene == sceneKey) return;
-            w.scene = sceneKey;
-            FeedLog.Push(w, "arrived", "", sceneKey, "", 0);
+            w.layoutMode = false;   // a trip ends rearranging
+            if (string.IsNullOrEmpty(to)) return;
+            FeedLog.Push(w, "arrived", who ?? "", to, "", 0);
         }
     }
 

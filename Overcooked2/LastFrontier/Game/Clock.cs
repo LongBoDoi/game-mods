@@ -78,11 +78,14 @@ namespace LastFrontier.Game
             RenderSettings.ambientLight = ambient;
 
             // Past the scenery ring (ultrawide screens, ChefCam at a corner) the camera shows its background: the land's far haze.
-            Color far = LastFrontier.Art.Scenery.Far * Mathf.Lerp(0.25f, 1f, day);
-            far.a = 1f;
             foreach (Camera cam in WorldCameras())
             {
                 if (!s_background.ContainsKey(cam)) s_background[cam] = cam.backgroundColor;
+                // The place under the middle of the view (each ChefCam view can look at a different place).
+                Transform t = cam.transform;
+                Vector3 ground = t.forward.y < -0.01f ? t.position - t.forward * (t.position.y / t.forward.y) : t.position;
+                Color far = LastFrontier.Art.Scenery.FarAt(ground) * Mathf.Lerp(0.25f, 1f, day);
+                far.a = 1f;
                 cam.backgroundColor = far;
             }
         }

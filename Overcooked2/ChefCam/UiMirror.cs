@@ -171,7 +171,14 @@ namespace ChefCam
                 s.fallbackScreenDPI = scaler.fallbackScreenDPI;
                 s.defaultSpriteDPI = scaler.defaultSpriteDPI;
                 s.dynamicPixelsPerUnit = scaler.dynamicPixelsPerUnit;
+                // The game fits its HUD to the main monitor's shape (FixedAspectRatioRootCanvas); another monitor
+                // may have another shape: wider than 16:9 fits the height, else the width, as the game does.
+                Display screen = display > 0 && display < Display.displays.Length ? Display.displays[display] : null;
+                if (screen != null && screen.systemHeight > 0 && scaler.GetComponent<FixedAspectRatioRootCanvas>() != null)
+                    s.matchWidthOrHeight = screen.systemWidth * 9 > screen.systemHeight * 16 ? 1f : 0f;
             }
+            // CanvasScaler sizes a canvas by Canvas.targetDisplay: on another monitor that is its size, not the main one's.
+            if (display > 0) root.targetDisplay = display;
             return root;
         }
 

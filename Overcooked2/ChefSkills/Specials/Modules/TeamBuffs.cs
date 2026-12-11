@@ -213,6 +213,7 @@ namespace ChefSkills.Specials
             s_lastTimerValue = -1f;
             s_boards = null;
             s_sinks = null;
+            s_guns = null;
             s_stationsAt = -100f;
         }
 
@@ -361,17 +362,19 @@ namespace ChefSkills.Specials
 
         private static ServerWorkstation[] s_boards;
         private static ServerWashingStation[] s_sinks;
+        private static ServerWaterGunSpray[] s_guns;
         private static float s_stationsAt = -100f;
 
-        /// <summary>Host: only next to a board or sink (it would do nothing anywhere else).</summary>
+        /// <summary>Host: only next to a board, sink or water gun (it would do nothing anywhere else).</summary>
         private static bool FocusExecute(ChefState state)
         {
             if (Respawning(state)) return state.Refuse(Lang.Both("RESPAWNING", "ĐANG HỒI SINH"));
             float now = SpecialRuntime.Now;
-            if (s_boards == null || s_sinks == null || now - s_stationsAt > 5f)
+            if (s_boards == null || s_sinks == null || s_guns == null || now - s_stationsAt > 5f)
             {
                 s_boards = Object.FindObjectsOfType<ServerWorkstation>();
                 s_sinks = Object.FindObjectsOfType<ServerWashingStation>();
+                s_guns = Object.FindObjectsOfType<ServerWaterGunSpray>();
                 s_stationsAt = now;
             }
             Vector3 at = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;
@@ -381,7 +384,10 @@ namespace ChefSkills.Specials
                 near = s_boards[i] != null && s_boards[i].isActiveAndEnabled && FlatSqrDistance(s_boards[i].transform.position, at) <= reach;
             for (int i = 0; i < s_sinks.Length && !near; i++)
                 near = s_sinks[i] != null && s_sinks[i].isActiveAndEnabled && FlatSqrDistance(s_sinks[i].transform.position, at) <= reach;
-            if (!near) return state.Refuse(Lang.Both("NO BOARD OR SINK NEAR", "KHÔNG CÓ THỚT HAY BỒN RỬA GẦN ĐÂY"));
+            // A water gun in hand (or within reach) washes with it.
+            for (int i = 0; i < s_guns.Length && !near; i++)
+                near = s_guns[i] != null && s_guns[i].isActiveAndEnabled && FlatSqrDistance(s_guns[i].transform.position, at) <= reach;
+            if (!near) return state.Refuse(Lang.Both("NO BOARD, SINK OR WATER GUN NEAR", "KHÔNG CÓ THỚT, BỒN RỬA HAY SÚNG NƯỚC GẦN ĐÂY"));
             return true;
         }
 

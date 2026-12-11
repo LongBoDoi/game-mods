@@ -8,7 +8,9 @@ SOs from common02/03 (external-aware pointers), and the plugin's markers:
   store, work, menu, contract, landmark, goals, catering, stage)
   Transform-only LF|prop|<kind>|<n>, LF|ground|<type>|<w>x<h>, LF|water|<w>x<h>, LF|zone|<name>|<w>x<h> under
   Design/LF_Markers (w x h in tiles of 1.2 m, at the rectangle centre; prop yaw in the marker rotation).
-Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_homestead, s_lf_greenvale, s_lf_meadow, s_lf_festival, s_lf_coast}.
+  Every place is built into one scene at its PLACES centre, with LF|place|<key>|<w>x<h> at its centre and
+  LF|spawn|<key>.<1-4> where chefs arriving there stand.
+Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_world}.
 Pictures: picture_<scene key>.png next to this file (top-down schematic of each layout).
 
   python build_frontier.py            build, then re-open the bundles and check them
@@ -114,6 +116,13 @@ LEVELS = [
          need={"forage|prawn": 4, "forage|seaweed": 3, "forage|salt": 3, "fish": 2, "intake|cargo": 1,
                "travel|homestead": 1, "crate|supply": 4, "landmark|shipwreck": 1}),
 ]
+
+
+# The one-world level: every place in one scene, side by side along x. The Homestead stays at the origin
+# (homestead.grid and Rearrange unchanged); 160 m apart keeps scenery rings (55 m) and views from reaching a neighbour.
+WORLD = dict(key="world", scene="s_lf_world", info_key="LF_World", template="LevelInfo_Test_3",
+             name="The Last Frontier", name_zh="最后的边疆", recipes=HUB_RECIPES)
+PLACES = {"homestead": (0.0, 0.0), "greenvale": (-160.0, 0.0), "meadow": (160.0, 0.0), "coast": (-320.0, 0.0), "festival": (320.0, 0.0)}
 
 
 # ---------------------------------------------------------------- layout
@@ -353,13 +362,9 @@ def yaw_of(lay, c, r, kind):
 
 # ---------------------------------------------------------------- scene
 
-def build(lay, no_cr):
+def prepare():
+    """The template scene with its stations, walls and floors cleared, and the prototypes build() copies."""
     from lvgen.engine import Bundle  # needs UnityPy
-    lv, H, W = lay.lv, lay.H, lay.W
-    at = lay.at
-    oc, orow = W // 2, H // 2
-    pos = lambda c, r: ((c - oc) * T, -(r - orow) * T)
-
     s = Bundle(bl.L + "Dmm/s_dmm_1")
 
     def go_with(cls):
@@ -387,9 +392,23 @@ def build(lay, no_cr):
             s.delete_subtree(ch)
     for name in ("Art", "Design", "Collision", "Counters", "Utensils", "Ground", "Chefs"):
         s.tt(s.transform_of(s.find_go(name)[0]))["m_LocalPosition"] = {"x": 0.0, "y": 0.0, "z": 0.0}
+    markers = s.new_group("LF_Markers", design, s.find_go("Utensils")[0])
+    return dict(s=s, proto=proto, hold=hold, markers=markers, n={}, kill=s.find_go("KillPlane")[0])
+
+
+def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
+    """Build one layout into a scene. Alone (ctx None) it makes its own scene; the one-world level passes the shared
+    ctx from prepare() and each place's centre as origin, and only the Homestead (at the origin) sets the chefs and camera."""
+    alone = ctx is None
+    ctx = ctx or prepare()
+    s, proto, markers = ctx["s"], ctx["proto"], ctx["markers"]
+    main = alone or lay.lv["key"] == "homestead"
+    lv, H, W = lay.lv, lay.H, lay.W
+    at = lay.at
+    oc, orow = W // 2, H // 2
+    pos = lambda c, r: ((c - oc) * T + origin[0], -(r - orow) * T + origin[1])
     counters, utensils = s.find_go("Counters")[0], s.find_go("Utensils")[0]
     collision, ground = s.find_go("Collision")[0], s.find_go("Ground")[0]
-    markers = s.new_group("LF_Markers", design, s.find_go("Utensils")[0])
 
     def ptr(cab, pid):
         """PPtr to an SO in any common bundle, adding the external the first time (map-levels.md 3.6)."""
@@ -444,7 +463,7 @@ def build(lay, no_cr):
         ok = [f for f in (facing(c, r), facing(c, r + 1)) if f in (90, 270)]
         return x, z - 0.5 * T, (ok or [0])[0]
 
-    n = {}
+    n = ctx["n"]
 
     def nm(base):
         n[base] = n.get(base, 0) + 1
@@ -570,13 +589,18 @@ def build(lay, no_cr):
     for dx, dz, sx, sz in ((-1, 0, T, hm + 2 * T), (1, 0, T, hm + 2 * T), (0, -1, wm, T), (0, 1, wm, T)):
         wall(mx + dx * (wm + T) / 2, mz + dz * (hm + T) / 2, sx, sz)
 
-    # ---- chefs
+    # ---- chefs (the one-world level: real chefs at the Homestead)
     spawns = {at(c, r): (c, r) for r in range(H) for c in range(W) if at(c, r) in SPAWNS}
-    for p in s.children(s.find_go("Chefs")[0]):
-        x, z = pos(*spawns[s.tt(p)["m_Name"].split()[-1]])
-        t = s.tt(s.transform_of(p))
-        t["m_LocalPosition"] = {"x": x, "y": 0.0, "z": z}
-        t["m_LocalRotation"] = bl.yaw_quat(180)
+    if main:
+        for p in s.children(s.find_go("Chefs")[0]):
+            x, z = pos(*spawns[s.tt(p)["m_Name"].split()[-1]])
+            t = s.tt(s.transform_of(p))
+            t["m_LocalPosition"] = {"x": x, "y": 0.0, "z": z}
+            t["m_LocalRotation"] = bl.yaw_quat(180)
+    if not alone:  # the one-world level: where each place is, and where a chef arriving there stands
+        marker(f"LF|place|{lv['key']}|{W}x{H}", mx, mz)
+        for k in SPAWNS:
+            marker(f"LF|spawn|{lv['key']}.{k}", *pos(*spawns[k]), 180)
 
     # ---- grid, kill plane, item cap, camera
     half = dict(X=max(20, math.ceil(max(abs(x0), abs(x1)) / T) + 1), Z=max(20, math.ceil(max(abs(z0), abs(z1)) / T) + 1))
@@ -584,27 +608,35 @@ def build(lay, no_cr):
         if "m_gridHalfSize" in s.tt(comp):
             s.tt(comp)["m_gridHalfSize"] = {"X": half["X"], "Y": 1, "Z": half["Z"]}
     k = float(max(7, math.ceil(max(wm, hm) / 2 / 5.0) + 2))  # built-in plane: 10 m per unit of scale
-    kp = s.tt(s.transform_of(s.find_go("KillPlane")[0]))
+    kill = ctx["kill"]
+    if not main:  # one kill plane per place
+        father = s.tt(s.transform_of(kill))["m_Father"]["m_PathID"]
+        kill = s.copy_subtree(s, kill, s.go_of_transform(father) if father else None)
+        s.tt(kill)["m_Name"] = "KillPlane_" + lv["key"]
+    kp = s.tt(s.transform_of(kill))
     kp["m_LocalPosition"] = {"x": mx, "y": -1.0, "z": mz}
     kp["m_LocalScale"] = {"x": k, "y": 1.0, "z": k}
     for comp in s.components(s.find_go("LimitedQuantityItemManager")[0]):
         if "m_MaxObjects" in s.tt(comp):
             s.tt(comp)["m_MaxObjects"] = 120
-    cam = s.find_go("MultiplayerGameCamera")[0]
     near, far = lv["cam"]
-    pitch = math.radians(60)  # template rotation (0.5, 0, 0, 0.866)
-    # forward = (0, -sin, cos): aim the ray at the map centre from the near distance
-    s.tt(s.transform_of(cam))["m_LocalPosition"] = {"x": mx, "y": round(near * math.sin(pitch), 3), "z": round(mz - near * math.cos(pitch), 3)}
-    # The framing point may wander this far from the map centre (right = world x; up projects z by sin(pitch)):
-    # at the near distance the view (fov 40, 16:9) then reaches the border ring but not the void beyond it.
-    half_w, half_h = near * math.tan(math.radians(20)) * 16 / 9, near * math.tan(math.radians(20)) / math.sin(pitch)
-    max_r = round(max(0.5, wm / 2 - half_w + T), 2)
-    max_u = round(max(0.5, (hm / 2 - half_h + T) * math.sin(pitch)), 2)
-    for comp in s.components(cam):
-        if s.objs[comp].type.name == "MonoBehaviour" and "m_minDistance" in s.tt(comp):
-            s.tt(comp).update(m_minDistance=near, m_maxDistance=far, m_maxUDistance=max_u, m_maxRDistance=max_r)
+    max_u = max_r = None
+    if main:
+        cam = s.find_go("MultiplayerGameCamera")[0]
+        pitch = math.radians(60)  # template rotation (0.5, 0, 0, 0.866)
+        # forward = (0, -sin, cos): aim the ray at the map centre from the near distance
+        s.tt(s.transform_of(cam))["m_LocalPosition"] = {"x": mx, "y": round(near * math.sin(pitch), 3), "z": round(mz - near * math.cos(pitch), 3)}
+        # The framing point may wander this far from the map centre (right = world x; up projects z by sin(pitch)):
+        # at the near distance the view (fov 40, 16:9) then reaches the border ring but not the void beyond it.
+        half_w, half_h = near * math.tan(math.radians(20)) * 16 / 9, near * math.tan(math.radians(20)) / math.sin(pitch)
+        max_r = round(max(0.5, wm / 2 - half_w + T), 2)
+        max_u = round(max(0.5, (hm / 2 - half_h + T) * math.sin(pitch)), 2)
+        for comp in s.components(cam):
+            if s.objs[comp].type.name == "MonoBehaviour" and "m_minDistance" in s.tt(comp):
+                s.tt(comp).update(m_minDistance=near, m_maxDistance=far, m_maxUDistance=max_u, m_maxRDistance=max_r)
 
-    s.delete_subtree(hold)
+    if alone:
+        s.delete_subtree(ctx["hold"])
     return s, dict(half=half, kill=k, cam=(near, far, max_u, max_r), size=(W, H))
 
 
@@ -688,6 +720,20 @@ def audio_roots(template):
     raise AssertionError("no template LevelInfo " + template)
 
 
+def build_world(lays, no_cr):
+    """All places in one scene at their PLACES centres; facts gain the grid half covering them all."""
+    assert set(FESTIVAL_RECIPES) <= set(HUB_RECIPES), "the festival cooks from the one level's recipe list"
+    ctx = prepare()
+    facts = {lay.lv["key"]: build(lay, no_cr, ctx, PLACES[lay.lv["key"]])[1] for lay in lays}
+    s = ctx["s"]
+    s.delete_subtree(ctx["hold"])
+    half = {a: max(f["half"][a] for f in facts.values()) for a in "XZ"}
+    for comp in s.components(s.find_go("GridManager")[0]):
+        if "m_gridHalfSize" in s.tt(comp):
+            s.tt(comp)["m_gridHalfSize"] = {"X": half["X"], "Y": 1, "Z": half["Z"]}
+    return s, dict(half=half, places=facts)
+
+
 def build_all(no_cr):
     import UnityPy
     import lvgen.info as info
@@ -697,7 +743,11 @@ def build_all(no_cr):
     for lay in lays:
         bad = lay.check(lays)
         assert not bad, lay.lv["layout"] + " problems:\n" + "\n".join(f"col {c} row {r} {ch!r}: {why}" for (c, r), ch, why in bad)
-    os.makedirs(OUT, exist_ok=True)
+    out = OUT
+    os.makedirs(out, exist_ok=True)
+    for name in os.listdir(out):  # the five scenes of the old set: the one-world level replaces them
+        if name.startswith("s_lf_") and name != WORLD["scene"]:
+            os.remove(os.path.join(out, name))
     info_ext = {C01: 1}
     if no_cr:  # the DLC07 soup lives in common03: give the info template that external before build_info reads it
         path3 = f"archive:/{C03}/{C03}"
@@ -718,8 +768,12 @@ def build_all(no_cr):
     built, infos, facts = [], [], {}
     sound = audio_roots(LEVELS[0]["template"])  # SHARED sound fields come from the first level
     for lay in lays:
-        lv = lay.lv
-        s, f = build(lay, no_cr)
+        picture(lay, os.path.join(HERE, f"picture_{lay.lv['key']}.png"))
+        if lay.lv["key"] == "homestead":  # only the hub has a layout mode (Game/Rearrange.cs); build.sh embeds the file
+            with open(os.path.join(HERE, "homestead.grid"), "w", encoding="ascii", newline="\n") as fh:
+                fh.write("\n".join(lay.layout_grid()) + "\n")
+    scenes = [(WORLD, *build_world(lays, no_cr))]
+    for lv, s, f in scenes:
         recipes = recipe_list(lv, no_cr)
         deps, missing = bundles_for(scene_roots(s) | sound | {(RECIPES[r][0], RECIPES[r][1]) for r in recipes})
         deps.add("bundle47")
@@ -727,106 +781,118 @@ def build_all(no_cr):
         assert not missing, (lv["scene"], "unresolved SOs", missing)
         f["deps"] = sorted(deps)
         facts[lv["key"]] = f
-        pic = os.path.join(HERE, f"picture_{lv['key']}.png")
-        picture(lay, pic)
-        if lv["key"] == "homestead":  # only the hub has a layout mode (Game/Rearrange.cs); build.sh embeds the file
-            with open(os.path.join(HERE, lv["key"] + ".grid"), "w", encoding="ascii", newline="\n") as fh:
-                fh.write("\n".join(lay.layout_grid()) + "\n")
+        pic = os.path.join(HERE, "picture_homestead.png")
         built.append(s)
         infos.append(dict(template=lv["template"], key=lv["info_key"], name=lv["name"], name_zh=lv["name_zh"],
                           scene=lv["scene"], recipes=[(info_ext[RECIPES[r][0]], RECIPES[r][1]) for r in recipes],
                           configs={f"{n}p": dict(CONFIG) for n in (1, 2, 3, 4)}, dependencies=sorted(deps),
                           max_orders=4, picture=pic))
         print(lv["scene"], "deps", f["deps"])
-    pids = info.build_info(bl.L + "test_level/info_test_level", os.path.join(OUT, "info_" + SET), cab=CAB, set_key=SET,
+    pids = info.build_info(bl.L + "test_level/info_test_level", os.path.join(out, "info_" + SET), cab=CAB, set_key=SET,
                            set_name="The Last Frontier", set_name_zh="最后的边疆", author="ManhLong",
                            uid=str(uuid.uuid5(uuid.NAMESPACE_URL, SET)), version=VERSION, levels=infos)
     if no_cr:
         assert info_ext[C03] == 4, info_ext
-    for lay, s in zip(lays, built):
-        lv = lay.lv
+    for (lv, _, _), s in zip(scenes, built):
         relink(s, template_scene="s_dmm_1", scene_name=lv["scene"], set_key=SET,
                template_info_cab="cab-5532a29ff4f336d166080004ecfe83a7", info_cab=CAB, levelinfo_pid=pids[lv["info_key"]])
         print(lv["scene"], "preload", rebuild_preload(s, drop_paths={"archive:/%s/%s" % (CAB.lower(), CAB.lower())}))
-        s.save(os.path.join(OUT, lv["scene"]))
-    print("built", sorted(os.listdir(OUT)))
-    verify(lays, facts, no_cr)
+        s.save(os.path.join(out, lv["scene"]))
+    print("built", out, sorted(os.listdir(out)))
+    verify(lays, facts["world"], no_cr)
 
 
-def verify(lays, facts, no_cr):
-    """Re-open the written bundles and assert what the plugin and the loader rely on."""
+def verify(lays, f, no_cr):
+    """Re-open the written bundles and assert what the plugin and the loader rely on, place by place (an object belongs
+    to the place whose rectangle holds it: the places are 160 m apart)."""
     import UnityPy
     from lvgen.engine import Bundle
-    assert sorted(os.listdir(OUT)) == sorted(["info_" + SET] + [lv["scene"] for lv in LEVELS]), os.listdir(OUT)
+    assert sorted(os.listdir(OUT)) == sorted(["info_" + SET, WORLD["scene"]]), os.listdir(OUT)
+    s = Bundle(os.path.join(OUT, WORLD["scene"]))
+    lp = lambda g: s.tt(s.transform_of(g))["m_LocalPosition"]  # Counters, Utensils, LF_Markers... sit at the origin
+
+    def at(lay, g):
+        (cx, cz), p = PLACES[lay.lv["key"]], lp(g)
+        return abs(p["x"] - cx) <= lay.W * T / 2 + T and abs(p["z"] - cz) <= lay.H * T / 2 + T
+
+    counters = s.children(s.find_go("Counters")[0])
+    mk = [g for g in s.find_go("LF_Markers") if s.path_name(g) == "Design/LF_Markers"]
+    assert len(mk) == 1, "Design/LF_Markers missing"
+    mk = mk[0]
+    markers = s.children(mk)
+    assert all(s.tt(g)["m_Name"].startswith("LF|") for g in markers)
+    assert all(len(s.components(g)) == 1 for g in markers), "a marker carries more than a Transform"
+    gm = [s.tt(c) for c in s.components(s.find_go("GridManager")[0]) if "m_gridHalfSize" in s.tt(c)][0]
+    assert gm["m_gridHalfSize"] == {"X": f["half"]["X"], "Y": 1, "Z": f["half"]["Z"]}, gm
+    lq = [s.tt(c) for c in s.components(s.find_go("LimitedQuantityItemManager")[0]) if "m_MaxObjects" in s.tt(c)][0]
+    assert lq["m_MaxObjects"] == 120
+    pots = [s.tt(c)["capacity"] for g in s.children(s.find_go("Utensils")[0]) if s.tt(g)["m_Name"].startswith("Pot")
+            for c in s.components(g) if s.objs[c].type.name == "MonoBehaviour" and "capacity" in s.tt(c)]
+    assert pots and all(p == 3 for p in pots)
+    assert len(s.children(s.find_go("Chefs")[0])) == 4
+    kills = {s.tt(g)["m_Name"]: g for g in s.gameobjects() if s.tt(g)["m_Name"].startswith("KillPlane")}
+    assert len(kills) == len(lays), ("kill planes", sorted(kills))
+    claimed = 0
     for lay in lays:
-        lv, f = lay.lv, facts[lay.lv["key"]]
-        s = Bundle(os.path.join(OUT, lv["scene"]))
-        path = lambda g: s.path_name(g)
-        stations = sorted(s.tt(g)["m_Name"] for g in s.children(s.find_go("Counters")[0]) if s.tt(g)["m_Name"].startswith("LF|"))
-        assert stations == sorted(lay.names.values()), (lv["scene"], "station markers differ")
-        assert len(set(stations)) == len(stations), (lv["scene"], "duplicate station marker")
-        for g in s.children(s.find_go("Counters")[0]):
+        key, pf = lay.lv["key"], f["places"][lay.lv["key"]]
+        mine = [g for g in counters if s.tt(g)["m_Name"].startswith("LF|") and at(lay, g)]
+        claimed += len(mine)
+        stations = sorted(s.tt(g)["m_Name"] for g in mine)
+        assert stations == sorted(lay.names.values()), (key, "station markers differ")
+        assert len(set(stations)) == len(stations), (key, "duplicate station marker")
+        for g in mine:
             nmv = s.tt(g)["m_Name"]
             if nmv.startswith("LF|crate|"):
                 st = [c for c in s.components(g) if s.objs[c].type.name == "MonoBehaviour" and s.class_name(c) == "PseudoPrefabDispenserStub"]
                 p = s.tt(st[0])["spawnerItemPrefabSO"]
                 cab = s.scene.externals[p["m_FileID"] - 1].path.split("/")[-1]
-                good = nmv.split(".")[-1]
-                want = DLC07_POTATO if no_cr and nmv == "LF|crate|pantry.potato" else GOODS[good]
+                want = DLC07_POTATO if no_cr and nmv == "LF|crate|pantry.potato" else GOODS[nmv.split(".")[-1]]
                 assert (cab, p["m_PathID"]) == want, (nmv, cab, p)
-        mk = [g for g in s.find_go("LF_Markers") if path(g) == "Design/LF_Markers"]
-        assert len(mk) == 1, "Design/LF_Markers missing"
-        marks = [s.tt(g)["m_Name"] for g in s.children(mk[0])]
+            p = lp(g)
+            assert abs(p["x"]) / T <= f["half"]["X"] and abs(p["z"]) / T <= f["half"]["Z"], ("off grid", key, nmv)
+        marks = [s.tt(g)["m_Name"] for g in markers if at(lay, g)]
         by = collections.Counter(m.split("|")[1] for m in marks)
-        assert all(m.startswith("LF|") for m in marks)
-        assert all(len(s.components(g)) == 1 for g in s.children(mk[0])), "a marker carries more than a Transform"
         props = sum(1 for row in lay.grid for ch in row if (lay.leg["props"].get(ch) or lay.leg["walkprops"].get(ch, "none")) != "none")
-        assert by["prop"] == props, (by, props)
+        assert by["prop"] == props, (key, by, props)
         tiles = sum(int(m.split("|")[-1].split("x")[0]) * int(m.split("|")[-1].split("x")[1]) for m in marks if m.split("|")[1] in ("ground", "water"))
-        assert tiles == lay.W * lay.H, ("ground + water markers do not tile the map", tiles)
-        gm = [s.tt(c) for c in s.components(s.find_go("GridManager")[0]) if "m_gridHalfSize" in s.tt(c)][0]
-        assert gm["m_gridHalfSize"] == {"X": f["half"]["X"], "Y": 1, "Z": f["half"]["Z"]}, gm
-        oc, orow = lay.W // 2, lay.H // 2
-        for (c, r) in list(lay.names) + [(c, r) for r in range(lay.H) for c in range(lay.W) if lay.at(c, r) in KITCHEN]:
-            assert abs(c - oc) <= gm["m_gridHalfSize"]["X"] and abs(r - orow) <= gm["m_gridHalfSize"]["Z"], ("off grid", c, r)
-        cam = [s.tt(c) for c in s.components(s.find_go("MultiplayerGameCamera")[0]) if "m_minDistance" in s.tt(c)][0]
-        got = (cam["m_minDistance"], cam["m_maxDistance"], cam["m_maxUDistance"], cam["m_maxRDistance"])
-        assert all(abs(a - b) < 1e-3 for a, b in zip(got, f["cam"])), (got, f["cam"])
-        kp = s.tt(s.transform_of(s.find_go("KillPlane")[0]))["m_LocalScale"]
-        assert kp["x"] == f["kill"] and kp["x"] * 5 >= max(lay.W, lay.H) * T / 2 + 2, kp
-        lq = [s.tt(c) for c in s.components(s.find_go("LimitedQuantityItemManager")[0]) if "m_MaxObjects" in s.tt(c)][0]
-        assert lq["m_MaxObjects"] == 120
-        walls = [g for g in s.children(s.find_go("Collision")[0]) if s.tt(g)["m_Name"].startswith("Col_Wall")]
-        floors = [g for g in s.children(s.find_go("Collision")[0]) if s.tt(g)["m_Name"].startswith("Col_Floor")]
-        pots = [s.tt(c)["capacity"] for g in s.children(s.find_go("Utensils")[0]) if s.tt(g)["m_Name"].startswith("Pot")
-                for c in s.components(g) if s.objs[c].type.name == "MonoBehaviour" and "capacity" in s.tt(c)]
-        assert all(p == 3 for p in pots)
-        chefs = {s.tt(p)["m_Name"]: s.tt(s.transform_of(p))["m_LocalPosition"] for p in s.children(s.find_go("Chefs")[0])}
-        assert len(chefs) == 4
-        group_walls = [w for g in s.children(mk[0]) for w in s.children(g) if s.tt(w)["m_Name"].startswith("Col_Wall")]
-        assert len(group_walls) == sum(1 for p in lay.grouped if lay.cls(*p) == "blocked"), ("group walls", len(group_walls))
-        if lv["key"] == "homestead":  # the layout grid must match this bundle: every movable stub's tiles '.', 4 spawns
-            grid = open(os.path.join(HERE, lv["key"] + ".grid"), encoding="ascii").read().split("\n")[:-1]
+        assert tiles == lay.W * lay.H, (key, "ground + water markers do not tile the map", tiles)
+        assert f"LF|place|{key}|{lay.W}x{lay.H}" in marks and by["spawn"] == 4, (key, "place or spawn markers")
+        for g in counters:  # a pass sends its dirty plates to a return of its own place (the festival's to the festival's)
+            st = [c for c in s.components(g) if s.objs[c].type.name == "MonoBehaviour" and s.class_name(c) == "PseudoPrefabServingStationStub"]
+            if st and at(lay, g):
+                back = [r for r in counters if any(c == s.tt(st[0])["plateReturn"]["m_PathID"] for c in s.components(r))]
+                assert len(back) == 1 and at(lay, back[0]), (key, "pass returns plates to another place")
+        group_walls = [w for g in markers if at(lay, g) for w in s.children(g) if s.tt(w)["m_Name"].startswith("Col_Wall")]
+        assert len(group_walls) == sum(1 for q in lay.grouped if lay.cls(*q) == "blocked"), (key, "group walls", len(group_walls))
+        kp = s.tt(s.transform_of(kills["KillPlane" if key == "homestead" else "KillPlane_" + key]))
+        assert kp["m_LocalScale"]["x"] == pf["kill"] and abs(kp["m_LocalPosition"]["x"] - PLACES[key][0]) < T, (key, kp)
+        if key == "homestead":
+            cam = [s.tt(c) for c in s.components(s.find_go("MultiplayerGameCamera")[0]) if "m_minDistance" in s.tt(c)][0]
+            got = (cam["m_minDistance"], cam["m_maxDistance"], cam["m_maxUDistance"], cam["m_maxRDistance"])
+            assert all(abs(a - b) < 1e-3 for a, b in zip(got, pf["cam"])), (got, pf["cam"])
+            # The layout grid must match this bundle: every movable stub's tiles '.', 4 spawns.
+            grid = open(os.path.join(HERE, "homestead.grid"), encoding="ascii").read().split("\n")[:-1]
             assert len(grid) == lay.H and all(len(row) == lay.W for row in grid), "grid size"
             assert sorted(ch for row in grid for ch in row if ch not in ". ,") == list(SPAWNS), "grid spawns"
-            for g in s.children(s.find_go("Counters")[0]):
-                if s.tt(g)["m_Name"].startswith(("LF|crate|supply.", "LF|fish|")):
+            oc, orow = lay.W // 2, lay.H // 2
+            for g in counters:
+                if not at(lay, g) or s.tt(g)["m_Name"].startswith(("LF|crate|supply.", "LF|fish|")):
                     continue
-                p = s.tt(s.transform_of(g))["m_LocalPosition"]
+                p = lp(g)
                 fc, fr = p["x"] / T + oc, orow - p["z"] / T  # a 2-tile sink or pass stands between its tiles
                 for c in {math.floor(fc + 1e-3), math.ceil(fc - 1e-3)}:
                     for r in {math.floor(fr + 1e-3), math.ceil(fr - 1e-3)}:
                         assert grid[r][c] == ".", ("grid", s.tt(g)["m_Name"], c, r, grid[r][c])
-        ext = [e.path.split("/")[-1] for e in s.scene.externals]
-        assert any(e.endswith(CAB.lower()) for e in ext), "scene not linked to our info CAB"
-        ab = [o.read_typetree() for o in s.shared.objects.values() if o.type.name == "AssetBundle"][0]
-        assert ab["m_Name"] == f"{SET}/{lv['scene']}", ab["m_Name"]
-        print(f"OK {lv['scene']}: {lay.W}x{lay.H} tiles, grid half {f['half']['X']}/{f['half']['Z']}, kill plane x{f['kill']:g}, "
-              f"camera min/max {cam['m_minDistance']:g}/{cam['m_maxDistance']:g} U/R {cam['m_maxUDistance']:g}/{cam['m_maxRDistance']:g}, "
-              f"stations {len(stations)} LF + {sum(1 for _ in s.children(s.find_go('Counters')[0])) - len(stations)} other, "
-              f"markers {dict(sorted(by.items()))}, floors {len(floors)}, walls {len(walls)}, pots {pots}, "
-              f"externals {[e for e in ext if e.startswith('cab-')]}")
-        print("   kinds:", dict(sorted(collections.Counter(m.split("|")[1] for m in stations).items())))
+        print(f"OK {key}: {lay.W}x{lay.H} tiles at x {PLACES[key][0]:g}, stations {len(stations)}, markers {dict(sorted(by.items()))}, "
+              f"kill plane x{pf['kill']:g}")
+    assert claimed == sum(1 for g in counters if s.tt(g)["m_Name"].startswith("LF|")), "a station outside every place"
+    ext = [e.path.split("/")[-1] for e in s.scene.externals]
+    assert any(e.endswith(CAB.lower()) for e in ext), "scene not linked to our info CAB"
+    ab = [o.read_typetree() for o in s.shared.objects.values() if o.type.name == "AssetBundle"][0]
+    assert ab["m_Name"] == f"{SET}/{WORLD['scene']}", ab["m_Name"]
+    print(f"OK {WORLD['scene']}: grid half {f['half']['X']}/{f['half']['Z']}, pots {len(pots)}, kill planes {len(kills)}, "
+          f"externals {[e for e in ext if e.startswith('cab-')]}")
+
     env = UnityPy.load(os.path.join(OUT, "info_" + SET))
     sf = list(list(env.files.values())[0].files.values())[0]
     lis = [o.read_typetree() for o in sf.objects.values() if o.type.name == "MonoBehaviour" and "sceneName" in o.read_typetree()]
@@ -834,17 +900,15 @@ def verify(lays, facts, no_cr):
     assert len(sets) == 1 and sets[0]["levelSetName"] == "The Last Frontier" and sets[0]["version"] == VERSION
     assert sets[0]["uid"] == str(uuid.uuid5(uuid.NAMESPACE_URL, SET))
     assert sf.name == CAB, sf.name
-    by_scene = {li["sceneName"]: li for li in lis}
-    assert sorted(by_scene) == sorted(lv["scene"] for lv in LEVELS)
-    for lv in LEVELS:
-        li = by_scene[lv["scene"]]
-        want = [(RECIPES[r][0], RECIPES[r][1]) for r in recipe_list(lv, no_cr)]
-        got = [(sf.externals[p["m_FileID"] - 1].path.split("/")[-1], p["m_PathID"]) for p in li["recipes"]]
-        assert got == want, (lv["scene"], got)
-        assert "bundle47" in li["dependencies"] and li["maxOrderCount"] == 4
-        cfg = [o.read_typetree() for o in sf.objects.values() if o.type.name == "MonoBehaviour" and o.read_typetree().get("m_Name", "").startswith("config_")]
-        assert all(c["roundTime"] == 3600 for c in cfg)
-        print(f"OK info {li['m_Name']}: '{li['levelName']}' / {li['levelNameZH']}, recipes {len(got)}, deps {li['dependencies']}")
+    assert [li["sceneName"] for li in lis] == [WORLD["scene"]], [li["sceneName"] for li in lis]
+    li = lis[0]
+    want = [(RECIPES[r][0], RECIPES[r][1]) for r in recipe_list(WORLD, no_cr)]
+    got = [(sf.externals[p["m_FileID"] - 1].path.split("/")[-1], p["m_PathID"]) for p in li["recipes"]]
+    assert got == want, got
+    assert "bundle47" in li["dependencies"] and li["maxOrderCount"] == 4
+    cfg = [o.read_typetree() for o in sf.objects.values() if o.type.name == "MonoBehaviour" and o.read_typetree().get("m_Name", "").startswith("config_")]
+    assert all(c["roundTime"] == 3600 for c in cfg)
+    print(f"OK info {li['m_Name']}: '{li['levelName']}' / {li['levelNameZH']}, recipes {len(got)}, deps {li['dependencies']}")
     print("OK info set", sets[0]["levelSetName"], sets[0]["levelSetNameZH"], sets[0]["version"], sets[0]["uid"], CAB)
 
 

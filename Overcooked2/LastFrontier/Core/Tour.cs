@@ -51,7 +51,8 @@ namespace LastFrontier.Core
             return b;
         }
 
-        public static bool Done(string step, World w, Dictionary<string, int> b)
+        /// <summary>Whether a step is done; <paramref name="place"/> is where the local player's chef stands.</summary>
+        public static bool Done(string step, World w, Dictionary<string, int> b, string place)
         {
             if (w == null || b == null) return false;
             switch (step)
@@ -63,10 +64,10 @@ namespace LastFrontier.Core
                 case "sell": return More(w, b, "sold");
                 case "buy": return More(w, b, "bought");
                 case "harvest": return More(w, b, "harvested");
-                case "travel": return Wild(w.scene);
+                case "travel": return Wild(place);
                 case "forage": return More(w, b, "foraged") || More(w, b, "fished");
                 case "pack": return Wood(w) >= WoodNeed || More(w, b, "upgraded");
-                case "home": return w.scene == "homestead";
+                case "home": return place == "homestead";
                 case "unload": return Stocks.Total(w, "cargo") == 0 || Stocks.Total(w, "cargo") < b["cargo"];
                 case "woodpile": return Stocks.Count(w, "yard", "wood") >= WoodNeed || More(w, b, "upgraded");
                 case "upgrade": return More(w, b, "upgraded") || !Buyable(w);   // a tour restarted late: nothing left to buy

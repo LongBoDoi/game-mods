@@ -77,8 +77,9 @@ namespace LastFrontier.Game
             {
                 World w = Frontier.W;
                 if (w == null) return false;
-                // The restaurant while it is open; the festival grounds while the festival is on.
-                return Frontier.SceneKey == "homestead" ? w.restaurantOpen : Frontier.SceneKey == "festival" && Festival.Open(w);
+                // One order list for the level: the restaurant while it is open, the festival kitchen while the festival is on
+                // (the restaurant is closed then: Core's Restaurant.SetOpen and Sim).
+                return w.restaurantOpen || Festival.Open(w);
             }
         }
 
@@ -105,6 +106,7 @@ namespace LastFrontier.Game
                 }
                 return entry;
             }
+            bool festival = Festival.Open(w);   // the festival kitchen cooks only its own dishes
             var ids = new List<string>();
             var byId = new Dictionary<string, RecipeList.Entry>();
             foreach (RecipeList.Entry e in all)
@@ -112,10 +114,12 @@ namespace LastFrontier.Game
                 DishDef d = e != null && e.m_order != null ? Defs.DishByRecipe(e.m_order.name) : null;
                 if (d == null || byId.ContainsKey(d.id)) continue;
                 byId[d.id] = e;
-                if (Menu.On(w, d.id)) ids.Add(d.id);
+                if (Menu.On(w, d.id) && (!festival || Array.IndexOf(Defs.FestivalDishes, d.id) >= 0)) ids.Add(d.id);
             }
+            if (festival && ids.Count == 0)   // none of them on the menu boards: any festival dish, never one the festival can't cook
+                foreach (string d in Defs.FestivalDishes) if (byId.ContainsKey(d)) ids.Add(d);
             // Festival grounds: every customer is a guest. At home, catering tickets come first while too few are out.
-            if (Frontier.SceneKey == "festival") Seating = "guest";
+            if (festival) Seating = "guest";
             else
             {
                 string cater = CateringDish(byId);

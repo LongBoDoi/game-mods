@@ -16,7 +16,7 @@ namespace LastFrontier.Net
     internal static class FrontierNet
     {
         internal const string MemberKey = "lastfrontier";
-        internal const int Protocol = 2;   // 2: World v8 (homestead layout)
+        internal const int Protocol = 3;   // 2: World v8 (homestead layout); 3: the one-world level
 
         internal sealed class Message
         {
@@ -46,7 +46,11 @@ namespace LastFrontier.Net
 
         internal static string MemberValue
         {
-            get { return Protocol.ToString(CultureInfo.InvariantCulture) + "|" + new World().version.ToString(CultureInfo.InvariantCulture); }
+            get
+            {
+                return Protocol.ToString(CultureInfo.InvariantCulture) + "|" + new World().version.ToString(CultureInfo.InvariantCulture)
+                    + "|cc=" + (LastFrontier.Game.Split.LocalChefCam() ? "1" : "0");
+            }
         }
 
         // Received messages are kept only while FrontierSync runs.
@@ -117,12 +121,26 @@ namespace LastFrontier.Net
 
         private static bool HasOurs(CSteamID lobby, CSteamID id)
         {
-            string value = SteamMatchmaking.GetLobbyMemberData(lobby, id, MemberKey);
-            if (string.IsNullOrEmpty(value)) return false;
-            int bar = value.IndexOf('|');
-            int proto;
-            return int.TryParse(bar < 0 ? value : value.Substring(0, bar), NumberStyles.Integer, CultureInfo.InvariantCulture, out proto)
-                && proto == Protocol;
+            Member m = Pieces.ParseMember(SteamMatchmaking.GetLobbyMemberData(lobby, id, MemberKey));
+            return m != null && m.proto == Protocol;
+        }
+
+        /// <summary>Every other lobby member runs ChefCam with its views on (true offline or alone).</summary>
+        internal static bool EveryoneChefCam()
+        {
+            SteamOnlineMultiplayerSessionCoordinator coordinator;
+            CSteamID lobby;
+            if (!TryLobby(out coordinator, out lobby)) return true;
+            CSteamID self = SteamUser.GetSteamID();
+            int count = SteamMatchmaking.GetNumLobbyMembers(lobby);
+            for (int i = 0; i < count; i++)
+            {
+                CSteamID id = SteamMatchmaking.GetLobbyMemberByIndex(lobby, i);
+                if (!id.IsValid() || id == self) continue;
+                Member m = Pieces.ParseMember(SteamMatchmaking.GetLobbyMemberData(lobby, id, MemberKey));
+                if (m == null || !m.chefCam) return false;
+            }
+            return true;
         }
 
         private static SteamOnlineMultiplayerSessionTransportCoordinator Transport(SteamOnlineMultiplayerSessionCoordinator coordinator)

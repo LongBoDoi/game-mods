@@ -157,7 +157,8 @@ namespace ChefSkills
                 Vector3 at = sink.transform.position;
                 if (!spots.Exists(p => (p - at).sqrMagnitude < SinkJoin * SinkJoin)) spots.Add(at);
             }
-            int sinks = spots.Count;
+            // A water gun washes too (dirty stacks where they stand): each is a washing spot.
+            int sinks = spots.Count + Object.FindObjectsOfType<WaterGunSpray>().Length;
 
             if (sinks == 0) Set(Special.Germaphobe, 0, Why.NoSinks);
             else Set(Special.Germaphobe, 2, Why.Sinks);

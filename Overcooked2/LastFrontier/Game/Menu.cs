@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
+using LastFrontier.Core;
 using LastFrontier.Net;
 using LastFrontier.UI;
 using UnityEngine;
@@ -56,23 +57,21 @@ namespace LastFrontier.Game
 
     /// <summary>
     /// The mode's entry on the main menu: LAST FRONTIER in the Story tab's list, under the game's own
-    /// items (a copy of its Load Game item). With a campaign on disk it asks Continue or New campaign;
-    /// then the game's save-slot dialog opens exactly as for a DIY level (the DIY loader starts the
-    /// Homestead once a slot is picked, locally or as the online host).
+    /// items (a copy of its Load Game item). It has its own three campaign slots (FrontierStore.Slot),
+    /// never the game's save slots that Story and DIY levels share: pick a slot, then Continue or New
+    /// campaign (or Start on an empty one), and the one-world level starts the way the DIY loader starts
+    /// a level once its slot dialog is done, locally or as the online host, on an empty game session.
     /// </summary>
     [HarmonyPatch(typeof(FrontendCampaignTabOptions), "Show")]
     internal static class MainMenuEntry
     {
         private const string Name = "LastFrontier_Mode";
-        private const string FirstScene = "s_lf_homestead";
-
-        private static FrontendCampaignTabOptions s_tab;
+        private const string FirstScene = Frontier.WorldScene;
 
         private static void Postfix(FrontendCampaignTabOptions __instance)
         {
             try
             {
-                s_tab = __instance;
                 foreach (Transform list in __instance.transform)
                 {
                     Button load = LoadGame(list);
@@ -169,16 +168,18 @@ namespace LastFrontier.Game
             try
             {
                 if (!ScenesInstalled()) { MissingScenes(); return; }
-                if (!FrontierStore.Exists()) { PickSlot(); return; }
                 T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
-                if (dialog == null) { PickSlot(); return; }
-                dialog.Initialize(Caps(Lang.T("Last Frontier", "Last Frontier")),
-                    Lang.T("Continue your campaign, or start a new one? The old one is kept in a backup folder.",
-                        "Chơi tiếp chiến dịch, hay bắt đầu chiến dịch mới? Chiến dịch cũ được giữ trong thư mục sao lưu."),
-                    Quote(Lang.T("Continue", "Chơi tiếp")), Quote(Lang.T("New campaign", "Chiến dịch mới")), Quote(Lang.T("Back", "Quay lại")),
+                if (dialog == null) return;
+                var lines = new System.Text.StringBuilder();
+                for (int slot = 1; slot <= FrontierStore.Slots; slot++)
+                    lines.Append(slot > 1 ? "\n" : "").Append(Lang.F("Slot {0}: {1}", "Ô {0}: {1}", slot, Describe(slot)));
+                dialog.Initialize(Caps(Lang.T("Last Frontier", "Last Frontier")), lines.ToString(),
+                    Quote(SlotName(1)), Quote(SlotName(2)), Quote(SlotName(3)),
                     T17DialogBox.Symbols.Unassigned, false, false);
-                dialog.OnConfirm = delegate { PickSlot(); };
-                dialog.OnDecline = delegate { Frontier.DropCarry(); if (FrontierStore.Archive() != null) PickSlot(); };
+                // The dialog has three buttons and no Back of its own: the next one (Continue / Start) has Back.
+                dialog.OnConfirm = delegate { Slot(1); };
+                dialog.OnDecline = delegate { Slot(2); };
+                dialog.OnCancel = delegate { Slot(3); };
                 dialog.Show();
             }
             catch (Exception e)
@@ -187,23 +188,79 @@ namespace LastFrontier.Game
             }
         }
 
-        /// <summary>What the DIY loader's own level list does (DIYLevelEntryUI.OnLevelSelected), with the
-        /// Story tab as the dialog's parent so Back returns there.</summary>
-        internal static void PickSlot()
+        private static string SlotName(int slot) { return Lang.F("Slot {0}", "Ô {0}", slot); }
+
+        private static string Describe(int slot)
         {
-            Type mgr = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
-            Type ui = AccessTools.TypeByName("OC2DIYLevel.DIYLevelEntryUI");
-            var dlc = mgr != null ? AccessTools.Field(mgr, "diyDLCFrontendData").GetValue(null) as DLCFrontendData : null;
-            FieldInfo selected = ui != null ? AccessTools.Field(ui, "selectedLevel") : null;
-            if (dlc == null || selected == null || s_tab == null) throw new MissingMemberException("OC2DIYLevel level start");
-            var dialog = GameObjectUtils.RequireComponentRecursive<SelectSaveDialog>(T17FrontendFlow.Instance.gameObject);
-            dialog.Mode = SaveDialogMode.LoadGame;
-            dialog.DLC = dlc.m_DLCID;
-            selected.SetValue(null, FirstScene);
-            dialog.Show(s_tab.CurrentGamepadUser, s_tab, null, false);
+            if (!FrontierStore.Exists(slot)) return Lang.T("empty", "trống");
+            World w = FrontierStore.Peek(slot);
+            if (w == null) return Lang.T("cannot be read", "không đọc được");
+            return Lang.F("day {0}, chapter {1}, {2} coins", "ngày {0}, chương {1}, {2} xu", Sim.Day(w), w.chapter, w.coins);
         }
 
-        /// <summary>Whether the DIY pack has our level set (its <c>levels\&lt;set&gt;\s_lf_homestead</c>). Without
+        /// <summary>A slot picked: Continue or New campaign on a campaign, Start on an empty slot; Back closes.</summary>
+        internal static void Slot(int slot)
+        {
+            try
+            {
+                if (slot != FrontierStore.Slot) Frontier.DropCarry();   // the world kept in memory belongs to the other slot
+                FrontierStore.Slot = slot;
+                T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
+                if (dialog == null) return;
+                string title = Caps(Lang.T("Last Frontier", "Last Frontier") + " - " + SlotName(slot));
+                if (!FrontierStore.Exists())
+                {
+                    dialog.Initialize(title, Lang.T("Start a new campaign in this slot?", "Bắt đầu chiến dịch mới ở ô này?"),
+                        Quote(Lang.T("Start", "Bắt đầu")), null, Quote(Lang.T("Back", "Quay lại")),
+                        T17DialogBox.Symbols.Unassigned, false, false);
+                    dialog.OnConfirm = delegate { Start(); };
+                }
+                else
+                {
+                    dialog.Initialize(title,
+                        Lang.T("Continue your campaign, or start a new one? The old one is kept in a backup folder.",
+                            "Chơi tiếp chiến dịch, hay bắt đầu chiến dịch mới? Chiến dịch cũ được giữ trong thư mục sao lưu."),
+                        Quote(Lang.T("Continue", "Chơi tiếp")), Quote(Lang.T("New campaign", "Chiến dịch mới")), Quote(Lang.T("Back", "Quay lại")),
+                        T17DialogBox.Symbols.Unassigned, false, false);
+                    dialog.OnConfirm = delegate { Start(); };
+                    dialog.OnDecline = delegate { Frontier.DropCarry(); if (FrontierStore.Archive() != null) Start(); };
+                }
+                dialog.Show();
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Menu.Slot", e);
+            }
+        }
+
+        /// <summary>What the DIY loader does once its slot dialog has loaded a slot
+        /// (Patch.SaveSlotElement_ServerLoadCampaign_Patch), but on an empty game session (slot -1, as the
+        /// probe's LOAD), so no Story or DIY save slot is read or written.</summary>
+        internal static void Start()
+        {
+            try
+            {
+                Type mgr = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
+                MethodInfo empty = mgr != null ? AccessTools.Method(mgr, "StartEmptySession") : null;
+                MethodInfo load = mgr != null ? AccessTools.Method(mgr, "LoadLevelServer") : null;
+                PropertyInfo ready = mgr != null ? AccessTools.Property(mgr, "IsInitialized") : null;
+                if (empty == null || load == null || ready == null) throw new MissingMemberException("OC2DIYLevel level start");
+                if (!(bool)ready.GetValue(null, null))
+                {
+                    Plugin.Log.LogWarning("Last Frontier: the DIY level loader is not ready yet; try again in a moment.");
+                    return;
+                }
+                empty.Invoke(null, new object[] { -1 });
+                load.Invoke(null, new object[] { FirstScene });
+                if (T17FrontendFlow.Instance != null) T17FrontendFlow.Instance.HideWaitingForPlayers();
+            }
+            catch (Exception e)
+            {
+                Plugin.Fail("Menu.Start", e);
+            }
+        }
+
+        /// <summary>Whether the DIY pack has our level set (its <c>levels\&lt;set&gt;\s_lf_world</c>). Without
         /// it the slot dialog still opens, but the load after the slot fails inside the loader and nothing
         /// happens. True when the pack's folder cannot be found, so an unusual layout is never blocked.</summary>
         internal static bool ScenesInstalled()

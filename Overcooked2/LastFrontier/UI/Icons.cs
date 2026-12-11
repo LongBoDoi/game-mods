@@ -50,6 +50,7 @@ namespace LastFrontier.UI
                 return sprite != null;
             }
             if (key.StartsWith("dish:")) return (sprite = Dish(key.Substring(5))) != null;
+            if (key.StartsWith("up:")) return Upgrade(key.Substring(3), out sprite, out colour);
             switch (key)
             {
                 case "coin": colour = Coin; break;
@@ -74,6 +75,12 @@ namespace LastFrontier.UI
                 case "bee": colour = new Color(1f, 0.82f, 0.2f, 1f); break;
                 case "map": colour = new Color(0.95f, 0.88f, 0.7f, 1f); break;
                 case "sack": colour = new Color(0.86f, 0.72f, 0.45f, 1f); break;
+                case "hammer": colour = new Color(0.62f, 0.6f, 0.62f, 1f); break;
+                case "pip": sprite = GameArt.Disc; colour = new Color(1f, 0.74f, 0.12f, 1f); return true;
+                case "pipoff": sprite = GameArt.Disc; colour = new Color(0.6f, 0.55f, 0.5f, 0.6f); return true;
+                case "undo": colour = new Color(0.88f, 0.42f, 0.32f, 1f); break;
+                case "cheap": sprite = GameArt.Shape("down"); colour = new Color(0.3f, 0.75f, 0.3f, 1f); return true;
+                case "dear": sprite = GameArt.Shape("up"); colour = new Color(0.9f, 0.3f, 0.25f, 1f); return true;
                 case "star": sprite = GameArt.Star; colour = new Color(1f, 0.74f, 0.12f, 1f); return true;
             }
             sprite = GameArt.Shape(key);
@@ -85,7 +92,33 @@ namespace LastFrontier.UI
         {
             if (key.StartsWith("good:")) return Game.Goods.Name(key.Substring(5));
             if (key.StartsWith("dish:")) return Game.Stations.DishName(key.Substring(5));
+            if (key.StartsWith("up:")) return Game.Stations.UpgradeName(key.Substring(3));
             return "";
+        }
+
+        /// <summary>The builder's picture for an upgrade ("up:wagon").</summary>
+        private static bool Upgrade(string id, out Sprite sprite, out Color colour)
+        {
+            string shape;
+            switch (id)
+            {
+                case "wagon": shape = "wagon"; colour = new Color(0.72f, 0.48f, 0.27f, 1f); break;
+                case "coldbox": shape = "wagon"; colour = new Color(0.55f, 0.8f, 1f, 1f); break;
+                case "bed2": shape = "sprout"; colour = new Color(0.45f, 0.78f, 0.35f, 1f); break;
+                case "sprinkler": shape = "drop"; colour = new Color(0.35f, 0.65f, 1f, 1f); break;
+                case "coldroom": shape = "snow"; colour = new Color(0.55f, 0.8f, 1f, 1f); break;
+                case "rod": shape = "fish"; colour = new Color(0.4f, 0.68f, 0.85f, 1f); break;
+                case "tables": shape = "table"; colour = new Color(0.8f, 0.56f, 0.32f, 1f); break;
+                case "decor": shape = "flower"; colour = new Color(0.95f, 0.5f, 0.65f, 1f); break;
+                case "oven": shape = "flame"; colour = new Color(1f, 0.55f, 0.2f, 1f); break;
+                case "mill2": shape = "wheat"; colour = new Color(0.93f, 0.77f, 0.32f, 1f); break;
+                case "dairy2": shape = "drop"; colour = new Color(0.97f, 0.95f, 0.88f, 1f); break;
+                case "preserve2": shape = "jar"; colour = new Color(0.78f, 0.2f, 0.42f, 1f); break;
+                case "pigpen": shape = "pig"; colour = new Color(0.98f, 0.66f, 0.7f, 1f); break;
+                default: shape = "hammer"; colour = new Color(0.62f, 0.6f, 0.62f, 1f); break;
+            }
+            sprite = GameArt.Shape(shape);
+            return sprite != null;
         }
 
         private static Sprite Dish(string id)

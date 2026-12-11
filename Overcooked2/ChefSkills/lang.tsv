@@ -134,7 +134,7 @@ A passive special: always on. Your passives' levels add up to at most 3	被动�
 A second passive special: always on. Your passives' levels add up to at most 3	第二个被动技能：始终生效。所有被动技能等级合计最多 3 级	第二個被動特殊技能：永遠生效。被動技能等級合計最多 3
 Optional drawback that gives you skill points to spend	可选的负面效果，换取可分配的技能点	可選的缺點，換來可分配的技能點數
 A third passive special: always on. Your passives' levels add up to at most 3	第三个被动技能：始终生效。所有被动技能等级合计最多 3 级	第三個被動特殊技能：永遠生效。被動技能等級合計最多 3
-A second active special: your SWITCH KEY selects it, your SKILL KEY uses it	第二个主动技能：用切换键选中，用技能键发动	第二個主動特殊技能：用切換鍵選取，用技能鍵使用
+A second active special: your SWITCH KEY selects it, your SKILL KEY uses it. With two actives, cooldowns are 25% longer	第二个主动技能：用切换键选中，用技能键发动。有两个主动技能时，冷却时间延长 25%	第二個主動特殊技能：用切換鍵選取，用技能鍵使用。有兩個主動技能時，冷卻時間延長 25%
 VAULT	翻越	翻越
 Hop over whatever is right in front of you (walls too), landing just past it	跳过正前方的任何东西（包括墙），落在它后面	跳過正前方的任何東西（牆也行），落在它後面
 BLINK	闪现	閃現
@@ -206,7 +206,7 @@ PICK UP facing a teammate within 3 m gives them what you hold	面向 3 米内的
 SWEEP	一扫而空	一掃而空
 Food on counters within 2.5 m that the plate, pot or bowl you hold can take jumps into it (up to 3)	2.5 米内台面上、你手中的盘子、锅或碗能装的食物会跳进去（最多 3 个）	2.5 公尺內檯面上、你手中的盤子、鍋子或碗能裝的食物會跳進去（最多 3 個）
 MULTITASK	一心二用	一心多用
-Up to 2 boards or sinks you leave keep working at 40% speed (2 per player, also in solo)	你离开后，最多 2 个菜板或水槽以 40% 速度继续工作（每名玩家 2 个，单人也适用）	你離開的砧板或水槽最多 2 個會以 40% 速度繼續運作（每名玩家 2 個，單人也適用）
+Up to 2 boards, sinks or water-gunned stacks you leave keep working at 40% speed (2 per player, also in solo)	你离开后，最多 2 个菜板、水槽或水枪冲洗中的盘子堆以 40% 速度继续工作（每名玩家 2 个，单人也适用）	你離開的砧板、水槽或水槍沖洗中的盤子堆最多 2 個會以 40% 速度繼續運作（每名玩家 2 個，單人也適用）
 ECHO KNIFE	回声刀	回音刀
 60% of your chops also chop the last other board you used (within 6 m)	你 60% 的切菜动作也会作用于你上一个使用的其他菜板（6 米内）	你的切菜有 60% 也會切到你上一個用過的其他砧板（6 公尺內）
 POWER CHOP	强力切	強力切
@@ -218,11 +218,11 @@ Every 15 s, an ingredient you take from a crate comes chopped	每 15 秒，从�
 DASH-CHOP	加速切	加速切
 Dashing past a loaded board chops it 3 times (each board once per 2 s)	加速经过放有食材的菜板时切 3 刀（每个菜板每 2 秒一次）	加速經過放有食材的砧板會切 3 刀（每個砧板每 2 秒一次）
 WASH BURST	秒洗	瞬洗
-Wash every plate, glass or cup in the sink you face at once (not when its rack is full)	立刻洗完面前水槽里的所有盘子和杯子（沥水架满时无效）	立刻洗好面前水槽裡的所有盤子和杯子（盤架滿時無效）
+Wash every plate, glass or cup in the sink (or dirty stack) you face at once (not when its rack is full)	立刻洗完面前水槽（或脏盘子堆）里的所有盘子和杯子（沥水架满时无效）	立刻洗好面前水槽（或髒盤子堆）裡的所有盤子和杯子（盤架滿時無效）
 DISHWASHER	洗碗机	洗碗機
-Every second dish you hand in comes back clean, on a sink's drying rack	你每上两道菜，就有一个盘子干净地回到水槽沥水架上	你每交出兩道菜，就有一個乾淨盤子回到水槽的瀝水架
+Every second dish you hand in comes back clean, on a sink's drying rack (no sink: washed as it lands)	你每上两道菜，就有一个盘子干净地回到水槽沥水架上（没有水槽时：回来即洗净）	你每交出兩道菜，就有一個乾淨盤子回到水槽的瀝水架（沒有水槽時：回來即洗好）
 BUTLER	管家	管家
-Your dirty plates, glasses and cups come back twice as fast, straight into a sink	你的脏盘子和杯子回来快一倍，并直接进入水槽	你的髒盤子和杯子以兩倍速度回來，直接送進水槽
+Your dirty plates, glasses and cups come back twice as fast, straight into a sink if there is one	你的脏盘子和杯子回来快一倍，有水槽时直接进入水槽	你的髒盤子和杯子以兩倍速度回來，有水槽時直接送進水槽
 PLATE CONJURER	盘子魔术师	盤子魔術師
 Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in	空手变出一个干净的盘子或杯子（最早的订单需要的那种）；菜上完后它就消失	空手時變出一個乾淨的盤子或杯子（最早的訂單需要的那種）；菜交出後它就會消失
 SPARE PAN	备用锅	備用鍋
@@ -306,7 +306,7 @@ All your skills +2 for 10 s, then -1 for 4 s	你的所有技能 +2，持续 10 �
 OVERDRIVE	超载	超載
 No dash recharge and +20% speed for 6 s	6 秒内加速无需恢复，速度 +20%	6 秒內加速無需恢復，速度 +20%
 FOCUS	专注	專注
-For 6 s, you chop and wash twice as fast (needs a board or sink near you)	6 秒内切菜和洗盘速度翻倍（附近需要有砧板或水槽）	6 秒內切菜和洗盤速度加倍（附近需要有砧板或水槽）
+For 6 s, you chop and wash twice as fast (needs a board, sink or water gun near you)	6 秒内切菜和洗盘速度翻倍（附近需要有砧板、水槽或水枪）	6 秒內切菜和洗盤速度加倍（附近需要有砧板、水槽或水槍）
 BULLSEYE	百发百中	百發百中
 For 10 s, food you throw toward a pot, pan or bowl that can take it (8 m) flies into it	10 秒内，你朝能装下它的锅、平底锅或碗（8 米内）扔出的食物会飞进去	10 秒內，你朝能裝下它的鍋子、平底鍋或碗（8 公尺內）丟出的食物會飛進去
 SECOND WIND	后劲	回氣
@@ -368,7 +368,7 @@ Respawning takes 5 s longer	重生时间延长 5 秒	重生時間多 5 秒
 SHOW-OFF	爱显摆	愛現
 After every dish you hand in, you pose for 1 s	每上一道菜，你都要摆姿势 1 秒	每交出一道菜，就會擺姿勢 1 秒
 TUNNEL VISION	一根筋	一根筋
-You can only work at the first board or sink you use	你只能在第一个使用的菜板或水槽工作	只能在第一個使用的砧板或水槽工作
+You can only work at the first board, sink or water gun you use	你只能在第一个使用的菜板、水槽或水枪工作	只能在第一個使用的砧板、水槽或水槍工作
 LONE WOLF	独狼	獨行俠
 Teammates' specials and auras don't affect you	队友的特殊技能和光环对你无效	隊友的特殊技能與光環對你無效
 MOVEMENT	移动	移動
@@ -579,12 +579,14 @@ LUCKY!	幸运！	好運！
 HEX BROKEN	诅咒解除	詛咒解除
 ALREADY CHARGED	已经蓄好了	已經蓄好了
 HELPED TOO RECENTLY	刚帮过了	剛幫過了
+NO WASHING	不洗碗	不能洗碗
+THIS BOARD ONLY	只用这个菜板	只能用這個砧板
+NOT YOUR WASHING SPOT	不是你的洗碗位置	不是你的洗碗位置
 RETURNS CLEAN	回来就是干净的	回來就是乾淨的
++1 WASHED	+1 已洗	+1 已洗
 +1 TO WASH	+1 待洗	+1 待洗
 CLEAN!	洗好了！	洗好了！
 PREPPED!	备好了！	備好料了！
-NO WASHING	不洗碗	不能洗碗
-THIS BOARD ONLY	只用这个菜板	只能用這個砧板
 THIS SINK ONLY	只用这个水槽	只能用這個水槽
 {0} IGNORES IT	{0} 不受影响	{0} 不受影響
 NO CHEF IN FRONT	面前没有厨师	面前沒有廚師
@@ -608,7 +610,7 @@ NO FREE COUNTER NEARBY	附近没有空台面	附近沒有空檯面
 CAN'T COPY THIS PAN	无法复制这个锅	無法複製這個鍋子
 COPIED!	复制好了！	複製好了！
 {0}! {1}s	{0}！{1}秒	{0}！{1}秒
-NO BOARD OR SINK NEAR	附近没有砧板或水槽	附近沒有砧板或水槽
+NO BOARD, SINK OR WATER GUN NEAR	附近没有砧板、水槽或水枪	附近沒有砧板、水槽或水槍
 NOBODY WITHIN {0} M	{0} 米内没有人	{0} 公尺內沒有人
 AH... AH...	啊……啊……	啊……啊……
 ACHOO!	阿嚏！	哈啾！

@@ -186,11 +186,8 @@ namespace LastFrontier.Tests
             Eq(2, n, "one feed line per change");
 
             w.layoutMode = true;
-            Travel.Arrive(w, w.scene);
-            Check(!w.layoutMode, "reload ends rearranging");
-            w.layoutMode = true;
-            Travel.Arrive(w, "greenvale");
-            Check(!w.layoutMode && w.scene == "greenvale", "travel ends rearranging");
+            Travel.Arrive(w, "a", "greenvale");
+            Check(!w.layoutMode, "travel ends rearranging");
         }
 
         private static void JsonTests()
@@ -206,7 +203,9 @@ namespace LastFrontier.Tests
             var old = Json.Read<World>("{\"version\":7,\"coins\":5,\"scene\":\"greenvale\",\"restaurantOpen\":true}");
             Check(old.layout != null && old.layout.Count == 0, "v7 save loads an empty layout");
             Check(!old.layoutMode, "v7 save is not rearranging");
-            Check(old.coins == 5 && old.restaurantOpen && old.scene == "greenvale", "v7 fields kept");
+            Check(old.coins == 5 && old.restaurantOpen, "v7 fields kept, its old scene ignored");
+            var nodes = Json.Read<World>("{\"version\":8,\"scene\":\"greenvale\",\"nodes\":[{\"id\":\"greenvale.mushroom.03\",\"kind\":\"forage\"}]}");
+            Check(nodes.nodes.Count == 1 && nodes.nodes[0].id == "greenvale.mushroom.03", "an old save keeps its node states");
             Check(Json.Read<World>("{\"version\":7,\"layout\":null}").layout != null, "null layout keeps the empty default");
         }
     }

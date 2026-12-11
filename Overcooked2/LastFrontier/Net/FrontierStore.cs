@@ -8,7 +8,7 @@ using LastFrontier.UI;
 
 namespace LastFrontier.Net
 {
-    // Host save: slot1.json, written through .tmp with .bak1..3 rotation. File.Move cannot overwrite on this
+    // Host save: one of three slots, slot<N>.json, written through .tmp with .bak1..3 rotation. File.Move cannot overwrite on this
     // runtime (map-net.md 3.2), so each step deletes its target first; Load therefore also tries .tmp and the backups.
     public static class FrontierStore
     {
@@ -18,7 +18,23 @@ namespace LastFrontier.Net
         private static bool s_tested, s_jsonOk, s_blocked;
 
         private static string Dir { get { return Path.Combine(Paths.ConfigPath, "lastfrontier"); } }
-        private static string Main { get { return Path.Combine(Dir, "slot1.json"); } }
+        public const int Slots = 3;
+        private static int s_slot = 1;
+
+        /// <summary>The campaign slot (1..Slots) that Load, Save, Exists and Archive use; the main menu picks it.</summary>
+        public static int Slot
+        {
+            get { return s_slot; }
+            set
+            {
+                if (value < 1 || value > Slots) throw new ArgumentOutOfRangeException("value");
+                if (value != s_slot) s_blocked = false;   // a newer save blocks only its own slot
+                s_slot = value;
+            }
+        }
+
+        private static string FileOf(int slot) { return Path.Combine(Dir, "slot" + slot + ".json"); }
+        private static string Main { get { return FileOf(s_slot); } }
         private static int Current { get { return new World().version; } }
 
         public static World Load(out string status)
@@ -139,7 +155,7 @@ namespace LastFrontier.Net
             }
             if (v.version <= Current) return false;
             s_blocked = true;
-            Plugin.Log.LogWarning("Last Frontier: slot1.json có định dạng mới hơn; không ghi đè.");
+            Plugin.Log.LogWarning("Last Frontier: " + Path.GetFileName(Main) + " có định dạng mới hơn; không ghi đè.");
             return true;
         }
 
@@ -150,14 +166,38 @@ namespace LastFrontier.Net
             File.Move(from, to);
         }
 
-        private static string[] Files { get { string m = Main; return new[] { m, m + ".tmp", m + ".bak1", m + ".bak2", m + ".bak3" }; } }
+        private static string[] Files { get { return FilesOf(s_slot); } }
 
-        /// <summary>A campaign is on disk (the save, or one of the files Load would fall back to).</summary>
-        public static bool Exists()
+        private static string[] FilesOf(int slot) { string m = FileOf(slot); return new[] { m, m + ".tmp", m + ".bak1", m + ".bak2", m + ".bak3" }; }
+
+        /// <summary>The campaign in a slot for the menu to describe, read without renaming anything; null when
+        /// the slot is empty or unreadable (see <see cref="Exists"/> for which).</summary>
+        public static World Peek(int slot)
         {
-            foreach (string f in Files) if (File.Exists(f)) return true;
+            foreach (string f in FilesOf(slot))
+            {
+                try
+                {
+                    if (!File.Exists(f)) continue;
+                    World w = Json.Read<World>(File.ReadAllText(f, Utf8));
+                    if (w != null && !string.IsNullOrEmpty(w.id)) return w;
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Last Frontier: không đọc được " + Path.GetFileName(f) + ": " + e.Message);
+                }
+            }
+            return null;
+        }
+
+        public static bool Exists(int slot)
+        {
+            foreach (string f in FilesOf(slot)) if (File.Exists(f)) return true;
             return false;
         }
+
+        /// <summary>A campaign is on disk (the save, or one of the files Load would fall back to).</summary>
+        public static bool Exists() { return Exists(s_slot); }
 
         /// <summary>New campaign: the save and its backups move to old-&lt;time&gt; beside them, so nothing is lost.
         /// Returns the folder, or null when it could not (then the old campaign stays and nothing starts over).</summary>
