@@ -1,28 +1,51 @@
 # Main menu: LAST FRONTIER in the Story list (paper grown, ticket number visible), More Levels without the Frontier set,
-# LAST FRONTIER's own three slots (never the game's save-slot dialog), and with a campaign in slot 1: the Continue / New campaign
-# dialog, New campaign keeping the old save in old-<date>, then the level starting. Slot 2 empty asks Start.
+# then Continue or New campaign first, and after it the game's own save-slot screen showing LAST FRONTIER's three slots
+# (day and chapter, a coin and the coins where Story has stars, empty ones as the game draws them). Back, then Story's own
+# Load Game shows the game's slots with their stars again. New campaign on slot 1 asks to overwrite, keeps the old save in
+# old-<date>, then the level starts. (T17DialogBoxManager.HasAnyOpenDialogs reads false here even with a dialog up, so the
+# steps press the dialog instead of checking for it.)
 MENU
 SHOT menu_main
 DUMP frontend
 LF MenuSave
 EXPECT ok saved
 LF MenuClick
-EXPECT ok gameSlotDialog=False anyDialog=True
-WAIT 1
-SHOT menu_slots
-LF MenuSlot 2
-EXPECT ok slot=2 exists=False anyDialog=True
-WAIT 1
-SHOT menu_empty_slot
-LF MenuSlot 3
-WAIT 1
-LF MenuClick
-EXPECT ok gameSlotDialog=False anyDialog=True
-LF MenuSlot 1
-EXPECT ok slot=1 exists=True anyDialog=True
+EXPECT ok gameSlotDialog=False
 WAIT 1
 SHOT menu_choice
-LF MenuNew
+LF MenuSlot 1
+EXPECT slotScreen=True
+WAIT 2
+LF MenuScreen
+EXPECTRE ours=True new=False .*\| 1:used "[^"]+" \d+ star= \| 2:empty star=\S*Star\S* \| 3:empty
+SHOT menu_continue_slots
+DUMP slots
+LF MenuBack
+WAIT 1
+LF MenuScreen
+EXPECT ok slotScreen=False ours=False
+LF MenuStoryLoad
+EXPECT ok ours=False
+WAIT 3
+LF MenuScreen
+EXPECTRE ok slotScreen=True ours=False .*\| 1:[^|]* star=\S*Star
+SHOT menu_story_slots
+LF MenuBack
+WAIT 1
+LF MenuClick
+EXPECT ok gameSlotDialog=False
+LF MenuSlot 2
+EXPECT slotScreen=True
+WAIT 2
+LF MenuScreen
+EXPECT ours=True new=True
+SHOT menu_new_slots
+LF MenuPick 1
+EXPECT ok slot=1 exists=True
+WAIT 1
+SHOT menu_overwrite
+LF MenuSlot 1
+LF MenuStore
 EXPECT ok saveLeft=False oldFolders=1 slot=1
 WAIT 20
 SHOT menu_started

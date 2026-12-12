@@ -133,9 +133,18 @@ namespace LastFrontier.Art
                     Props.Append("stall_frame", seed, Bucket(chunks, center, holder, owned), Matrix4x4.TRS(center, Quaternion.identity, Vector3.one), new Vector3(size.x, top - center.y, size.z));
                     return true;
                 }
+                case "menu":
+                {
+                    // The menu board: a wooden host stand with a chalkboard of today's dishes rising from its back edge.
+                    Footprint(m.station, out center, out size, out top);
+                    Quaternion q = Quaternion.Euler(0f, m.t.eulerAngles.y, 0f);
+                    Vector3 at = new Vector3(center.x, top, center.z);
+                    Props.Append("menu_board", seed, Bucket(chunks, at, holder, owned), Matrix4x4.TRS(at, q, Vector3.one));
+                    Cover(m.station, "LF_Menu", seed, CoverStyle.Planks);
+                    return true;
+                }
                 case "sign":
                 case "travel":
-                case "menu":
                 case "contract":
                 case "landmark":
                 case "goals":
@@ -190,18 +199,25 @@ namespace LastFrontier.Art
                             Props.Append("churn", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_Dairy", seed, CoverStyle.Planks);
                             return true;
-                        case "coop":   // the hen house and the hens are map props around it
+                        case "coop":   // the hen house and the hens are map props around it; the nest is the counter's own
+                            Props.Append("nest", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_Coop", seed, CoverStyle.Planks);
                             return true;
                         case "barn":
+                            Props.Append("hay_bale", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_Barn", seed, CoverStyle.Planks);
                             return true;
                         case "compost":
                             Props.Append("compost_frame", seed, into, Matrix4x4.TRS(center, Quaternion.identity, Vector3.one), foot);
                             Cover(m.station, "LF_Compost", seed, CoverStyle.Earth);
                             return true;
-                        case "bakery":   // a kitchen worktop: the plain counter fits the kitchen
+                        case "bakery":   // the dough oven: brick, with a small oven on the back corner
+                            Props.Append("oven", seed, Bucket(chunks, side, holder, owned), sideAt);
+                            Cover(m.station, "LF_Bakery", seed, CoverStyle.Brick);
+                            return true;
                         case "buns":
+                            Props.Append("bun_basket", seed, Bucket(chunks, side, holder, owned), sideAt);
+                            Cover(m.station, "LF_Buns", seed, CoverStyle.Planks);
                             return true;
                         case "jam":
                         case "pickle":
@@ -210,6 +226,7 @@ namespace LastFrontier.Art
                             Cover(m.station, "LF_" + m.id, seed, CoverStyle.Planks);
                             return true;
                         case "sty":   // the pigs are map props, shown once the pen is built
+                            Props.Append("trough", seed, Bucket(chunks, side, holder, owned), sideAt);
                             Cover(m.station, "LF_Sty", seed, CoverStyle.Earth);
                             return true;
                     }
@@ -221,6 +238,17 @@ namespace LastFrontier.Art
                     if (m.id == "yard")
                     {
                         Cover(m.station, "LF_Woodpile", seed, CoverStyle.Bark);
+                        return true;
+                    }
+                    if (m.id == "pantry" || m.id == "cold")
+                    {
+                        // The pantry's shelf of jars, the cold room's ice and fish, on the counter's back corner.
+                        Footprint(m.station, out center, out size, out top);
+                        Quaternion q = Quaternion.Euler(0f, m.t.eulerAngles.y, 0f);
+                        Vector3 side = new Vector3(center.x, top, center.z) + q * new Vector3(size.x * 0.5f - 0.25f, 0f, size.z * 0.5f - 0.25f);
+                        bool cold = m.id == "cold";
+                        Props.Append(cold ? "ice_chest" : "pantry_shelf", seed, Bucket(chunks, side, holder, owned), Matrix4x4.TRS(side, q, Vector3.one * 0.5f));
+                        Cover(m.station, cold ? "LF_Cold" : "LF_Pantry", seed, cold ? CoverStyle.Frost : CoverStyle.Planks);
                         return true;
                     }
                     if (m.id != "cargo") return false;
@@ -235,7 +263,7 @@ namespace LastFrontier.Art
 
         // ---- shared helpers (Crops and Ground use them too) ----
 
-        internal enum CoverStyle { Planks, Earth, Bark, Cloth }
+        internal enum CoverStyle { Planks, Earth, Bark, Cloth, Frost, Brick }
 
         /// <summary>
         /// World footprint of a station: center at its ground, size (x, height to the top, z), top = counter top
@@ -296,7 +324,7 @@ namespace LastFrontier.Art
             Footprint(st, out center, out size, out top);
             Transform t = Child(st, name, center);
             var b = new B();
-            Block(b, size.x * 0.5f, size.z * 0.5f, top - center.y, style, new System.Random(seed));
+            Block(b, size.x * 0.5f, size.z * 0.5f, top - center.y, style, new System.Random(seed), true);
             Mesh mesh = b.Build(name);
             t.gameObject.AddComponent<OwnedAssets>().Items.Add(mesh);
             Props.Renderer(t, name + "_Usable", mesh, (int)MatKind.Usable);
@@ -304,21 +332,23 @@ namespace LastFrontier.Art
             return t;
         }
 
-        /// <summary>Block around a counter: four dressed sides from the ground to just over its top, and a rim.</summary>
-        internal static void Block(B b, float hx, float hz, float top, CoverStyle style, System.Random r)
+        /// <summary>Block around a counter: four dressed sides from the ground to just over its top, and a rim; withTop also
+        /// lays the style's own top inside the rim (station covers; plots and forage nodes draw their own).</summary>
+        internal static void Block(B b, float hx, float hz, float top, CoverStyle style, System.Random r, bool withTop = false)
         {
             b.AoTo = 0.35f;
             const float T = 0.035f;
             float h = top + 0.02f;
             float ex = hx + T * 0.5f + 0.008f, ez = hz + T * 0.5f + 0.008f;
-            if (style == CoverStyle.Planks || style == CoverStyle.Earth)
+            if (style != CoverStyle.Bark && style != CoverStyle.Cloth)
             {
-                int rows = style == CoverStyle.Planks ? 4 : 3;
+                int rows = style == CoverStyle.Earth ? 3 : style == CoverStyle.Brick ? 5 : 4;
                 for (int i = 0; i < rows; i++)
                 {
                     float y0 = h * i / rows, y1 = h * (i + 1) / rows, ym = (y0 + y1) * 0.5f, hh = y1 - y0 - 0.008f;
-                    Color32 c = style == CoverStyle.Planks
-                        ? Palette.Vary(i % 2 == 0 ? Palette.Wood : Palette.WoodLight, r, 0.06f)
+                    Color32 c = style == CoverStyle.Planks ? Palette.Vary(i % 2 == 0 ? Palette.Wood : Palette.WoodLight, r, 0.06f)
+                        : style == CoverStyle.Frost ? Palette.Vary(Palette.Mix(i % 2 == 0 ? Palette.Water : Palette.Glass, Palette.FlowerWhite, 0.45f), r, 0.04f)
+                        : style == CoverStyle.Brick ? Palette.Vary(Palette.Shade(Palette.Barn, i % 2 == 0 ? 0.88f : 1f), r, 0.06f)
                         : Palette.Vary(Palette.Mix(Palette.SoilWet, Palette.Soil, (float)i / rows), r, 0.05f);
                     b.Box(new Vector3(0f, ym, -ez), new Vector3(2f * ex, hh, T), c);
                     b.Box(new Vector3(0f, ym, ez), new Vector3(2f * ex, hh, T), c);
@@ -346,13 +376,33 @@ namespace LastFrontier.Art
             }
             Color32 rim = style == CoverStyle.Earth ? Palette.Grass
                 : style == CoverStyle.Bark ? Palette.Bark
-                : style == CoverStyle.Cloth ? Palette.WoodDark : Palette.WoodDark;
+                : style == CoverStyle.Frost ? Palette.FlowerWhite
+                : style == CoverStyle.Brick ? Palette.StoneDark : Palette.WoodDark;
             const float W = 0.07f;
             float y = h + 0.012f;
             b.Box(new Vector3(0f, y, -ez + W * 0.5f - T * 0.5f), new Vector3(2f * ex + T, 0.045f, W), Palette.Shade(rim, 0.9f), rim, false);
             b.Box(new Vector3(0f, y, ez - W * 0.5f + T * 0.5f), new Vector3(2f * ex + T, 0.045f, W), Palette.Shade(rim, 0.9f), rim, false);
             b.Box(new Vector3(-ex + W * 0.5f - T * 0.5f, y, 0f), new Vector3(W, 0.045f, 2f * ez - 2f * W), Palette.Shade(rim, 0.9f), rim, false);
             b.Box(new Vector3(ex - W * 0.5f + T * 0.5f, y, 0f), new Vector3(W, 0.045f, 2f * ez - 2f * W), Palette.Shade(rim, 0.9f), rim, false);
+            // The top inside the rim, a hair over the counter's own: seen from the game's camera it is what tells a pantry,
+            // an oven or a nest box apart from a plain kitchen counter. Items still sit on the counter's attach point.
+            float ix = ex - W + T * 0.5f, iz = ez - W + T * 0.5f, ty = top + 0.004f;
+            if (!withTop) { }
+            else if (style == CoverStyle.Planks)
+                for (int i = 0; i < 3; i++)
+                {
+                    float z0 = -iz + 2f * iz * i / 3f, z1 = -iz + 2f * iz * (i + 1) / 3f;
+                    b.Box(new Vector3(0f, ty, (z0 + z1) * 0.5f), new Vector3(2f * ix, 0.012f, z1 - z0 - 0.012f), Palette.Vary(i % 2 == 0 ? Palette.WoodLight : Palette.Wood, r, 0.05f));
+                }
+            else
+            {
+                Color32 face = style == CoverStyle.Earth ? Palette.Soil
+                    : style == CoverStyle.Bark ? Palette.Mix(Palette.WoodLight, Palette.Hay, 0.3f)
+                    : style == CoverStyle.Cloth ? Palette.Canvas
+                    : style == CoverStyle.Frost ? Palette.Mix(Palette.Glass, Palette.FlowerWhite, 0.55f)
+                    : Palette.Mix(Palette.Barn, Palette.Carrot, 0.35f);   // terracotta hearth
+                b.Box(new Vector3(0f, ty, 0f), new Vector3(2f * ix, 0.012f, 2f * iz), Palette.Vary(face, r, 0.03f));
+            }
             if (style != CoverStyle.Planks) return;
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)

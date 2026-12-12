@@ -791,7 +791,7 @@ namespace ChefSkills
         private static string TitleFor(int group)
         {
             return group == Actives ? Lang.T("CHOOSE YOUR ACTIVES", "CHỌN KỸ NĂNG CHỦ ĐỘNG")
-                : group == Quirks ? Lang.T("CHOOSE A QUIRK", "CHỌN MỘT TẬT") : Lang.T("CHOOSE YOUR PASSIVES", "CHỌN KỸ NĂNG BỊ ĐỘNG");
+                : group == Quirks ? Lang.T("CHOOSE A QUIRK", "CHỌN TẬT") : Lang.T("CHOOSE YOUR PASSIVES", "CHỌN KỸ NĂNG BỊ ĐỘNG");
         }
 
         private static string GroupName(int group)
@@ -1273,7 +1273,7 @@ namespace ChefSkills
 
             // An active says which key fires it; the rest say why they can't be picked.
             string text = mine ? (_group == Actives ? ActiveLabel(mineAt) : null)
-                : badge == BadgeTaken ? Lang.T("TAKEN", "ĐÃ BỊ LẤY")
+                : badge == BadgeTaken ? Lang.T("TAKEN", "CÓ NGƯỜI LẤY")
                 : badge == BadgeOff ? Lang.T("NOT HERE", "KHÔNG DÙNG")
                 : badge == BadgeNeeds ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
                 : badge == BadgeClash ? Lang.T("CLASH", "KỴ NHAU") : null;
@@ -1365,8 +1365,8 @@ namespace ChefSkills
             else if (target < 0)
             {
                 status = _group == Actives
-                    ? Lang.T("BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ HAI KỸ NĂNG CHỦ ĐỘNG: SELECT VÀO MỘT CÁI ĐỂ BỎ")
-                    : Lang.T("ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ BA KỸ NĂNG BỊ ĐỘNG: SELECT VÀO MỘT CÁI ĐỂ BỎ");
+                    ? Lang.T("BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ HAI KỸ NĂNG CHỦ ĐỘNG: SELECT MỘT CÁI ĐỂ BỎ")
+                    : Lang.T("ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ BA KỸ NĂNG BỊ ĐỘNG: SELECT MỘT CÁI ĐỂ BỎ");
                 colour = BlockedColour;
             }
             else if (LevelQuirks.Off(special))
@@ -1377,19 +1377,19 @@ namespace ChefSkills
             else if (SpecialCatalog.OverBudget(loadout, (SpecialSlot)target, special))
             {
                 int left = SpecialCatalog.BudgetLeft(loadout, (SpecialSlot)target);
-                status = Lang.F("NEEDS {0} LEVELS, {1} LEFT (PASSIVES ADD UP TO {2})", "CẦN {0} CẤP, CÒN {1} (CẤP BỊ ĐỘNG CỘNG LẠI TỐI ĐA {2})",
+                status = Lang.F("NEEDS {0} LEVELS, {1} LEFT (PASSIVES ADD UP TO {2})", "CẦN {0} CẤP, CÒN {1} (TỔNG CẤP BỊ ĐỘNG TỐI ĐA {2})",
                     SpecialCatalog.LevelOf(special), left, SpecialCatalog.PassiveBudget);
                 colour = BlockedColour;
             }
             else if (!SpecialCatalog.Fits(loadout, (SpecialSlot)target, special))
             {
                 Special with = SpecialCatalog.ClashWith(loadout, (SpecialSlot)target, special);
-                status = with != Special.None ? Lang.F("CAN'T GO WITH {0} (YOUR OTHER PICK)", "KỴ VỚI {0} (LỰA CHỌN KHÁC CỦA BẠN)", SpecialCatalog.NameOf(with)) : Lang.T("NOT AVAILABLE HERE", "KHÔNG DÙNG ĐƯỢC Ở ĐÂY");
+                status = with != Special.None ? Lang.F("CAN'T GO WITH {0} (YOUR OTHER PICK)", "KỴ VỚI {0} (BẠN ĐÃ CHỌN)", SpecialCatalog.NameOf(with)) : Lang.T("NOT AVAILABLE HERE", "KHÔNG DÙNG ĐƯỢC Ở ĐÂY");
                 colour = BlockedColour;
             }
             else
             {
-                status = _group == Actives ? Lang.F("SELECT TO ADD AS {0}", "SELECT ĐỂ THÊM LÀM {0}", SpecialCatalog.SlotNames[target])
+                status = _group == Actives ? Lang.F("SELECT TO ADD AS {0}", "SELECT ĐỂ THÊM VÀO {0}", SpecialCatalog.SlotNames[target])
                     : _group == Quirks && current != Special.None ? Lang.F("SELECT TO SWAP {0} FOR IT", "SELECT ĐỂ ĐỔI {0} LẤY TẬT NÀY", SpecialCatalog.NameOf(current))
                     : _group == Quirks ? Lang.T("SELECT TO PICK", "SELECT ĐỂ CHỌN")
                     : Lang.T("SELECT TO ADD", "SELECT ĐỂ THÊM");
@@ -1418,7 +1418,7 @@ namespace ChefSkills
             _footLevel.Show(0);
             _footName.text = GroupName(_group) + (slots.Length > 1 ? "  " + names.Count + "/" + slots.Length : "");
             _footTag.text = names.Count > 0 ? string.Join("  +  ", names.ToArray())
-                : _group == Actives ? Lang.T("NO ACTIVE", "KHÔNG CHỦ ĐỘNG") : _group == Quirks ? Lang.T("NO QUIRK", "KHÔNG TẬT") : Lang.T("NO PASSIVE", "KHÔNG BỊ ĐỘNG");
+                : _group == Actives ? Lang.T("NO ACTIVE", "KHÔNG CÓ CHỦ ĐỘNG") : _group == Quirks ? Lang.T("NO QUIRK", "KHÔNG CÓ TẬT") : Lang.T("NO PASSIVE", "KHÔNG CÓ BỊ ĐỘNG");
             if (_group == Passives)
                 _footTag.text += "  -  " + Lang.F("LEVELS {0}/{1}", "CẤP {0}/{1}", SpecialCatalog.PassiveLevels(loadout, -1), SpecialCatalog.PassiveBudget);
             _footText.text = SpecialCatalog.SlotHelp[(int)FirstSlotOf(_group)];
@@ -1428,7 +1428,7 @@ namespace ChefSkills
 
         private string TagFor(Special special, SpecialInfo info)
         {
-            if (info == null) return _group == Actives ? Lang.T("NO ACTIVE", "KHÔNG CHỦ ĐỘNG") : _group == Quirks ? Lang.T("NO QUIRK", "KHÔNG TẬT") : Lang.T("NO PASSIVE", "KHÔNG BỊ ĐỘNG");
+            if (info == null) return _group == Actives ? Lang.T("NO ACTIVE", "KHÔNG CÓ CHỦ ĐỘNG") : _group == Quirks ? Lang.T("NO QUIRK", "KHÔNG CÓ TẬT") : Lang.T("NO PASSIVE", "KHÔNG CÓ BỊ ĐỘNG");
             int category = SpecialCatalog.CategoryOf(special);
             string tag = category >= 0 ? SpecialCatalog.CategoryNames[category] : "";
             if (info.Kind == SpecialKind.Active)

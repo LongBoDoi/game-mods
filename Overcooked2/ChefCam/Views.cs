@@ -32,6 +32,8 @@ namespace ChefCam
             internal Rect Rect;
             internal Vector3 Pos;   // the view's own position: never read back from the camera, which the game may move
             internal Vector3 Velocity;
+            internal Vector3 Focus;     // the floor point the view centres on: trails the chef with some slack (see Follow)
+            internal bool HasFocus;
         }
 
         internal static readonly List<View> All = new List<View>();
@@ -67,7 +69,7 @@ namespace ChefCam
         internal static void Tick()
         {
             if (s_broken) { Stop(); return; }
-            ViewMode mode = Plugin.Mode.Value;
+            ViewMode mode = Plugin.Current;
             Camera main = mode == ViewMode.Off ? null : Camera.main;
             MultiplayerCamera rig = main != null ? main.GetComponentInParent<MultiplayerCamera>() : null;
             if (rig == null && s_main == null) return;
@@ -251,6 +253,7 @@ namespace ChefCam
         {
             Vector3 back = s_rotation * Vector3.forward * s_distance;
             float dt = Time.unscaledDeltaTime;
+            Steadiness s = Steadiness.Of(Plugin.Follow.Value);
             foreach (View v in All)
             {
                 Transform chef = Target(v);
@@ -258,18 +261,55 @@ namespace ChefCam
                 {
                     // shortcut: the floor height is taken once per level, so a chef falling or jumping doesn't drag the
                     // camera down; a kitchen with floors at different heights would need the chef's height when grounded.
-                    Vector3 want = Aim(chef.position) - back;
+                    Vector3 own = new Vector3(chef.position.x, s_floor, chef.position.z);
+                    Vector3 aim = Aim(chef.position);
                     // A respawn or a teleport: cut to it rather than sweep across the kitchen.
-                    if ((want - v.Pos).sqrMagnitude > 64f)
+                    if (!v.HasFocus || (aim - v.Focus).sqrMagnitude > 64f)
                     {
-                        v.Pos = want;
+                        v.Focus = aim;
+                        v.HasFocus = true;
+                        v.Pos = aim - back;
                         v.Velocity = Vector3.zero;
                     }
-                    else v.Pos = Vector3.SmoothDamp(v.Pos, want, ref v.Velocity, 0.15f, Mathf.Infinity, dt);
+                    else
+                    {
+                        // Aim moved off the chef (LastFrontier's chapter pans): go exactly there. Otherwise the chef walks
+                        // about inside a box round the focus without moving it, the focus drifts slowly back onto them,
+                        // and only a chef leaving the box pushes it along: small steps at a station don't move the picture.
+                        if (aim != own || s.Slack <= 0f) v.Focus = aim;
+                        else
+                        {
+                            Vector3 f = Vector3.Lerp(v.Focus, own, 1f - Mathf.Exp(-dt / s.Recentre));
+                            float sx = s.Slack, sz = s.Slack * 0.7f;   // the view is tilted: less floor fits top to bottom
+                            f.x = Mathf.Clamp(f.x, own.x - sx, own.x + sx);
+                            f.z = Mathf.Clamp(f.z, own.z - sz, own.z + sz);
+                            v.Focus = f;
+                        }
+                        v.Pos = Vector3.SmoothDamp(v.Pos, v.Focus - back, ref v.Velocity, s.Smooth, s.MaxSpeed, dt);
+                    }
                 }
                 v.World.transform.SetPositionAndRotation(v.Pos, s_rotation);
                 if (v.World.rect != v.Rect) v.World.rect = v.Rect;
                 if (v.World.targetDisplay != v.Display) v.World.targetDisplay = v.Display;
+            }
+        }
+
+        /// <summary>How the views follow their chefs, for each <see cref="FollowStyle"/>.</summary>
+        private struct Steadiness
+        {
+            internal float Slack;     // metres the chef can move from the focus (across; 70% of it up and down) before it moves
+            internal float Recentre;  // seconds for the focus to drift most of the way back onto a chef inside the box
+            internal float Smooth;    // seconds for the camera to glide to the focus
+            internal float MaxSpeed;  // metres a second
+
+            internal static Steadiness Of(FollowStyle style)
+            {
+                switch (style)
+                {
+                    case FollowStyle.Tight: return new Steadiness { Slack = 0f, Recentre = 1f, Smooth = 0.15f, MaxSpeed = Mathf.Infinity };
+                    case FollowStyle.Normal: return new Steadiness { Slack = 1f, Recentre = 1.2f, Smooth = 0.3f, MaxSpeed = 20f };
+                    default: return new Steadiness { Slack = 1.8f, Recentre = 2f, Smooth = 0.45f, MaxSpeed = 14f };
+                }
             }
         }
 
@@ -351,7 +391,7 @@ namespace ChefCam
             }
         }
 
-        private static Rect Cell(int k, int shared)
+        internal static Rect Cell(int k, int shared)
         {
             if (shared <= 1) return new Rect(0f, 0f, 1f, 1f);
             if (shared == 2) return new Rect(k * 0.5f, 0f, 0.5f, 1f);

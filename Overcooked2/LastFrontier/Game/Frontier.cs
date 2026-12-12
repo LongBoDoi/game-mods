@@ -135,7 +135,7 @@ namespace LastFrontier.Game
                         s_lobbyWarned = true;
                         Plugin.Log.LogWarning("Last Frontier không chạy trực tuyến: " + missing);
                         Toast(Lang.F("Everyone in the room needs the same Last Frontier version. Missing: {0}",
-                            "Mọi người trong phòng cần cùng phiên bản Last Frontier. Còn thiếu: {0}", missing));
+                            "Cả phòng phải cài cùng một bản Last Frontier. Còn thiếu: {0}", missing));
                     }
                     s_nextWait = now + HeartbeatSeconds;
                     return;
@@ -157,7 +157,7 @@ namespace LastFrontier.Game
                         s_phase = Phase.Refused;
                         Plugin.Log.LogError("Last Frontier: không đọc được bản lưu, giữ nguyên và không chạy (" + status + ").");
                         Toast(Lang.F("Last Frontier: the save could not be read, so it was left untouched ({0}).",
-                            "Last Frontier: không đọc được bản lưu nên giữ nguyên, không ghi đè ({0}).", status));
+                            "Last Frontier: không đọc được bản lưu nên để nguyên, không ghi đè ({0}).", status));
                         return;
                     }
                     var random = new System.Random();
@@ -231,7 +231,7 @@ namespace LastFrontier.Game
                 if (now - s_waitSince > WaitHintSeconds && !s_waitHinted)
                 {
                     s_waitHinted = true;
-                    Toast(Lang.T("Waiting for the host's Last Frontier…", "Đang chờ Last Frontier của chủ phòng…"));
+                    Toast(Lang.T("Waiting for the host's Last Frontier…", "Đang chờ chủ phòng vào Last Frontier…"));
                 }
                 return;
             }
@@ -327,6 +327,7 @@ namespace LastFrontier.Game
             Rearrange.Reset();
             Goods.Reset();
             Tickets.Reset();
+            Journey.Reset();
             Cutscene.Reset();
             Tutorial.Reset();
             if (s_started)
@@ -432,25 +433,25 @@ namespace LastFrontier.Game
             switch (f.kind)
             {
                 case "composted": return Lang.F("Compost spread on {0} plots.", "Đã bón phân cho {0} ô đất.", f.n);
-                case "upgraded": return Lang.F("Upgrade bought: {0} for {1} coins.", "Đã nâng cấp: {0} với giá {1} xu.", LastFrontier.Game.Stations.UpgradeName(f.a), f.n);
-                case "spoiled": return Lang.F("{0} ×{1} spoiled in the {2}.", "{0} ×{1} đã hỏng trong {2}.", Goods.Name(f.a), f.n, PlaceName(f.b));
+                case "upgraded": return Lang.F("Upgrade bought: {0} for {1} coins.", "Đã mua {0} với giá {1} xu.", LastFrontier.Game.Stations.UpgradeName(f.a), f.n);
+                case "spoiled": return Lang.F("{0} ×{1} spoiled in the {2}.", "{0} ×{1} để trong {2} đã hỏng.", Goods.Name(f.a), f.n, PlaceName(f.b));
                 case "bought":
                 case "sold": return null;   // the coin counter pops +/- the amount
                 case "served":
-                    if (f.b == "critic") return Lang.F("The food critic loved the {0}: +{1} coins and a big boost to your name!", "Nhà phê bình ẩm thực rất thích {0}: +{1} xu và danh tiếng tăng mạnh!", DishName(f.a), f.n);
+                    if (f.b == "critic") return Lang.F("The food critic loved the {0}: +{1} coins and a big boost to your name!", "Nhà phê bình mê tít món {0}: +{1} xu, danh tiếng tăng vọt!", DishName(f.a), f.n);
                     return null;   // the ticket leaves and the coin counter pops
                 case "expired":
-                    if (f.b == "critic") return Lang.F("The food critic walked out waiting for {0}. That will hurt your name.", "Nhà phê bình ẩm thực đã bỏ về vì chờ {0}. Danh tiếng sẽ bị ảnh hưởng.", DishName(f.a));
-                    return Lang.F("A customer gave up waiting for {0}.", "Một vị khách đã bỏ về vì chờ {0} quá lâu.", DishName(f.a));
+                    if (f.b == "critic") return Lang.F("The food critic walked out waiting for {0}. That will hurt your name.", "Nhà phê bình chờ {0} lâu quá nên bỏ về. Danh tiếng sẽ đi xuống đấy.", DishName(f.a));
+                    return Lang.F("A customer gave up waiting for {0}.", "Một vị khách chờ {0} lâu quá nên bỏ về.", DishName(f.a));
                 case "customer":
-                    if (f.b == "critic") return Lang.F("A food critic is here and orders {0}!", "Một nhà phê bình ẩm thực đã đến và gọi {0}!", DishName(f.a));
-                    if (f.b == "traveler") return Lang.F("A traveler orders {0}: in a hurry, tips well.", "Một khách lữ hành gọi {0}: vội, nhưng trả hậu.", DishName(f.a));
+                    if (f.b == "critic") return Lang.F("A food critic is here and orders {0}!", "Nhà phê bình ẩm thực tới rồi, gọi {0}!", DishName(f.a));
+                    if (f.b == "traveler") return Lang.F("A traveler orders {0}: in a hurry, tips well.", "Khách lữ hành gọi {0}: đang vội nhưng boa hậu.", DishName(f.a));
                     return null;   // regulars are the usual stream: the ticket is enough
-                case "menu": return null;   // the board's dish icon lights up or greys out
+                case "menu": return null;   // the menu board's label shows the dishes
                 case "contract":
-                    if (f.b == "accepted") return Lang.F("Contract accepted: {0} {1} for the merchant.", "Đã nhận hợp đồng: {0} {1} cho thương lái.", f.n, Goods.Name(f.a).ToLowerInvariant());
-                    if (f.b == "done") return Lang.F("Contract filled: +{0} coins and a better name.", "Đã hoàn thành hợp đồng: +{0} xu và danh tiếng tăng.", f.n);
-                    if (f.b == "failed") return Lang.F("The merchant's contract ran out ({0} {1} missing). Reputation lost.", "Hợp đồng của thương lái đã hết hạn (thiếu {0} {1}). Mất danh tiếng.", f.n, Goods.Name(f.a).ToLowerInvariant());
+                    if (f.b == "accepted") return Lang.F("Contract accepted: {0} {1} for the merchant.", "Đã nhận hợp đồng: giao {0} {1} cho thương lái.", f.n, Goods.Name(f.a).ToLowerInvariant());
+                    if (f.b == "done") return Lang.F("Contract filled: +{0} coins and a better name.", "Xong hợp đồng: +{0} xu, danh tiếng tăng.", f.n);
+                    if (f.b == "failed") return Lang.F("The merchant's contract ran out ({0} {1} missing). Reputation lost.", "Hợp đồng với thương lái hết hạn (còn thiếu {0} {1}). Danh tiếng giảm.", f.n, Goods.Name(f.a).ToLowerInvariant());
                     return null;
                 case "arrived":
                     return f.who == ""
@@ -461,23 +462,23 @@ namespace LastFrontier.Game
                     return null;
                 case "discovered":
                     if (f.a == Core.Defs.TrailDiscovery) return Lang.T("Discovery: an old trail to Sunridge Meadow! The road sign at home now leads there, and honey cake can go on the menu.",
-                        "Phát hiện mới: đường mòn cũ tới đồng cỏ Sunridge! Biển chỉ đường ở nhà giờ dẫn tới đó, và bánh mật ong có thể vào thực đơn.");
-                    return Lang.F("Discovery: {0}! Word spreads: your name grows.", "Phát hiện mới: {0}! Tin lan nhanh: danh tiếng tăng.", DiscoveryName(f.a));
+                        "Tìm ra đường mòn cũ tới đồng cỏ Sunridge! Giờ biển chỉ đường ở nhà dẫn tới đó, và bánh mật ong đã lên được thực đơn.");
+                    return Lang.F("Discovery: {0}! Word spreads: your name grows.", "Phát hiện mới: {0}! Tiếng lành đồn xa, danh tiếng tăng.", DiscoveryName(f.a));
                 case "catering":
-                    if (f.b == "accepted") return Lang.T("Catering accepted: its tickets come in while the restaurant is open.", "Đã nhận đặt tiệc: phiếu sẽ đến khi nhà hàng mở cửa.");
-                    if (f.b == "done") return Lang.F("Catering filled: +{0} coins and a better name.", "Đã xong đơn đặt tiệc: +{0} xu và danh tiếng tăng.", f.n);
-                    if (f.b == "failed") return Lang.T("The catering order ran out. Reputation lost.", "Đơn đặt tiệc đã quá hạn. Mất danh tiếng.");
+                    if (f.b == "accepted") return Lang.T("Catering accepted: its tickets come in while the restaurant is open.", "Đã nhận đơn đặt tiệc: phiếu món sẽ tới khi nhà hàng mở cửa.");
+                    if (f.b == "done") return Lang.F("Catering filled: +{0} coins and a better name.", "Xong đơn đặt tiệc: +{0} xu, danh tiếng tăng.", f.n);
+                    if (f.b == "failed") return Lang.T("The catering order ran out. Reputation lost.", "Đơn đặt tiệc quá hạn rồi. Danh tiếng giảm.");
                     return null;
                 case "layout":
                     return f.n != 0
                         ? Lang.T("Rearranging: with empty hands, PICK UP a station to lift it, then PICK UP again to put it down on a green tile. Finish at the builder.",
-                            "Đang sắp xếp: tay không, bấm NHẶT vào một trạm để nhấc lên, rồi bấm NHẶT lần nữa để đặt xuống ô màu xanh. Kết thúc ở chỗ thợ xây.")
+                            "Đang sắp xếp: để tay không, bấm NHẶT ở một trạm để nhấc lên, bấm NHẶT lần nữa để đặt xuống ô xanh. Xong thì quay lại chỗ thợ xây.")
                         : Lang.T("Rearranging done.", "Đã sắp xếp xong.");
-                case "fish_away": return Lang.T("The fish got away.", "Con cá đã thoát mất.");
+                case "fish_away": return Lang.T("The fish got away.", "Cá sổng mất rồi!");
                 case "travel_failed": return Lang.T("Travel failed. Leave the level from the pause menu.",
-                    "Không lên đường được. Hãy rời màn chơi từ menu tạm dừng.");
+                    "Không đi được. Hãy thoát màn từ menu tạm dừng.");
                 case "no_loader": return Lang.T("Travel is not possible: the level loader was not found.",
-                    "Không thể lên đường: không tìm thấy trình tải màn chơi.");
+                    "Không đi được: không tìm thấy trình tải màn của game.");
                 default: return null;
             }
         }
@@ -510,7 +511,7 @@ namespace LastFrontier.Game
             switch (loc)
             {
                 case "pantry": return Lang.T("pantry", "kho thực phẩm");
-                case "cold": return Lang.T("cold room", "phòng lạnh");
+                case "cold": return Lang.T("cold room", "kho lạnh");
                 case "seed": return Lang.T("seed shed", "kho hạt giống");
                 case "cargo": return Lang.T("wagon", "xe hàng");
                 case "yard": return Lang.T("woodpile", "đống gỗ");
@@ -522,10 +523,10 @@ namespace LastFrontier.Game
         {
             switch (id)
             {
-                case "golden_morel": return Lang.T("Golden Morel", "Nấm moren vàng");
+                case "golden_morel": return Lang.T("Golden Morel", "Nấm bụng dê vàng");
                 case "silver_trout": return Lang.T("Silver Trout", "Cá hồi bạc");
                 case "golden_comb": return Lang.T("Golden Honeycomb", "Tổ mật vàng");
-                case "king_prawn": return Lang.T("King Prawn", "Tôm vua");
+                case "king_prawn": return Lang.T("King Prawn", "Tôm hoàng đế");
                 case "shipwreck": return Lang.T("The Shipwreck", "Xác tàu");
                 default: return id ?? "";
             }
@@ -554,10 +555,10 @@ namespace LastFrontier.Game
                 if (f.b == "invited")
                     Results.Notice(Lang.T("Invitation", "Thư mời"), purple, "trophy", Lang.T("The Grand Culinary Festival", "Đại hội ẩm thực"),
                         Lang.F("Day {0}, 08:00 to 20:00 at the Festival Grounds: serve {1} dishes. Pack the wagon at home: the stalls cook only what you bring.",
-                            "Ngày {0}, 08:00 đến 20:00 tại sân lễ hội: phục vụ {1} món. Hãy chất hàng lên xe ở nhà: quầy chỉ nấu được những gì cả đội mang theo.", f.n, w.festivalTarget));
+                            "Ngày {0}, từ 08:00 đến 20:00 ở Sân lễ hội: giao đủ {1} món. Nhớ chất hàng lên xe ở nhà nhé: quầy chỉ nấu được đồ cả đội mang theo.", f.n, w.festivalTarget));
                 else if (f.b == "won")
                     Results.Notice(Lang.T("Festival won!", "Thắng lễ hội!"), gold, "trophy", Lang.F("+{0} coins", "+{0} xu", Core.Defs.FestivalPrize),
-                        Lang.F("{0} dishes served. The next festival is on day {1}, and it will be busier.", "Đã phục vụ {0} món. Lễ hội tới vào ngày {1}, và sẽ đông hơn.", f.n, w.festivalDay));
+                        Lang.F("{0} dishes served. The next festival is on day {1}, and it will be busier.", "Đã giao {0} món. Lễ hội sau vào ngày {1}, khách còn đông hơn nữa.", f.n, w.festivalDay));
                 else if (f.b == "lost")
                     Results.Notice(Lang.T("Festival over", "Lễ hội kết thúc"), grey, "trophy", Lang.F("{0} of {1} dishes", "{0}/{1} món", f.n, w.festivalTarget),
                         Lang.F("Not enough this time. The organisers invite you back on day {0}.", "Lần này chưa đủ. Ban tổ chức mời cả đội quay lại vào ngày {0}.", w.festivalDay));
@@ -573,13 +574,13 @@ namespace LastFrontier.Game
             switch (n)
             {
                 case 2: return Lang.T("New recipes: cucumber salad and onion soup. From now on, events are announced a day ahead.",
-                    "Công thức mới: salad dưa leo và súp hành. Từ giờ, sự kiện được báo trước một ngày.");
+                    "Công thức mới: salad dưa leo và súp hành. Từ giờ, có sự kiện gì sẽ được báo trước một ngày.");
                 case 3: return Lang.T("New recipes: honey carrot cake and steamed prawn buns. The coast road is open: prawns, seaweed and salt, when the tide allows.",
-                    "Công thức mới: bánh cà rốt mật ong và bánh bao tôm. Đường ra biển đã mở: tôm, rong biển và muối, khi thủy triều cho phép.");
-                case 4: return Lang.T("From now on, catering orders arrive at dawn from time to time: big orders, big pay.", "Đơn đặt tiệc giờ thỉnh thoảng đến lúc bình minh: đơn lớn, trả hậu.");
+                    "Công thức mới: bánh cà rốt mật ong và bánh bao tôm. Đường ra biển đã mở: có tôm, rong biển và muối, tùy con nước.");
+                case 4: return Lang.T("From now on, catering orders arrive at dawn from time to time: big orders, big pay.", "Từ giờ, thỉnh thoảng sáng sớm sẽ có đơn đặt tiệc: đơn to, tiền nhiều.");
                 case 5: return Lang.F("You are invited to the Grand Culinary Festival on day {0}.", "Cả đội được mời tới Đại hội ẩm thực vào ngày {0}.", w.festivalDay);
-                case 6: return Lang.T("Last goals: every rare find, every dish served once, and a top rating.", "Mục tiêu cuối: mọi phát hiện hiếm, phục vụ mỗi món một lần, và danh tiếng cao nhất.");
-                default: return Lang.T("The campaign is complete. The festivals go on, each harder than the last.", "Chiến dịch hoàn tất. Lễ hội vẫn tiếp tục, mỗi lần một khó hơn.");
+                case 6: return Lang.T("Last goals: every rare find, every dish served once, and a top rating.", "Mục tiêu cuối: tìm đủ mọi thứ hiếm, giao mỗi món ít nhất một lần và đạt danh tiếng cao nhất.");
+                default: return Lang.T("The campaign is complete. The festivals go on, each harder than the last.", "Đã hoàn thành chiến dịch! Lễ hội vẫn còn đó, lần sau khó hơn lần trước.");
             }
         }
 
@@ -587,9 +588,9 @@ namespace LastFrontier.Game
         {
             switch (kind)
             {
-                case "drought": return Lang.T("Dry spell", "Đợt hạn");
+                case "drought": return Lang.T("Dry spell", "Hạn hán");
                 case "shortage": return Lang.F("{0} shortage", "Thiếu {0}", Goods.Name(good));
-                case "breakdown": return Lang.F("{0} breakdown", "{0} hỏng", LastFrontier.Game.Stations.WorkName(string.IsNullOrEmpty(good) ? "mill" : good));
+                case "breakdown": return Lang.F("{0} breakdown", "{0} bị hỏng", LastFrontier.Game.Stations.WorkName(string.IsNullOrEmpty(good) ? "mill" : good));
                 default: return Lang.T("A food critic is coming", "Nhà phê bình ẩm thực sắp đến");
             }
         }
@@ -599,19 +600,19 @@ namespace LastFrontier.Game
             switch (kind)
             {
                 case "drought": return Lang.T("No rain, and plots dry twice as fast. Water by hand, use the sprinkler, or buy from the shop.",
-                    "Không mưa, và đất khô nhanh gấp đôi. Tưới tay, dùng vòi tưới, hoặc mua ở cửa hàng.");
+                    "Trời không mưa, đất khô nhanh gấp đôi. Tưới tay, dùng vòi tưới tự động, hoặc mua ở tạp hóa.");
                 case "shortage": return Lang.F("The shop has no {0} all day, and the market pays half again for it. Harvest early, stock up, or change the menu.",
-                    "Cả ngày cửa hàng không có {0}, và chợ trả thêm một nửa giá. Thu hoạch sớm, tích trữ, hoặc đổi thực đơn.", Goods.Name(good).ToLowerInvariant());
+                    "Tạp hóa hết {0} cả ngày, còn chợ thì trả giá gấp rưỡi. Thu hoạch sớm, tích trữ, hoặc đổi thực đơn.", Goods.Name(good).ToLowerInvariant());
                 case "breakdown": return Lang.F("The {0} stops until it is repaired with {1} wood. Buy what it makes, or cook without it.",
-                    "{0} dừng cho đến khi sửa bằng {1} gỗ. Hãy mua thứ nó làm ra, hoặc nấu món không cần đến.",
+                    "Phải tốn {1} gỗ sửa thì {0} mới chạy lại. Tạm thời mua đồ nó làm ra, hoặc nấu món không cần tới.",
                     LastFrontier.Game.Stations.WorkName(string.IsNullOrEmpty(good) ? "mill" : good).ToLowerInvariant(), Core.Defs.RepairWood);
                 default:
                     if (!string.IsNullOrEmpty(good))
                         return Lang.F("The first customer will be a critic, and wants {0}: serve it for a bonus. A long wait hurts.",
-                            "Vị khách đầu tiên sẽ là nhà phê bình, muốn ăn {0}: phục vụ món này để được thưởng. Chờ lâu sẽ mất điểm.",
+                            "Khách đầu tiên sẽ là nhà phê bình, muốn ăn {0}: làm món này để nhận thưởng. Bắt chờ lâu là bị chê đấy.",
                             LastFrontier.Game.Stations.DishName(good).ToLowerInvariant());
                     return Lang.T("The first customer will be a critic. A broad, well-stocked menu impresses; a long wait hurts.",
-                        "Vị khách đầu tiên sẽ là nhà phê bình. Thực đơn phong phú, đủ nguyên liệu sẽ gây ấn tượng; chờ lâu sẽ mất điểm.");
+                        "Khách đầu tiên sẽ là nhà phê bình. Thực đơn nhiều món, đủ nguyên liệu sẽ ghi điểm; bắt chờ lâu là bị chê đấy.");
             }
         }
 

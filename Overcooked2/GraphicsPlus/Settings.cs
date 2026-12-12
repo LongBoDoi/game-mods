@@ -111,122 +111,122 @@ namespace GraphicsPlus
             Enabled = Add(config, Lang.Key("General", "Chung"), "Enabled", true, null, order--,
                 Lang.En("Graphics Plus on"), "Bật Graphics Plus",
                 Lang.En("Switches every improvement on or off at once, to compare with the game's own look."),
-                "Bật hoặc tắt mọi cải thiện cùng lúc, để so với hình gốc của game.");
+                "Bật/tắt mọi cải thiện cùng lúc để so với hình gốc của game.");
             Preset = Add(config, Lang.Key("General", "Chung"), "Quality", QualityPreset.FollowGame, null, order--,
                 Lang.En("Quality"), "Chất lượng",
                 Lang.En("What sets the image, lighting and texture settings below. Game's Quality: a preset for each level of the game's own Quality option (Settings → Game Settings). Highest: the game's top level and the highest settings. Custom: they stay as you set them; changing any of them makes this Custom."),
-                "Cái quyết định các cài đặt hình ảnh, ánh sáng và kết cấu bên dưới. Theo Chất lượng của game: mỗi mức trong tùy chọn Chất lượng của game (Cài đặt → Game Settings) có một bộ cài đặt sẵn. Cao nhất: mức cao nhất của game và các cài đặt cao nhất. Tùy chỉnh: giữ nguyên như bạn chỉnh; đổi bất kỳ cài đặt nào trong số đó sẽ chuyển sang Tùy chỉnh.");
+                "Chọn sẵn các mục hình ảnh, ánh sáng và texture bên dưới. Theo Chất lượng của game: mỗi mức Chất lượng của game (Cài đặt → Game Settings) đi kèm một bộ cài đặt có sẵn. Cao nhất: game để mức cao nhất, mọi mục cũng cao nhất. Tùy chỉnh: giữ đúng như bạn chỉnh; đổi bất kỳ mục nào bên dưới là tự chuyển sang Tùy chỉnh.");
 
             RenderScale = Add(config, Lang.Key("Image", "Hình ảnh"), "RenderScale", 1.5f, new AcceptableValueRange<float>(1f, 3f), order--,
-                Lang.En("Render scale (supersampling)"), "Độ phân giải dựng (siêu lấy mẫu)",
+                Lang.En("Render scale (supersampling)"), "Độ phân giải render (supersampling)",
                 Lang.En("Draws the kitchen at this many times your screen resolution, then shrinks it to fit. The biggest single improvement: edges and thin details stop shimmering. 1 = off, 2 = sharpest per cost (4x the pixels, so it needs the most graphics card). The menus and on-screen icons are not affected."),
-                "Vẽ nhà bếp ở độ phân giải gấp chừng này lần màn hình rồi thu nhỏ lại. Cải thiện lớn nhất: viền và chi tiết mảnh hết răng cưa, hết nhấp nháy. 1 = tắt, 2 = nét nhất so với chi phí (gấp 4 lần số điểm ảnh, nên tốn card đồ họa nhất). Menu và biểu tượng trên màn hình không bị ảnh hưởng.");
+                "Vẽ căn bếp ở độ phân giải gấp chừng này lần màn hình rồi thu lại cho vừa. Đây là mục làm hình đẹp lên rõ nhất: viền và chi tiết mảnh hết răng cưa, hết lấp lánh. 1 = tắt, 2 = nét nhất so với độ nặng (gấp 4 lần số điểm ảnh, nên nặng card đồ họa nhất). Menu và biểu tượng trên màn hình không đổi.");
             AntiAliasing = Add(config, Lang.Key("Image", "Hình ảnh"), "AntiAliasing", AntiAliasingMode.Msaa4x, null, order--,
                 Lang.En("Anti-aliasing"), "Khử răng cưa",
                 Lang.En("How edges are smoothed. MSAA: clean, sharp edges on every object (4x recommended). TAA: smooths everything including textures, slightly soft, can leave faint trails behind fast chefs. FXAA: cheap, slightly blurry; it is what the game uses (Game)."),
-                "Cách làm mịn viền. MSAA: viền sạch, sắc trên mọi vật (nên dùng 4x). TAA: mịn cả bề mặt, hơi mềm, có thể để lại vệt mờ sau đầu bếp chạy nhanh. FXAA: nhẹ, hơi nhòe; game dùng loại này (Game).");
+                "Cách làm mịn viền. MSAA: viền gọn, sắc trên mọi vật (nên để 4x). TAA: mịn cả bề mặt nhưng hơi mềm, đầu bếp chạy nhanh có thể để lại vệt mờ. FXAA: nhẹ máy, hơi nhòe; game gốc dùng loại này (Game).");
 
-            FullResTextures = Add(config, Lang.Key("Textures", "Kết cấu"), "FullResTextures", true, null, order--,
-                Lang.En("Full-resolution textures"), "Kết cấu độ phân giải đầy đủ",
+            FullResTextures = Add(config, Lang.Key("Textures", "Texture"), "FullResTextures", true, null, order--,
+                Lang.En("Full-resolution textures"), "Texture đầy đủ",
                 Lang.En("Always loads textures at full size, whatever the game's Quality setting."),
-                "Luôn dùng kết cấu ở kích thước đầy đủ, bất kể cài đặt Chất lượng của game.");
-            Anisotropic = Add(config, Lang.Key("Textures", "Kết cấu"), "Anisotropic", AnisoMode.X16, null, order--,
-                Lang.En("Anisotropic filtering"), "Lọc dị hướng",
+                "Luôn tải texture ở kích thước đầy đủ, dù Chất lượng của game để mức nào.");
+            Anisotropic = Add(config, Lang.Key("Textures", "Texture"), "Anisotropic", AnisoMode.X16, null, order--,
+                Lang.En("Anisotropic filtering"), "Lọc texture (Anisotropic)",
                 Lang.En("Keeps floors and counters seen at an angle sharp instead of blurry."),
-                "Giữ sàn và mặt quầy nhìn nghiêng được nét thay vì bị nhòe.");
-            LodBias = Add(config, Lang.Key("Textures", "Kết cấu"), "LodBias", 2f, new AcceptableValueRange<float>(0f, 4f), order--,
-                Lang.En("Detail distance (LOD bias)"), "Khoảng cách chi tiết (LOD)",
+                "Sàn và mặt quầy nhìn xiên vẫn nét, không bị nhòe.");
+            LodBias = Add(config, Lang.Key("Textures", "Texture"), "LodBias", 2f, new AcceptableValueRange<float>(0f, 4f), order--,
+                Lang.En("Detail distance (LOD bias)"), "Tầm chi tiết (LOD)",
                 Lang.En("Higher keeps the detailed version of objects further away. 0 = the game's Quality setting."),
-                "Cao hơn thì đồ vật ở xa vẫn giữ bản chi tiết. 0 = theo cài đặt Chất lượng của game.");
+                "Càng cao thì đồ vật ở xa càng giữ được chi tiết. 0 = theo Chất lượng của game.");
 
             Shadows = Add(config, Lang.Key("Lighting", "Ánh sáng"), "Shadows", ShadowMode.Soft, null, order--,
                 Lang.En("Shadows"), "Bóng đổ",
                 Lang.En("Shadows cast by the kitchen's lights. Soft: smooth edges. Hard: crisp edges. Game: whatever the game's Quality setting gives (none on the lower ones)."),
-                "Bóng do đèn trong bếp đổ ra. Mềm: viền mượt. Cứng: viền sắc. Game: theo cài đặt Chất lượng của game (các mức thấp không có bóng).");
+                "Bóng do đèn trong bếp đổ ra. Mềm: viền bóng mượt. Cứng: viền bóng sắc. Game: theo Chất lượng của game (mức thấp không có bóng).");
             ShadowResolution = Add(config, Lang.Key("Lighting", "Ánh sáng"), "ShadowResolution", ShadowRes.VeryHigh, null, order--,
-                Lang.En("Shadow resolution"), "Độ phân giải bóng",
+                Lang.En("Shadow resolution"), "Độ nét bóng",
                 Lang.En("Sharpness of shadow edges. Ultra uses an 8192 shadow map for the sun or main light."),
-                "Độ nét của viền bóng. Siêu cao dùng bản đồ bóng 8192 cho mặt trời hoặc đèn chính.");
+                "Viền bóng nét đến đâu. Siêu cao dùng shadow map 8192 cho mặt trời hoặc đèn chính.");
             ShadowCascades = Add(config, Lang.Key("Lighting", "Ánh sáng"), "ShadowCascades", ShadowCascadeMode.Two, null, order--,
                 Lang.En("Shadow cascades"), "Số tầng bóng",
                 Lang.En("Splits the sun's shadows into 2 or 4 bands by distance, so the ones near the camera are sharper."),
-                "Chia bóng của mặt trời thành 2 hoặc 4 tầng theo khoảng cách, để bóng gần máy quay nét hơn.");
+                "Chia bóng mặt trời thành 2 hoặc 4 tầng theo khoảng cách, để bóng gần camera nét hơn.");
             ShadowDistance = Add(config, Lang.Key("Lighting", "Ánh sáng"), "ShadowDistance", 0f, new AcceptableValueRange<float>(0f, 150f), order--,
-                Lang.En("Shadow distance"), "Khoảng cách bóng",
+                Lang.En("Shadow distance"), "Tầm xa bóng",
                 Lang.En("How far from the camera shadows are drawn, in metres. 0 = what each level asks for. Raise it if shadows fade out at the far end of a kitchen; lower is sharper."),
-                "Bóng được vẽ xa máy quay tới đâu, tính bằng mét. 0 = theo từng màn. Tăng lên nếu bóng biến mất ở cuối bếp; càng thấp bóng càng nét.");
+                "Vẽ bóng xa camera đến bao nhiêu mét. 0 = theo từng màn. Thấy bóng mất dần ở cuối bếp thì tăng lên; càng thấp bóng càng nét.");
 
             AmbientOcclusion = Add(config, Lang.Key("Lighting", "Ánh sáng"), "AmbientOcclusion", true, null, order--,
-                Lang.En("Ambient occlusion"), "Che khuất môi trường (AO)",
+                Lang.En("Ambient occlusion"), "Bóng góc (AO)",
                 Lang.En("Soft contact shadows in corners and under objects, so counters, pots and chefs look grounded instead of floating."),
-                "Bóng tiếp xúc mềm ở góc và dưới đồ vật, để quầy, nồi và đầu bếp trông đặt chắc trên sàn thay vì lơ lửng.");
+                "Bóng mềm ở các góc và dưới đồ vật, để quầy, nồi và đầu bếp như đứng hẳn trên sàn chứ không lơ lửng.");
             BetterAO = Add(config, Lang.Key("Lighting", "Ánh sáng"), "BetterAO", true, null, order--,
-                Lang.En("Better ambient occlusion"), "Che khuất môi trường tốt hơn",
+                Lang.En("Better ambient occlusion"), "AO tốt hơn",
                 Lang.En("Graphics Plus's own ambient occlusion instead of the game's: measured in metres and following the shape of surfaces, so corners and the ground under chefs and pans darken while flat floors stay clean. Uses AO strength and quality; needs Ambient occlusion on."),
-                "AO riêng của Graphics Plus thay cho của game: đo bằng mét và theo hình dạng bề mặt, nên góc và mặt đất dưới đầu bếp và chảo tối đi còn sàn phẳng vẫn sạch. Dùng Độ đậm và Chất lượng AO; cần bật Che khuất môi trường.");
+                "AO riêng của Graphics Plus thay cho AO của game: tính theo mét và bám theo hình dạng bề mặt, nên các góc và chỗ dưới đầu bếp, dưới chảo tối lại còn sàn phẳng vẫn sạch. Chỉnh bằng Độ đậm AO và Chất lượng AO; cần bật Bóng góc (AO).");
             AoIntensity = Add(config, Lang.Key("Lighting", "Ánh sáng"), "AOIntensity", 1.25f, new AcceptableValueRange<float>(0f, 3f), order--,
                 Lang.En("AO strength"), "Độ đậm AO",
                 Lang.En("How dark ambient occlusion gets."),
-                "AO tối đến mức nào.");
+                "Bóng AO đậm đến đâu.");
             AoSamples = Add(config, Lang.Key("Lighting", "Ánh sáng"), "AOQuality", AoQuality.Medium, null, order--,
                 Lang.En("AO quality"), "Chất lượng AO",
                 Lang.En("More samples: smoother ambient occlusion, more work for the graphics card."),
-                "Nhiều mẫu hơn: AO mịn hơn, card đồ họa làm việc nhiều hơn.");
+                "Càng nhiều mẫu thì AO càng mịn, nhưng càng nặng card đồ họa.");
             AoRadius = Add(config, Lang.Key("Lighting", "Ánh sáng"), "AORadius", 0.35f, new AcceptableValueRange<float>(0.1f, 1f), order--,
                 Lang.En("AO spread"), "Độ lan AO",
                 Lang.En("The game's AO measures this on screen, not in metres. Lower spreads the shading wider and darker, but below about 0.25 it turns grainy; higher keeps it tight to corners."),
-                "AO của game đo giá trị này trên màn hình, không phải bằng mét. Thấp hơn thì bóng lan rộng và đậm hơn, nhưng dưới khoảng 0,25 sẽ bị lấm tấm; cao hơn thì bóng chỉ sát các góc.");
+                "AO của game tính giá trị này theo màn hình, không theo mét. Thấp hơn thì bóng lan rộng và đậm hơn, nhưng dưới khoảng 0,25 sẽ lấm tấm hạt; cao hơn thì bóng chỉ nằm sát góc.");
 
             PixelLights = Add(config, Lang.Key("Lighting", "Ánh sáng"), "PixelLights", 8, new AcceptableValueRange<int>(0, 16), order--,
-                Lang.En("Per-pixel lights"), "Số đèn từng điểm ảnh",
+                Lang.En("Per-pixel lights"), "Số đèn chiếu đầy đủ",
                 Lang.En("How many lights can light each object properly (the rest are approximated). 0 = the game's Quality setting."),
-                "Bao nhiêu đèn được chiếu sáng đầy đủ lên mỗi vật (số còn lại được tính gần đúng). 0 = theo cài đặt Chất lượng của game.");
+                "Mỗi vật được bao nhiêu đèn chiếu sáng đầy đủ (đèn còn lại chỉ tính gần đúng). 0 = theo Chất lượng của game.");
             LiveLamps = Add(config, Lang.Key("Lighting", "Ánh sáng"), "LiveLamps", true, null, order--,
-                Lang.En("Live lamps"), "Đèn sống động",
+                Lang.En("Live lamps"), "Đèn chiếu động",
                 Lang.En("The level's lamps and spotlights are baked into its textures, so they don't light anything that moves. With this on they also light chefs, customers, held food, pans and plates as they pass under them."),
-                "Đèn và đèn chiếu của màn chơi được nướng sẵn vào kết cấu, nên không chiếu sáng thứ gì di chuyển. Bật lên thì chúng cũng chiếu sáng đầu bếp, khách, thức ăn đang cầm, chảo và đĩa khi đi qua.");
+                "Đèn của màn chơi vốn được vẽ sẵn vào texture nên không chiếu lên thứ gì di chuyển. Bật lên thì đèn chiếu cả lên đầu bếp, khách, món đang cầm, chảo và đĩa khi đi qua bên dưới.");
             RichMaterials = Add(config, Lang.Key("Lighting", "Ánh sáng"), "RichMaterials", true, null, order--,
-                Lang.En("Rich materials"), "Chất liệu phong phú",
+                Lang.En("Rich materials"), "Chất liệu bóng bẩy",
                 Lang.En("Chefs, customers, food, pans and plates get glossy highlights from the sun, fires and lamps, reflections of the kitchen on smooth and metal surfaces, and a soft rim of light. Drawn on top of the game's own materials, so colours and highlights stay the game's."),
-                "Đầu bếp, khách, thức ăn, chảo và đĩa có điểm sáng bóng từ mặt trời, lửa và đèn, phản chiếu nhà bếp trên bề mặt nhẵn và kim loại, và một viền sáng mềm. Vẽ chồng lên chất liệu của game, nên màu sắc và hiệu ứng làm nổi vẫn như game.");
+                "Đầu bếp, khách, thức ăn, chảo và đĩa bắt sáng bóng loáng từ mặt trời, lửa và đèn, bề mặt nhẵn và kim loại phản chiếu cả căn bếp, thêm một viền sáng mềm. Vẽ chồng lên chất liệu gốc nên màu sắc và điểm sáng vẫn đúng như game.");
             FloorReflections = Add(config, Lang.Key("Lighting", "Ánh sáng"), "FloorReflections", 0.35f, new AcceptableValueRange<float>(0f, 1f), order--,
                 Lang.En("Floor reflections"), "Phản chiếu trên sàn",
                 Lang.En("The kitchen floor reflects chefs, counters and pans, like a polished floor. 0 = off."),
-                "Sàn bếp phản chiếu đầu bếp, quầy và chảo như sàn được đánh bóng. 0 = tắt.");
+                "Sàn bếp phản chiếu đầu bếp, quầy và chảo như sàn vừa đánh bóng. 0 = tắt.");
             LightShafts = Add(config, Lang.Key("Lighting", "Ánh sáng"), "LightShafts", 0.5f, new AcceptableValueRange<float>(0f, 2f), order--,
                 Lang.En("Light shafts"), "Tia sáng",
                 Lang.En("Sunlight in the air: beams through gaps in walls and trees, and shadows with depth. Only in kitchens with a sun. 0 = off."),
-                "Ánh nắng trong không khí: tia sáng xuyên qua khe tường và cây, và bóng đổ có chiều sâu. Chỉ ở những bếp có mặt trời. 0 = tắt.");
+                "Thấy rõ nắng trong không khí: từng vệt sáng lọt qua khe tường, kẽ lá, và bóng đổ có chiều sâu. Chỉ có ở bếp có mặt trời. 0 = tắt.");
 
             Miniature = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "Miniature", MiniatureMode.Light, null, order--,
-                Lang.En("Miniature (depth of field)"), "Mô hình thu nhỏ (độ sâu trường ảnh)",
+                Lang.En("Miniature (depth of field)"), "Mô hình thu nhỏ (xóa phông)",
                 Lang.En("Films the kitchen like a model on a table through a long lens: the kitchen stays sharp, what is in front of it and behind it goes soft. Light keeps more of the surroundings readable; Strong is the full miniature look."),
-                "Quay nhà bếp như một mô hình đặt trên bàn qua ống kính tele: nhà bếp vẫn nét, phần phía trước và phía sau mờ đi. Nhẹ giữ cảnh xung quanh dễ nhìn hơn; Mạnh là hiệu ứng mô hình đầy đủ.");
+                "Quay căn bếp như một mô hình trên bàn qua ống kính tele: bếp vẫn nét, phía trước và phía sau mờ đi. Nhẹ: cảnh xung quanh vẫn dễ nhìn; Mạnh: đúng kiểu mô hình thu nhỏ.");
             FilmLook = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "FilmLook", true, null, order--,
                 Lang.En("Film look"), "Màu phim",
                 Lang.En("Renders the kitchen in high dynamic range and develops it like film (ACES): bright flames, lamps and sunlight keep their colour instead of turning flat white, and colours roll off softly. For a glow around bright things, turn on Bloom."),
-                "Dựng nhà bếp ở dải tương phản động cao và xử lý màu như phim (ACES): lửa, đèn và nắng giữ được màu thay vì trắng bệt, màu chuyển mềm mại. Muốn có ánh sáng tỏa quanh vật sáng, hãy bật Bloom.");
+                "Dựng hình căn bếp với dải sáng rộng (HDR) rồi lên màu như phim (ACES): lửa, đèn và nắng giữ được màu chứ không cháy trắng, màu chuyển mượt. Muốn vật sáng có quầng tỏa thì bật Bloom.");
             KitchenLights = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "KitchenLights", true, null, order--,
                 Lang.En("Kitchen lights"), "Ánh sáng bếp",
                 Lang.En("Fire pits and barbecues glow, hobs, ovens and fryers light up while they cook, and anything on fire lights the kitchen around it, flickering, and casts shadows when shadows are on."),
-                "Bếp lửa trại và lò nướng tỏa sáng, bếp, lò và nồi chiên sáng lên khi đang nấu, và thứ gì bốc cháy cũng chiếu sáng nhà bếp xung quanh, lập lòe, và đổ bóng khi bóng đổ đang bật.");
+                "Bếp lửa trại và lò nướng rực sáng, bếp, lò và nồi chiên sáng lên khi đang nấu, thứ gì bốc cháy cũng hắt ánh lửa lập lòe ra xung quanh và đổ bóng (khi bật Bóng đổ).");
             KitchenLightStrength = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "KitchenLightStrength", 1f, new AcceptableValueRange<float>(0.25f, 2f), order--,
-                Lang.En("Kitchen light strength"), "Độ sáng ánh sáng bếp",
+                Lang.En("Kitchen light strength"), "Độ sáng bếp",
                 Lang.En("How bright the kitchen lights are. 1 = as designed."),
-                "Ánh sáng bếp sáng đến mức nào. 1 = mặc định.");
+                "Ánh sáng bếp mạnh đến đâu. 1 = mặc định.");
             HeatHaze = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "HeatHaze", true, null, order--,
                 Lang.En("Heat haze"), "Hơi nóng",
                 Lang.En("Hot air shimmers above fires, fire pits and anything cooking."),
-                "Không khí nóng lung linh phía trên lửa, bếp lửa trại và những gì đang nấu.");
+                "Hơi nóng gợn lên phía trên lửa, bếp lửa trại và đồ đang nấu.");
             Outlines = Add(config, Lang.Key("Cinematic", "Điện ảnh"), "Outlines", OutlineMode.Off, null, order--,
                 Lang.En("Ink outlines"), "Viền mực",
                 Lang.En("Draws cartoon ink lines around chefs, counters and everything in the kitchen, like a comic. Thin or Bold lines; off by default since it changes the game's art style."),
-                "Vẽ đường viền mực kiểu hoạt hình quanh đầu bếp, quầy và mọi thứ trong bếp, như truyện tranh. Viền Mảnh hoặc Đậm; mặc định tắt vì nó đổi phong cách hình ảnh của game.");
+                "Vẽ nét viền mực kiểu truyện tranh quanh đầu bếp, quầy và mọi thứ trong bếp. Nét Mảnh hoặc Đậm; mặc định tắt vì nó đổi hẳn phong cách hình ảnh của game.");
 
             Brightness = Add(config, Lang.Key("Effects", "Hiệu ứng"), "Brightness", 0f, new AcceptableValueRange<float>(-1f, 1f), order--,
                 Lang.En("Brightness"), "Độ sáng",
                 Lang.En("Exposure in stops. 0 = the game's own brightness."),
-                "Độ phơi sáng, tính theo stop. 0 = độ sáng gốc của game.");
+                "Độ phơi sáng, tính bằng stop. 0 = độ sáng gốc của game.");
             Contrast = Add(config, Lang.Key("Effects", "Hiệu ứng"), "Contrast", 1f, new AcceptableValueRange<float>(0.5f, 1.5f), order--,
                 Lang.En("Contrast"), "Độ tương phản",
                 Lang.En("1 = the game's own contrast."),
@@ -236,21 +236,21 @@ namespace GraphicsPlus
                 Lang.En("Colour strength. 1 = the game's own colours."),
                 "Độ đậm của màu. 1 = màu gốc của game.");
             Bloom = Add(config, Lang.Key("Effects", "Hiệu ứng"), "Bloom", false, null, order--,
-                Lang.En("Bloom"), "Hào quang (Bloom)",
+                Lang.En("Bloom"), "Bloom (quầng sáng)",
                 Lang.En("A soft glow around bright things: fire, lamps, white plates. A matter of taste: the game's colours are already bright, so a little goes a long way."),
-                "Ánh sáng tỏa mềm quanh vật sáng: lửa, đèn, đĩa trắng. Tùy sở thích: màu của game vốn đã sáng nên chỉ cần một chút.");
+                "Quầng sáng mềm quanh vật sáng: lửa, đèn, đĩa trắng. Tùy gu: màu game vốn đã tươi nên chỉ cần một chút là đủ.");
             BloomIntensity = Add(config, Lang.Key("Effects", "Hiệu ứng"), "BloomIntensity", 0.3f, new AcceptableValueRange<float>(0f, 3f), order--,
                 Lang.En("Bloom strength"), "Độ mạnh Bloom",
                 Lang.En("How strong the glow is."),
-                "Ánh sáng tỏa mạnh đến đâu.");
+                "Quầng sáng mạnh đến đâu.");
             BloomThreshold = Add(config, Lang.Key("Effects", "Hiệu ứng"), "BloomThreshold", 0.95f, new AcceptableValueRange<float>(0f, 2f), order--,
                 Lang.En("Bloom threshold"), "Ngưỡng Bloom",
                 Lang.En("How bright something must be to glow. Lower: more things glow."),
-                "Vật phải sáng đến mức nào mới tỏa sáng. Thấp hơn: nhiều thứ tỏa sáng hơn.");
+                "Vật sáng đến mức nào thì mới tỏa quầng. Thấp hơn: nhiều thứ tỏa sáng hơn.");
             Vignette = Add(config, Lang.Key("Effects", "Hiệu ứng"), "Vignette", true, null, order--,
                 Lang.En("Vignette"), "Tối viền (Vignette)",
                 Lang.En("Keeps the game's darkened screen corners. Off: the whole picture is evenly lit."),
-                "Giữ bốn góc màn hình tối như game làm. Tắt: cả khung hình sáng đều.");
+                "Giữ bốn góc màn hình tối như game gốc. Tắt: cả khung hình sáng đều.");
 
             Rename();
         }

@@ -118,7 +118,7 @@ namespace ModUpdater
             else if (report.State == "uptodate")
                 ShowNote(Lang.T("Up to date", "Đã là bản mới nhất"), Texts.Describe(report) + ".");
             else if (report.State == "error")
-                ShowNote(Lang.T("Update check failed", "Kiểm tra cập nhật thất bại"), Texts.Describe(report) + ".");
+                ShowNote(Lang.T("Update check failed", "Không kiểm tra được bản mới"), Texts.Describe(report) + ".");
         }
 
         private static bool CanShow()
@@ -137,7 +137,7 @@ namespace ModUpdater
             string message = (known
                 ? Lang.F("Version {0} is out (you have {1}).", "Đã có bản {0} (bạn đang dùng {1}).", latest, report.Installed)
                 : Lang.F("Version {0} is out.", "Đã có bản {0}.", latest)) + " " +
-                Lang.T("It installs when the game starts again.", "Bản mới được cài khi mở lại game.");
+                Lang.T("It installs when the game starts again.", "Bản mới sẽ tự cài khi bạn mở lại game.");
 
             T17DialogBox dialog = Open(Lang.T("Mod update", "Cập nhật mod"), message,
                 Lang.T("Restart", "Khởi động lại"), Lang.T("Details", "Chi tiết"), Lang.T("Later", "Để sau"));
@@ -174,25 +174,25 @@ namespace ModUpdater
             bool update = plugin.UpdateAvailable;
             int changes = installs.Count + removes.Count;
             if (update && changes == 0)
-                return Lang.T("The update is installed when the game starts again.", "Bản cập nhật được cài khi mở lại game.");
+                return Lang.T("The update is installed when the game starts again.", "Bản cập nhật sẽ tự cài khi bạn mở lại game.");
             if (!update && changes == 1)
             {
                 string name = Texts.Names(installs.Count == 1 ? installs[0] : removes[0]);
                 return installs.Count == 1
-                    ? Lang.F("{0} is installed when the game starts again.", "{0} được cài khi mở lại game.", name)
-                    : Lang.F("{0} is removed when the game starts again.", "{0} được gỡ khi mở lại game.", name);
+                    ? Lang.F("{0} is installed when the game starts again.", "{0} sẽ được cài khi bạn mở lại game.", name)
+                    : Lang.F("{0} is removed when the game starts again.", "{0} sẽ được gỡ khi bạn mở lại game.", name);
             }
             return update
                 ? Lang.T("The update and your mod changes are installed when the game starts again.",
-                    "Bản cập nhật và các thay đổi mod được cài khi mở lại game.")
-                : Lang.T("Your mod changes are installed when the game starts again.", "Các thay đổi mod được cài khi mở lại game.");
+                    "Bản cập nhật và các mod bạn chọn sẽ được cài/gỡ khi bạn mở lại game.")
+                : Lang.T("Your mod changes are installed when the game starts again.", "Các mod bạn chọn sẽ được cài/gỡ khi bạn mở lại game.");
         }
 
         private void ShowOutcome(Updater.Report last)
         {
             if (last.State == "error")
             {
-                ShowNote(Lang.T("Update failed", "Cập nhật không xong"), Texts.Describe(last) + ".");
+                ShowNote(Lang.T("Update failed", "Không cập nhật được"), Texts.Describe(last) + ".");
                 return;
             }
             string title = last.State == "applied" ? Lang.T("Mods updated", "Đã cập nhật mod") : Lang.T("Mods changed", "Đã thay đổi mod");

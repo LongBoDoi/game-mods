@@ -39,6 +39,8 @@ namespace LastFrontier.UI
             internal int Shown;
             internal float Bought;
             internal Text Plus;
+            internal Text YesText;              // the confirm button's words (a grid card may change them)
+            internal string YesLabel;
             internal float Width;
             internal RectTransform Rect;
             internal CanvasGroup Group;
@@ -470,7 +472,8 @@ namespace LastFrontier.UI
 
             RectTransform legend = Ui.Row(rect, "LF_Legend", 10f);
             GameArt.AddButtonIcon(legend, PlayerInputLookup.LogicalButtonID.UISelect, seat.Player, IconSize, "A", font);
-            Ui.AddText(legend, font, TextSize - 4, Ui.Ink, TextAnchor.MiddleLeft).text = yes ?? "";
+            seat.YesText = Ui.AddText(legend, font, TextSize - 4, Ui.Ink, TextAnchor.MiddleLeft);
+            seat.YesText.text = seat.YesLabel = yes ?? "";
             Ui.Child(legend, "LF_Space").gameObject.AddComponent<LayoutElement>().preferredWidth = 28f;
             GameArt.AddButtonIcon(legend, PlayerInputLookup.LogicalButtonID.UICancel, seat.Player, IconSize, "B", font);
             Ui.AddText(legend, font, TextSize - 4, Ui.Ink, TextAnchor.MiddleLeft).text = no ?? "";

@@ -69,6 +69,7 @@ namespace LastFrontier.UI
                 case "pine": colour = new Color(0.36f, 0.7f, 0.4f, 1f); break;
                 case "flower": colour = new Color(1f, 0.8f, 0.28f, 1f); break;
                 case "cloche": colour = new Color(0.85f, 0.88f, 0.92f, 1f); break;
+                case "menu": colour = new Color(0.98f, 0.93f, 0.8f, 1f); break;
                 case "trophy": colour = new Color(1f, 0.76f, 0.2f, 1f); break;
                 case "wave": colour = new Color(0.35f, 0.7f, 0.95f, 1f); break;
                 case "heart": colour = new Color(0.95f, 0.4f, 0.45f, 1f); break;

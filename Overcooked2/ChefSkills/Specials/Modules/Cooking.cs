@@ -542,7 +542,7 @@ namespace ChefSkills.Specials
                 if (fire == null || !fire.OnFire()) continue;
                 fire.FightFire(FireproofStampTime, dt, true);
                 if (fire.OnFire()) Pulse(fire.gameObject, Special.Fireproof, null);
-                else SpecialFx.TextAll(fire.gameObject, Lang.Both("STAMPED OUT!", "DẬP TẮT!"), Special.Fireproof);
+                else SpecialFx.TextAll(fire.gameObject, Lang.Both("STAMPED OUT!", "DẬM TẮT!"), Special.Fireproof);
             }
             s_stamp.Clear();
         }

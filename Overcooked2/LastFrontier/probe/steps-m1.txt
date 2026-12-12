@@ -300,7 +300,7 @@ TOP homestead_top3
 LF Coins 1000
 LF Tickets
 EXPECTRE ^ok max=3 orders=((tomato_salad|pancake|steamed_fish):(182|105|140),?)+ customers=
-# The menu boards: pizza is locked until the oven; the last dish cannot come off.
+# The menu board: pizza is locked until the oven; the last dish cannot come off.
 LF Use 0 menu pizza
 EXPECT refused menu
 LF Use 0 upgrade oven
@@ -317,7 +317,7 @@ LF Use 0 menu pizza
 EXPECT refused menu
 LF State
 EXPECTRE "menu":\["pizza"\]
-LF MoveTo 0 menu pancake
+LF MoveTo 0 menu board
 EXPECT ok moved
 WAIT 2
 SHOT dining

@@ -469,6 +469,17 @@ namespace LastFrontier.UI
                         if (y >= 14f && d <= 24f) return d > 18f && d < 21f && x < 32f && y > 24f ? 0.55f : 1f;
                         return 0f;
                     };
+                case "menu":    // the day's menu: a tall card with a header band, a fork and knife and lines of dishes
+                    return (x, y) =>
+                    {
+                        if (RoundRect(x, y, 12f, 4f, 52f, 60f, 5f) > 0f) return 0f;
+                        if (y >= 46f && y <= 53f && x >= 18f && x <= 46f) return 0.55f;
+                        if (Mathf.Abs(x - 20f) < 1.5f && y > 12f && y < 40f) return 0.55f;
+                        if (Len(x - 20f, y - 36f) < 3.5f && y > 33f) return 0.55f;
+                        if (Mathf.Abs(x - 44f) < 1.5f && y > 12f && y < 40f) return 0.55f;
+                        if (x > 25f && x < 39f && (Mathf.Abs(y - 37f) < 1.5f || Mathf.Abs(y - 29f) < 1.5f || Mathf.Abs(y - 21f) < 1.5f || Mathf.Abs(y - 13f) < 1.5f)) return 0.55f;
+                        return 1f;
+                    };
                 case "trophy":  // a cup on a stem and base: the festival
                     return (x, y) =>
                     {

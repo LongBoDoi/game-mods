@@ -105,6 +105,22 @@ namespace LastFrontier.Art
                 case "rack": DryingRack(k); return true;
                 case "wreck": k.at *= Matrix4x4.Scale(new Vector3(1f, 1f, 0.55f)); Wreck(k); return true;   // the 2.2 m keel fits its one walled tile
                 case "map_board": MapBoard(k); return true;
+                case "menu_board": MenuBoard(k); return true;
+                case "fireplace": Fireplace(k); return true;
+                case "firewood": Firewood(k); return true;
+                case "hutch": Hutch(k); return true;
+                case "wall_art": WallArt(k); return true;
+                case "pot_plant": PotPlant(k); return true;
+                case "rug": Rug(k); return true;
+                case "dining_table": AreaRug(k); Table(k); return true;
+                case "floor_lamp": FloorLamp(k); return true;
+                case "coat_rack": CoatRack(k); return true;
+                case "pantry_shelf": PantryShelf(k); return true;
+                case "ice_chest": IceChest(k); return true;
+                case "hay_bale": HayBale(k); return true;
+                case "nest": Nest(k); return true;
+                case "trough": Trough(k); return true;
+                case "bun_basket": BunBasket(k); return true;
             }
             k.Use(0).Box(new Vector3(0f, 0.2f, 0f), new Vector3(0.4f, 0.4f, 0.4f), Palette.Magenta);
             return false;
@@ -645,6 +661,380 @@ namespace LastFrontier.Art
             for (int i = 0; i < 3; i++) s.Box(P(-0.25f + i * 0.22f, 0.85f + (i % 2) * 0.15f, -0.035f), P(0.04f, 0.04f, 0.02f), Palette.FlowerRed);
         }
 
+        // ---- the dining room: against the kitchen wall. The generator turns +Z towards that wall; its face stands
+        // 1.08 m from the tile's centre (a 0.24 m wall on the middle of the next tile), so these pieces hang mostly
+        // over the wall's own tile and leave their floor tile walkable.
+        private const float WallFace = 1.07f;
+
+        /// <summary>A stone fireplace: a fire of logs in the firebox, a wooden mantel with candles, the chimney breast up the wall.</summary>
+        private static void Fireplace(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.45f;
+            Color32 stone = k.V(Palette.Mix(Palette.Stone, Palette.Dirt, 0.45f), 0.04f), light = Palette.Shade(stone, 1.12f);
+            const float back = WallFace;
+            s.Box(P(0f, 0.04f, 0.42f), P(1.3f, 0.08f, 0.5f), Palette.StoneDark, Palette.Shade(Palette.StoneDark, 1.1f), false);   // the hearth
+            s.Box(P(-0.42f, 0.52f, back - 0.31f), P(0.3f, 0.96f, 0.62f), stone, light, false);
+            s.Box(P(0.42f, 0.52f, back - 0.31f), P(0.3f, 0.96f, 0.62f), stone, light, false);
+            s.Box(P(0f, 0.86f, back - 0.31f), P(0.56f, 0.28f, 0.62f), stone, light, false);
+            s.Box(P(0f, 0.38f, back - 0.05f), P(0.56f, 0.76f, 0.1f), new Color32(52, 40, 36, 255));                 // the soot-black back
+            s.Box(P(0f, 0.09f, back - 0.33f), P(0.56f, 0.02f, 0.5f), new Color32(70, 56, 48, 255));
+            s.Box(P(0f, 0.72f, back - 0.63f), P(0.62f, 0.08f, 0.04f), Palette.StoneDark);                          // the lintel
+            // Stones picked out on the front.
+            for (int i = 0; i < 10; i++)
+            {
+                float x = (i % 2 == 0 ? -1f : 1f) * k.F(0.32f, 0.52f), y = k.F(0.12f, 0.95f);
+                s.Box(P(x, y, back - 0.625f), P(k.F(0.1f, 0.18f), k.F(0.07f, 0.11f), 0.02f), k.V(i % 3 == 0 ? Palette.StoneDark : light, 0.06f));
+            }
+            for (int i = 0; i < 3; i++)                                                                              // logs in the firebox
+                s.Rod(P(-0.2f, 0.15f + (i == 2 ? 0.08f : 0f), back - 0.36f + i * 0.08f - (i == 2 ? 0.04f : 0f)), P(0.2f, 0.15f + (i == 2 ? 0.08f : 0f), back - 0.36f + i * 0.08f - (i == 2 ? 0.04f : 0f)),
+                    0.045f, 0.045f, 6, Palette.Bark, Palette.Shade(Palette.Bark, 0.8f));
+            s.Box(P(0f, 1.04f, back - 0.36f), P(1.36f, 0.08f, 0.74f), Palette.WoodDark, k.V(Palette.Wood, 0.04f), true);   // the mantel
+            s.Box(P(0f, 1.42f, back - 0.2f), P(0.84f, 0.68f, 0.4f), stone, light, false);                          // the chimney breast, up to the wall top
+            for (int i = 0; i < 5; i++)
+                s.Box(P(k.F(-0.3f, 0.3f), k.F(1.16f, 1.68f), back - 0.405f), P(k.F(0.12f, 0.2f), k.F(0.07f, 0.1f), 0.02f), k.V(i % 2 == 0 ? Palette.Shade(stone, 0.8f) : light, 0.06f));
+            // On the mantel: two candlesticks, a jar and a little framed picture.
+            for (int x = -1; x <= 1; x += 2)
+            {
+                s.Prism(P(0.5f * x, 1.08f, back - 0.52f), 8, 0.045f, 0.03f, 0.04f, Palette.Gold, Palette.Gold, false);
+                s.Prism(P(0.5f * x, 1.12f, back - 0.52f), 8, 0.022f, 0.022f, 0.16f, Palette.Cream, Palette.FlowerWhite, false, Palette.FlowerWhite);
+            }
+            s.Prism(P(-0.22f, 1.08f, back - 0.5f), 8, 0.06f, 0.06f, 0.14f, Palette.Shade(Palette.Berry, 0.9f), Palette.Berry, false, Palette.Wood);
+            s.Box(P(0.18f, 1.24f, back - 0.42f), P(0.28f, 0.3f, 0.03f), Palette.WoodDark);
+            s.Box(P(0.18f, 1.24f, back - 0.44f), P(0.22f, 0.24f, 0.02f), Palette.Shade(Palette.Glass, 0.95f));
+            s.Box(P(0.18f, 1.18f, back - 0.452f), P(0.22f, 0.12f, 0.01f), Palette.GrassLight);
+
+            B g = k.Use(Glow);
+            g.AoMin = 1f;
+            g.Blob(P(0f, 0.3f, back - 0.42f), P(0.08f, 0.13f, 0.05f), 0, 0.15f, k.seed, Palette.FlowerYellow, Palette.Glow);   // the white-hot core
+            // The flames round it, in the lit colours (the glow material would wash them pale).
+            B fl = k.Use(MatKind.Scenery);
+            fl.AoMin = 1f;
+            fl.Blob(P(0f, 0.34f, back - 0.36f), P(0.2f, 0.27f, 0.1f), 1, 0.25f, k.seed + 4, new Color32(255, 120, 30, 255), new Color32(255, 196, 60, 255));
+            fl.Blob(P(-0.14f, 0.28f, back - 0.39f), P(0.1f, 0.18f, 0.07f), 0, 0.25f, k.seed + 1, new Color32(230, 60, 30, 255), new Color32(255, 150, 40, 255));
+            fl.Blob(P(0.14f, 0.27f, back - 0.39f), P(0.09f, 0.16f, 0.07f), 0, 0.25f, k.seed + 2, new Color32(230, 60, 30, 255), new Color32(255, 150, 40, 255));
+            g.Box(P(0f, 0.17f, back - 0.42f), P(0.46f, 0.04f, 0.2f), Palette.Carrot);                              // embers
+            g.Box(P(0f, 0.083f, 0.4f), P(0.7f, 0.004f, 0.3f), Palette.Shade(Palette.Carrot, 0.75f));               // firelight on the hearth
+            for (int x = -1; x <= 1; x += 2) g.Blob(P(0.5f * x, 1.32f, back - 0.52f), P(0.022f, 0.035f, 0.022f), 0, 0f, k.seed + 3, Palette.Carrot, Palette.Glow);
+        }
+
+        /// <summary>Split logs stacked in an iron rack beside the fireplace.</summary>
+        private static void Firewood(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.4f;
+            const float z = WallFace - 0.3f;
+            for (int x = -1; x <= 1; x += 2)
+            {
+                s.Box(P(0.3f * x, 0.3f, z - 0.2f), P(0.03f, 0.6f, 0.03f), Palette.Iron);
+                s.Box(P(0.3f * x, 0.3f, z + 0.2f), P(0.03f, 0.6f, 0.03f), Palette.Iron);
+                s.Box(P(0.3f * x, 0.04f, z), P(0.03f, 0.03f, 0.43f), Palette.Iron);
+            }
+            s.Box(P(0f, 0.04f, z - 0.2f), P(0.63f, 0.03f, 0.03f), Palette.Iron);
+            s.Box(P(0f, 0.04f, z + 0.2f), P(0.63f, 0.03f, 0.03f), Palette.Iron);
+            for (int row = 0; row < 4; row++)
+                for (int i = 0; i < 4 - row; i++)
+                {
+                    float y = 0.11f + row * 0.115f, zz = z - 0.17f + (row * 0.5f + i) * 0.115f;
+                    Color32 bark = k.V(Palette.Bark, 0.08f);
+                    s.Rod(P(-0.27f, y, zz), P(0.27f, y, zz), 0.058f, 0.058f, 6, bark, Palette.Shade(bark, 1.1f));
+                    s.Part(P(0.272f, y, zz), new Vector3(0f, 0f, -90f), Vector3.one);
+                    s.Prism(Vector3.zero, 6, 0.052f, 0.052f, 0.008f, Palette.WoodLight, Palette.WoodLight, false, Palette.WoodLight);
+                    s.NoPart();
+                }
+        }
+
+        /// <summary>A kitchen dresser: a cupboard below, open shelves of plates, cups and jars above, a teapot on its top.</summary>
+        private static void Hutch(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.45f;
+            Color32 wood = k.V(Palette.Wood, 0.04f), paint = k.r.Next(2) == 0 ? new Color32(106, 140, 120, 255) : new Color32(120, 132, 168, 255);
+            const float back = WallFace, d = 0.46f;
+            float zc = back - d * 0.5f, front = back - d;
+            s.Box(P(0f, 0.42f, zc), P(1.06f, 0.84f, d), paint, wood, false);
+            for (int x = -1; x <= 1; x += 2)
+            {
+                s.Box(P(0.26f * x, 0.42f, front - 0.01f), P(0.46f, 0.68f, 0.02f), Palette.Shade(paint, 1.12f));
+                s.Box(P(0.26f * x, 0.42f, front - 0.022f), P(0.34f, 0.54f, 0.01f), Palette.Shade(paint, 0.92f));
+                s.Box(P(0.06f * x, 0.48f, front - 0.04f), P(0.035f, 0.035f, 0.03f), Palette.Gold);
+            }
+            s.Box(P(0f, 0.87f, zc - 0.02f), P(1.12f, 0.05f, d + 0.06f), Palette.WoodDark, wood, false);
+            const float sd = 0.26f;
+            float sz = back - sd * 0.5f;
+            s.Box(P(0f, 1.38f, back - 0.02f), P(1.0f, 1.0f, 0.03f), Palette.Shade(paint, 0.78f));
+            for (int x = -1; x <= 1; x += 2) s.Box(P(0.51f * x, 1.38f, sz), P(0.05f, 1.0f, sd), paint, wood, false);
+            s.Box(P(0f, 1.9f, sz - 0.03f), P(1.16f, 0.08f, sd + 0.08f), Palette.Shade(paint, 0.9f), wood, true);
+            float[] shelves = { 1.2f, 1.55f };
+            foreach (float y in shelves) s.Box(P(0f, y, sz), P(1.0f, 0.03f, sd), wood);
+            // Plates standing on the lower shelf, leaning on the back.
+            for (int i = 0; i < 4; i++)
+            {
+                Color32 rim = i % 2 == 0 ? Palette.FlowerBlue : Palette.FlowerRed;
+                s.Part(P(-0.33f + i * 0.22f, 1.33f, back - 0.09f), new Vector3(-75f, 0f, 0f), Vector3.one);
+                s.Prism(Vector3.zero, 14, 0.105f, 0.105f, 0.014f, rim, rim, true, rim);
+                s.Prism(P(0f, 0.014f, 0f), 14, 0.075f, 0.075f, 0.004f, Palette.FlowerWhite, Palette.FlowerWhite, false, Palette.FlowerWhite);
+            }
+            s.NoPart();
+            // Cups and jars on the upper shelf.
+            Color32[] jar = { Palette.Berry, Palette.Carrot, Palette.Tomato, Palette.Gold };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.36f + i * 0.24f;
+                if (i % 2 == 0)
+                {
+                    s.Prism(P(x, 1.565f, sz), 8, 0.055f, 0.055f, 0.15f, Palette.Shade(jar[i], 0.85f), jar[i], false);
+                    s.Prism(P(x, 1.715f, sz), 8, 0.05f, 0.05f, 0.03f, Palette.WoodDark, Palette.Wood, false, Palette.Wood);
+                }
+                else
+                    for (int c = 0; c < 2; c++)
+                        s.Prism(P(x - 0.04f + c * 0.08f, 1.565f, sz - 0.02f), 8, 0.03f, 0.036f, 0.06f, Palette.FlowerWhite, Palette.FlowerWhite, false, Palette.Shade(Palette.Wood, 0.6f));
+            }
+            // On the dresser top: a teapot and a stack of bowls.
+            Color32 pot = k.r.Next(2) == 0 ? Palette.FlowerBlue : Palette.Barn;
+            s.Blob(P(-0.25f, 0.98f, zc), P(0.1f, 0.08f, 0.1f), 1, 0f, k.seed, Palette.Shade(pot, 0.85f), pot);
+            s.Prism(P(-0.25f, 1.05f, zc), 8, 0.035f, 0.02f, 0.04f, pot, pot, false, pot);
+            s.Rod(P(-0.17f, 0.96f, zc), P(-0.09f, 1.03f, zc), 0.015f, 0.01f, 5, pot, pot);
+            for (int i = 0; i < 3; i++) s.Prism(P(0.25f, 0.895f + i * 0.04f, zc), 10, 0.07f - i * 0.004f, 0.1f - i * 0.006f, 0.04f, Palette.Cream, Palette.FlowerWhite, false, Palette.Shade(Palette.Cream, 0.8f));
+        }
+
+        /// <summary>Something hung on the wall, by the seed: a painting, a clock, a shelf of jars, hanging pans or a candle sconce.</summary>
+        private static void WallArt(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.2f;
+            const float w = WallFace;
+            switch ((k.seed & 0x7fffffff) % 5)
+            {
+                case 0:   // a landscape in a gilt frame: sky, hills, a red barn, the sun
+                    s.Box(P(0f, 1.3f, w - 0.02f), P(0.72f, 0.52f, 0.04f), Palette.Gold);
+                    s.Box(P(0f, 1.3f, w - 0.045f), P(0.62f, 0.42f, 0.01f), Palette.Shade(Palette.Glass, 1.05f));
+                    s.Box(P(-0.1f, 1.17f, w - 0.052f), P(0.42f, 0.16f, 0.01f), Palette.Grass);
+                    s.Box(P(0.16f, 1.2f, w - 0.052f), P(0.3f, 0.22f, 0.01f), Palette.GrassDark);
+                    s.Box(P(-0.14f, 1.24f, w - 0.06f), P(0.1f, 0.08f, 0.01f), Palette.Barn);
+                    s.Box(P(0.2f, 1.43f, w - 0.056f), P(0.07f, 0.07f, 0.01f), Palette.FlowerYellow);
+                    break;
+                case 1:   // a round clock with a pendulum case
+                    s.Box(P(0f, 1.15f, w - 0.04f), P(0.16f, 0.34f, 0.07f), Palette.WoodDark);
+                    s.Box(P(0f, 1.12f, w - 0.08f), P(0.03f, 0.18f, 0.01f), Palette.Gold);
+                    s.Part(P(0f, 1.45f, w), new Vector3(-90f, 0f, 0f), Vector3.one);
+                    s.Prism(Vector3.zero, 16, 0.19f, 0.19f, 0.06f, Palette.WoodDark, Palette.Wood, false, Palette.Wood);
+                    s.Prism(P(0f, 0.06f, 0f), 16, 0.155f, 0.155f, 0.01f, Palette.Cream, Palette.Cream, false, Palette.FlowerWhite);
+                    s.NoPart();
+                    s.Box(P(0f, 1.49f, w - 0.075f), P(0.02f, 0.1f, 0.008f), Palette.Iron);
+                    s.Box(P(0.05f, 1.45f, w - 0.077f), P(0.1f, 0.018f, 0.008f), Palette.Iron);
+                    break;
+                case 2:   // a shelf on brackets with jars and a little plant
+                    s.Box(P(0f, 1.3f, w - 0.12f), P(0.86f, 0.04f, 0.24f), Palette.Wood, Palette.WoodLight, true);
+                    for (int x = -1; x <= 1; x += 2) s.Box(P(0.32f * x, 1.2f, w - 0.06f), P(0.03f, 0.18f, 0.12f), Palette.WoodDark);
+                    Color32[] jars = { Palette.Carrot, Palette.Berry, Palette.Lettuce };
+                    for (int i = 0; i < 3; i++)
+                    {
+                        s.Prism(P(-0.3f + i * 0.18f, 1.32f, w - 0.12f), 8, 0.055f, 0.05f, 0.14f - i * 0.02f, Palette.Shade(jars[i], 0.85f), jars[i], false);
+                        s.Prism(P(-0.3f + i * 0.18f, 1.46f - i * 0.02f, w - 0.12f), 8, 0.05f, 0.05f, 0.025f, Palette.WoodDark, Palette.Wood, false, Palette.Wood);
+                    }
+                    s.Prism(P(0.3f, 1.32f, w - 0.12f), 8, 0.06f, 0.075f, 0.1f, Palette.Mix(Palette.Barn, Palette.Carrot, 0.4f), Palette.Mix(Palette.Barn, Palette.Carrot, 0.4f), false, Palette.Soil);
+                    s.Blob(P(0.3f, 1.47f, w - 0.12f), P(0.09f, 0.07f, 0.09f), 1, 0.15f, k.seed, Palette.LeafDark, Palette.Leaf);
+                    break;
+                case 3:   // pans and a ladle on a rail
+                    s.Box(P(0f, 1.62f, w - 0.03f), P(0.86f, 0.03f, 0.03f), Palette.Iron);
+                    float[] r = { 0.13f, 0.1f };
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float x = -0.24f + i * 0.4f;
+                        s.Box(P(x, 1.52f, w - 0.04f), P(0.025f, 0.2f, 0.012f), Palette.Shade(Palette.Iron, 1.3f));
+                        s.Part(P(x, 1.42f - r[i], w), new Vector3(-90f, 0f, 0f), Vector3.one);
+                        s.Prism(Vector3.zero, 14, r[i], r[i] * 0.9f, 0.05f, Palette.Shade(Palette.Iron, 1.2f), Palette.Shade(Palette.Iron, 1.5f), false, Palette.Shade(Palette.Iron, 0.9f));
+                        s.NoPart();
+                    }
+                    s.Box(P(0.38f, 1.45f, w - 0.04f), P(0.02f, 0.3f, 0.012f), Palette.Wood);
+                    s.Blob(P(0.38f, 1.28f, w - 0.05f), P(0.05f, 0.035f, 0.03f), 0, 0f, k.seed, Palette.Wood, Palette.WoodLight);
+                    break;
+                default:  // two candle sconces round a small portrait
+                    s.Box(P(0f, 1.35f, w - 0.02f), P(0.3f, 0.38f, 0.03f), Palette.WoodDark);
+                    s.Box(P(0f, 1.35f, w - 0.04f), P(0.22f, 0.3f, 0.01f), Palette.Cream);
+                    s.Blob(P(0f, 1.4f, w - 0.05f), P(0.05f, 0.06f, 0.01f), 0, 0f, k.seed, Palette.Shade(Palette.Bark, 1.2f), Palette.Shade(Palette.Bark, 1.3f));
+                    s.Box(P(0f, 1.28f, w - 0.05f), P(0.12f, 0.08f, 0.01f), Palette.FlowerBlue);
+                    for (int x = -1; x <= 1; x += 2)
+                    {
+                        s.Box(P(0.36f * x, 1.3f, w - 0.06f), P(0.03f, 0.03f, 0.12f), Palette.Iron);
+                        s.Prism(P(0.36f * x, 1.3f, w - 0.12f), 8, 0.045f, 0.045f, 0.02f, Palette.Gold, Palette.Gold, true, Palette.Gold);
+                        s.Prism(P(0.36f * x, 1.32f, w - 0.12f), 8, 0.02f, 0.02f, 0.12f, Palette.Cream, Palette.FlowerWhite, false, Palette.FlowerWhite);
+                    }
+                    B g = k.Use(Glow);
+                    g.AoMin = 1f;
+                    for (int x = -1; x <= 1; x += 2) g.Blob(P(0.36f * x, 1.48f, w - 0.12f), P(0.022f, 0.035f, 0.022f), 0, 0f, k.seed + x, Palette.Carrot, Palette.Glow);
+                    break;
+            }
+        }
+
+        /// <summary>An oval rug under a dining table and its chairs, long across the table (towards the laid places): a border, a field, a ring.</summary>
+        private static void AreaRug(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0f;
+            s.AoMin = 1f;
+            Color32[] fields = { new Color32(84, 128, 104, 255), new Color32(74, 102, 150, 255), new Color32(190, 140, 70, 255), new Color32(150, 70, 80, 255) };
+            Color32 field = fields[(k.seed & 0x7fffffff) % fields.Length];
+            s.Part(P(0f, 0.004f, 0f), Vector3.zero, new Vector3(0.95f, 1f, 1.55f));
+            s.Prism(Vector3.zero, 28, 1f, 1f, 0.006f, Palette.Cream, Palette.Cream, false, Palette.Cream);
+            s.Prism(P(0f, 0.006f, 0f), 28, 0.93f, 0.93f, 0.002f, field, field, false, field);
+            s.Prism(P(0f, 0.008f, 0f), 28, 0.7f, 0.7f, 0.002f, Palette.Gold, Palette.Gold, false, Palette.Gold);
+            s.Prism(P(0f, 0.01f, 0f), 28, 0.64f, 0.64f, 0.002f, Palette.Shade(field, 1.12f), Palette.Shade(field, 1.12f), false, Palette.Shade(field, 1.12f));
+            s.NoPart();
+        }
+
+        /// <summary>A standing lamp: a weighted foot, a brass pole and a pleated shade lit from inside.</summary>
+        private static void FloorLamp(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.3f;
+            s.Prism(Vector3.zero, 12, 0.17f, 0.14f, 0.05f, Palette.WoodDark, Palette.Wood, false, Palette.Wood);
+            s.Prism(P(0f, 0.05f, 0f), 8, 0.02f, 0.02f, 1.45f, Palette.Gold, Palette.Shade(Palette.Gold, 1.1f), false);
+            Color32 shade = k.r.Next(2) == 0 ? new Color32(236, 214, 170, 255) : new Color32(214, 150, 120, 255);
+            s.Prism(P(0f, 1.36f, 0f), 12, 0.26f, 0.15f, 0.3f, Palette.Shade(shade, 0.85f), shade, false);
+            B g = k.Use(Glow);
+            g.AoMin = 1f;
+            g.Prism(P(0f, 1.36f, 0f), 12, 0.24f, 0.24f, 0.004f, Palette.Glow, Palette.Glow, true, Palette.Glow);
+            g.Blob(P(0f, 1.42f, 0f), P(0.06f, 0.07f, 0.06f), 0, 0f, k.seed, Palette.Glow, Palette.Glow);
+        }
+
+        /// <summary>By the front door: a coat stand with a coat, a scarf and a hat, and a basket of umbrellas at its foot.</summary>
+        private static void CoatRack(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.35f;
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * Mathf.PI * 0.5f + 0.4f;
+                s.Rod(P(0f, 0.25f, 0f), P(Mathf.Cos(a) * 0.24f, 0.01f, Mathf.Sin(a) * 0.24f), 0.025f, 0.02f, 5, Palette.WoodDark, Palette.WoodDark);
+            }
+            s.Prism(P(0f, 0.2f, 0f), 8, 0.035f, 0.03f, 1.55f, Palette.WoodDark, Palette.Wood, false);
+            s.Blob(P(0f, 1.78f, 0f), P(0.05f, 0.05f, 0.05f), 0, 0f, k.seed, Palette.WoodDark, Palette.Wood);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * Mathf.PI * 0.5f;
+                s.Rod(P(0f, 1.6f, 0f), P(Mathf.Cos(a) * 0.17f, 1.7f, Mathf.Sin(a) * 0.17f), 0.015f, 0.012f, 5, Palette.Wood, Palette.WoodLight);
+            }
+            Color32 coat = k.r.Next(2) == 0 ? new Color32(110, 70, 50, 255) : new Color32(70, 92, 120, 255);
+            s.Blob(P(0.12f, 1.25f, 0f), P(0.13f, 0.36f, 0.12f), 1, 0.08f, k.seed + 1, Palette.Shade(coat, 0.8f), coat);
+            s.Blob(P(-0.1f, 1.45f, 0.04f), P(0.05f, 0.2f, 0.06f), 0, 0.1f, k.seed + 2, Palette.Shade(Palette.Barn, 0.85f), Palette.Barn);
+            s.Prism(P(0f, 1.72f, -0.14f), 10, 0.15f, 0.15f, 0.02f, Palette.Shade(Palette.Hay, 0.85f), Palette.Hay, true, Palette.Hay);   // the hat brim
+            s.Prism(P(0f, 1.74f, -0.14f), 10, 0.09f, 0.08f, 0.1f, Palette.Hay, Palette.Shade(Palette.Hay, 1.05f), false, Palette.Hay);
+            s.Prism(P(0.14f, 0f, 0.2f), 10, 0.1f, 0.11f, 0.3f, Palette.Rope, Palette.Shade(Palette.Rope, 1.1f), false, Palette.WoodDark);
+            for (int i = 0; i < 2; i++)
+                s.Rod(P(0.12f + i * 0.05f, 0.1f, 0.2f), P(0.08f + i * 0.12f, 0.62f, 0.18f + i * 0.04f), 0.03f, 0.012f, 5, i == 0 ? Palette.FlowerBlue : Palette.Tomato, Palette.WoodDark);
+        }
+
+        /// <summary>A potted tree for the corners: a glazed pot and a leafy fig on a thin trunk.</summary>
+        private static void PotPlant(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.4f;
+            Color32 glaze = k.r.Next(2) == 0 ? new Color32(70, 120, 150, 255) : Palette.Mix(Palette.Barn, Palette.Carrot, 0.4f);
+            s.Prism(Vector3.zero, 12, 0.22f, 0.28f, 0.42f, Palette.Shade(glaze, 0.8f), glaze, false);
+            s.Prism(P(0f, 0.42f, 0f), 12, 0.3f, 0.3f, 0.06f, Palette.Shade(glaze, 0.9f), Palette.Shade(glaze, 1.1f), true, Palette.Soil);
+            s.Rod(P(0f, 0.45f, 0f), P(0.04f, 1.25f, 0.02f), 0.035f, 0.022f, 6, Palette.Bark, Palette.Shade(Palette.Bark, 1.15f));
+            s.Rod(P(0.02f, 0.85f, 0.01f), P(-0.18f, 1.1f, 0.05f), 0.02f, 0.012f, 5, Palette.Bark, Palette.Bark);
+            B f = k.Use(MatKind.Foliage);
+            for (int i = 0; i < 11; i++)
+            {
+                float a = i * 2.4f + k.F(0f, 0.5f), h = 0.85f + i * 0.07f, rr = 0.25f - i * 0.012f;
+                f.Blob(P(Mathf.Cos(a) * rr, h, Mathf.Sin(a) * rr), P(0.13f, 0.08f, 0.13f), 1, 0.2f, k.seed + i, Palette.LeafDark, i % 3 == 0 ? Palette.LeafLight : Palette.Leaf);
+            }
+        }
+
+        /// <summary>A piece of a red runner rug: gold borders along it and a diamond in each tile, so the pieces join into one.</summary>
+        private static void Rug(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0f;
+            s.AoMin = 1f;
+            Color32 red = new Color32(168, 52, 46, 255), deep = new Color32(124, 36, 36, 255);
+            s.Box(P(0f, 0.006f, 0f), P(1.22f, 0.012f, 0.9f), Palette.Shade(red, 0.85f), red, false);
+            for (int z = -1; z <= 1; z += 2)
+            {
+                s.Box(P(0f, 0.0125f, 0.37f * z), P(1.22f, 0.002f, 0.06f), Palette.Gold);
+                s.Box(P(0f, 0.0125f, 0.3f * z), P(1.22f, 0.002f, 0.02f), Palette.Cream);
+            }
+            s.Part(P(0f, 0.0125f, 0f), 45f);
+            s.Box(Vector3.zero, P(0.34f, 0.002f, 0.34f), Palette.Gold);
+            s.Box(P(0f, 0.001f, 0f), P(0.24f, 0.002f, 0.24f), deep);
+            s.Box(P(0f, 0.002f, 0f), P(0.08f, 0.002f, 0.08f), Palette.Cream);
+            s.NoPart();
+        }
+
+        /// <summary>
+        /// The menu board, standing on its counter's top (+Z is the back edge): a framed chalkboard on two posts, leaning back
+        /// a little so the camera reads it, under a red header with a fork and knife round a plate and a serving dome on top.
+        /// Today's dishes are drawn on it in chalk (a coloured dish, its name, a gold price), and an open menu lies on the counter.
+        /// </summary>
+        private static void MenuBoard(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.4f;
+            Color32 frame = k.V(Palette.Wood, 0.04f), slate = new Color32(46, 66, 57, 255);
+            Color32 chalk = Palette.FlowerWhite, faint = Palette.Shade(Palette.FlowerWhite, 0.78f);
+            Vector3 foot = P(0f, 0f, 0.36f);
+            Quaternion lean = Quaternion.Euler(8f, 0f, 0f);
+
+            // Everything on the board turns with it about its foot on the counter.
+            s.Part(foot, new Vector3(8f, 0f, 0f), Vector3.one);
+            for (int x = -1; x <= 1; x += 2)
+                s.Box(P(0.47f * x, 0.66f, 0.05f), P(0.07f, 1.32f, 0.07f), Palette.WoodDark, Palette.Shade(Palette.WoodDark, 1.1f), false);
+            s.Box(P(0f, 0.62f, 0.02f), P(0.92f, 0.8f, 0.05f), frame, Palette.WoodLight, true);
+            s.Box(P(0f, 0.62f, 0f), P(0.8f, 0.68f, 0.03f), slate);
+            const float face = -0.017f;
+            s.Box(P(0f, 0.88f, face), P(0.36f, 0.035f, 0.004f), chalk);                 // the heading, underlined
+            s.Box(P(0f, 0.84f, face), P(0.24f, 0.012f, 0.004f), faint);
+            Color32[] dishes = { Palette.Tomato, Palette.Lettuce, Palette.Carrot, Palette.Wheat };
+            for (int i = 0; i < 4; i++)
+            {
+                float y = 0.74f - i * 0.135f;
+                Color32 dish = dishes[(i + k.seed) & 3];
+                s.Box(P(-0.29f, y, face), P(0.085f, 0.085f, 0.004f), Palette.Shade(chalk, 0.95f));   // the plate, and the food on it
+                s.Box(P(-0.29f, y, face - 0.003f), P(0.06f, 0.06f, 0.004f), dish);
+                s.Box(P(-0.03f, y + 0.015f, face), P(0.32f - 0.04f * (i & 1), 0.022f, 0.004f), chalk);
+                s.Box(P(-0.07f, y - 0.02f, face), P(0.22f, 0.012f, 0.004f), faint);
+                s.Box(P(0.28f, y, face), P(0.05f, 0.05f, 0.004f), Palette.Gold);
+            }
+            s.Box(P(0f, 0.22f, -0.05f), P(0.86f, 0.03f, 0.09f), frame);                  // the chalk tray, a stick of chalk on it
+            s.Box(P(0.22f, 0.245f, -0.06f), P(0.11f, 0.022f, 0.022f), chalk);
+            s.Box(P(-0.1f, 0.245f, -0.055f), P(0.08f, 0.03f, 0.04f), Palette.Shade(Palette.Barn, 0.8f));   // and the duster
+            s.Box(P(0f, 1.11f, 0.02f), P(1.02f, 0.22f, 0.08f), Palette.Barn, Palette.Shade(Palette.Barn, 1.12f), true);
+            s.Box(P(0f, 1.11f, -0.006f), P(0.84f, 0.14f, 0.05f), Palette.Cream);
+            s.Box(P(-0.15f, 1.11f, -0.034f), P(0.018f, 0.11f, 0.008f), Palette.Iron);    // fork
+            for (int t = -1; t <= 1; t++) s.Box(P(-0.15f + 0.012f * t, 1.15f, -0.036f), P(0.006f, 0.04f, 0.008f), Palette.Iron);
+            s.Box(P(0.15f, 1.11f, -0.034f), P(0.02f, 0.11f, 0.008f), Palette.Iron);       // knife
+            s.Box(P(0f, 1.22f, 0.02f), P(0.4f, 0.025f, 0.18f), Palette.Gold);             // the dome's tray on the header
+            // The plate between fork and knife, and the dome: their own parts, turned with the board.
+            s.Part(foot + lean * P(0f, 1.11f, -0.031f), new Vector3(8f - 90f, 0f, 0f), Vector3.one);
+            s.Prism(Vector3.zero, 14, 0.065f, 0.065f, 0.012f, Palette.Shade(Palette.FlowerWhite, 0.9f), Palette.FlowerWhite, false, Palette.FlowerWhite);
+            s.Part(foot + lean * P(0f, 1.2325f, 0.02f), new Vector3(8f, 0f, 0f), Vector3.one);
+            s.Prism(Vector3.zero, 12, 0.14f, 0.11f, 0.07f, Palette.Shade(Palette.Stone, 1.25f), Palette.Shade(Palette.Stone, 1.35f), false);
+            s.Prism(P(0f, 0.07f, 0f), 12, 0.11f, 0.03f, 0.07f, Palette.Shade(Palette.Stone, 1.35f), Palette.Shade(Palette.Stone, 1.45f), false);
+            s.Prism(P(0f, 0.14f, 0f), 8, 0.025f, 0.025f, 0.035f, Palette.Gold, Palette.Gold, false, Palette.Gold);
+            s.NoPart();
+
+            // On the counter's front half: a menu lying open, its red cover under two pages.
+            s.Part(P(-0.12f, 0f, -0.22f), k.F(-20f, 20f));
+            s.Box(P(0f, 0.008f, 0f), P(0.46f, 0.016f, 0.32f), Palette.Barn);
+            for (int x = -1; x <= 1; x += 2)
+            {
+                s.Box(P(0.105f * x, 0.022f, 0f), P(0.2f, 0.012f, 0.29f), Palette.Cream);
+                for (int l = 0; l < 3; l++) s.Box(P(0.105f * x, 0.029f, 0.08f - l * 0.07f), P(0.14f, 0.003f, 0.018f), Palette.Shade(Palette.Cream, 0.7f));
+            }
+            s.NoPart();
+            // And a small vase of flowers on the other side.
+            s.Prism(P(0.3f, 0f, -0.2f), 8, 0.045f, 0.06f, 0.12f, Palette.Water, Palette.Shade(Palette.Water, 1.15f), false);
+            for (int f = 0; f < 3; f++)
+            {
+                Vector3 tip = P(0.3f + 0.04f * (f - 1), 0.25f + 0.02f * (f & 1), -0.2f + 0.02f * (f - 1));
+                s.Rod(P(0.3f, 0.12f, -0.2f), tip, 0.008f, 0.006f, 4, Palette.LeafDark, Palette.Leaf);
+                s.Blob(tip, P(0.035f, 0.03f, 0.035f), 0, 0.05f, k.seed + f, Palette.Flowers[((k.seed & 0xffff) + f) % Palette.Flowers.Length], Palette.Flowers[((k.seed & 0xffff) + f) % Palette.Flowers.Length]);
+            }
+        }
+
         // Behind the mill counter: a post with four sails, the miller's sign.
         private static void MillFrame(Kit k, Vector3 foot)
         {
@@ -864,11 +1254,33 @@ namespace LastFrontier.Art
                 for (int z = -1; z <= 1; z += 2)
                     s.Box(P(0.44f * x, 0.34f, 0.3f * z), P(0.08f, 0.68f, 0.08f), Palette.WoodDark);
             s.Box(P(0f, 0.765f, 0f), P(0.36f, 0.012f, 0.8f), Palette.Canvas, k.r.Next(2) == 0 ? Palette.Awning : Palette.Canvas, false);
+            // A place laid on each long side (the generator turns those sides to the chairs): plate, fork, knife, a cup.
+            Color32[] food = { Palette.Tomato, Palette.Lettuce, Palette.Carrot, Palette.Wheat, Palette.MushroomCap };
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = 0.24f * side;
+                s.Prism(P(0f, 0.771f, z), 14, 0.12f, 0.12f, 0.012f, Palette.Shade(Palette.FlowerWhite, 0.85f), Palette.FlowerWhite, false, Palette.FlowerWhite);
+                s.Prism(P(0f, 0.783f, z), 14, 0.085f, 0.085f, 0.003f, Palette.Shade(Palette.FlowerBlue, 1.2f), Palette.Shade(Palette.FlowerBlue, 1.25f), false, Palette.Shade(Palette.FlowerBlue, 1.25f));
+                if (k.r.Next(3) > 0)
+                {
+                    Color32 dish = food[k.r.Next(food.Length)];
+                    s.Blob(P(0f, 0.8f, z), P(0.06f, 0.025f, 0.05f), 0, 0.2f, k.seed + side, Palette.Shade(dish, 0.85f), dish);
+                }
+                s.Box(P(-0.17f, 0.774f, z), P(0.022f, 0.006f, 0.17f), Palette.Stone);
+                s.Box(P(0.17f, 0.774f, z), P(0.024f, 0.006f, 0.17f), Palette.Stone);
+                s.Prism(P(0.3f, 0.765f, z * 0.8f), 8, 0.035f, 0.042f, 0.09f, Palette.Shade(Palette.Cream, 0.9f), Palette.Cream, false, Palette.Shade(Palette.Wood, 0.7f));
+            }
+            s.Prism(P(-0.3f, 0.765f, 0f), 8, 0.05f, 0.045f, 0.02f, Palette.Gold, Palette.Gold, false, Palette.Gold);
+            s.Prism(P(-0.3f, 0.785f, 0f), 8, 0.022f, 0.022f, 0.12f, Palette.Cream, Palette.FlowerWhite, false, Palette.FlowerWhite);
+            B g = k.Use(Glow);
+            g.AoMin = 1f;
+            g.Blob(P(-0.3f, 0.93f, 0f), P(0.022f, 0.035f, 0.022f), 0, 0f, k.seed, Palette.Carrot, Palette.Glow);
             if (k.r.Next(2) == 0)
             {
-                s.Prism(P(0.02f, 0.77f, 0f), 7, 0.06f, 0.05f, 0.14f, Palette.Slate, Palette.Slate, false);
+                B v = k.Use(MatKind.Scenery);
+                v.Prism(P(0.02f, 0.77f, 0f), 7, 0.05f, 0.04f, 0.12f, Palette.Slate, Palette.Slate, false);
                 B f = k.Use(MatKind.Foliage);
-                f.Blob(P(0.02f, 0.95f, 0f), P(0.07f, 0.06f, 0.07f), 0, 0.15f, k.seed, Palette.FlowerYellow, Palette.FlowerWhite);
+                f.Blob(P(0.02f, 0.93f, 0f), P(0.06f, 0.05f, 0.06f), 0, 0.15f, k.seed, Palette.FlowerYellow, Palette.FlowerWhite);
             }
         }
 
@@ -881,9 +1293,11 @@ namespace LastFrontier.Art
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
                     s.Box(P(0.18f * x, 0.21f, 0.18f * z), P(0.05f, 0.42f, 0.05f), Palette.WoodDark);
-            for (int x = -1; x <= 1; x += 2) s.Box(P(0.18f * x, 0.72f, 0.19f), P(0.05f, 0.5f, 0.05f), Palette.WoodDark);
-            s.Box(P(0f, 0.88f, 0.19f), P(0.42f, 0.12f, 0.04f), wood, Palette.WoodLight, true);
-            s.Box(P(0f, 0.68f, 0.19f), P(0.38f, 0.06f, 0.03f), wood);
+            // The back on -Z: the generator turns a chair's +Z towards its table.
+            for (int x = -1; x <= 1; x += 2) s.Box(P(0.18f * x, 0.72f, -0.19f), P(0.05f, 0.5f, 0.05f), Palette.WoodDark);
+            s.Box(P(0f, 0.88f, -0.19f), P(0.42f, 0.12f, 0.04f), wood, Palette.WoodLight, true);
+            s.Box(P(0f, 0.68f, -0.19f), P(0.38f, 0.06f, 0.03f), wood);
+            s.Box(P(0f, 0.49f, 0.02f), P(0.36f, 0.025f, 0.34f), Palette.Shade(Palette.Barn, 0.95f));   // a seat cushion
         }
 
         private static void Wall(Kit k, bool window)
@@ -1010,6 +1424,117 @@ namespace LastFrontier.Art
             for (int x = -1; x <= 1; x += 2) s.Box(P(0.48f * x, 0.32f, 0f), P(0.04f, 0.08f, 0.24f), Palette.Iron);
             for (int i = 0; i < 3; i++)
                 s.Box(P(-0.22f + i * 0.2f, 0.66f, k.F(-0.1f, 0.1f)), P(0.14f, 0.14f, 0.14f), Palette.Glass, Palette.Foam, false);
+        }
+
+        // ---- station side props: what each special counter is for, on its back corner (Dress.Station, half size) ----
+
+        /// <summary>Pantry: a shelf of preserve jars over sacks and fresh vegetables.</summary>
+        private static void PantryShelf(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.4f;
+            Color32 wood = k.V(Palette.Wood, 0.05f);
+            for (int x = -1; x <= 1; x += 2) s.Box(P(0.43f * x, 0.5f, 0.1f), P(0.06f, 1.0f, 0.34f), Palette.WoodDark);
+            s.Box(P(0f, 0.5f, 0.26f), P(0.86f, 1.0f, 0.03f), Palette.Shade(wood, 0.8f));
+            for (int i = 0; i < 3; i++) s.Box(P(0f, 0.03f + i * 0.45f, 0.1f), P(0.86f, 0.05f, 0.34f), wood, Palette.WoodLight, false);
+            Color32[] fill = { Palette.Berry, Palette.Carrot, Palette.LeafDark, Palette.Gold, Palette.Tomato, Palette.Onion };
+            for (int row = 1; row <= 2; row++)
+                for (int j = 0; j < 3; j++)
+                {
+                    Color32 c = fill[k.r.Next(fill.Length)];
+                    Vector3 at = P(-0.25f + 0.25f * j, 0.055f + 0.45f * row, 0.08f);
+                    s.Prism(at, 8, 0.075f, 0.075f, 0.2f, Palette.Shade(c, 0.85f), c, false);
+                    s.Prism(at + P(0f, 0.2f, 0f), 8, 0.06f, 0.06f, 0.04f, Palette.WoodDark, Palette.Wood, false, Palette.Wood);
+                }
+            s.Blob(P(-0.2f, 0.2f, 0.08f), P(0.17f, 0.15f, 0.13f), 1, 0.05f, k.seed, Palette.Shade(Palette.Rope, 0.85f), Palette.Rope);
+            s.Blob(P(0.12f, 0.13f, 0.04f), P(0.09f, 0.08f, 0.09f), 1, 0.05f, k.seed + 1, Palette.Shade(Palette.Tomato, 0.8f), Palette.Tomato);
+            s.Blob(P(0.3f, 0.14f, 0.08f), P(0.1f, 0.09f, 0.1f), 1, 0.1f, k.seed + 2, Palette.Shade(Palette.Lettuce, 0.8f), Palette.Lettuce);
+        }
+
+        /// <summary>Cold room: a stack of ice blocks with a fish on top.</summary>
+        private static void IceChest(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.3f;
+            Color32 ice = Palette.Mix(Palette.Glass, Palette.FlowerWhite, 0.35f), deep = Palette.Mix(Palette.Water, Palette.Glass, 0.5f);
+            s.Box(P(-0.2f, 0.17f, 0.05f), P(0.36f, 0.34f, 0.36f), deep, ice, false);
+            s.Box(P(0.2f, 0.15f, 0.1f), P(0.32f, 0.3f, 0.32f), deep, ice, false);
+            s.Part(P(0f, 0.32f, 0.08f), 18f);
+            s.Box(P(0f, 0.15f, 0f), P(0.32f, 0.3f, 0.32f), deep, Palette.Foam, false);
+            s.NoPart();
+            Color32 skin = Palette.Mix(Palette.Stone, Palette.Water, 0.4f);
+            s.Blob(P(-0.02f, 0.68f, 0.08f), P(0.2f, 0.065f, 0.075f), 1, 0.02f, k.seed, Palette.Shade(skin, 0.8f), Palette.Mix(skin, Palette.FlowerWhite, 0.3f));
+            s.Leaf(P(0.17f, 0.68f, 0.08f), P(0.32f, 0.74f, 0.08f), P(0f, 0f, 0.07f), skin, Palette.Shade(skin, 0.8f));
+            s.Leaf(P(0.17f, 0.68f, 0.08f), P(0.32f, 0.62f, 0.08f), P(0f, 0f, 0.07f), skin, Palette.Shade(skin, 0.8f));
+        }
+
+        /// <summary>Barn: a tied hay bale and a pail of milk.</summary>
+        private static void HayBale(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.35f;
+            Color32 hay = k.V(Palette.Hay, 0.04f);
+            s.Box(P(-0.12f, 0.21f, 0.1f), P(0.7f, 0.42f, 0.46f), Palette.Shade(hay, 0.82f), hay, false);
+            for (int i = -1; i <= 1; i += 2) s.Box(P(-0.12f + 0.2f * i, 0.21f, 0.1f), P(0.04f, 0.43f, 0.47f), Palette.Rope);
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 root = P(-0.4f + 0.14f * i, 0.42f, 0.1f + k.F(-0.15f, 0.15f));
+                s.Blade(root, root + P(k.F(-0.06f, 0.06f), 0.08f, 0f), P(0.012f, 0f, 0f), hay, Palette.Wheat);
+            }
+            Vector3 pail = P(0.34f, 0f, -0.16f);
+            s.Prism(pail, 10, 0.12f, 0.15f, 0.3f, Palette.Shade(Palette.Iron, 1.2f), Palette.Shade(Palette.Iron, 1.5f), false, Palette.Cream);
+            s.Prism(pail + P(0f, 0.27f, 0f), 10, 0.155f, 0.155f, 0.03f, Palette.Iron, Palette.Iron, false);
+            s.Rod(pail + P(-0.15f, 0.3f, 0f), pail + P(0f, 0.44f, 0f), 0.012f, 0.012f, 4, Palette.Iron, Palette.Iron);
+            s.Rod(pail + P(0f, 0.44f, 0f), pail + P(0.15f, 0.3f, 0f), 0.012f, 0.012f, 4, Palette.Iron, Palette.Iron);
+        }
+
+        /// <summary>Hen house: a straw nest with eggs.</summary>
+        private static void Nest(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.3f;
+            Color32 straw = k.V(Palette.Hay, 0.05f);
+            s.Box(P(0f, 0.08f, 0.05f), P(0.8f, 0.16f, 0.6f), Palette.WoodDark, Palette.Wood, false);
+            s.Prism(P(0f, 0.16f, 0.05f), 12, 0.3f, 0.34f, 0.12f, Palette.Shade(straw, 0.8f), straw, false, Palette.Shade(straw, 0.7f));
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i * 0.628f + k.F(-0.2f, 0.2f);
+                Vector3 root = P(Mathf.Cos(a) * 0.3f, 0.27f, 0.05f + Mathf.Sin(a) * 0.3f);
+                s.Blade(root, root + P(Mathf.Cos(a) * 0.08f, 0.06f, Mathf.Sin(a) * 0.08f), P(-Mathf.Sin(a) * 0.012f, 0f, Mathf.Cos(a) * 0.012f), straw, Palette.Wheat);
+            }
+            for (int i = 0; i < 3; i++)
+                s.Blob(P(-0.12f + 0.12f * i, 0.32f, 0.05f + (i == 1 ? -0.08f : 0.04f)), P(0.075f, 0.095f, 0.075f), 1, 0f, k.seed + i, Palette.Cream, Palette.FlowerWhite);
+        }
+
+        /// <summary>Pig sty: a wooden trough of mash with a few vegetables.</summary>
+        private static void Trough(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.3f;
+            Color32 wood = k.V(Palette.Wood, 0.05f);
+            for (int x = -1; x <= 1; x += 2) s.Box(P(0.36f * x, 0.07f, 0.05f), P(0.08f, 0.14f, 0.44f), Palette.WoodDark);
+            s.Box(P(0f, 0.17f, -0.12f), P(0.92f, 0.22f, 0.05f), Palette.Shade(wood, 0.85f), wood, false);
+            s.Box(P(0f, 0.17f, 0.22f), P(0.92f, 0.22f, 0.05f), Palette.Shade(wood, 0.85f), wood, false);
+            for (int x = -1; x <= 1; x += 2) s.Box(P(0.44f * x, 0.17f, 0.05f), P(0.05f, 0.22f, 0.34f), wood);
+            s.Box(P(0f, 0.1f, 0.05f), P(0.84f, 0.06f, 0.3f), Palette.WoodDark);
+            s.Box(P(0f, 0.22f, 0.05f), P(0.84f, 0.04f, 0.3f), Palette.Mix(Palette.Soil, Palette.Hay, 0.5f));
+            s.Blob(P(-0.2f, 0.27f, 0.02f), P(0.07f, 0.05f, 0.06f), 0, 0.1f, k.seed, Palette.Shade(Palette.Potato, 0.8f), Palette.Potato);
+            s.Rod(P(0.05f, 0.26f, 0.1f), P(0.24f, 0.26f, 0f), 0.04f, 0.01f, 6, Palette.Carrot, Palette.Shade(Palette.Carrot, 0.85f));
+            s.Blob(P(0.3f, 0.27f, 0.12f), P(0.07f, 0.06f, 0.07f), 0, 0.05f, k.seed + 1, Palette.Shade(Palette.Lettuce, 0.8f), Palette.Lettuce);
+        }
+
+        /// <summary>Bun bakery: a wicker basket of round buns.</summary>
+        private static void BunBasket(Kit k)
+        {
+            B s = k.Use(MatKind.Scenery);
+            s.AoTo = 0.3f;
+            Color32 wicker = Palette.Shade(Palette.Hay, 0.75f), crust = Palette.Mix(Palette.Wheat, Palette.Carrot, 0.35f);
+            s.Prism(P(0f, 0f, 0.05f), 12, 0.3f, 0.38f, 0.22f, Palette.Shade(wicker, 0.85f), wicker, true, Palette.Shade(wicker, 0.6f));
+            s.Prism(P(0f, 0.2f, 0.05f), 12, 0.385f, 0.385f, 0.04f, Palette.Shade(wicker, 0.9f), Palette.Hay, false);
+            float[] xs = { -0.16f, 0.14f, 0f, -0.05f, 0.18f };
+            float[] zs = { -0.08f, -0.1f, 0.14f, 0f, 0.12f };
+            for (int i = 0; i < 5; i++)
+                s.Blob(P(xs[i], i == 3 ? 0.33f : 0.25f, 0.05f + zs[i]), P(0.13f, 0.09f, 0.13f), 1, 0.04f, k.seed + i, Palette.Shade(crust, 0.85f), crust);
         }
 
         private static void FishingRod(Kit k)

@@ -63,12 +63,12 @@ namespace LastFrontier
             string general = Lang.Key("General", "Chung");
             s_dayMinutes = Config.Bind(general, "DayMinutes", 16f,
                 new ConfigDescription(Lang.T("Real minutes in one day of the campaign (4 to 120).",
-                    "Số phút thật của một ngày trong chiến dịch (4 đến 120)."), new AcceptableValueRange<float>(4f, 120f)));
+                    "Một ngày trong chiến dịch dài bao nhiêu phút ngoài đời (4 đến 120)."), new AcceptableValueRange<float>(4f, 120f)));
             s_relaxedClock = Config.Bind(general, "RelaxedClock", false,
                 Lang.T("Relaxed clock: each day lasts 1.75 times longer.",
                     "Đồng hồ thong thả: mỗi ngày dài gấp 1,75 lần."));
             s_debug = Config.Bind(general, "Debug", false,
-                Lang.T("Writes more details to the log.", "Ghi thêm chi tiết vào nhật ký."));
+                Lang.T("Writes more details to the log.", "Ghi thêm chi tiết vào log."));
 
             Harmony = new Harmony(Id);
             int total = 0, failed = 0;

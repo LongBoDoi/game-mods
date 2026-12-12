@@ -22,7 +22,7 @@ namespace LastFrontier.Game
             Marker m = null;
             switch (n)
             {
-                case 2: m = Bind.Find("menu", "cucumber_salad"); break;
+                case 2: m = Bind.Find("menu", "board"); break;
                 case 3: m = Bind.Find("travel", "coast"); break;
                 case 4: m = Bind.Find("catering", "board"); break;
                 case 5: m = Bind.Find("travel", "festival"); break;

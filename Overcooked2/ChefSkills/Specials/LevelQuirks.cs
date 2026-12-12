@@ -65,7 +65,7 @@ namespace ChefSkills
                 case Why.DeathHazards: return Lang.T("WATER, TRAFFIC OR HOLES ON THIS LEVEL", "MÀN NÀY CÓ NƯỚC, XE HAY HỐ");
                 case Why.OneStation: return Lang.T("ONLY ONE BOARD OR SINK ON THIS LEVEL", "MÀN NÀY CHỈ CÓ MỘT THỚT HAY BỒN RỬA");
                 case Why.BoardsAndSinks: return Lang.T("BOTH CHOPPING AND WASHING ON THIS LEVEL", "MÀN NÀY CÓ CẢ THÁI LẪN RỬA");
-                case Why.ClosedKitchen: return Lang.T("NOBODY CAN FALL OR DIE ON THIS LEVEL", "MÀN NÀY KHÔNG AI RƠI HAY CHẾT ĐƯỢC");
+                case Why.ClosedKitchen: return Lang.T("NOBODY CAN FALL OR DIE ON THIS LEVEL", "MÀN NÀY KHÔNG CÓ CHỖ RƠI HAY CHẾT");
                 default: return null;
             }
         }

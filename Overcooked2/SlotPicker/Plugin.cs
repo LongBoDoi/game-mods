@@ -38,7 +38,7 @@ namespace SlotPicker
         {
             Log = Logger;
             Enabled = Config.Bind(Lang.Key("General", "Chung"), "Enabled", true,
-                Lang.T("Shows the spot screen before each level.", "Hiện màn chọn chỗ đứng trước mỗi màn."));
+                Lang.T("Shows the spot screen before each level.", "Hiện bảng chọn chỗ đứng trước mỗi màn."));
 
             _harmony = new Harmony(Id);
             try

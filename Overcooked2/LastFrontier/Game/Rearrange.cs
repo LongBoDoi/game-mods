@@ -128,9 +128,27 @@ namespace LastFrontier.Game
                 s_pieces[name] = p;
                 s_units.Add(p.u);
             }
+            // levels/homestead.txt moved the builder across the road to the shops; a scene made before that still has
+            // it against the sty, so its default spot moves here (Apply stands it there unless the team placed it).
+            MoveDefault(board, Bind.Find("store", "upgrades"), 13, 23);
             s_board = board;
             s_on = true;
             Plugin.Log.LogInfo("Last Frontier: " + s_units.Count + " khối có thể sắp xếp.");
+        }
+
+        /// <summary>A unit's default spot as levels/homestead.txt now has it, when the scene's own is older; left alone
+        /// when the tile is not open ground or another unit's default stands there.</summary>
+        private static void MoveDefault(Board board, Marker m, int c, int r)
+        {
+            Piece p;
+            if (m == null || !s_pieces.TryGetValue(m.t.name ?? "", out p) || p.stub != m.t || p.u.offs != null || p.u.size != 1) return;
+            if ((p.u.c == c && p.u.r == r) || board.At(c, r) != '.') return;
+            foreach (Unit u in s_units)
+                if (u != p.u)
+                    foreach (int[] t in Layout.Tiles(u, u.c, u.r, u.q))
+                        if (t[0] == c && t[1] == r) return;
+            p.u.c = c;
+            p.u.r = r;
         }
 
         /// <summary>Every machine, each slow step (and the host right after a move): stands every unit where the World says.</summary>
@@ -144,7 +162,7 @@ namespace LastFrontier.Game
                 {
                     FrontierSync.Commit();
                     Toasts.Push(Lang.T("Some stations could not stay where they were put and went back to their usual spot.",
-                        "Một vài trạm không thể ở chỗ đã đặt nên đã về lại chỗ cũ."));
+                        "Vài trạm không đặt được ở chỗ mới nên đã về lại chỗ cũ."));
                 }
             }
             var stamp = new StringBuilder();
@@ -260,10 +278,10 @@ namespace LastFrontier.Game
             switch (why)
             {
                 case "chef": return Lang.T("A chef is standing there.", "Có đầu bếp đang đứng ở đó.");
-                case "taken": return Lang.T("Something already stands there.", "Chỗ đó đã có thứ khác.");
+                case "taken": return Lang.T("Something already stands there.", "Chỗ đó có đồ rồi.");
                 case "reach": return Lang.T("That would cut off a path: every station and every open tile must stay reachable.",
-                    "Như vậy sẽ chắn lối: mọi trạm và mọi ô trống đều phải đi tới được.");
-                default: return Lang.T("It cannot stand there: put it on open ground.", "Không đặt được ở đó: hãy đặt trên nền đất trống.");
+                    "Đặt vậy sẽ chắn lối: trạm nào, ô trống nào cũng phải đi tới được.");
+                default: return Lang.T("It cannot stand there: put it on open ground.", "Không đặt ở đó được: hãy chọn chỗ đất trống.");
             }
         }
 
@@ -310,7 +328,7 @@ namespace LastFrontier.Game
                     ClientInteractable busy = pc.GetCurrentlyInteracting();
                     if (busy != null && busy.transform.IsChildOf(piece.stub))
                     {
-                        Toasts.Push(Lang.T("Someone is working there.", "Có người đang làm việc ở đó."));
+                        Toasts.Push(Lang.T("Someone is working there.", "Có người đang làm ở đó."));
                         return true;
                     }
                 }
@@ -375,7 +393,7 @@ namespace LastFrontier.Game
                     s_why[chef] = Layout.Check(w, s_board, s_units, kv.Value, c, r, q);
                 }
                 why = s_why[chef] ?? (ChefOn(tiles) ? "chef" : null);
-                Labels.Put(chef, chef.transform, Lang.T("Put it down on a green tile", "Đặt xuống ô màu xanh"), null, -1f,
+                Labels.Put(chef, chef.transform, Lang.T("Put it down on a green tile", "Đặt xuống ô xanh"), null, -1f,
                     why == null ? new Color(0.27f, 0.66f, 0.3f, 1f) : new Color(0.78f, 0.27f, 0.22f, 1f));
                 if (hidden) continue;
                 foreach (int[] t in tiles)

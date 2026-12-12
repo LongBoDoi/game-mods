@@ -735,7 +735,7 @@ namespace ChefSkills.Specials
             }
             else if (message.Topic == TopicEcho)
             {
-                if (board != null) SpecialFx.Mark(board, ColourOf(Special.EchoKnife), 0.9f, Lang.T("ECHO", "VỌNG"), 0f);
+                if (board != null) SpecialFx.Mark(board, ColourOf(Special.EchoKnife), 0.9f, Lang.T("ECHO", "BÓNG"), 0f);
             }
             else if (message.Topic == TopicDash)
             {
@@ -1142,7 +1142,7 @@ namespace ChefSkills.Specials
             {
                 Mine theirs = Of(other);
                 if (theirs.ZenCharged) return Lang.Both("ALREADY CHARGED", "ĐÃ SẴN SÀNG RỒI");
-                if (Now < theirs.HelpedAt + HelpingHandEvery) return Lang.Both("HELPED TOO RECENTLY", "VỪA ĐƯỢC GIÚP XONG");
+                if (Now < theirs.HelpedAt + HelpingHandEvery) return Lang.Both("HELPED TOO RECENTLY", "VỪA ĐƯỢC GIÚP RỒI");
                 return null;
             }, out refusal);
             if (mate == null) return state.Refuse(refusal);
@@ -2232,7 +2232,7 @@ namespace ChefSkills.Specials
         {
             if (state.Chef == null) return state.Refuse(Lang.Both("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC"));
             // Every machine must make the same template.
-            if (PartialLobby) return state.Refuse(Lang.Both("NEEDS CHEF SKILLS ON ALL PCS", "CẦN CHEF SKILLS TRÊN MỌI MÁY"));
+            if (PartialLobby) return state.Refuse(Lang.Both("NEEDS CHEF SKILLS ON ALL PCS", "MỌI MÁY PHẢI CÀI CHEF SKILLS"));
             // One copy out at a time: it goes once emptied onto a plate (see SpareEmptied).
             Mine mine = Of(state);
             if (mine.Spare != 0 && EntityById((int)mine.Spare) != null)

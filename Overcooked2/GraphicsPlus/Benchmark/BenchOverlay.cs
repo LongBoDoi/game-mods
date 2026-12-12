@@ -111,7 +111,7 @@ namespace GraphicsPlus
             {
                 hintServed = Served;
                 hint.text = Lang.T("Back / Esc: stop (nothing changes)", "Quay lại / Esc: dừng (không thay đổi gì)")
-                    + (Served > 0 ? "   ·   " + Lang.F("{0} served", "đã phục vụ {0}", Served) : "");
+                    + (Served > 0 ? "   ·   " + Lang.F("{0} served", "đã giao {0} món", Served) : "");
             }
 
             float p = 0f;

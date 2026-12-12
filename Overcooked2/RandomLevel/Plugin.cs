@@ -45,7 +45,7 @@ namespace RandomLevel
                     new ConfigurationManagerAttributes { DispName = Lang.T("Main menu key (results screen)", "Phím về menu chính (bảng kết quả)"), Order = -1 }));
             skipKey = Config.Bind(Lang.Key("General", "Chung"), "SkipKey", new KeyboardShortcut(KeyCode.F8),
                 new ConfigDescription(Lang.T("Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.",
-                    "Bỏ qua màn đang chơi để tải ngay một màn ngẫu nhiên khác. Chỉ chủ phòng; cần ít nhất 2 màn hợp lệ."), null,
+                    "Bỏ màn đang chơi, vào ngay một màn ngẫu nhiên khác. Chỉ chủ phòng dùng được; cần ít nhất 2 màn chơi được."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Skip level key", "Phím bỏ qua màn"), Order = 0 }));
             harmony = new Harmony(Id);
             try

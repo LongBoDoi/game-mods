@@ -94,12 +94,12 @@ namespace ModUpdater
         {
             Register("check", Lang.T("Check", "Kiểm tra"),
                 Lang.T("Ask GitHub now whether there is a new version. A dialog shows what it finds; a new version installs the next time the game starts.",
-                    "Hỏi GitHub ngay xem có bản mới không. Kết quả hiện trong một hộp thoại; bản mới được cài khi mở game lần sau."), 2,
+                    "Xem ngay GitHub có bản mới không. Kết quả hiện trong hộp thoại; có bản mới thì lần mở game sau sẽ tự cài."), 2,
                 Plugin.Status, plugin.CheckNow,
                 delegate { return updater.ScriptFound && !updater.Busy; }, true);
             Register("restart", Lang.T("Restart", "Khởi động lại"),
                 Lang.T("Close the game and start it again; the new version and the mods you chose are installed while it starts. Only on the main menu, when not in an online room.",
-                    "Tắt game rồi mở lại; bản mới và các mod bạn chọn được cài trong lúc mở. Chỉ dùng được ở menu chính, khi không ở trong phòng trực tuyến."), 1,
+                    "Tắt game rồi mở lại; bản mới và các mod bạn chọn sẽ được cài trong lúc game khởi động. Chỉ dùng được ở menu chính, khi không ở trong phòng online."), 1,
                 Plugin.Status, plugin.AskRestart,
                 delegate { return updater.ScriptFound && plugin.Pending && StagedRelease.SafeNow(); }, true);
 
@@ -115,16 +115,16 @@ namespace ModUpdater
             switch (action)
             {
                 case Plugin.ModAction.Uninstall:
-                    label = Lang.T("Uninstall", "Gỡ cài đặt");
-                    description = Lang.F("Remove {0} when the game restarts.", "Gỡ {0} khi khởi động lại game.", mod.Name);
+                    label = Lang.T("Uninstall", "Gỡ bỏ");
+                    description = Lang.F("Remove {0} when the game restarts.", "Gỡ {0} khi mở lại game.", mod.Name);
                     break;
                 case Plugin.ModAction.Cancel:
                     label = Lang.T("Cancel", "Hủy");
-                    description = Lang.F("Take back the choice: {0} stays as it is.", "Bỏ lựa chọn: {0} giữ nguyên như hiện tại.", mod.Name);
+                    description = Lang.F("Take back the choice: {0} stays as it is.", "Thôi không đổi: {0} vẫn để như cũ.", mod.Name);
                     break;
                 default:
-                    label = Lang.T("Install", "Cài đặt");
-                    description = Lang.F("Install {0} when the game restarts.", "Cài {0} khi khởi động lại game.", mod.Name);
+                    label = Lang.T("Install", "Cài");
+                    description = Lang.F("Install {0} when the game restarts.", "Cài {0} khi mở lại game.", mod.Name);
                     break;
             }
             string id = "mod-" + mod.Key;

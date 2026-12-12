@@ -602,15 +602,15 @@ namespace RelayNet
             else
             {
                 if (!p.OldActive) path = Say(forScreen, Lang.En("old P2P"), "P2P cũ");
-                else if (p.OldRelay) path = Say(forScreen, Lang.En("old P2P (relayed)"), "P2P cũ (qua máy chủ chuyển tiếp)");
+                else if (p.OldRelay) path = Say(forScreen, Lang.En("old P2P (relayed)"), "P2P cũ (qua relay)");
                 else path = Say(forScreen, Lang.En("old P2P (direct)"), "P2P cũ (trực tiếp)");
                 if (relayOn && !p.Failed && !p.GaveUp && !p.HeardFrom)
-                    path = Say(forScreen, Lang.En("{0}, trying relay…"), "{0}, đang chào relay…", path);
+                    path = Say(forScreen, Lang.En("{0}, trying relay…"), "{0}, đang thử relay…", path);
                 else if (p.GaveUp) path = Say(forScreen, Lang.En("{0}, they don't have RelayNet"), "{0}, họ chưa có RelayNet", path);
                 else if (p.Failed) path = Say(forScreen, Lang.En("{0}, relay failed"), "{0}, relay lỗi", path);
             }
             float rtt = p.GameRttReliable >= 0f ? p.GameRttReliable : p.GameRttUnreliable;
-            if (rtt >= 0f) path = Say(forScreen, Lang.En("{0} · game RTT {1} ms"), "{0} · game đo {1} ms", path, Mathf.RoundToInt(rtt));
+            if (rtt >= 0f) path = Say(forScreen, Lang.En("{0} · game RTT {1} ms"), "{0} · game đo được {1} ms", path, Mathf.RoundToInt(rtt));
             return path;
         }
 

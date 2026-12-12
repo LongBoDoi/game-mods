@@ -723,7 +723,7 @@ namespace ChefSkills
                              SpecialInput.SwitchNameFor(slot.Player) == null && SpecialInput.Skill2NameFor(slot.Player) == null)
                         // Without a SKILL 2 or switch key the skill in slot 2 could never be used.
                         Deny(slot, Lang.T("TWO ACTIVES NEED A SKILL 2 OR SWITCH KEY: SET ONE IN SETTINGS",
-                            "HAI KỸ NĂNG CHỦ ĐỘNG CẦN PHÍM KỸ NĂNG 2 HOẶC PHÍM ĐỔI: ĐẶT TRONG CÀI ĐẶT"));
+                            "HAI CHỦ ĐỘNG CẦN PHÍM KỸ NĂNG 2 HOẶC PHÍM ĐỔI: CHỈNH TRONG CÀI ĐẶT"));
                     else if (slot.FreePoints == 0)
                     {
                         PlaySound(GameOneShotAudioTag.UISelect);

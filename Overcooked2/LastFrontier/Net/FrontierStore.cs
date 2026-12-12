@@ -44,7 +44,7 @@ namespace LastFrontier.Net
             {
                 if (!JsonOk())
                     status = Lang.T("Saving is off: the save format check failed (see the log).",
-                        "Đã tắt lưu: kiểm tra định dạng lưu bị lỗi (xem nhật ký).");
+                        "Đã tắt lưu game: bước kiểm tra bản lưu bị lỗi (xem log).");
                 string[] order = Files;
                 bool any = false;
                 for (int i = 0; i < order.Length; i++)
@@ -69,7 +69,7 @@ namespace LastFrontier.Net
                     {
                         s_blocked = true;
                         status = Lang.F("This save comes from a newer Last Frontier (format {0}). Update the mod; the save is left untouched.",
-                            "Bản lưu này từ Last Frontier mới hơn (định dạng {0}). Hãy cập nhật mod; bản lưu được giữ nguyên.", w.version);
+                            "Bản lưu này của Last Frontier bản mới hơn (định dạng {0}). Hãy cập nhật mod; bản lưu vẫn để nguyên.", w.version);
                         Plugin.Log.LogWarning("Last Frontier: " + Path.GetFileName(order[i]) + " có định dạng " + w.version + " mới hơn " + Current + "; không đọc và không ghi đè.");
                         return null;
                     }
@@ -90,7 +90,7 @@ namespace LastFrontier.Net
             catch (Exception e)
             {
                 Plugin.Fail("Store.Load", e);
-                status = Lang.T("The save could not be read (see the log).", "Không đọc được bản lưu (xem nhật ký).");
+                status = Lang.T("The save could not be read (see the log).", "Không đọc được bản lưu (xem log).");
                 return null;
             }
         }

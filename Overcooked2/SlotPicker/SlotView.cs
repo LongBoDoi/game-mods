@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
 using System.Globalization;
+using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -14,6 +17,9 @@ namespace SlotPicker
     /// spot a player of this PC is moving carries their coloured arrows. Only a CHOOSE YOUR SPOT
     /// plate with the ready count at the top and the game's control legend at the bottom sit
     /// around it, so the whole kitchen stays in view.
+    /// With ChefCam's split views (or a view per monitor), every view has a camera of its own: each
+    /// view then gets its own markers, on a canvas of its UI camera, placed through its camera and
+    /// cut off at its edge; the plate and the legend stay one per screen (ChefCam copies them to its other monitors).
     /// </summary>
     internal sealed class SlotView
     {
@@ -57,6 +63,10 @@ namespace SlotPicker
         private const float CloseSeconds = 0.25f;
         private const float PunchSeconds = 0.18f;
         private const float DeniedSeconds = 0.35f;
+        // How far in from a view's edge a marker of a spot outside it is pinned (canvas units: half a marker), and its size there.
+        private const float EdgeMarginX = 130f;
+        private const float EdgeMarginY = 75f;
+        private const float EdgeScale = 0.8f;
 
         private static readonly Color TitleColour = new Color(0.95f, 0.92f, 0.93f, 1f);
         private static readonly Color NeutralColour = new Color(0.8f, 0.86f, 0.93f, 1f);
@@ -79,6 +89,24 @@ namespace SlotPicker
         private float _closedAt;
         private Camera _camera;
         private readonly List<MarkerView> _markers = new List<MarkerView>();
+
+        /// <summary>A ChefCam view and the markers drawn in it.</summary>
+        private sealed class ViewLayer
+        {
+            public Camera World, Ui;
+            public Canvas Canvas;
+            public CanvasGroup Group;
+            public RectTransform Layer;
+            public readonly List<MarkerView> Markers = new List<MarkerView>();
+        }
+
+        private readonly List<ViewLayer> _views = new List<ViewLayer>();
+        private readonly List<Vector3> _points = new List<Vector3>();   // where each marker floats, from the last Render
+        private Canvas _canvas;
+        private bool _late;
+        private static readonly List<Camera> s_wanted = new List<Camera>();   // world, UI, world, UI...
+        private static FieldInfo s_chefCamAll, s_viewWorld, s_viewUi, s_viewChefs;
+        private static bool s_chefCamLooked;
 
         /// <summary>Built and not yet closed (a closing screen is only fading out).</summary>
         internal bool IsAlive
@@ -104,6 +132,7 @@ namespace SlotPicker
             int uiLayer = LayerMask.NameToLayer("UI");
             if (uiLayer >= 0) _root.layer = uiLayer;
             Canvas canvas = _root.AddComponent<Canvas>();
+            _canvas = canvas;
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 5000;
             CanvasScaler scaler = _root.AddComponent<CanvasScaler>();
@@ -191,11 +220,11 @@ namespace SlotPicker
             ShowSkipProgress(0f);
         }
 
-        private MarkerView BuildMarker(int number)
+        private MarkerView BuildMarker(int number, RectTransform parent)
         {
             var marker = new MarkerView();
-            marker.Root = Child("Spot " + number, _markersRoot);
-            marker.Root.anchorMin = marker.Root.anchorMax = Vector2.zero;
+            marker.Root = Child("Spot " + number, parent);
+            marker.Root.anchorMin = marker.Root.anchorMax = new Vector2(0.5f, 0.5f);
             marker.Root.pivot = new Vector2(0.5f, 0.5f);
             marker.Root.sizeDelta = new Vector2(260f, 140f);
             marker.Group = marker.Root.gameObject.AddComponent<CanvasGroup>();
@@ -269,15 +298,33 @@ namespace SlotPicker
             _skipFill.localScale = new Vector3(progress, 1f, 1f);
         }
 
-        /// <summary>Where a point of the kitchen is on screen, in pixels (false when behind the camera).</summary>
-        internal bool TryScreen(Vector3 world, out Vector2 point)
+        /// <summary>
+        /// Where a point of the kitchen is on screen, in pixels (false when behind the camera), as the player of
+        /// <paramref name="chef"/> sees it: through their own ChefCam view when there is one.
+        /// </summary>
+        internal bool TryScreen(Vector3 world, GameObject chef, out Vector2 point)
         {
             point = Vector2.zero;
-            Camera camera = KitchenCamera();
+            Camera camera = CameraOf(chef);
             if (camera == null) return false;
             Vector3 screen = camera.WorldToScreenPoint(world);
             point = new Vector2(screen.x, screen.y);
             return screen.z > 0f;
+        }
+
+        /// <summary>The camera a chef's player looks through: the ChefCam view that follows the chef, else the kitchen camera.</summary>
+        private Camera CameraOf(GameObject chef)
+        {
+            IList all = chef != null ? ChefCamViews() : null;
+            PlayerControls controls = chef != null ? chef.GetComponent<PlayerControls>() : null;
+            if (all != null && s_viewChefs != null && controls != null)
+                foreach (object view in all)
+                {
+                    var chefs = s_viewChefs.GetValue(view) as IList;
+                    var world = s_viewWorld.GetValue(view) as Camera;
+                    if (world != null && world.isActiveAndEnabled && chefs != null && chefs.Contains(controls)) return world;
+                }
+            return KitchenCamera();
         }
 
         /// <summary>Draws one frame: the markers over the spots and the ready count.</summary>
@@ -289,22 +336,205 @@ namespace SlotPicker
             _tag.text = tag;
             _tag.color = everyoneReady ? ReadyColour : TitleColour;
 
-            while (_markers.Count < markers.Count) _markers.Add(BuildMarker(_markers.Count + 1));
-            float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(now * 4f));
-            for (int i = 0; i < _markers.Count; i++)
+            _points.Clear();
+            foreach (MarkerInfo marker in markers) _points.Add(marker.World + Vector3.up * MarkerHeight);
+            if (!_late)
             {
-                MarkerView view = _markers[i];
-                Vector2 screen = Vector2.zero;
-                bool shown = i < markers.Count && TryScreen(markers[i].World + Vector3.up * MarkerHeight, out screen);
+                // ChefCam (and the game's own camera) move in LateUpdate, after this: the markers are placed again
+                // right before the canvases are drawn, so they never trail a gliding camera by a frame.
+                Canvas.willRenderCanvases += Late;
+                _late = true;
+            }
+
+            float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(now * 4f));
+            bool split = SyncViews();
+            // The overlay's markers would line up with one view only: hidden while the views have their own.
+            if (_markersRoot.gameObject.activeSelf == split) _markersRoot.gameObject.SetActive(!split);
+            if (!split)
+            {
+                DrawMarkers(_markers, _markersRoot, KitchenCamera(), null, RootScale(), markers, now, pulse);
+                return;
+            }
+            foreach (ViewLayer v in _views)
+                DrawMarkers(v.Markers, v.Layer, v.World, v.Ui, ViewScale(v), markers, now, pulse);
+        }
+
+        /// <summary>One set of markers, placed over the spots as <paramref name="world"/> sees them (ui: the canvas's camera, null for the overlay).</summary>
+        private void DrawMarkers(List<MarkerView> views, RectTransform layer, Camera world, Camera ui, float scale,
+            List<MarkerInfo> markers, float now, float pulse)
+        {
+            while (views.Count < markers.Count) views.Add(BuildMarker(views.Count + 1, layer));
+            for (int i = 0; i < views.Count; i++)
+            {
+                MarkerView view = views[i];
+                Vector2 local = Vector2.zero;
+                bool edge = false;
+                bool shown = i < markers.Count && world != null && Locate(layer, world, ui, scale, _points[i], out local, out edge);
                 if (view.Root.gameObject.activeSelf != shown) view.Root.gameObject.SetActive(shown);
-                if (shown) ShowMarker(view, markers[i], screen, now, pulse);
+                if (!shown) continue;
+                view.Root.anchoredPosition = local;
+                ShowMarker(view, markers[i], now, pulse, edge);
             }
         }
 
-        private void ShowMarker(MarkerView view, MarkerInfo info, Vector2 screen, float now, float pulse)
+        /// <summary>The markers again, from where the cameras are now (they moved since <see cref="Render"/>).</summary>
+        private void Late()
         {
-            // An overlay canvas is laid out in screen pixels: place the marker by them.
-            view.Root.position = new Vector3(screen.x, screen.y, 0f);
+            try
+            {
+                if (_root == null)
+                {
+                    Unhook();
+                    return;
+                }
+                if (_markersRoot.gameObject.activeSelf) Reposition(_markers, _markersRoot, KitchenCamera(), null, RootScale());
+                foreach (ViewLayer v in _views)
+                    if (v.Canvas != null && v.World != null && v.Ui != null) Reposition(v.Markers, v.Layer, v.World, v.Ui, ViewScale(v));
+            }
+            catch (Exception error)
+            {
+                Unhook();
+                Plugin.Log.LogDebug("Không đặt lại được số chỗ theo máy quay: " + error.Message);
+            }
+        }
+
+        private void Reposition(List<MarkerView> views, RectTransform layer, Camera world, Camera ui, float scale)
+        {
+            if (world == null) return;
+            for (int i = 0; i < views.Count && i < _points.Count; i++)
+            {
+                MarkerView view = views[i];
+                Vector2 local;
+                bool edge;
+                if (view.Root.gameObject.activeSelf && Locate(layer, world, ui, scale, _points[i], out local, out edge))
+                    view.Root.anchoredPosition = local;
+            }
+        }
+
+        private void Unhook()
+        {
+            if (!_late) return;
+            Canvas.willRenderCanvases -= Late;
+            _late = false;
+        }
+
+        private float RootScale()
+        {
+            return _canvas != null ? Mathf.Max(0.01f, _canvas.scaleFactor) : 1f;
+        }
+
+        /// <summary>A view's canvas is sized by the view's height, as the kitchen in it is (the camera keeps its vertical field of view).</summary>
+        private static float ViewScale(ViewLayer v)
+        {
+            float scale = Mathf.Max(0.01f, v.Ui.pixelHeight / 1080f);
+            if (!Mathf.Approximately(v.Canvas.scaleFactor, scale)) v.Canvas.scaleFactor = scale;
+            return scale;
+        }
+
+        /// <summary>
+        /// Where a point of the kitchen falls in <paramref name="layer"/> (false when behind the camera). A point
+        /// outside the camera's part of the screen (a ChefCam view shows only part of the kitchen) is pinned to
+        /// that part's edge, toward the point (<paramref name="edge"/>), so every spot stays in sight.
+        /// </summary>
+        private static bool Locate(RectTransform layer, Camera world, Camera ui, float scale, Vector3 point, out Vector2 local, out bool edge)
+        {
+            local = Vector2.zero;
+            edge = false;
+            Vector3 screen = world.WorldToScreenPoint(point);
+            if (screen.z <= 0f) return false;
+            Rect area = world.pixelRect;
+            Vector2 centre = area.center;
+            Vector2 offset = new Vector2(screen.x, screen.y) - centre;
+            if (Mathf.Abs(offset.x) > area.width * 0.5f || Mathf.Abs(offset.y) > area.height * 0.5f)
+            {
+                float halfX = Mathf.Max(1f, area.width * 0.5f - EdgeMarginX * scale);
+                float halfY = Mathf.Max(1f, area.height * 0.5f - EdgeMarginY * scale);
+                float t = 1f;
+                if (Mathf.Abs(offset.x) > halfX) t = Mathf.Min(t, halfX / Mathf.Abs(offset.x));
+                if (Mathf.Abs(offset.y) > halfY) t = Mathf.Min(t, halfY / Mathf.Abs(offset.y));
+                offset *= t;
+                edge = true;
+            }
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, centre + offset, ui, out local);
+        }
+
+        /// <summary>
+        /// Follows ChefCam's views (read by name, as it is optional): true when there are two or more, each with
+        /// its own UI camera. ChefCam makes them again when players or settings change; so are the canvases here.
+        /// </summary>
+        private bool SyncViews()
+        {
+            s_wanted.Clear();
+            IList all = ChefCamViews();
+            if (all != null && all.Count > 1)
+                foreach (object view in all)
+                {
+                    var world = s_viewWorld.GetValue(view) as Camera;
+                    var ui = s_viewUi.GetValue(view) as Camera;
+                    if (world == null || ui == null)
+                    {
+                        s_wanted.Clear();
+                        break;
+                    }
+                    s_wanted.Add(world);
+                    s_wanted.Add(ui);
+                }
+            bool same = s_wanted.Count == _views.Count * 2;
+            for (int i = 0; same && i < _views.Count; i++)
+                same = _views[i].Canvas != null && _views[i].World == s_wanted[2 * i] && _views[i].Ui == s_wanted[2 * i + 1];
+            if (!same)
+            {
+                DropViews();
+                for (int i = 0; i + 1 < s_wanted.Count; i += 2) _views.Add(MakeView(s_wanted[i], s_wanted[i + 1], i / 2));
+            }
+            return _views.Count > 0;
+        }
+
+        private static IList ChefCamViews()
+        {
+            if (!s_chefCamLooked)
+            {
+                s_chefCamLooked = true;
+                Type views = AccessTools.TypeByName("ChefCam.Views");
+                Type view = AccessTools.TypeByName("ChefCam.Views+View");
+                if (views != null && view != null)
+                {
+                    s_chefCamAll = AccessTools.Field(views, "All");
+                    s_viewWorld = AccessTools.Field(view, "World");
+                    s_viewUi = AccessTools.Field(view, "Ui");
+                    s_viewChefs = AccessTools.Field(view, "Chefs");   // optional: which view a chef's player looks at
+                }
+                if (s_chefCamAll == null || s_viewWorld == null || s_viewUi == null) s_chefCamAll = null;
+                else Plugin.Log.LogInfo("Slot Picker: có Chef Cam, số chỗ sẽ hiện trong từng góc nhìn.");
+            }
+            return s_chefCamAll == null ? null : s_chefCamAll.GetValue(null) as IList;
+        }
+
+        private ViewLayer MakeView(Camera world, Camera ui, int index)
+        {
+            var go = new GameObject("SlotPicker_SpotSelect view " + (index + 1), typeof(RectTransform));
+            go.layer = _root.layer;   // the UI layer, which ChefCam's UI cameras draw
+            Canvas canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = ui;
+            canvas.planeDistance = 10f;
+            canvas.sortingOrder = 5000;   // over the view's hover icons
+            CanvasGroup group = go.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            group.alpha = _rootGroup != null ? _rootGroup.alpha : 1f;
+            return new ViewLayer { World = world, Ui = ui, Canvas = canvas, Group = group, Layer = Stretch(Child("Markers", go.transform)) };
+        }
+
+        private void DropViews()
+        {
+            foreach (ViewLayer v in _views)
+                if (v.Canvas != null) Object.Destroy(v.Canvas.gameObject);   // its markers with it
+            _views.Clear();
+        }
+
+        private void ShowMarker(MarkerView view, MarkerInfo info, float now, float pulse, bool edge)
+        {
             bool free = string.IsNullOrEmpty(info.Label);
             Color colour = free || info.Colour == null ? FreeColour : info.Colour.UIColour;
             colour.a = 1f;
@@ -328,8 +558,9 @@ namespace SlotPicker
                 ((RectTransform)view.Left.transform).anchoredPosition = new Vector2(-66f - nudge, 34f);
                 ((RectTransform)view.Right.transform).anchoredPosition = new Vector2(66f + nudge, 34f);
             }
-            view.Group.alpha = free && !cursor ? 0.7f : 1f;
-            float grow = cursor && !info.Asked ? 1.12f : 1f;
+            // A spot outside this view, pinned to its edge, is drawn smaller and fainter.
+            view.Group.alpha = (free && !cursor ? 0.7f : 1f) * (edge ? 0.75f : 1f);
+            float grow = (cursor && !info.Asked ? 1.12f : 1f) * (edge ? EdgeScale : 1f);
             view.Root.localScale = new Vector3(grow, grow, 1f);
             view.Badge.localScale = Punch(now - info.PunchAt, 0.25f);
             // The spot being chosen draws over the others.
@@ -396,7 +627,14 @@ namespace SlotPicker
         private bool StepClose()
         {
             float progress = Mathf.Clamp01((Time.unscaledTime - _closedAt) / CloseSeconds);
-            if (_rootGroup != null) _rootGroup.alpha = 1f - progress * progress;
+            float alpha = 1f - progress * progress;
+            if (_rootGroup != null) _rootGroup.alpha = alpha;
+            foreach (ViewLayer v in _views)
+            {
+                if (v.Group != null) v.Group.alpha = alpha;
+                // ChefCam took the view away meanwhile: a canvas without its camera would cover the whole screen.
+                if (v.Canvas != null && v.Ui == null) v.Canvas.enabled = false;
+            }
             return progress >= 1f;
         }
 
@@ -428,6 +666,8 @@ namespace SlotPicker
             if (_root != null) Object.Destroy(_root);
             _root = null;
             _markers.Clear();
+            DropViews();
+            Unhook();
         }
 
         // --- small helpers -------------------------------------------------------------------

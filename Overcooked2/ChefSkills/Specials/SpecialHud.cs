@@ -261,11 +261,11 @@ namespace ChefSkills
             if (reason == null) return reason;
             switch (reason)
             {
-                case "NOT READY": return Lang.T("NOT READY", "CHƯA HỒI CHIÊU XONG");
+                case "NOT READY": return Lang.T("NOT READY", "ĐANG HỒI CHIÊU");
                 case "NOT SYNCED YET": return Lang.T("NOT SYNCED YET", "CHƯA ĐỒNG BỘ XONG");
                 case "NOT AVAILABLE": return Lang.T("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC");
                 case "ERROR (SEE LOG)": return Lang.T("ERROR (SEE LOG)", "LỖI (XEM LOG)");
-                case "NOTHING TO USE IT ON": return Lang.T("NOTHING TO USE IT ON", "KHÔNG CÓ GÌ ĐỂ DÙNG");
+                case "NOTHING TO USE IT ON": return Lang.T("NOTHING TO USE IT ON", "KHÔNG CÓ MỤC TIÊU");
                 default: return reason;
             }
         }

@@ -8,7 +8,7 @@ Choose which starting spot you play from in each kitchen. The game decides who s
 - A numbered marker floats over every spot, in the colour of the chef standing there, with their name (or **FREE**) and what they are doing (**CHOOSING...**, **READY!**, **LOADING...**). There is no panel: the whole kitchen stays in view, with only a CHOOSE YOUR SPOT plate and ready count at the top and the controls along the bottom.
 - The spot you are moving carries **your coloured arrows**. Press a direction (**LEFT / RIGHT / UP / DOWN**, stick, d-pad or keys) to move your chef to the nearest spot that way on screen; with none that way, it wraps round to the far side. The chef moves in the kitchen at once. Landing on a taken spot **trades**: the other chef moves to the spot you left. A player who has confirmed can't be traded away; their spot is skipped.
 - **Confirm** (the game's select button) locks your spot; **Back** unlocks it.
-- **A player alone with two chefs**: the game's **chef-switch** button picks which chef the directions move (the arrows go to that chef's spot). Your two chefs can trade with each other.
+- **A player alone with two chefs**: the game's **chef-switch** button picks which chef the directions move (the arrows go to that chef's spot). It switches the game's chef too, so the level starts with the chef you moved last, and a camera that follows your chef (ChefCam) follows the one you are moving. Your two chefs can trade with each other.
 - **Hold Skip** (or **Esc** on the keyboard) for a second (as when skipping a cutscene) puts everyone back on their lobby spot and starts the level. Online, the host's skip does this for everyone. A guest's skip only puts *their* chefs back on their lobby spots (a spot held by a player who has confirmed stays theirs) and confirms them; their markers then say **WAITING FOR THE OTHERS...**.
 - The pause menu and emote wheel are blocked while the screen is open.
 - The level starts when everyone has confirmed.
@@ -22,6 +22,18 @@ Your chef keeps its colour, controls and name: only where it stands changes. Its
 
 - **Everyone in the lobby needs SlotPicker 1.1.0 or newer** (with it turned on). If anyone lacks it (or has an older one), nobody sees the screen and everyone plays from their lobby spot.
 - The host decides where everyone stands; the others' presses are requests to the host. They ride the game's own connection, so a move shows on every screen within one ping.
+
+## With ChefCam
+
+With ChefCam (any Mode but Off), the spot screen works in every view:
+
+- **Markers in every view**: with split screen (or a view per monitor), every view gets its own spot markers, placed through that view's camera. A spot outside a view (a view shows only part of the kitchen) has its marker pinned to that view's edge, toward the spot, smaller and fainter, so every player sees every spot and who stands there. With one view following one chef (online), the same goes for spots off the screen.
+- **Directions as you see them**: LEFT / RIGHT / UP / DOWN pick the nearest spot that way in *your* view (the one following the chef you move).
+- **Chef switch**: a player alone with two chefs switches the game's chef too, so their view follows the chef they are moving.
+- The markers are placed after ChefCam has moved its cameras each frame, so they don't trail a view gliding after its chef.
+- The CHOOSE YOUR SPOT plate and the controls stay one per screen, like the game's HUD; in Monitors mode ChefCam copies them to the other monitors.
+
+SlotPicker reads ChefCam's views by name (`ChefCam.Views.All`, each view's `World` and `Ui` cameras and `Chefs`); neither mod references the other.
 
 ## With ChefSkills
 
@@ -70,3 +82,12 @@ Both PCs on the same SlotPicker (and ChefSkills, if used) version.
 - [ ] Turn SlotPicker off on the guest: neither PC shows the screen, everyone on their lobby spot.
 - [ ] With ChefSkills: its cards are in spot order on both PCs.
 - [ ] A Versus level: each player only reaches their own team's spots.
+
+With ChefCam (one PC is enough):
+
+- [ ] Two players, SplitScreen: each half shows the markers over the spots it sees, and the others pinned to its edge; both follow the view as it glides after a moved chef, without trailing.
+- [ ] Three and four players: the markers fit each quarter, and the wide bottom view.
+- [ ] In each view, LEFT / RIGHT / UP / DOWN go the way the spots lie in that view.
+- [ ] A player alone with two chefs: the chef-switch button moves the arrows and the view to the other chef; the level starts with that chef.
+- [ ] Monitors mode: markers on every monitor, the plate and controls on each.
+- [ ] ChefCam Mode Off: the screen looks as without ChefCam.

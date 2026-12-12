@@ -37,7 +37,7 @@ namespace ChefSkills
             Log = Logger;
             Enabled = Config.Bind(Lang.Key("General", "Chung"), "Enabled", true,
                 new ConfigDescription(Lang.T("Turns on the skill screen before each level and the skills' effects.",
-                    "Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng của kỹ năng."), null,
+                    "Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng kỹ năng."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Chef Skills on", "Bật Chef Skills"), Order = 0, CategoryOrder = 40 }));
             SkillStats.Bind(Config);
             SpecialInput.Bind(Config);

@@ -221,7 +221,7 @@ namespace ModUpdater
             checkNames.DispName = Lang.T("Update when the game starts", "Cập nhật khi mở game");
             checkNames.Description = Lang.T(
                 "Each time the game starts, ask GitHub for a new version and install it before the mods load. Takes effect the next time the game starts.",
-                "Mỗi lần mở game, hỏi GitHub xem có bản mới không và cài trước khi nạp mod. Có hiệu lực từ lần mở game sau.");
+                "Mỗi lần mở game sẽ xem GitHub có bản mới không và cài luôn trước khi mod chạy. Đổi mục này thì từ lần mở game sau mới có tác dụng.");
             statusNames.DispName = Lang.T("Status", "Trạng thái");
             checkNames.Category = statusNames.Category = Lang.T("General", "Chung");
             statusNames.Description = Lang.T("Update status. View only.", "Tình trạng cập nhật. Chỉ để xem.");
@@ -232,7 +232,7 @@ namespace ModUpdater
                 names.Category = Lang.T("Mods", "Mod");
                 names.Description = Lang.T(mod.En, mod.Vi) + " " + Lang.T(
                     "Install and Uninstall take effect when the game restarts.",
-                    "Cài đặt và Gỡ cài đặt có hiệu lực khi khởi động lại game.");
+                    "Cài và Gỡ bỏ chỉ có tác dụng sau khi mở lại game.");
             }
             return true;
         }

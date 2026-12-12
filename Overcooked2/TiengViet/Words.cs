@@ -29,8 +29,8 @@ namespace TiengViet
             "遊戲及本合集各模組的語言：英文、越南文、簡體中文或繁體中文。也可在遊戲中變更：設定 → 遊戲設定 → 語言。" +
             "預設 (Steam) 讓遊戲維持 Steam 的語言，並關閉本模組的所有變更，如同沒有安裝。",
             "Ngôn ngữ của game và các mod trong bộ này: tiếng Anh, tiếng Việt, tiếng Trung giản thể hoặc phồn thể. " +
-            "Đổi được ngay trong game: Cài đặt → Cài đặt trò chơi → NGÔN NGỮ. Mặc định (Steam) giữ ngôn ngữ Steam của game " +
-            "và tắt mọi thay đổi của mod này, như khi chưa cài.",
+            "Đổi được ngay trong game: Cài đặt → Cài đặt trò chơi → NGÔN NGỮ. Mặc định (Steam): game theo ngôn ngữ của Steam " +
+            "và mod này tắt hết mọi thay đổi, như khi chưa cài.",
         };
 
         internal static readonly string[] TitleFontName = { "Title font", "标题字体", "標題字體", "Phông tiêu đề" };
@@ -45,7 +45,7 @@ namespace TiengViet
             "越南文時遊戲標題與按鈕所用的字體，因為遊戲內建字體缺少 ạ、ả、ơ、ư 等字母。第一項是遊戲自己的字體，" +
             "由模組在你的電腦上補上這些字母；後面六種隨模組附帶，Segoe UI 來自 Windows；變更立即生效。",
             "Phông cho tiêu đề và nút của game khi chơi tiếng Việt, vì phông gốc thiếu các chữ như ạ, ả, ơ, ư. " +
-            "Lựa chọn đầu là chính phông của game, được mod thêm các chữ đó ngay trên máy bạn; sáu phông sau có sẵn trong mod, " +
+            "Mục đầu là phông gốc của game, được mod vá thêm các chữ đó ngay trên máy bạn; sáu phông tiếp theo đi kèm mod, " +
             "Segoe UI lấy từ Windows; đổi là thấy ngay.",
         };
 

@@ -43,7 +43,7 @@ namespace EmoteSync
             Log = Logger;
             Enabled = Config.Bind(Lang.Key("General", "Chung"), "Enabled", true,
                 new ConfigDescription(Lang.T("Each player uses their own emote text and text style (Arcade MOD / HostTools), synced for the whole room.",
-                    "Mỗi người chơi dùng chữ và kiểu chữ biểu cảm của riêng mình (Arcade MOD / HostTools), đồng bộ cho cả phòng."), null,
+                    "Mỗi người chơi dùng chữ và kiểu chữ biểu cảm của riêng mình (Arcade MOD / HostTools), cả phòng đều thấy đúng như vậy."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Emote Sync on", "Bật Emote Sync"), Order = 0 }));
 
             if (!HostTools.Init())

@@ -69,6 +69,9 @@ namespace LastFrontier.UI
 
         internal static bool Touring { get { return s_step >= 0 && s_step < Tour.Steps.Length; } }
 
+        /// <summary>The tour has not got past its cook step: its one tomato salad is the only order until it is served.</summary>
+        internal static bool BeforeFirstServe { get { return Touring && s_step <= System.Array.IndexOf(Tour.Steps, "cook"); } }
+
         private static string FilePath
         {
             get { return Path.Combine(Path.Combine(Paths.ConfigPath, "lastfrontier"), "tutorial.txt"); }
@@ -126,7 +129,7 @@ namespace LastFrontier.UI
             {
                 s_step = 0;
                 Results.Notice(Lang.T("Tutorial", "Hướng dẫn"), Green, "house", Lang.T("Welcome to the Homestead!", "Chào mừng đến Trang trại!"),
-                    Lang.T("Follow the card on the right and the arrows.", "Làm theo thẻ bên phải và các mũi tên."));
+                    Lang.T("Follow the card on the right and the arrows.", "Cứ làm theo thẻ bên phải và các mũi tên nhé."));
             }
             Save();
         }
@@ -187,7 +190,7 @@ namespace LastFrontier.UI
             {
                 s_step = -1;
                 Results.Notice(Lang.T("Tutorial", "Hướng dẫn"), Green, "trophy", Lang.T("Tutorial complete!", "Hoàn thành hướng dẫn!"),
-                    Lang.T("Use the goals board any time to read the guide again.", "Bấm Dùng ở bảng mục tiêu bất cứ lúc nào để xem lại hướng dẫn."));
+                    Lang.T("Use the goals board any time to read the guide again.", "Muốn xem lại hướng dẫn thì bấm Dùng ở bảng mục tiêu nhé."));
             }
             Save();
         }
@@ -294,7 +297,7 @@ namespace LastFrontier.UI
             {
                 s_title = Lang.T("Back to Greenvale", "Quay lại rừng Greenvale");
                 s_pic = "house > pine";
-                s_body = Lang.T("This step is out in the wild.", "Bước này ở ngoài hoang dã.");
+                s_body = Lang.T("This step is out in the wild.", "Bước này ở ngoài rừng.");
                 Say(Act.Use, Lang.T("TRAVEL", "ĐI"));
                 Pin("travel", "greenvale");
                 s_key += ":home";
@@ -310,7 +313,7 @@ namespace LastFrontier.UI
             switch (step)
             {
                 case "welcome":
-                    s_title = Lang.T("Your goals", "Mục tiêu của bạn");
+                    s_title = Lang.T("Your goals", "Mục tiêu");
                     s_pic = "trophy";
                     s_body = Lang.T("The board beside the restaurant sign.", "Tấm bảng cạnh biển nhà hàng.");
                     Say(Act.Use, Lang.T("USE", "DÙNG"));
@@ -320,9 +323,9 @@ namespace LastFrontier.UI
                     s_title = Lang.T("Today's menu", "Thực đơn hôm nay");
                     s_pic = "";
                     for (int i = 0; i < w.menu.Count && i < 4; i++) s_pic += (i > 0 ? " " : "") + "dish:" + w.menu[i];
-                    s_body = Lang.T("Customers only order the dishes that are on.", "Khách chỉ gọi những món đang bật.");
+                    s_body = Lang.T("Customers only order the dishes on the menu board.", "Khách chỉ gọi những món có trên bảng thực đơn.");
                     s_verb = Lang.T("WALK HERE", "ĐI TỚI ĐÂY");
-                    foreach (string dish in w.menu) Pin("menu", dish);
+                    Pin("menu", "board");
                     break;
                 case "seed":
                     s_title = Lang.T("Take a seed", "Lấy hạt giống");
@@ -336,7 +339,7 @@ namespace LastFrontier.UI
                 case "plant":
                     s_title = Lang.T("Plant it", "Gieo hạt");
                     s_pic = "good:lettuce > sprout";
-                    s_body = Lang.T("On an empty plot.", "Đặt lên ô đất trống.");
+                    s_body = Lang.T("On an empty plot.", "Gieo vào ô đất trống.");
                     Say(Act.PickUp, Lang.T("PLANT", "GIEO"));
                     foreach (Marker m in Bind.OfKind("plot"))
                     {
@@ -352,10 +355,10 @@ namespace LastFrontier.UI
                     Pin("sign", "restaurant");
                     break;
                 case "cook":
-                    s_title = Lang.T("Cook and serve", "Nấu và phục vụ");
+                    s_title = Lang.T("Cook and serve", "Nấu và giao món");
                     s_pic = "good:tomato + good:lettuce > dish:tomato_salad";
-                    s_body = Lang.T("Chop, plate, hand it in at the pass.", "Thái, bày đĩa, đưa ra quầy chuyển món.");
-                    Say(Act.PickUp, Lang.T("SERVE", "PHỤC VỤ"));
+                    s_body = Lang.T("Chop, plate, hand it in at the pass.", "Thái, bày ra đĩa, đem ra cửa giao món.");
+                    Say(Act.PickUp, Lang.T("SERVE", "GIAO"));
                     Pin("crate", "pantry.tomato");
                     Pin("crate", "pantry.lettuce");
                     if (!w.restaurantOpen)
@@ -370,12 +373,12 @@ namespace LastFrontier.UI
                 case "sell":
                     s_title = Lang.T("Sell at the market", "Bán ở chợ");
                     s_pic = "crate > coin";
-                    s_body = Lang.T("Any spare good, on the stall by the road.", "Món hàng dư bất kỳ, đặt lên sạp cạnh đường.");
+                    s_body = Lang.T("Any spare good, on the stall by the road.", "Hàng gì dư thì đặt lên sạp cạnh đường.");
                     Say(Act.PickUp, Lang.T("SELL", "BÁN"));
                     Pin("sell", "market");
                     break;
                 case "buy":
-                    s_title = Lang.T("Restock at the store", "Mua hàng ở cửa hàng");
+                    s_title = Lang.T("Restock at the store", "Mua thêm ở tạp hóa");
                     s_pic = "coin > crate";
                     s_body = Lang.T("It goes straight into storage.", "Hàng mua vào thẳng kho.");
                     Say(Act.Use, Lang.T("BUY", "MUA"));
@@ -385,7 +388,7 @@ namespace LastFrontier.UI
                     Harvest(w);
                     break;
                 case "travel":
-                    s_title = Lang.T("Into the wild", "Ra vùng hoang dã");
+                    s_title = Lang.T("Into the wild", "Vào rừng");
                     s_pic = "house > pine > wood";
                     s_body = Split.Allowed
                         ? Lang.T("Put down what you hold first.", "Đặt đồ đang cầm xuống trước.")
@@ -396,14 +399,14 @@ namespace LastFrontier.UI
                 case "forage":
                     s_title = Lang.T("Forage", "Hái lượm");
                     s_pic = "good:mushroom good:berries good:fish wood";
-                    s_body = Lang.T("Spots grow back after a while.", "Mỗi chỗ sẽ mọc lại sau một lúc.");
+                    s_body = Lang.T("Spots grow back after a while.", "Hái xong, một lúc sau sẽ mọc lại.");
                     Say(Act.PickUp, Lang.T("PICK UP", "NHẶT"));
                     Nearest(w, "", MaxPins);
                     break;
                 case "pack":
                     s_title = Lang.T("Load the wagon", "Chất hàng lên xe");
                     s_pic = "wood > wagon";
-                    s_body = Lang.T("Wood lies over the log bridge (it floods in the rain).", "Gỗ ở bên kia cầu gỗ (cầu ngập khi mưa).");
+                    s_body = Lang.T("Wood lies over the log bridge (it floods in the rain).", "Gỗ nằm bên kia cầu gỗ (trời mưa là cầu ngập).");
                     Say(Act.PickUp, Lang.T("LOAD", "CHẤT"));
                     Pin("intake", "cargo");
                     Nearest(w, "wood.", MaxPins - 1);
@@ -412,7 +415,7 @@ namespace LastFrontier.UI
                 case "home":
                     s_title = Lang.T("Head home", "Về nhà");
                     s_pic = "pine > house";
-                    s_body = Lang.T("The wagon comes too.", "Xe hàng đi cùng bạn.");
+                    s_body = Lang.T("The wagon comes too.", "Xe hàng cũng đi theo.");
                     Say(Act.Use, Lang.T("TRAVEL", "ĐI"));
                     Pin("travel", "homestead");
                     break;
@@ -427,7 +430,7 @@ namespace LastFrontier.UI
                 case "woodpile":
                     s_title = Lang.T("Stack the wood", "Xếp gỗ");
                     s_pic = "wood > hammer";
-                    s_body = Lang.T("On the woodpile next to the builder.", "Lên đống gỗ cạnh thợ xây.");
+                    s_body = Lang.T("On the woodpile next to the builder.", "Xếp lên đống gỗ cạnh thợ xây.");
                     Say(Act.PickUp, Lang.T("STACK", "XẾP"));
                     Pin("intake", "yard");
                     Count(Stocks.Count(w, "yard", "wood"), Tour.WoodNeed, Lang.T("Wood", "Gỗ"));
@@ -437,13 +440,13 @@ namespace LastFrontier.UI
                     int price = rod != null ? rod.prices[0] : 0;
                     s_title = Lang.T("Buy an upgrade", "Mua nâng cấp");
                     s_pic = "coin + wood > up:rod";
-                    s_body = Lang.T("Short of coins? Serve and sell a little more.", "Thiếu xu? Phục vụ và bán thêm một chút.");
+                    s_body = Lang.T("Short of coins? Serve and sell a little more.", "Thiếu xu? Nấu và bán thêm chút nữa.");
                     Say(Act.Use, Lang.T("BUILD", "XÂY"));
                     Pin("store", "upgrades");
                     if (price > 0) Count(Math.Min(w.coins, price), price, Lang.T("Coins", "Xu"));
                     break;
                 case "finish":
-                    s_title = Lang.T("You know the loop!", "Bạn đã nắm vòng chơi!");
+                    s_title = Lang.T("You know the loop!", "Nắm được cách chơi rồi!");
                     s_pic = "dish:tomato_salad sprout coin wagon hammer > trophy";
                     s_body = Lang.T("Finish the chapter goals for a reward.", "Hoàn thành mục tiêu chương để nhận thưởng.");
                     Pin("goals", "board");
@@ -468,7 +471,7 @@ namespace LastFrontier.UI
             {
                 s_title = Lang.T("Plant again", "Gieo lại");
                 s_pic = "good:lettuce > sprout";
-                s_body = Lang.T("No crop is growing.", "Không có cây nào đang lớn.");
+                s_body = Lang.T("No crop is growing.", "Chưa có cây nào đang lớn.");
                 Say(Act.PickUp, Lang.T("PLANT", "GIEO"));
                 foreach (Marker m in Bind.OfKind("plot"))
                     if (!Farm.Locked(w, "homestead." + m.id)) { Add(m); break; }
@@ -477,14 +480,14 @@ namespace LastFrontier.UI
             {
                 s_title = Lang.T("Harvest!", "Thu hoạch!");
                 s_pic = "sprout > good:" + crop.crop;
-                s_body = Lang.T("Cook it, or store it on its crate.", "Đem nấu, hoặc cất lên thùng của nó.");
+                s_body = Lang.T("Cook it, or store it on its crate.", "Đem nấu luôn, hoặc cất vào thùng của nó.");
                 Say(Act.PickUp, Lang.T("HARVEST", "THU HOẠCH"));
             }
             else if (Farm.Dry(crop))
             {
                 s_title = Lang.T("It's thirsty", "Cây đang khát");
                 s_pic = "drop > sprout";
-                s_body = Lang.T("USE next to the plot. Rain waters them all.", "DÙNG cạnh ô đất. Mưa tưới mọi ô.");
+                s_body = Lang.T("USE next to the plot. Rain waters them all.", "Bấm DÙNG cạnh ô đất. Trời mưa thì ô nào cũng được tưới.");
                 Say(Act.Use, Lang.T("WATER", "TƯỚI"));
                 s_progress = (float)Math.Min(1.0, crop.growth);
             }
@@ -492,7 +495,7 @@ namespace LastFrontier.UI
             {
                 s_title = Lang.T("Let it grow", "Chờ cây lớn");
                 s_pic = "sprout clock";
-                s_body = Lang.T("Keep cooking while you wait.", "Cứ nấu ăn trong lúc chờ.");
+                s_body = Lang.T("Keep cooking while you wait.", "Trong lúc chờ cứ nấu tiếp.");
                 s_verb = Lang.T("GROWING", "ĐANG LỚN");
                 s_progress = (float)Math.Min(1.0, crop.growth);
                 s_count = Lang.F("{0}% grown", "Đã lớn {0}%", (int)(Math.Min(1.0, crop.growth) * 100));
@@ -555,7 +558,7 @@ namespace LastFrontier.UI
             rows.Add(Touring ? Lang.T("Skip the tutorial", "Bỏ qua hướng dẫn") : Lang.T("Start the tutorial again", "Chơi lại hướng dẫn"));
             var on = new bool[rows.Count];
             for (int i = 0; i < on.Length; i++) on[i] = true;
-            Prompt.Choose(seat, Lang.T("Frontier guide", "Sổ tay miền biên giới"), rows.ToArray(), on,
+            Prompt.Choose(seat, Lang.T("Frontier guide", "Sổ tay biên cương"), rows.ToArray(), on,
                 Lang.T("Read", "Đọc"), Lang.T("Close", "Đóng"), delegate(int i) { Picked(seat, i, rows.Count); }, start);
         }
 
@@ -572,10 +575,10 @@ namespace LastFrontier.UI
                 if (!Touring)
                 {
                     Restart();
-                    Toasts.Push(Lang.T("The tutorial starts again: follow the card on the right.", "Hướng dẫn bắt đầu lại: làm theo thẻ bên phải."));
+                    Toasts.Push(Lang.T("The tutorial starts again: follow the card on the right.", "Bắt đầu lại hướng dẫn: làm theo thẻ bên phải nhé."));
                     return;
                 }
-                Prompt.Ask(seat, Lang.T("Skip the tutorial? You can start it again from this guide.", "Bỏ qua hướng dẫn? Bạn có thể chơi lại từ sổ tay này."),
+                Prompt.Ask(seat, Lang.T("Skip the tutorial? You can start it again from this guide.", "Bỏ qua hướng dẫn? Muốn chơi lại thì mở sổ tay này."),
                     Lang.T("Skip", "Bỏ qua"), Lang.T("Back", "Quay lại"), delegate(bool yes)
                     {
                         if (yes) Skip();
@@ -585,7 +588,7 @@ namespace LastFrontier.UI
             }
             string topic = Topics[row - 1];
             Prompt.Choose(seat, TopicTitle(topic) + TopicText(topic),
-                new[] { Lang.T("Show me where", "Chỉ cho tôi chỗ đó"), Lang.T("Back to the guide", "Quay lại sổ tay") }, new[] { true, true },
+                new[] { Lang.T("Show me where", "Chỉ chỗ cho tôi"), Lang.T("Back to the guide", "Quay lại sổ tay") }, new[] { true, true },
                 Lang.T("Select", "Chọn"), Lang.T("Close", "Đóng"), delegate(int i)
                 {
                     if (i == 0) Look(topic, true);
@@ -600,7 +603,7 @@ namespace LastFrontier.UI
                 case "restaurant": return Lang.T("Restaurant and menu", "Nhà hàng và thực đơn");
                 case "stock": return Lang.T("Crates, stock and freshness", "Thùng hàng, kho và độ tươi");
                 case "farm": return Lang.T("Farming", "Trồng trọt");
-                case "market": return Lang.T("Market and general store", "Chợ và cửa hàng tạp hoá");
+                case "market": return Lang.T("Market and general store", "Chợ và cửa hàng tạp hóa");
                 case "workshop": return Lang.T("Workshop and animals", "Xưởng và vật nuôi");
                 case "trips": return Lang.T("Trips and the wagon", "Đi xa và xe hàng");
                 case "upgrades": return Lang.T("Upgrades and wood", "Nâng cấp và gỗ");
@@ -617,27 +620,27 @@ namespace LastFrontier.UI
             {
                 case "restaurant":
                     return Line("house", Lang.T("Sign by the door: open or close", "Biển cạnh cửa: mở hoặc đóng"))
-                        + Line("dish:tomato_salad", Lang.T("Menu boards: a dish on or off", "Bảng thực đơn: bật hoặc tắt món"))
-                        + Line("coin star", Lang.T("Fast service: tips and reputation", "Phục vụ nhanh: tiền boa và danh tiếng"));
+                        + Line("menu", Lang.T("Menu board: pick today's dishes", "Bảng thực đơn: chọn món hôm nay"))
+                        + Line("coin star", Lang.T("Fast service: tips and reputation", "Giao nhanh: thêm tiền boa và danh tiếng"));
                 case "stock":
-                    return Line("crate", Lang.T("Its number is what you have", "Con số là số bạn có"))
-                        + Line("good:tomato crate", Lang.T("Put a good back on its crate to store it", "Đặt món hàng lại lên thùng để cất"))
-                        + Line("snow clock", Lang.T("Food ages; the cold room keeps it longer", "Thức ăn cũ dần; phòng lạnh giữ lâu hơn"));
+                    return Line("crate", Lang.T("Its number is what you have", "Con số cho biết bạn có bao nhiêu"))
+                        + Line("good:tomato crate", Lang.T("Put a good back on its crate to store it", "Đặt hàng lại lên thùng để cất"))
+                        + Line("snow clock", Lang.T("Food ages; the cold room keeps it longer", "Đồ ăn để lâu sẽ hỏng; kho lạnh giữ được lâu hơn"));
                 case "farm":
-                    return Line("good:lettuce sprout", Lang.T("A seed or vegetable on an empty plot", "Hạt hoặc rau củ lên ô đất trống"))
+                    return Line("good:lettuce sprout", Lang.T("A seed or vegetable on an empty plot", "Gieo hạt hoặc trồng rau củ vào ô đất trống"))
                         + Line("drop rain", Lang.T("USE beside a plot waters it; so does rain", "DÙNG cạnh ô để tưới; mưa cũng tưới"))
-                        + Line("sack", Lang.T("Tired soil? Compost from the bin", "Đất bạc màu? Bón phân ủ từ thùng ủ"));
+                        + Line("sack", Lang.T("Tired soil? Compost from the bin", "Đất bạc màu? Bón phân ủ từ thùng ủ phân"));
                 case "market":
                     return Line("crate coin", Lang.T("Market stall: sell at today's price", "Sạp chợ: bán theo giá hôm nay"))
-                        + Line("coin crate", Lang.T("General store: buy, straight into storage", "Cửa hàng tạp hoá: mua, vào thẳng kho"))
+                        + Line("coin crate", Lang.T("General store: buy, straight into storage", "Tạp hóa: mua về là vào thẳng kho"))
                         + Line("cheap dear", Lang.T("Prices change every day", "Giá đổi mỗi ngày"));
                 case "workshop":
-                    return Line("good:wheat good:flour", Lang.T("Input on the counter, the product appears there", "Nguyên liệu lên quầy, thành phẩm hiện ở đó"))
+                    return Line("good:wheat good:flour", Lang.T("Input on the counter, the product appears there", "Đặt nguyên liệu lên quầy, thành phẩm sẽ ra ở đó"))
                         + Line("lock", Lang.T("A full shelf stops the work", "Kệ đầy thì xưởng dừng"))
-                        + Line("pig drop", Lang.T("Animals: food on the counter, USE to water and clean", "Vật nuôi: thức ăn lên quầy, DÙNG để cho nước và dọn chuồng"));
+                        + Line("pig drop", Lang.T("Animals: food on the counter, USE to water and clean", "Vật nuôi: bỏ thức ăn lên quầy, DÙNG để cho uống nước và dọn chuồng"));
                 case "trips":
                     return Line("map", Lang.T("Road signs and the map board: the team travels", "Biển chỉ đường và bảng bản đồ: cả đội cùng đi"))
-                        + Line("good:mushroom good:fish wood", Lang.T("Forage, fish and cut wood", "Hái lượm, câu cá và lấy gỗ"))
+                        + Line("good:mushroom good:fish wood", Lang.T("Forage, fish and cut wood", "Hái lượm, câu cá và chặt gỗ"))
                         + Line("wagon house", Lang.T("Load the wagon; it waits by the road at home", "Chất lên xe; về nhà xe đợi cạnh đường"));
                 case "upgrades":
                     return Line("hammer", Lang.T("The builder sells upgrades", "Thợ xây bán nâng cấp"))
@@ -648,7 +651,7 @@ namespace LastFrontier.UI
                         + Line("cloche", Lang.T("Chapter 4: catering, big batches of tickets", "Chương 4: đặt tiệc, nhiều phiếu cùng lúc"))
                         + Line("trophy", Lang.T("Chapter 5: the Grand Culinary Festival", "Chương 5: Đại hội ẩm thực"));
                 case "days":
-                    return Line("clock coin", Lang.T("Midnight: the day's summary and a small upkeep", "Nửa đêm: tổng kết ngày và phí duy trì nhỏ"))
+                    return Line("clock coin", Lang.T("Midnight: the day's summary and a small upkeep", "Nửa đêm: tổng kết ngày, trừ chút phí duy trì"))
                         + Line("rain", Lang.T("Rain waters the farm and floods the Greenvale bridge", "Mưa tưới nông trại và làm ngập cầu ở rừng Greenvale"))
                         + Line("bee", Lang.T("From chapter 2: events are announced a day ahead", "Từ chương 2: sự kiện được báo trước một ngày"));
             }
@@ -702,7 +705,7 @@ namespace LastFrontier.UI
             string[] places;
             switch (topic)
             {
-                case "restaurant": places = new[] { "sign|restaurant", "menu|tomato_salad" }; break;
+                case "restaurant": places = new[] { "sign|restaurant", "menu|board" }; break;
                 case "stock": places = new[] { "crate|pantry.tomato", "intake|pantry", "intake|cold" }; break;
                 case "farm": places = new[] { "plot|01", "crate|seed.lettuce", "work|compost" }; break;
                 case "market": places = new[] { "sell|market", "store|goods" }; break;
@@ -736,7 +739,6 @@ namespace LastFrontier.UI
         }
 
         /// <summary>The place of this machine's first chef.</summary>
-        // shortcut: the first local chef, not the one a player alone with two chefs controls now; read PlayerSwitchingManager if that matters.
         private static string Here()
         {
             return Where.Of(ChefPosition());

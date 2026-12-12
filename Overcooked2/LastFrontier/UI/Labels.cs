@@ -24,6 +24,9 @@ namespace LastFrontier.UI
         // A chef this close (metres, flat) to a station reads its words.
         private const float NearReach = 1.7f;
         internal const char Mark = '\u0001';
+        // Under all of the game's own UI (its order tickets and kitchen icons sit on overlay canvases of order 0) and the
+        // mod's HUD: labels belong to the world, which every screen overlay covers.
+        private const int Order = -1;
 
         /// <summary>The tint of a label that is out of reach or idle; its icons fade with it.</summary>
         public static readonly Color Dim = new Color(0.75f, 0.75f, 0.75f);
@@ -64,6 +67,7 @@ namespace LastFrontier.UI
             internal Canvas Canvas;
             internal RectTransform Layer;
             internal readonly Dictionary<Entry, Copy> Copies = new Dictionary<Entry, Copy>();
+            internal readonly List<KeyValuePair<float, Transform>> Stack = new List<KeyValuePair<float, Transform>>();
         }
 
         private sealed class Copy
@@ -76,6 +80,7 @@ namespace LastFrontier.UI
         private static readonly Dictionary<object, Entry> s_entries = new Dictionary<object, Entry>();
         private static readonly List<object> s_gone = new List<object>();
         private static readonly List<Vector3> s_chefs = new List<Vector3>();
+        private static readonly List<KeyValuePair<float, Transform>> s_stack = new List<KeyValuePair<float, Transform>>();
         private static Canvas s_canvas;
         private static RectTransform s_layer;
         private static readonly List<View> s_views = new List<View>();
@@ -212,7 +217,7 @@ namespace LastFrontier.UI
             bool show = !hidden && camera != null && s_entries.Count > 0;
             bool whole = show && !split;
             if (s_canvas.enabled != whole) s_canvas.enabled = whole;
-            int order = Ui.BaseOrder();
+            const int order = Order;
             foreach (View v in s_views)
             {
                 if (v.Canvas.enabled != show) v.Canvas.enabled = show;
@@ -223,6 +228,8 @@ namespace LastFrontier.UI
             float scale = Mathf.Max(0.01f, s_canvas.scaleFactor);
             float now = Time.unscaledTime;
             s_gone.Clear();
+            s_stack.Clear();
+            foreach (View v in s_views) v.Stack.Clear();
             MarkNear();
             foreach (KeyValuePair<object, Entry> pair in s_entries)
             {
@@ -244,6 +251,7 @@ namespace LastFrontier.UI
                 if (!split)
                 {
                     Place(entry.Rect, camera, null, s_layer, scale, at, live);
+                    if (live) s_stack.Add(new KeyValuePair<float, Transform>(Depth(camera, at, entry), entry.Rect));
                     continue;
                 }
                 foreach (View v in s_views)
@@ -255,9 +263,55 @@ namespace LastFrontier.UI
                         copy.FillImage.color = entry.FillImage.color;
                     }
                     Place(copy.Rect, v.World, v.Ui, v.Layer, Mathf.Max(0.01f, v.Canvas.scaleFactor), at, live);
+                    if (live) v.Stack.Add(new KeyValuePair<float, Transform>(Depth(v.World, at, entry), copy.Rect));
                 }
             }
+            Restack(s_stack);
+            foreach (View v in s_views) Restack(v.Stack);
             for (int i = 0; i < s_gone.Count; i++) Remove(s_gone[i]);
+        }
+
+        // How far ahead of the camera a label stands; the one a chef reads counts as nearest of all.
+        private static float Depth(Camera camera, Vector3 at, Entry entry)
+        {
+            return entry.NearNow && entry.Near != null ? float.MinValue : Vector3.Dot(at - camera.transform.position, camera.transform.forward);
+        }
+
+        /// <summary>Draw order: the farthest label first, so a nearer one (and the one a chef reads) covers it, as in the world.
+        /// Only labels whose place changed are moved.</summary>
+        private static void Restack(List<KeyValuePair<float, Transform>> stack)
+        {
+            stack.Sort(delegate(KeyValuePair<float, Transform> a, KeyValuePair<float, Transform> b) { return b.Key.CompareTo(a.Key); });
+            for (int i = 0; i < stack.Count; i++)
+                if (stack[i].Value.GetSiblingIndex() != i) stack[i].Value.SetSiblingIndex(i);
+            // A label under the words a chef reads fades, so those words stay legible.
+            s_read.Clear();
+            foreach (KeyValuePair<float, Transform> item in stack)
+                if (item.Key == float.MinValue) s_read.Add(Bounds(item.Value));
+            foreach (KeyValuePair<float, Transform> item in stack)
+            {
+                bool under = false;
+                if (item.Key != float.MinValue)
+                {
+                    Rect mine = Bounds(item.Value);
+                    foreach (Rect read in s_read) under |= read.Overlaps(mine);
+                }
+                CanvasGroup group = item.Value.GetComponent<CanvasGroup>();
+                float alpha = under ? 0.2f : 1f;
+                if (group != null && group.alpha != alpha) group.alpha = alpha;
+            }
+        }
+
+        private static readonly List<Rect> s_read = new List<Rect>();
+        private static readonly Vector3[] s_corners = new Vector3[4];
+
+        // A label's row (its icons and words) in its canvas's world space.
+        private static Rect Bounds(Transform label)
+        {
+            var row = label.Find("LF_Row") as RectTransform;
+            if (row == null || !row.gameObject.activeSelf) return new Rect(float.MaxValue, float.MaxValue, 0f, 0f);
+            row.GetWorldCorners(s_corners);
+            return Rect.MinMaxRect(s_corners[0].x, s_corners[0].y, s_corners[2].x, s_corners[2].y);
         }
 
         /// <summary>Puts a label over its world point as <paramref name="camera"/> sees it (ui: the canvas's camera, null for an overlay).</summary>
@@ -428,6 +482,9 @@ namespace LastFrontier.UI
         {
             var entry = new Entry();
             entry.Rect = Ui.Child(s_layer, "LF_Label");
+            CanvasGroup fade = entry.Rect.gameObject.AddComponent<CanvasGroup>();   // faded under the words a chef reads (Restack)
+            fade.blocksRaycasts = false;
+            fade.interactable = false;
             entry.Rect.anchorMin = entry.Rect.anchorMax = new Vector2(0.5f, 0.5f);
             entry.Rect.pivot = new Vector2(0.5f, 0f);
             entry.Rect.sizeDelta = new Vector2(1200f, IconSize + BarHeight + 6f);
@@ -456,7 +513,7 @@ namespace LastFrontier.UI
         private static bool Layer()
         {
             if (s_layer != null) return true;
-            s_canvas = Ui.MakeCanvas("LF_Labels", Ui.BaseOrder());
+            s_canvas = Ui.MakeCanvas("LF_Labels", Order);
             s_canvas.enabled = false;
             s_layer = Ui.Child(s_canvas.transform, "LF_Words");
             Ui.Stretch(s_layer);

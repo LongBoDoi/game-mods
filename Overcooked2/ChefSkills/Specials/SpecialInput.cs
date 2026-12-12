@@ -144,8 +144,8 @@ namespace ChefSkills
             s_key = config.Bind(Lang.Key("Controls", "Điều khiển"), "SkillKey", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard: the key that uses the active special in SLOT 1 of your skill bar (any key). None = the game's EMOTE key. " +
                     "Press Rebind, then the key; Backspace clears it. Also set on the skill screen's SKILL KEY row.",
-                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng của bạn (phím nào cũng được). None = phím BIỂU CẢM của game. " +
-                    "Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím. Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng."),
+                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng (phím nào cũng được). None = phím BIỂU CẢM của game. " +
+                    "Bấm Đổi phím rồi bấm phím muốn dùng; Backspace để xóa. Chỉnh được cả ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill key (keyboard)", "Phím kỹ năng (bàn phím)"), ObjToStr = FormatSkillKey, Order = 0, CategoryOrder = 20 }));
             s_button = config.Bind(Lang.Key("Controls", "Điều khiển"), "SkillButton", DefaultSkillButton, new ConfigDescription(
@@ -153,24 +153,24 @@ namespace ChefSkills
                     "Default RB (LB on the left half of a shared controller; another free button if the game uses it, e.g. to switch chefs alone). " +
                     "Emote = the game's EMOTE button (Y). Each player's own controller is read. " +
                     "Also set on the skill screen's SKILL KEY row by pressing the button.",
-                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng của bạn (nút nào cũng được: cả vai, cò, d-pad và bấm cần analog). " +
-                    "Mặc định RB (LB ở nửa trái của tay cầm dùng chung; một nút trống khác nếu game đã dùng nút đó, ví dụ để đổi đầu bếp khi chơi một mình). " +
+                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 1 trên thanh kỹ năng (nút nào cũng được, kể cả vai, cò, d-pad và bấm cần analog). " +
+                    "Mặc định RB (LB ở nửa trái tay cầm dùng chung; nếu game đã dùng nút đó, ví dụ để đổi đầu bếp khi chơi một mình, thì lấy một nút trống khác). " +
                     "Emote = nút BIỂU CẢM của game (Y). Mỗi người chơi dùng tay cầm của riêng mình. " +
-                    "Cũng đặt được ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng bằng cách bấm nút."),
+                    "Chỉnh được cả ở dòng PHÍM KỸ NĂNG của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill button (controller)", "Nút kỹ năng (tay cầm)"), ObjToStr = FormatSkillButton, Order = -1, CategoryOrder = 20 }));
             s_detailsKey = config.Bind(Lang.Key("Controls", "Điều khiển"), "DetailsKey", KeyCode.Tab, new ConfigDescription(
                 Lang.T("Keyboard: the key that shows or hides your skills' details during a level (any key). " +
                     "Press Rebind, then the key; Backspace clears it (no key). Also set on the skill screen's INFO KEY row.",
-                    "Bàn phím: phím hiện hoặc ẩn chi tiết kỹ năng của bạn trong màn chơi (phím nào cũng được). " +
-                    "Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím (không có phím). Cũng đặt được ở dòng PHÍM XEM của màn chọn kỹ năng."),
+                    "Bàn phím: phím hiện/ẩn chi tiết kỹ năng khi đang chơi (phím nào cũng được). " +
+                    "Bấm Đổi phím rồi bấm phím muốn dùng; Backspace để xóa (không dùng phím). Chỉnh được cả ở dòng PHÍM XEM của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill info key (keyboard)", "Phím xem kỹ năng (bàn phím)"), ObjToStr = FormatDetailsKey, Order = -8, CategoryOrder = 20 }));
             s_detailsButton = config.Bind(Lang.Key("Controls", "Điều khiển"), "DetailsButton", PadKey.None, new ConfigDescription(
                 Lang.T("Controller: the button that shows or hides your skills' details during a level (any button; Back or a stick " +
                     "click work well). None = no button. Also set on the skill screen's INFO KEY row by pressing the button.",
-                    "Tay cầm: nút hiện hoặc ẩn chi tiết kỹ năng của bạn trong màn chơi (nút nào cũng được; nên dùng Back hoặc bấm " +
-                    "cần analog). None = không có nút. Cũng đặt được ở dòng PHÍM XEM của màn chọn kỹ năng bằng cách bấm nút."),
+                    "Tay cầm: nút hiện/ẩn chi tiết kỹ năng khi đang chơi (nút nào cũng được; Back hoặc bấm " +
+                    "cần analog là hợp nhất). None = không dùng nút. Chỉnh được cả ở dòng PHÍM XEM của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill info button (controller)", "Nút xem kỹ năng (tay cầm)"), ObjToStr = FormatDetailsButton, Order = -9, CategoryOrder = 20 }));
 
@@ -178,41 +178,41 @@ namespace ChefSkills
                 Lang.T("Controller: the button that makes your two active specials trade slots on the skill bar (SLOT 1 and SLOT 2). Default RT (LT on the left half " +
                     "of a shared controller; another free button if the game uses it). None = no button. " +
                     "Also set on the skill screen's SWITCH KEY row by pressing the button.",
-                    "Tay cầm: nút đổi chỗ hai kỹ năng chủ động của bạn trên thanh kỹ năng (Ô 1 và Ô 2). Mặc định RT (LT ở nửa trái " +
-                    "của tay cầm dùng chung; một nút trống khác nếu game đã dùng nút đó). None = không có nút. " +
-                    "Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng bằng cách bấm nút."),
+                    "Tay cầm: nút đổi chỗ hai kỹ năng chủ động trên thanh kỹ năng (Ô 1 và Ô 2). Mặc định RT (LT ở nửa trái " +
+                    "tay cầm dùng chung; nếu game đã dùng nút đó thì lấy một nút trống khác). None = không dùng nút. " +
+                    "Chỉnh được cả ở dòng PHÍM ĐỔI của màn chọn kỹ năng bằng cách bấm nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch button (controller)", "Nút đổi (tay cầm)"), ObjToStr = FormatSwitchButton, Order = -6, CategoryOrder = 20 }));
             s_switchKey = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchKey", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard: the key that makes your two active specials trade slots on the skill bar (SLOT 1 and SLOT 2). None = the first of Q, R, F, Z, X, C, G " +
                     "the game doesn't use. Also set on the skill screen's SWITCH KEY row.",
-                    "Bàn phím: phím đổi chỗ hai kỹ năng chủ động của bạn trên thanh kỹ năng (Ô 1 và Ô 2). None = phím đầu tiên trong Q, R, F, Z, X, C, G " +
-                    "mà game không dùng. Cũng đặt được ở dòng PHÍM ĐỔI của màn chọn kỹ năng."),
+                    "Bàn phím: phím đổi chỗ hai kỹ năng chủ động trên thanh kỹ năng (Ô 1 và Ô 2). None = phím đầu tiên trong Q, R, F, Z, X, C, G " +
+                    "mà game không dùng. Chỉnh được cả ở dòng PHÍM ĐỔI của màn chọn kỹ năng."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (keyboard)", "Phím đổi (bàn phím)"), ObjToStr = FormatSwitchKey, Order = -4, CategoryOrder = 20 }));
             s_switchKeyRight = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchKeyRight", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard, the right-hand player of a shared keyboard: the switch key. None = the first of R CONTROL, " +
                     "PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 the game doesn't use. Also set on that player's SWITCH KEY row.",
-                    "Bàn phím, người chơi bên phải của bàn phím dùng chung: phím đổi. None = phím đầu tiên trong R CONTROL, " +
-                    "PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 mà game không dùng. Cũng đặt được ở dòng PHÍM ĐỔI của người chơi đó."),
+                    "Bàn phím, người chơi bên phải khi chơi chung bàn phím: phím đổi. None = phím đầu tiên trong R CONTROL, " +
+                    "PERIOD, COMMA, SEMICOLON, QUOTE, O, U, NUM 0 mà game không dùng. Chỉnh được cả ở dòng PHÍM ĐỔI của người chơi đó."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch key (right-hand keyboard player)", "Phím đổi (người chơi bên phải bàn phím)"), ObjToStr = FormatSwitchKeyRight, Order = -5, CategoryOrder = 20 }));
             s_button2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Button", DefaultSkill2Button, new ConfigDescription(
                 Lang.T("Controller: the button that uses the active special in SLOT 2 of your skill bar (the Skill button uses SLOT 1; " +
                     "the Switch button makes the two trade slots). Default LB (on the left half of a shared controller, where the Skill " +
                     "button is LB, the next free button there; another free button too if the game or your other buttons use it). None = no button.",
-                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng của bạn (nút kỹ năng dùng Ô 1; nút đổi cho hai kỹ năng đổi chỗ). " +
-                    "Mặc định LB (ở nửa trái của tay cầm dùng chung, nơi nút kỹ năng là LB, là nút trống kế tiếp ở nửa đó; cũng là một nút trống khác " +
-                    "nếu game hoặc các nút khác của bạn đã dùng). None = không có nút."),
+                    "Tay cầm: nút dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng (nút kỹ năng dùng Ô 1; nút đổi để hai kỹ năng đổi chỗ). " +
+                    "Mặc định LB (ở nửa trái tay cầm dùng chung, nơi nút kỹ năng đã là LB, thì lấy nút trống kế tiếp ở nửa đó; cũng lấy nút trống khác " +
+                    "nếu game hay các nút khác của bạn đã dùng). None = không dùng nút."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 button (controller)", "Nút kỹ năng 2 (tay cầm)"), ObjToStr = FormatSkill2Button, Order = -3, CategoryOrder = 20 }));
             s_key2 = config.Bind(Lang.Key("Controls", "Điều khiển"), "Skill2Key", KeyCode.None, new ConfigDescription(
                 Lang.T("Keyboard: the key that uses the active special in SLOT 2 of your skill bar (the Skill key uses SLOT 1; the Switch key " +
                     "makes the two trade slots) (any key; pick one yourself). None = no key: reach SLOT 2 with the Switch key. " +
                     "Not for the right-hand player of a shared keyboard. Press Rebind, then the key; Backspace clears it.",
-                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng của bạn (phím kỹ năng dùng Ô 1; phím đổi cho hai kỹ năng đổi chỗ) " +
-                    "(phím nào cũng được; tự chọn). None = không có phím: dùng phím đổi để đưa Ô 2 sang Ô 1. " +
-                    "Không áp dụng cho người chơi bên phải của bàn phím dùng chung. Bấm Đổi phím, rồi nhấn phím; Backspace xóa phím."),
+                    "Bàn phím: phím dùng kỹ năng chủ động ở Ô 2 trên thanh kỹ năng (phím kỹ năng dùng Ô 1; phím đổi để hai kỹ năng đổi chỗ) " +
+                    "(phím nào cũng được, bạn tự chọn). None = không dùng phím: bấm phím đổi để đưa Ô 2 sang Ô 1. " +
+                    "Không dành cho người chơi bên phải khi chơi chung bàn phím. Bấm Đổi phím rồi bấm phím muốn dùng; Backspace để xóa."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Skill 2 key (keyboard)", "Phím kỹ năng 2 (bàn phím)"), ObjToStr = FormatSkill2Key, Order = -2, CategoryOrder = 20 }));
             s_inputLayout = config.Bind(Lang.Key("Controls", "Điều khiển"), "InputLayout", 0, new ConfigDescription(
@@ -222,7 +222,7 @@ namespace ChefSkills
                 new ConfigurationManagerAttributes { Browsable = false, CategoryOrder = 20 }));
             s_switchAfterUse = config.Bind(Lang.Key("Controls", "Điều khiển"), "SwitchAfterUse", false, new ConfigDescription(
                 Lang.T("With two actives: after the one in SLOT 1 is used, the two trade slots by themselves, so the SKILL KEY uses the other next.",
-                    "Có hai kỹ năng chủ động: dùng xong kỹ năng ở Ô 1, hai kỹ năng tự đổi chỗ, nên PHÍM KỸ NĂNG dùng cái kia lần sau."),
+                    "Khi có hai kỹ năng chủ động: dùng xong kỹ năng ở Ô 1 thì hai kỹ năng tự đổi chỗ, lần sau PHÍM KỸ NĂNG sẽ dùng cái còn lại."),
                 null,
                 new ConfigurationManagerAttributes { DispName = Lang.T("Switch after use", "Tự đổi sau khi dùng"), Order = -7, CategoryOrder = 20 }));
             MigrateLayout();

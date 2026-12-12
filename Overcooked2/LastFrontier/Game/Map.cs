@@ -32,14 +32,14 @@ namespace LastFrontier.Game
                 rows.Add(Row(w, key, here));
                 open.Add(Travel.CanGo(w, here, key));
             }
-            string title = Lang.F("Map — now {0}, next {1}", "Bản đồ — giờ {0}, sắp tới {1}",
+            string title = Lang.F("Map — now {0}, next {1}", "Bản đồ — trời: {0}, sắp tới: {1}",
                 Hud.WeatherWord(w.weather), Hud.WeatherWord(Sim.Forecast(w)));
             Prompt.Choose(seat, title, rows.ToArray(), open.ToArray(), Lang.T("Travel", "Lên đường"), Lang.T("Back", "Quay lại"), delegate(int i)
             {
                 if (i < 0 || i >= keys.Count || !Frontier.Active) return;
                 if (Split.Allowed ? Journey.Holding(chef) : Journey.Chefs().Exists(Journey.Holding))
                 {
-                    Toasts.Push(Lang.T("Put everything down first. Goods travel in the wagon.", "Hãy đặt mọi thứ xuống trước. Hàng hoá đi bằng xe kéo."));
+                    Toasts.Push(Lang.T("Put everything down first. Goods travel in the wagon.", "Đặt hết đồ xuống trước đã. Muốn mang hàng thì chất lên xe."));
                     return;
                 }
                 FrontierSync.Request(new Op { kind = "travel", a = keys[i], n = (int)id, who = who });
@@ -67,16 +67,16 @@ namespace LastFrontier.Game
                     string route;
                     double at = Hazards.FloodAt(w);
                     if (Hazards.Flooded(w)) route = at > 0 ? Lang.F("bridge flooded until {0}", "cầu ngập đến {0}", Stations.ClockText(at)) : Lang.T("bridge flooded", "cầu đang ngập");
-                    else route = at > 0 ? Lang.F("rain at {0} floods the bridge", "mưa lúc {0} sẽ làm ngập cầu", Stations.ClockText(at)) : Lang.T("bridge dry", "cầu khô ráo");
+                    else route = at > 0 ? Lang.F("rain at {0} floods the bridge", "mưa lúc {0}, cầu sẽ ngập", Stations.ClockText(at)) : Lang.T("bridge dry", "cầu khô ráo");
                     return Lang.T("Mushrooms, berries, wood, fish", "Nấm, quả mọng, gỗ, cá") + " · " + route;
                 }
                 case "meadow":
-                    return Lang.T("Honey, berries, wood", "Mật ong, quả mọng, gỗ") + " · " + Lang.T("hives swarm after each take", "tổ ong vỡ sau mỗi lần lấy mật");
+                    return Lang.T("Honey, berries, wood", "Mật ong, quả mọng, gỗ") + " · " + Lang.T("hives swarm after each take", "lấy mật xong là ong nổi giận");
                 case "coast":
                 {
                     string at = Stations.ClockText(Hazards.TideAt(w));
-                    string tide = Hazards.HighTide(w) ? Lang.F("high tide until {0}", "triều cường đến {0}", at) : Lang.F("tide comes in at {0}", "thủy triều lên lúc {0}", at);
-                    return Lang.T("Prawns at low tide, seaweed, salt, fish", "Tôm lúc triều xuống, rong biển, muối, cá") + " · " + tide;
+                    string tide = Hazards.HighTide(w) ? Lang.F("high tide until {0}", "nước lớn đến {0}", at) : Lang.F("tide comes in at {0}", "nước lên lúc {0}", at);
+                    return Lang.T("Prawns at low tide, seaweed, salt, fish", "Tôm lúc nước ròng, rong biển, muối, cá") + " · " + tide;
                 }
                 case "festival":
                     return Festival.Today(w)
@@ -108,9 +108,9 @@ namespace LastFrontier.Game
         {
             switch (id)
             {
-                case "golden_morel": return Lang.T("golden morel", "nấm vàng");
+                case "golden_morel": return Lang.T("golden morel", "nấm bụng dê vàng");
                 case "silver_trout": return Lang.T("silver trout", "cá hồi bạc");
-                case "golden_comb": return Lang.T("golden honeycomb", "sáp ong vàng");
+                case "golden_comb": return Lang.T("golden honeycomb", "tổ mật vàng");
                 case "king_prawn": return Lang.T("king prawn", "tôm vua");
                 case "old_trail": return Lang.T("old trail", "đường mòn cũ");
                 case "shipwreck": return Lang.T("shipwreck", "xác tàu");

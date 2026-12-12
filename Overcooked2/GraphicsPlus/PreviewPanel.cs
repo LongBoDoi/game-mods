@@ -237,13 +237,13 @@ namespace GraphicsPlus
             {
                 note.text = key == "LodBias" || key == "FullResTextures"
                     ? Lang.T("No picture: this makes no visible difference in the game's own kitchens, which load every texture and model at full detail at any Quality.",
-                             "Không có ảnh: tùy chọn này không tạo khác biệt nhìn thấy được trong các bếp của game, vốn đã tải mọi kết cấu và mô hình ở mức chi tiết đầy đủ ở mọi mức Chất lượng.")
+                             "Không có ảnh: ở các bếp của game, mục này không làm hình khác đi, vì game vốn đã tải mọi texture và mô hình ở chi tiết đầy đủ với mọi mức Chất lượng.")
                     : key == "Anisotropic"
                     ? Lang.T("No picture: the camera looks almost straight down on the kitchens, so floors and counters are never seen at the steep angle where this sharpens them.",
-                             "Không có ảnh: máy quay nhìn gần như thẳng xuống bếp, nên sàn và mặt quầy không bao giờ bị nhìn nghiêng đủ để tùy chọn này làm chúng nét hơn.")
+                             "Không có ảnh: camera nhìn gần như thẳng xuống bếp, nên sàn và mặt quầy chẳng bao giờ bị nhìn xiên tới mức mục này làm nét hơn.")
                     : key == "ShadowCascades"
                     ? Lang.T("No picture: in the sunny kitchens tried, even with shadows drawn 150 m out, every value gave exactly the same picture.",
-                             "Không có ảnh: ở các bếp có nắng đã thử, kể cả khi bóng được vẽ xa 150 m, mọi giá trị đều cho cùng một hình.")
+                             "Không có ảnh: ở các bếp có nắng đã thử, kể cả khi vẽ bóng xa tới 150 m, giá trị nào cũng cho ra cùng một hình.")
                     : Lang.T("No picture for this setting.", "Không có ảnh cho cài đặt này.");
             }
         }

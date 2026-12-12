@@ -4,9 +4,26 @@
 # are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
 en	zh-CN	zh-TW
 General	常规	一般
-Off: the game's shared camera. SplitScreen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is SplitScreen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.	Off：游戏共用的镜头。SplitScreen：分割窗口，本机每位玩家一块。Monitors：本机每位玩家一台自己的显示器（其上一个全屏窗口）；玩家多于显示器时，同一显示器上的玩家分割它（仅限 Windows；其他系统同 SplitScreen）。无论哪种，每个镜头都让自己的厨师保持在中央；本机只有一位玩家时（联机），整个画面跟随该厨师。	Off：遊戲共用的鏡頭。SplitScreen：分割視窗，本機每位玩家一塊。Monitors：本機每位玩家一台自己的顯示器（其上一個全螢幕視窗）；玩家多於顯示器時，同一顯示器上的玩家分割它（僅限 Windows；其他系統同 SplitScreen）。無論哪種，每個鏡頭都讓自己的廚師保持在中央；本機只有一位玩家時（連線），整個畫面跟隨該廚師。
+On: in a kitchen, every player on this PC gets a camera of their own that keeps their chef in the middle. Off: the game's shared camera, exactly as without the mod.	开：在厨房里，本机每位玩家都有自己的镜头，让自己的厨师保持在中央。关：游戏共用的镜头，与没有此模组时完全相同。	開：在廚房裡，本機每位玩家都有自己的鏡頭，讓自己的廚師保持在中央。關：遊戲共用的鏡頭，與沒有此模組時完全相同。
+Use Chef Cam	使用 Chef Cam	使用 Chef Cam
+Split screen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is split screen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.	分屏：分割窗口，本机每位玩家一块。多显示器：本机每位玩家一台自己的显示器（其上一个全屏窗口）；玩家多于显示器时，同一显示器上的玩家分割它（仅限 Windows；其他系统同分屏）。无论哪种，每个镜头都让自己的厨师保持在中央；本机只有一位玩家时（联机），整个画面跟随该厨师。	分割畫面：分割視窗，本機每位玩家一塊。多顯示器：本機每位玩家一台自己的顯示器（其上一個全螢幕視窗）；玩家多於顯示器時，同一顯示器上的玩家分割它（僅限 Windows；其他系統同分割畫面）。無論哪種，每個鏡頭都讓自己的廚師保持在中央；本機只有一位玩家時（連線），整個畫面跟隨該廚師。
 View	视角	視角
-Monitors mode: the monitor of player 1, 2, 3 and 4 on this PC, e.g. 2,1 (monitor 1 is the main one; the others follow the order Windows gives them). Empty: player 1 on monitor 1, player 2 on monitor 2 and so on, starting again from monitor 1 when there are more players than monitors. A monitor that has been opened stays black until the game closes.	Monitors 模式：本机玩家 1、2、3、4 各自的显示器，例如 2,1（显示器 1 为主显示器；其余按 Windows 的顺序）。留空：玩家 1 用显示器 1，玩家 2 用显示器 2，依此类推，玩家多于显示器时从显示器 1 重新开始。打开过的显示器会保持黑屏直到关闭游戏。	Monitors 模式：本機玩家 1、2、3、4 各自的顯示器，例如 2,1（顯示器 1 為主顯示器；其餘按 Windows 的順序）。留空：玩家 1 用顯示器 1，玩家 2 用顯示器 2，依此類推，玩家多於顯示器時從顯示器 1 重新開始。開啟過的顯示器會保持黑屏直到關閉遊戲。
+Monitors view: which monitor each player on this PC gets. Drag a player onto a monitor, or press a player to move them to the next one; players sharing a monitor split it. Monitor 1 is the main one. A monitor that has been opened stays black until the game closes.	多显示器视角：本机每位玩家使用哪台显示器。把玩家拖到一台显示器上，或按下玩家让其换到下一台；同一显示器上的玩家分割它。显示器 1 为主显示器。打开过的显示器会保持黑屏直到关闭游戏。	多顯示器視角：本機每位玩家使用哪台顯示器。把玩家拖到一台顯示器上，或按下玩家讓其換到下一台；同一顯示器上的玩家分割它。顯示器 1 為主顯示器。開啟過的顯示器會保持黑屏直到關閉遊戲。
 Monitor of each player	每位玩家的显示器	每位玩家的顯示器
 A view for every chef on this PC instead of every player, so a player alone with two chefs sees both at once.	本机每位厨师一个视角，而不是每位玩家一个，这样独自操控两名厨师的玩家能同时看到两人。	本機每位廚師一個視角，而不是每位玩家一個，這樣獨自操控兩名廚師的玩家能同時看到兩人。
 A view for each chef	每位厨师一个视角	每位廚師一個視角
+main	主	主
+Players shown: {0}	显示的玩家数：{0}	顯示的玩家數：{0}
+Default order	默认顺序	預設順序
+Only one monitor is connected, so every player shares it.	只连接了一台显示器，所有玩家共用它。	只連接了一台顯示器，所有玩家共用它。
+Monitors view works on Windows only; here every player shares the window.	多显示器视角仅限 Windows；在这里所有玩家共用窗口。	多顯示器視角僅限 Windows；在這裡所有玩家共用視窗。
+Drag a player onto a monitor, or press a player to move them to the next one.	把玩家拖到一台显示器上，或按下玩家让其换到下一台。	把玩家拖到一台顯示器上，或按下玩家讓其換到下一台。
+Chef Cam is off.	Chef Cam 已关闭。	Chef Cam 已關閉。
+Used when View is Monitors.	视角为多显示器时使用。	視角為多顯示器時使用。
+How closely each camera follows its chef. Calm: the chef can move about a little before the camera moves, and it glides gently back onto them. Normal: less room and a quicker glide. Tight: the camera stays on the chef at every step (the old way).	每个镜头跟随自己厨师的紧密程度。平稳：厨师稍微走动时镜头不动，之后再缓缓移回厨师身上。一般：留的空间更小，移回更快。紧跟：镜头每一步都紧跟厨师（旧的方式）。	每個鏡頭跟隨自己廚師的緊密程度。平穩：廚師稍微走動時鏡頭不動，之後再緩緩移回廚師身上。一般：留的空間更小，移回更快。緊跟：鏡頭每一步都緊跟廚師（舊的方式）。
+Camera follow	镜头跟随	鏡頭跟隨
+Split screen	分屏	分割畫面
+Monitors	多显示器	多顯示器
+Calm	平稳	平穩
+Normal	一般	一般
+Tight	紧跟	緊跟

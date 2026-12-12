@@ -58,9 +58,10 @@ namespace LastFrontier.Game
     /// <summary>
     /// The mode's entry on the main menu: LAST FRONTIER in the Story tab's list, under the game's own
     /// items (a copy of its Load Game item). It has its own three campaign slots (FrontierStore.Slot),
-    /// never the game's save slots that Story and DIY levels share: pick a slot, then Continue or New
-    /// campaign (or Start on an empty one), and the one-world level starts the way the DIY loader starts
-    /// a level once its slot dialog is done, locally or as the online host, on an empty game session.
+    /// never the game's save slots that Story and DIY levels share: Continue or New campaign, then a slot
+    /// on the game's own save-slot screen showing ours (SlotScreen), and the one-world level starts the way
+    /// the DIY loader starts a level once its slot dialog is done, locally or as the online host, on an
+    /// empty game session.
     /// </summary>
     [HarmonyPatch(typeof(FrontendCampaignTabOptions), "Show")]
     internal static class MainMenuEntry
@@ -68,10 +69,13 @@ namespace LastFrontier.Game
         private const string Name = "LastFrontier_Mode";
         private const string FirstScene = Frontier.WorldScene;
 
+        private static FrontendCampaignTabOptions s_tab;   // whose save-slot screen LAST FRONTIER opens
+
         private static void Postfix(FrontendCampaignTabOptions __instance)
         {
             try
             {
+                s_tab = __instance;
                 foreach (Transform list in __instance.transform)
                 {
                     Button load = LoadGame(list);
@@ -163,6 +167,8 @@ namespace LastFrontier.Game
             }
         }
 
+        /// <summary>LAST FRONTIER pressed: Continue or New campaign first (only New campaign while no slot holds one),
+        /// then the game's save-slot screen with our three slots (SlotScreen).</summary>
         private static void Clicked()
         {
             try
@@ -170,16 +176,25 @@ namespace LastFrontier.Game
                 if (!ScenesInstalled()) { MissingScenes(); return; }
                 T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
                 if (dialog == null) return;
-                var lines = new System.Text.StringBuilder();
-                for (int slot = 1; slot <= FrontierStore.Slots; slot++)
-                    lines.Append(slot > 1 ? "\n" : "").Append(Lang.F("Slot {0}: {1}", "Ô {0}: {1}", slot, Describe(slot)));
-                dialog.Initialize(Caps(Lang.T("Last Frontier", "Last Frontier")), lines.ToString(),
-                    Quote(SlotName(1)), Quote(SlotName(2)), Quote(SlotName(3)),
-                    T17DialogBox.Symbols.Unassigned, false, false);
-                // The dialog has three buttons and no Back of its own: the next one (Continue / Start) has Back.
-                dialog.OnConfirm = delegate { Slot(1); };
-                dialog.OnDecline = delegate { Slot(2); };
-                dialog.OnCancel = delegate { Slot(3); };
+                bool any = false;
+                for (int slot = 1; slot <= FrontierStore.Slots; slot++) any |= FrontierStore.Exists(slot);
+                string title = Caps(Lang.T("Last Frontier", "Last Frontier"));
+                string back = Quote(Lang.T("Back", "Quay lại"));
+                string fresh = Quote(Lang.T("New campaign", "Chiến dịch mới"));
+                if (any)
+                {
+                    dialog.Initialize(title,
+                        Lang.T("Continue a campaign, or start a new one?", "Chơi tiếp chiến dịch cũ hay bắt đầu chiến dịch mới?"),
+                        Quote(Lang.T("Continue", "Chơi tiếp")), fresh, back, T17DialogBox.Symbols.Unassigned, false, false);
+                    dialog.OnConfirm = delegate { Pick(false); };
+                    dialog.OnDecline = delegate { Pick(true); };
+                }
+                else
+                {
+                    dialog.Initialize(title, Lang.T("Start a new campaign?", "Bắt đầu chiến dịch mới?"),
+                        fresh, null, back, T17DialogBox.Symbols.Unassigned, false, false);
+                    dialog.OnConfirm = delegate { Pick(true); };
+                }
                 dialog.Show();
             }
             catch (Exception e)
@@ -188,55 +203,25 @@ namespace LastFrontier.Game
             }
         }
 
-        private static string SlotName(int slot) { return Lang.F("Slot {0}", "Ô {0}", slot); }
-
-        private static string Describe(int slot)
-        {
-            if (!FrontierStore.Exists(slot)) return Lang.T("empty", "trống");
-            World w = FrontierStore.Peek(slot);
-            if (w == null) return Lang.T("cannot be read", "không đọc được");
-            return Lang.F("day {0}, chapter {1}, {2} coins", "ngày {0}, chương {1}, {2} xu", Sim.Day(w), w.chapter, w.coins);
-        }
-
-        /// <summary>A slot picked: Continue or New campaign on a campaign, Start on an empty slot; Back closes.</summary>
-        internal static void Slot(int slot)
+        /// <summary>Continue or New campaign chosen: the save-slot screen opens on our slots.</summary>
+        internal static void Pick(bool fresh)
         {
             try
             {
-                if (slot != FrontierStore.Slot) Frontier.DropCarry();   // the world kept in memory belongs to the other slot
-                FrontierStore.Slot = slot;
-                T17DialogBox dialog = T17DialogBoxManager.GetDialog(false);
-                if (dialog == null) return;
-                string title = Caps(Lang.T("Last Frontier", "Last Frontier") + " - " + SlotName(slot));
-                if (!FrontierStore.Exists())
-                {
-                    dialog.Initialize(title, Lang.T("Start a new campaign in this slot?", "Bắt đầu chiến dịch mới ở ô này?"),
-                        Quote(Lang.T("Start", "Bắt đầu")), null, Quote(Lang.T("Back", "Quay lại")),
-                        T17DialogBox.Symbols.Unassigned, false, false);
-                    dialog.OnConfirm = delegate { Start(); };
-                }
-                else
-                {
-                    dialog.Initialize(title,
-                        Lang.T("Continue your campaign, or start a new one? The old one is kept in a backup folder.",
-                            "Chơi tiếp chiến dịch, hay bắt đầu chiến dịch mới? Chiến dịch cũ được giữ trong thư mục sao lưu."),
-                        Quote(Lang.T("Continue", "Chơi tiếp")), Quote(Lang.T("New campaign", "Chiến dịch mới")), Quote(Lang.T("Back", "Quay lại")),
-                        T17DialogBox.Symbols.Unassigned, false, false);
-                    dialog.OnConfirm = delegate { Start(); };
-                    dialog.OnDecline = delegate { Frontier.DropCarry(); if (FrontierStore.Archive() != null) Start(); };
-                }
-                dialog.Show();
+                if (!SlotScreen.Open(s_tab, fresh))
+                    Plugin.Log.LogError("Last Frontier: the game's save-slot screen could not be opened from the Story menu.");
             }
             catch (Exception e)
             {
-                Plugin.Fail("Menu.Slot", e);
+                SlotScreen.End();
+                Plugin.Fail("Menu.Pick", e);
             }
         }
 
         /// <summary>What the DIY loader does once its slot dialog has loaded a slot
         /// (Patch.SaveSlotElement_ServerLoadCampaign_Patch), but on an empty game session (slot -1, as the
-        /// probe's LOAD), so no Story or DIY save slot is read or written.</summary>
-        internal static void Start()
+        /// probe's LOAD), so no Story or DIY save slot is read or written. False when it did not start.</summary>
+        internal static bool Start()
         {
             try
             {
@@ -248,15 +233,17 @@ namespace LastFrontier.Game
                 if (!(bool)ready.GetValue(null, null))
                 {
                     Plugin.Log.LogWarning("Last Frontier: the DIY level loader is not ready yet; try again in a moment.");
-                    return;
+                    return false;
                 }
                 empty.Invoke(null, new object[] { -1 });
                 load.Invoke(null, new object[] { FirstScene });
                 if (T17FrontendFlow.Instance != null) T17FrontendFlow.Instance.HideWaitingForPlayers();
+                return true;
             }
             catch (Exception e)
             {
                 Plugin.Fail("Menu.Start", e);
+                return false;
             }
         }
 
@@ -291,7 +278,7 @@ namespace LastFrontier.Game
             if (dialog == null) return;
             dialog.Initialize(Caps(Lang.T("Last Frontier", "Last Frontier")),
                 Lang.T("Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.",
-                    "Chưa cài các màn chơi của Last Frontier. Hãy cài lại LastFrontier bằng trình cài đặt hoặc Mod Updater, rồi khởi động lại trò chơi."),
+                    "Thiếu các màn của Last Frontier. Hãy cài lại LastFrontier bằng trình cài đặt hoặc Mod Updater, rồi mở lại game."),
                 Quote(Lang.T("Back", "Quay lại")), null, null,
                 T17DialogBox.Symbols.Unassigned, false, false);
             dialog.Show();

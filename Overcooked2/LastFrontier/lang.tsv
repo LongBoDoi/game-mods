@@ -142,17 +142,14 @@ king prawn	帝王虾	帝王蝦
 old trail	旧小径	舊小徑
 shipwreck	沉船	沉船
 LAST FRONTIER	最后的边疆	最後的邊疆
-Slot {0}: {1}	存档 {0}：{1}	存檔 {0}：{1}
 Last Frontier	最后的边疆	最後的邊疆
-Slot {0}	存档 {0}	存檔 {0}
-empty	空	空
-cannot be read	无法读取	無法讀取
-day {0}, chapter {1}, {2} coins	第 {0} 天，第 {1} 章，{2} 金币	第 {0} 天，第 {1} 章，{2} 金幣
-Start a new campaign in this slot?	在此存档开始新战役？	在此存檔開始新戰役？
-Start	开始	開始
-Continue your campaign, or start a new one? The old one is kept in a backup folder.	继续你的战役，还是开始新的战役？旧战役会保留在备份文件夹中。	繼續你的戰役，還是開始新的戰役？舊戰役會保留在備份資料夾中。
 Continue	继续	繼續
 New campaign	新战役	新戰役
+Continue a campaign, or start a new one?	继续一个战役，还是开始新的战役？	繼續一個戰役，還是開始新的戰役？
+Start a new campaign?	开始新战役？	開始新戰役？
+Start a new campaign in this slot? The old one is kept in a backup folder.	在此存档开始新战役？旧战役会保留在备份文件夹中。	在此存檔開始新戰役？舊戰役會保留在備份資料夾中。
+Day {0} - Chapter {1}	第 {0} 天 - 第 {1} 章	第 {0} 天 - 第 {1} 章
+LAST FRONTIER has its own three save slots, apart from Story and custom levels.	最后的边疆有自己的三个存档，与故事模式和自制关卡分开。	最後的邊疆有自己的三個存檔，與故事模式和自製關卡分開。
 Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.	未安装 Last Frontier 的关卡场景。请用安装程序或 Mod Updater 重新安装 LastFrontier，然后重启游戏。	未安裝 Last Frontier 的關卡場景。請用安裝程式或 Mod Updater 重新安裝 LastFrontier，然後重新啟動遊戲。
 Some stations could not stay where they were put and went back to their usual spot.	有些工作台无法留在放置的位置，已回到原处。	有些工作台無法留在放置的位置，已回到原處。
 A chef is standing there.	有厨师站在那里。	有廚師站在那裡。
@@ -183,8 +180,6 @@ hungry	饿了	餓了
 {0}: waits for dry weather	{0}：等待天晴	{0}：等待天晴
 General store	杂货店	雜貨店
 Builder	建筑师	建築師
-{0}: off	{0}：未上架	{0}：未上架
-{0}: on	{0}：供应中	{0}：供應中
 {0}: out of {1}	{0}：缺{1}	{0}：缺{1}
 Merchant: back at dawn	商人：黎明再来	商人：黎明再來
 Merchant wants {0} {1}: {2}c	商人求购 {0} 份{1}：{2} 金币	商人求購 {0} 份{1}：{2} 金幣
@@ -395,7 +390,6 @@ Your goals	你们的目标	你們的目標
 The board beside the restaurant sign.	就在餐厅招牌旁边的板子。	就在餐廳招牌旁邊的板子。
 USE	使用	使用
 Today's menu	今日菜单	今日菜單
-Customers only order the dishes that are on.	顾客只点已开启的菜。	顧客只點已開啟的菜。
 WALK HERE	走到这里	走到這裡
 Take a seed	拿一颗种子	拿一顆種子
 Lettuce grows fastest.	生菜长得最快。	生菜長得最快。
@@ -471,7 +465,6 @@ Upgrades and wood	升级和木材	升級和木材
 Contracts, catering and the festival	合同、宴会订单和美食大会	合約、宴會訂單和美食大會
 Days, weather and events	日子、天气和事件	日子、天氣和事件
 Sign by the door: open or close	门边的招牌：开门或打烊	門邊的招牌：開門或打烊
-Menu boards: a dish on or off	菜单板：开启或关闭菜品	菜單板：開啟或關閉菜品
 Fast service: tips and reputation	上菜快：小费和声望	上菜快：小費和聲望
 Its number is what you have	数字就是你的库存	數字就是你的庫存
 Put a good back on its crate to store it	把货物放回箱子即可存放	把貨物放回箱子即可存放
@@ -501,3 +494,18 @@ Use	使用	使用
 Pick up	拿起	拿起
 Guide and skip: USE at the goals board	指南和跳过：在目标板前按使用	指南和跳過：在目標板前按使用
 More in the guide at the goals board	更多内容见目标板的指南	更多內容見目標板的指南
+Needs	需要	需要
+{0} dishes	{0} 道菜	{0} 道菜
+Salads and soups	沙拉和汤	沙拉和湯
+Bakes	烘焙	烘焙
+Steamed	蒸菜	蒸菜
+Burgers	汉堡	漢堡
+Take off the menu	从菜单撤下	從菜單撤下
+Put on the menu	加入菜单	加入菜單
+on today's menu	在今日菜单上	在今日菜單上
+not on the menu	不在菜单上	不在菜單上
+out of {0}: stock up or harvest	{0}用完了：去买或收获	{0}用完了：去買或收穫
+the menu needs at least one dish	菜单至少要有一道菜	菜單至少要有一道菜
+Today's menu: {0} dishes	今日菜单：{0} 道菜	今日菜單：{0} 道菜
+Customers only order the dishes on the menu board.	顾客只点菜单板上的菜。	顧客只點菜單板上的菜。
+Menu board: pick today's dishes	菜单板：选今天的菜	菜單板：選今天的菜

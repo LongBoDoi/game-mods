@@ -66,26 +66,26 @@ namespace RelayNet
             Enabled = Config.Bind(general, "Enabled", true, Describe(
                 Lang.T("RelayNet on", "Bật RelayNet"),
                 Lang.T("Send online traffic over Steam's relay network (Steam Datagram Relay) to players who also run RelayNet. Takes effect from the next online session.",
-                    "Gửi dữ liệu online qua mạng relay của Steam (Steam Datagram Relay) với người chơi cũng có RelayNet. Có hiệu lực từ phiên online sau."), 0));
+                    "Chơi online qua máy chủ relay của Steam (Steam Datagram Relay) với những ai cũng cài RelayNet. Có tác dụng từ lần chơi online sau."), 0));
             ShowStats = Config.Bind(general, "ShowStats", true, Describe(
                 Lang.T("Show connection overlay", "Hiện bảng kết nối"),
                 Lang.T("Show the connection overlay (path, relay ping, the game's measured round trip) during online play.",
-                    "Hiện bảng kết nối (đường đi, ping relay, độ trễ khứ hồi game đo) khi chơi online."), -3));
+                    "Khi chơi online, hiện bảng kết nối: đang đi đường nào, ping relay và độ trễ game đo được."), -3));
             StatsKey = Config.Bind(general, "StatsKey", new KeyboardShortcut(KeyCode.F9), Describe(
-                Lang.T("Connection overlay key", "Phím bật/tắt bảng kết nối"),
-                Lang.T("Shows or hides the connection overlay.", "Bật/tắt bảng kết nối."), -4));
+                Lang.T("Connection overlay key", "Phím hiện bảng kết nối"),
+                Lang.T("Shows or hides the connection overlay.", "Hiện/ẩn bảng kết nối."), -4));
             Direct = Config.Bind(general, "DirectConnection", false, Describe(
                 Lang.T("Direct connection", "Kết nối trực tiếp"),
                 Lang.T("Let Steam try a direct connection to the other player beside the relay, and use it when it is faster (can save 5-20 ms with nearby countries). Shows each player's IP address to the other, so it is off by default. Both players should turn it on. Takes effect from the next online session.",
-                    "Cho Steam thử kết nối trực tiếp tới người chơi kia bên cạnh relay, và dùng nó khi nhanh hơn (có thể bớt 5-20 ms với nước gần). Mỗi người sẽ thấy địa chỉ IP của người kia, nên mặc định tắt. Cả hai người nên bật. Có hiệu lực từ phiên online sau."), -1));
+                    "Cho Steam thử nối thẳng tới người chơi kia ngoài đường relay, nhanh hơn thì dùng (có thể bớt 5-20 ms khi chơi với nước gần). Hai bên sẽ thấy địa chỉ IP của nhau nên mặc định tắt. Cả hai người nên cùng bật. Có tác dụng từ lần chơi online sau."), -1));
             PredictActions = Config.Bind(general, "PredictActions", false, Describe(
-                Lang.T("Predict my actions", "Đoán trước thao tác của tôi"),
+                Lang.T("Predict my actions", "Đoán trước thao tác"),
                 Lang.T("When you are not the host, show your own pick-ups and put-downs at once instead of after the round trip to the host. Only the picture changes: the host still decides, and an action it refuses snaps back. Only you need it.",
-                    "Khi bạn không phải chủ phòng, hiện ngay việc bạn nhặt và đặt đồ thay vì chờ chủ phòng trả lời. Chỉ hình ảnh thay đổi: chủ phòng vẫn quyết định, việc bị từ chối sẽ trở lại như cũ. Chỉ mình bạn cần bật."), -2));
+                    "Khi bạn là khách, nhặt và đặt đồ hiện ra ngay chứ không phải chờ chủ phòng phản hồi. Chỉ là hình ảnh: chủ phòng vẫn quyết định, thao tác bị từ chối sẽ bật về như cũ. Chỉ mình bạn cần bật."), -2));
             SmoothStops = Config.Bind(general, "SmoothStops", true, Describe(
                 Lang.T("Smooth stops", "Dừng mượt"),
                 Lang.T("When you are not the host, your chef stays where you stop it instead of jumping back to where the host had it a moment earlier (the game's own correction), so the next button press uses the station in front of you. Only you need it.",
-                    "Khi bạn không phải chủ phòng, đầu bếp đứng yên chỗ bạn dừng thay vì giật về chỗ chủ phòng thấy một lúc trước (cách game tự sửa vị trí), nên lần bấm nút tiếp theo dùng đúng chỗ trước mặt. Chỉ mình bạn cần bật."), -2));
+                    "Khi bạn là khách, đầu bếp đứng đúng chỗ bạn dừng chứ không bị giật lùi về chỗ chủ phòng thấy lúc trước (game gốc tự kéo về như vậy), nên lần bấm nút sau dùng đúng chỗ ngay trước mặt. Chỉ mình bạn cần bật."), -2));
 
             _harmony = new Harmony(Id);
             try
@@ -152,7 +152,7 @@ namespace RelayNet
             if (Relay.RelayOn && Direct.Value)
                 _text.Append('\n').Append(DirectConnection.On ? Lang.T("Direct connection: on here", "Kết nối trực tiếp: đã bật ở máy này")
                     : DirectConnection.Failed ? Lang.T("Direct connection: could not turn on (see the log)", "Kết nối trực tiếp: không bật được (xem log)")
-                    : Lang.T("Direct connection: from the next online session", "Kết nối trực tiếp: có hiệu lực từ phiên online sau"));
+                    : Lang.T("Direct connection: from the next online session", "Kết nối trực tiếp: bật từ lần online sau"));
             int rows = 0;
             foreach (Peer p in Relay.Peers)
             {
@@ -162,7 +162,7 @@ namespace RelayNet
             }
             if (rows == 0) _text.Append('\n').Append(Lang.T("waiting for players…", "đang chờ người chơi…"));
             if (PredictActions.Value && Prediction.Predicted > 0)
-                _text.Append('\n').Append(Lang.F("predicted: {0} confirmed, {1} undone", "đoán trước: {0} khớp, {1} trả lại",
+                _text.Append('\n').Append(Lang.F("predicted: {0} confirmed, {1} undone", "đoán trước: {0} đúng, {1} bị trả lại",
                     Prediction.Confirmed, Prediction.Undone));
 
             float scale = Mathf.Max(1f, Screen.height / 1080f);

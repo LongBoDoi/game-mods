@@ -145,6 +145,51 @@ namespace LastFrontier.Game
             });
         }
 
+        /// <summary>Every renderer of the held item: on/off, mesh, and each material with its shader and main texture.</summary>
+        public static string HeldLook(int chef)
+        {
+            return Safe("HeldLook", delegate
+            {
+                PlayerControls controls = Chef(chef);
+                ServerPlayerAttachmentCarrier carrier = controls != null ? controls.GetComponent<ServerPlayerAttachmentCarrier>() : null;
+                if (carrier == null) return "error: no chef " + chef;
+                GameObject held = carrier.InspectCarriedItem();
+                if (held == null) return "error: empty hands";
+                var text = new StringBuilder("ok " + held.name);
+                foreach (Renderer r in held.GetComponentsInChildren<Renderer>(true))
+                {
+                    Mesh mesh = r is SkinnedMeshRenderer ? ((SkinnedMeshRenderer)r).sharedMesh : null;
+                    if (mesh == null) { MeshFilter f = r.GetComponent<MeshFilter>(); if (f != null) mesh = f.sharedMesh; }
+                    text.Append(" | ").Append(r.GetType().Name).Append(' ').Append(r.name).Append(r.enabled && r.gameObject.activeInHierarchy ? " on" : " off")
+                        .Append(" mesh=").Append(mesh != null ? mesh.name + (mesh.colors32 != null && mesh.colors32.Length > 0 ? "+vc" : "") : "-");
+                    foreach (Material m in r.sharedMaterials)
+                    {
+                        if (m == null) { text.Append(" mat=null"); continue; }
+                        Texture tex = m.HasProperty("_DiffuseMap") ? m.GetTexture("_DiffuseMap") : m.HasProperty("_MainTex") ? m.mainTexture : null;
+                        text.Append(" mat=").Append(m.name).Append('/').Append(m.shader != null ? m.shader.name : "?")
+                            .Append(" tex=").Append(tex != null ? tex.name : "-");
+                    }
+                }
+                return text.ToString();
+            });
+        }
+
+        /// <summary>Chops per slice for the held item and the game's shared count (base game: 5 for a lone co-op player).</summary>
+        public static string Chops(int chef)
+        {
+            return Safe("Chops", delegate
+            {
+                PlayerControls controls = Chef(chef);
+                ServerPlayerAttachmentCarrier carrier = controls != null ? controls.GetComponent<ServerPlayerAttachmentCarrier>() : null;
+                if (carrier == null) return "error: no chef " + chef;
+                GameObject held = carrier.InspectCarriedItem();
+                WorkableItem work = held != null ? held.GetComponent<WorkableItem>() : null;
+                if (work == null) return "error: not holding a choppable item";
+                return "ok users=" + Team17.Online.ServerUserSystem.m_Users.Count + " item=" + work.GetChopTimeMultiplier(Team17.Online.ServerUserSystem.m_Users.Count)
+                    + " shared=" + GameUtils.GetWorkableChopsPerSlice();
+            });
+        }
+
         public static string PlaceOn(int chef, string kind, string id)
         {
             return Safe("PlaceOn", delegate
@@ -215,19 +260,79 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>Main menu: answers New campaign in the open Continue / New campaign dialog.</summary>
-        public static string MenuNew()
+        /// <summary>Main menu: what the save-slot screen shows, and whether it is ours.</summary>
+        public static string MenuScreen()
         {
-            return Safe("MenuNew", delegate
+            return Safe("MenuScreen", delegate
             {
-                T17DialogBox open = null;
-                foreach (T17DialogBox d in UnityEngine.Object.FindObjectsOfType<T17DialogBox>()) if (d.IsActive) open = d;
-                if (open == null || open.OnDecline == null) return "error: no open dialog with New campaign";
-                T17DialogBox.DialogEvent decline = open.OnDecline;
-                open.Hide();
-                decline();
+                SelectSaveDialog shown = null;
+                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) if (d.gameObject.activeInHierarchy) shown = d;
+                var sb = new StringBuilder("ok slotScreen=" + (shown != null) + " ours=" + SlotScreen.Active + " new=" + SlotScreen.NewCampaign);
+                SaveSlotElement[] all = SlotScreen.Elements(shown);
+                if (all == null) return sb.ToString();
+                var header = HarmonyLib.Traverse.Create(shown).Field("m_header").GetValue<T17Text>();
+                if (header != null) sb.Append(" header=\"").Append(header.text).Append('"');
+                for (int i = 0; i < all.Length; i++)
+                {
+                    var t = HarmonyLib.Traverse.Create(all[i]);
+                    var valid = t.Field("m_validSaveSlot").GetValue<GameObject>();
+                    var corrupt = t.Field("m_corruptSaveSlot").GetValue<GameObject>();
+                    sb.Append(" | ").Append(i + 1).Append(':');
+                    if (valid != null && valid.activeSelf)
+                        sb.Append("used \"").Append(t.Field("m_levelName").GetValue<T17Text>().text).Append("\" ")
+                            .Append(t.Field("m_starCount").GetValue<T17Text>().text);
+                    else sb.Append(corrupt != null && corrupt.activeSelf ? "corrupt" : "empty");
+                    if (valid != null)
+                        foreach (UnityEngine.UI.Image image in valid.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                            if (image.name == "Star") sb.Append(" star=").Append(image.sprite != null ? image.sprite.name : "none");
+                }
+                return sb.ToString();
+            });
+        }
+
+        /// <summary>Main menu: presses slot n (1-3) on the save-slot screen, as its button would.</summary>
+        public static string MenuPick(int n)
+        {
+            return Safe("MenuPick", delegate
+            {
+                SelectSaveDialog shown = null;
+                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>()) if (d.gameObject.activeInHierarchy) shown = d;
+                SaveSlotElement[] all = SlotScreen.Elements(shown);
+                if (all == null || n < 1 || n > all.Length) return "error: no slot " + n + " on screen";
+                all[n - 1].OnSlotClicked();
+                return "ok slot=" + FrontierStore.Slot + " exists=" + FrontierStore.Exists() + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
+            });
+        }
+
+        /// <summary>Main menu: Story's own Load Game (the game's slots must look as the game draws them).</summary>
+        public static string MenuStoryLoad()
+        {
+            return Safe("MenuStoryLoad", delegate
+            {
+                foreach (FrontendCampaignTabOptions tab in UnityEngine.Object.FindObjectsOfType<FrontendCampaignTabOptions>())
+                    if (tab.gameObject.activeInHierarchy) { tab.OnLoadGameClicked(null); return "ok ours=" + SlotScreen.Active; }
+                return "error: no Story tab on screen";
+            });
+        }
+
+        /// <summary>Main menu: Back on the save-slot screen.</summary>
+        public static string MenuBack()
+        {
+            return Safe("MenuBack", delegate
+            {
+                foreach (SelectSaveDialog d in UnityEngine.Object.FindObjectsOfType<SelectSaveDialog>())
+                    if (d.gameObject.activeInHierarchy) d.Close();
+                return "ok ours=" + SlotScreen.Active;
+            });
+        }
+
+        /// <summary>Main menu: the campaign in the current slot and how many campaigns New campaign has put aside.</summary>
+        public static string MenuStore()
+        {
+            return Safe("MenuStore", delegate
+            {
                 string dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "lastfrontier");
-                int old = System.IO.Directory.GetDirectories(dir, "old-*").Length;
+                int old = System.IO.Directory.Exists(dir) ? System.IO.Directory.GetDirectories(dir, "old-*").Length : 0;
                 return "ok saveLeft=" + FrontierStore.Exists() + " oldFolders=" + old + " slot=" + FrontierStore.Slot;
             });
         }
@@ -248,7 +353,8 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>Main menu: presses button n (1-3) of the open LAST FRONTIER dialog.</summary>
+        /// <summary>Main menu: presses button n of the open dialog: 1 = Continue (or New campaign when it is alone) /
+        /// Confirm, 2 = New campaign, 3 = Back / Cancel.</summary>
         public static string MenuSlot(int n)
         {
             return Safe("MenuSlot", delegate
@@ -256,12 +362,12 @@ namespace LastFrontier.Game
                 T17DialogBox open = null;
                 foreach (T17DialogBox d in UnityEngine.Object.FindObjectsOfType<T17DialogBox>()) if (d.IsActive) open = d;
                 if (open == null) return "error: no open dialog";
-                // As the dialog's own buttons: 1-3 on the slot dialog; on the next one 1 = Continue / Start, 3 = Back.
                 if (n == 1) open.Confirm();
                 else if (n == 2) open.Decline();
                 else if (n == 3) open.Cancel();
                 else return "error: no button " + n;
-                return "ok slot=" + FrontierStore.Slot + " exists=" + FrontierStore.Exists() + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs();
+                return "ok slot=" + FrontierStore.Slot + " exists=" + FrontierStore.Exists() + " anyDialog=" + T17DialogBoxManager.HasAnyOpenDialogs()
+                    + " slotScreen=" + SlotScreen.Active;
             });
         }
 
@@ -320,19 +426,6 @@ namespace LastFrontier.Game
             });
         }
 
-        /// <summary>Player One's chef-switch button (a player alone controls two chefs).</summary>
-        public static string Switch()
-        {
-            return Safe("Switch", delegate
-            {
-                PlayerSwitchingManager sw = UnityEngine.Object.FindObjectOfType<PlayerSwitchingManager>();
-                if (sw == null) return "error: no chef switching";
-                sw.ForceSwitchToNext(PlayerInputLookup.Player.One);
-                PlayerControls now = sw.SelectedAvatar(PlayerInputLookup.Player.One);
-                return "ok selected " + (now != null ? now.name : "none");
-            });
-        }
-
         /// <summary>Host: drops chef n into the nearest water of its place (to test where it respawns).</summary>
         public static string Drown(int chef)
         {
@@ -362,6 +455,43 @@ namespace LastFrontier.Game
                 PlayerControls controls = Chef(chef);
                 if (controls == null) return "error: no chef " + chef;
                 return "ok place=" + LastFrontier.Game.Where.OfChef(controls);
+            });
+        }
+
+        /// <summary>Chef n's ground position (x,z to 0.1 m) and its respawn point.</summary>
+        public static string Pos(int chef)
+        {
+            return Safe("Pos", delegate
+            {
+                PlayerControls controls = Chef(chef);
+                if (controls == null) return "error: no chef " + chef;
+                PlayerRespawnBehaviour r = controls.GetComponent<PlayerRespawnBehaviour>();
+                Vector3 p = controls.transform.position;
+                Vector3 s = r == null ? Vector3.zero : r.m_startParent != null ? r.m_startParent.TransformPoint(r.m_startLocation) : r.m_startLocation;
+                return string.Format(CultureInfo.InvariantCulture, "ok at={0:0.0},{1:0.0} spawn={2:0.0},{3:0.0}", p.x, p.z, s.x, s.z);
+            });
+        }
+
+        /// <summary>Every root canvas: name, mode, sorting order; "*" marks the one holding the order tickets.</summary>
+        public static string Canvases()
+        {
+            return Safe("Canvases", delegate
+            {
+                RecipeFlowGUI tickets = UnityEngine.Object.FindObjectOfType<RecipeFlowGUI>();
+                Canvas ticketRoot = null;
+                if (tickets != null)
+                {
+                    Canvas c = tickets.GetComponentInParent<Canvas>();
+                    if (c != null) ticketRoot = c.rootCanvas;
+                }
+                var text = new StringBuilder("ok");
+                foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
+                {
+                    if (c == null || !c.isRootCanvas || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                    text.Append(" | ").Append(c == ticketRoot ? "*" : "").Append(c.name).Append(' ').Append(c.renderMode)
+                        .Append(' ').Append(c.sortingOrder.ToString(CultureInfo.InvariantCulture));
+                }
+                return text.ToString();
             });
         }
 
@@ -645,8 +775,8 @@ namespace LastFrontier.Game
                 if (!Frontier.Running) return "error: not running";
                 PlayerControls controls = Chef(chef);
                 if (controls == null) return "error: no chef " + chef;
-                // Upgrades and goods are bought at the two stores: "upgrade <id>", "buy <good>".
-                string at = kind == "upgrade" ? "store|upgrades" : kind == "buy" ? "store|goods" : kind + "|" + id;
+                // Upgrades and goods are bought at the two stores: "upgrade <id>", "buy <good>"; a dish goes on or off at the menu board: "menu <dish>".
+                string at = kind == "upgrade" ? "store|upgrades" : kind == "buy" ? "store|goods" : kind == "menu" ? "menu|board" : kind + "|" + id;
                 if (Bind.Find(at.Split('|')[0], at.Substring(at.IndexOf('|') + 1)) == null) return "error: no station " + at;
                 var op = new Op { who = Who(controls) };
                 if (kind == "sign")
@@ -714,6 +844,22 @@ namespace LastFrontier.Game
                 else if (Defs.Upgrade(which) != null) Store.Confirm(seat, who, which);
                 else return "error: unknown " + which;
                 return LastFrontier.UI.Prompt.IsOpen ? "ok open " + which : "refused " + which;
+            });
+        }
+
+        /// <summary>Opens the menu board's dialog for chef's seat, as USE at it would, on that dish's card ("-" = the first).</summary>
+        public static string OpenMenu(int chef, string dish)
+        {
+            return Safe("OpenMenu", delegate
+            {
+                if (!Frontier.Running) return "error: not running";
+                PlayerControls controls = Chef(chef);
+                PlayerIDProvider id = controls != null ? controls.GetComponent<PlayerIDProvider>() : null;
+                if (id == null) return "error: no chef " + chef;
+                int seat = (int)id.GetID();
+                LastFrontier.UI.Prompt.Close(seat);
+                MenuBoard.Open(seat, Players.LocalKey(seat) ?? "", dish == "-" ? null : dish);
+                return LastFrontier.UI.Prompt.IsOpen ? "ok open menu" : "refused menu";
             });
         }
 
@@ -836,6 +982,15 @@ namespace LastFrontier.Game
                 s_debugCam.transform.position = new Vector3(x, 0f, z) - s_debugCam.transform.forward * 56f;
                 return "ok " + w;
             });
+        }
+
+        /// <summary>CameraFar's camera looking at the world point (x, z) from <paramref name="distance"/> metres, with the game camera's angle.</summary>
+        public static string CameraAt(float x, float z, float distance)
+        {
+            string far = CameraFar("c");
+            if (!far.StartsWith("ok", StringComparison.Ordinal)) return far;
+            s_debugCam.transform.position = new Vector3(x, 0f, z) - s_debugCam.transform.forward * distance;
+            return "ok at " + x + "," + z;
         }
 
         /// <summary>Removes CameraFar's camera.</summary>

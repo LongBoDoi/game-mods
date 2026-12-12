@@ -230,8 +230,11 @@ The rows cover the other mods installed alongside this collection: MOD Settings,
 (HostTools, including its settings page, which MOD Settings is handed in English with raw
 section keys), DIYLevel and its Ingredient Splitter module, DIYLevel FastInit, DIYLevel
 Experience Optimization, DIYLevel Search, Long Message Fix, the W and Young level loaders, DIYChef
-FastInit, Throw Any, Recipe Viewer, and the plugin names of Clean Plates, Music Sync, Plate
-Partial Plating and Skip Loading (which show nothing else). DebugLog shows nothing on screen.
+FastInit, Throw Any, Recipe Viewer, HUD Customization (its settings and in-game HUD editor), and
+the plugin names of Clean Plates, Music Sync, Plate Partial Plating, Skip Loading, XH Horde Door
+Menu and the W loader's DebugLog (which show nothing else). HUD Customization hands MOD Settings
+its own English labels, which take the place of the setting names TiengViet gives MOD Settings, so
+its settings are `Text` rows, matched where MOD Settings draws them.
 Not covered: player and level-pack content (names, authors), text a mod truncates to fit before
 showing it, and messages shaped like `{0}: {1}` (a name and a .NET error), which no pattern can
 tell apart.

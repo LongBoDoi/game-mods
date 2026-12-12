@@ -86,7 +86,7 @@ namespace ChefSkills
 
         private static readonly string[] NamesVi =
         {
-            "NẤU", "LÂU CHÁY", "THÁI", "RỬA ĐĨA", "PHỤC VỤ", "CHẠY", "LƯỚT", "NÉM", "CHỮA CHÁY",
+            "NẤU", "LÂU CHÁY", "THÁI", "RỬA ĐĨA", "GIAO MÓN", "CHẠY", "LƯỚT", "NÉM", "CHỮA CHÁY",
         };
 
         /// <summary>Skill name on the screen.</summary>
@@ -118,15 +118,15 @@ namespace ChefSkills
 
         private static readonly string[] DescriptionsVi =
         {
-            "Nồi, chảo, bát trộn bạn cho đồ vào nấu và trộn nhanh cỡ nào",
-            "Món bạn nấu giữ được bao lâu trước khi cháy",
-            "Mỗi nhát thái của bạn tính được bao nhiêu",
+            "Nồi, chảo, bát trộn bạn bỏ đồ vào nấu và trộn nhanh cỡ nào",
+            "Món bạn nấu để được bao lâu mới cháy",
+            "Mỗi nhát thái của bạn tính bằng mấy nhát",
             "Bạn rửa đĩa, ly, cốc bẩn nhanh cỡ nào",
-            "Đĩa hay ly quay lại sớm cỡ nào sau khi bạn giao món",
+            "Giao món xong, đĩa hay ly quay lại sớm cỡ nào",
             "Bạn chạy nhanh cỡ nào",
-            "Bạn lướt xa cỡ nào và hồi lướt nhanh cỡ nào",
+            "Bạn lướt xa cỡ nào, bao lâu lướt lại được",
             "Bạn ném xa cỡ nào",
-            "Bình chữa cháy của bạn dập lửa nhanh cỡ nào",
+            "Bình cứu hỏa của bạn dập lửa nhanh cỡ nào",
         };
 
         private static readonly string[] DescriptionsEn =

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -10,7 +11,14 @@ using UnityEngine.SceneManagement;
 
 namespace ChefCam
 {
+    /// <summary>The views in use (<see cref="Plugin.Current"/>): Off when the Enabled switch is off.</summary>
     internal enum ViewMode { Off, SplitScreen, Monitors }
+
+    /// <summary>The View setting. It used to have Off too; the Enabled switch took its place.</summary>
+    internal enum ScreenLayout { SplitScreen, Monitors }
+
+    /// <summary>How closely the cameras follow their chefs (see Views.Steadiness).</summary>
+    internal enum FollowStyle { Calm, Normal, Tight }
 
     /// <summary>
     /// Chef Cam: in a kitchen, every player on this PC gets their own camera that keeps their chef in
@@ -20,34 +28,94 @@ namespace ChefCam
     /// </summary>
     [BepInPlugin(Id, "Chef Cam", "1.0.0")]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(MonitorPicker.ModSettingsId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.chefcam";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<ViewMode> Mode;
+        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<ScreenLayout> Mode;
         internal static ConfigEntry<string> PlayerMonitors;
         internal static ConfigEntry<bool> EveryChef;
+        internal static ConfigEntry<FollowStyle> Follow;
+
+        /// <summary>The view in use: Off when the mod is switched off. LastFrontier reads
+        /// <see cref="Enabled"/> and <see cref="Mode"/> by name.</summary>
+        internal static ViewMode Current
+        {
+            get { return !Enabled.Value ? ViewMode.Off : Mode.Value == ScreenLayout.Monitors ? ViewMode.Monitors : ViewMode.SplitScreen; }
+        }
 
         private void Awake()
         {
             Log = Logger;
             string general = Lang.Key("General", "Chung");
-            Mode = Config.Bind(general, "Mode", ViewMode.SplitScreen, new ConfigDescription(
-                Lang.T("Off: the game's shared camera. SplitScreen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is SplitScreen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.",
-                    "Tắt: máy quay chung của game. SplitScreen: chia cửa sổ, mỗi người chơi trên máy này một phần. Monitors: mỗi người chơi trên máy này một màn hình riêng (một cửa sổ toàn màn hình trên đó); nhiều người hơn số màn hình thì những người cùng một màn hình chia nó ra (chỉ trên Windows; nơi khác thì như SplitScreen). Cách nào thì mỗi máy quay cũng giữ đầu bếp của mình ở giữa, và khi máy này chỉ có một người chơi (chơi online) thì cả màn hình đi theo đầu bếp đó."),
-                null, new ConfigurationManagerAttributes { DispName = Lang.T("View", "Góc nhìn"), Order = 3 }));
+            bool wasOff = SavedModeIsOff();
+            Enabled = Config.Bind(general, "Enabled", true, new ConfigDescription(
+                Lang.T("On: in a kitchen, every player on this PC gets a camera of their own that keeps their chef in the middle. Off: the game's shared camera, exactly as without the mod.",
+                    "Bật: trong bếp, mỗi người chơi chung máy có camera riêng luôn giữ đầu bếp của mình ở giữa. Tắt: dùng camera chung của game, y như khi chưa cài mod."),
+                null, new ConfigurationManagerAttributes { DispName = Lang.T("Use Chef Cam", "Dùng Chef Cam"), Order = 4 }));
+            Mode = Config.Bind(general, "Mode", ScreenLayout.SplitScreen, new ConfigDescription(
+                Lang.T("Split screen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is split screen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.",
+                    "Chia màn hình: chia cửa sổ game ra, mỗi người chơi chung máy một phần. Nhiều màn hình: mỗi người một màn hình riêng (game mở toàn màn hình trên đó); người nhiều hơn màn hình thì ai chung màn hình sẽ chia nhau (chỉ có trên Windows; máy khác thì như Chia màn hình). Kiểu nào thì mỗi camera cũng giữ đầu bếp của mình ở giữa; máy này chỉ có một người (chơi online) thì cả màn hình bám theo đầu bếp đó."),
+                null, new ConfigurationManagerAttributes { DispName = Lang.T("View", "Góc nhìn"), Order = 3, ObjToStr = EnumLabel }));
+            // A saved Mode = Off (from before the switch) reads as SplitScreen now: carry it over to the switch.
+            if (wasOff) Enabled.Value = false;
             PlayerMonitors = Config.Bind(general, "PlayerMonitors", "", new ConfigDescription(
-                Lang.T("Monitors mode: the monitor of player 1, 2, 3 and 4 on this PC, e.g. 2,1 (monitor 1 is the main one; the others follow the order Windows gives them). Empty: player 1 on monitor 1, player 2 on monitor 2 and so on, starting again from monitor 1 when there are more players than monitors. A monitor that has been opened stays black until the game closes.",
-                    "Chế độ Monitors: màn hình của người chơi 1, 2, 3 và 4 trên máy này, ví dụ 2,1 (màn hình 1 là màn hình chính; các màn khác theo thứ tự Windows đặt). Để trống: người 1 ở màn hình 1, người 2 ở màn hình 2, v.v., quay lại màn hình 1 khi nhiều người hơn số màn hình. Màn hình đã mở sẽ đen cho đến khi tắt game."),
+                Lang.T("Monitors view: which monitor each player on this PC gets. Drag a player onto a monitor, or press a player to move them to the next one; players sharing a monitor split it. Monitor 1 is the main one. A monitor that has been opened stays black until the game closes.",
+                    "Dùng cho Nhiều màn hình: mỗi người chơi chung máy dùng màn hình nào. Kéo người chơi thả vào một màn hình, hoặc bấm vào người chơi để chuyển sang màn hình tiếp theo; ai chung màn hình thì chia nhau. Màn hình 1 là màn hình chính. Màn hình nào đã mở sẽ để đen cho đến khi tắt game."),
                 null, new ConfigurationManagerAttributes { DispName = Lang.T("Monitor of each player", "Màn hình của từng người"), Order = 2 }));
             EveryChef = Config.Bind(general, "EveryChef", false, new ConfigDescription(
                 Lang.T("A view for every chef on this PC instead of every player, so a player alone with two chefs sees both at once.",
-                    "Mỗi đầu bếp trên máy này một góc nhìn thay vì mỗi người chơi, để người chơi một mình với hai đầu bếp thấy cả hai cùng lúc."),
+                    "Chia góc nhìn theo từng đầu bếp chứ không theo người chơi, để ai chơi một mình với hai đầu bếp vẫn thấy cả hai cùng lúc."),
                 null, new ConfigurationManagerAttributes { DispName = Lang.T("A view for each chef", "Mỗi đầu bếp một góc nhìn"), Order = 1 }));
+
+            Follow = Config.Bind(general, "Follow", FollowStyle.Calm, new ConfigDescription(
+                Lang.T("How closely each camera follows its chef. Calm: the chef can move about a little before the camera moves, and it glides gently back onto them. Normal: less room and a quicker glide. Tight: the camera stays on the chef at every step (the old way).",
+                    "Camera bám theo đầu bếp sát đến đâu. Êm: đầu bếp đi lại một chút thì camera vẫn đứng yên, rồi nhẹ nhàng lướt về theo. Vừa: ít khoảng trống hơn, lướt về nhanh hơn. Bám sát: camera dính theo đầu bếp từng bước (kiểu cũ)."),
+                null, new ConfigurationManagerAttributes { DispName = Lang.T("Camera follow", "Camera bám theo"), Order = 0, ObjToStr = EnumLabel }));
 
             SceneManager.activeSceneChanged += (from, to) => Views.SceneChanged();
             Log.LogInfo("Đã tải Chef Cam: mỗi người chơi một máy quay riêng.");
+        }
+
+        // After every plugin's Awake, so MOD Settings is up.
+        private void Start()
+        {
+            MonitorPicker.Register(PlayerMonitors);
+        }
+
+        /// <summary>The names MOD Settings shows for the View and Camera follow choices, in the language in use
+        /// (asked each time the list is drawn). The config file keeps the plain names.</summary>
+        internal static string EnumLabel(object value)
+        {
+            if (value == null) return "";
+            switch (value.ToString())
+            {
+                case "SplitScreen": return Lang.T("Split screen", "Chia màn hình");
+                case "Monitors": return Lang.T("Monitors", "Nhiều màn hình");
+                case "Calm": return Lang.T("Calm", "Êm");
+                case "Normal": return Lang.T("Normal", "Vừa");
+                case "Tight": return Lang.T("Tight", "Bám sát");
+                default: return value.ToString();
+            }
+        }
+
+        /// <summary>The config file says Mode = Off (from before the Enabled switch).</summary>
+        private bool SavedModeIsOff()
+        {
+            try
+            {
+                if (!File.Exists(Config.ConfigFilePath)) return false;
+                foreach (string line in File.ReadAllLines(Config.ConfigFilePath))
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0 && line.Substring(0, eq).Trim() == "Mode") return line.Substring(eq + 1).Trim() == "Off";
+                }
+            }
+            catch (Exception error) { Logger.LogWarning("Không đọc được cấu hình cũ: " + error.Message); }
+            return false;
         }
 
         // After the game's own LateUpdates have moved the chefs, before anything renders.
@@ -59,6 +127,7 @@ namespace ChefCam
 
         private void OnDestroy()
         {
+            MonitorPicker.Unregister();
             Views.Stop();
         }
     }
@@ -68,5 +137,6 @@ namespace ChefCam
     {
         public string DispName;
         public int? Order;
+        public Func<object, string> ObjToStr;
     }
 }

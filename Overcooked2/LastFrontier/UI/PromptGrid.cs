@@ -13,6 +13,13 @@ namespace LastFrontier.UI
         public int Row;
         public bool Enabled = true;
         public Color Tint = new Color(0.96f, 0.9f, 0.78f, 1f);
+        /// <summary>The confirm button's words while this card is picked ("" = the grid's own).</summary>
+        public string Pick = "";
+        /// <summary>A green seal with a tick on the card's top-left corner (a dish on today's menu).</summary>
+        public bool Stamp;
+        /// <summary>What rises off the card when the grid reopens after a pick, and its colour.</summary>
+        public string Pop = "+1";
+        public Color PopColour = new Color(0.3f, 0.75f, 0.3f, 1f);
     }
 
     /// <summary>
@@ -23,6 +30,9 @@ namespace LastFrontier.UI
     {
         private const float TileW = 150f, TileH = 128f, TileGap = 10f, LabelW = 150f, DetailW = 320f, BigIcon = 104f;
         private static readonly Color Gold = new Color(1f, 0.74f, 0.12f, 1f);
+        private static readonly Color Chalkboard = new Color(0.17f, 0.24f, 0.21f, 1f), Chalk = new Color(0.96f, 0.95f, 0.88f, 1f);
+        private static readonly Color Seal = new Color(0.27f, 0.66f, 0.27f, 1f);
+        private static string s_strip;   // Grid's chalkboard line, for BuildGrid
 
         private sealed class Tile
         {
@@ -36,12 +46,22 @@ namespace LastFrontier.UI
         /// labels the lines. <paramref name="bought"/>: reopened after a buy, the picked card jumps and shows "+1".
         /// </summary>
         public static bool Grid(int playerSeat, string title, Card[] cards, string[] rowNames, string pick, string back, Action<int> choice,
-            int start = -1, bool bought = false)
+            int start = -1, bool bought = false, string strip = null)
         {
             if (cards == null || cards.Length == 0) return false;
             var enabled = new bool[cards.Length];
             for (int i = 0; i < cards.Length; i++) enabled[i] = cards[i].Enabled;
-            if (!Open(playerSeat, title, pick, back, null, choice, null, enabled, cards, rowNames)) return false;
+            s_strip = strip;
+            bool open;
+            try
+            {
+                open = Open(playerSeat, title, pick, back, null, choice, null, enabled, cards, rowNames);
+            }
+            finally
+            {
+                s_strip = null;
+            }
+            if (!open) return false;
             Seat seat = s_open[s_open.Count - 1];
             if (start >= 0 && start < cards.Length)
             {
@@ -57,6 +77,7 @@ namespace LastFrontier.UI
         private static void BuildGrid(Seat seat, RectTransform panel, Card[] cards, string[] rowNames)
         {
             seat.Cards = cards;
+            if (!string.IsNullOrEmpty(s_strip)) Strip(panel, s_strip);
             // Lines in the order their first card comes.
             var order = new List<int>();
             foreach (Card c in cards)
@@ -175,6 +196,8 @@ namespace LastFrontier.UI
                 word.text = Icons.Word(card.Icon);
             }
 
+            if (card.Stamp) AddSeal(tile.Inner);
+
             // The price tag: a paper strip along the bottom (none on a card with no price).
             if (card.Price.Length == 0)
             {
@@ -203,6 +226,48 @@ namespace LastFrontier.UI
             }
             if (!card.Enabled) tile.Group.alpha = 0.5f;
             return tile;
+        }
+
+        /// <summary>A green wax seal with a white tick, half over the card's top-left corner.</summary>
+        private static void AddSeal(RectTransform inner)
+        {
+            Image seal = Ui.AddImage(inner, "LF_Seal", GameArt.Disc, Seal);
+            RectTransform r = seal.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f);
+            r.sizeDelta = new Vector2(40f, 40f);
+            r.anchoredPosition = new Vector2(-8f, 8f);
+            Outline rim = seal.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(1f, 1f, 1f, 0.9f);
+            rim.effectDistance = new Vector2(2f, -2f);
+            Image tick = Ui.AddImage(seal.rectTransform, "LF_SealTick", GameArt.Shape("tick"), Color.white);
+            tick.preserveAspect = true;
+            Ui.Stretch(tick.rectTransform);
+            tick.rectTransform.offsetMin = new Vector2(7f, 7f);
+            tick.rectTransform.offsetMax = new Vector2(-7f, -7f);
+        }
+
+        /// <summary>A chalkboard band across the panel: chalk-white words and the pictures between them.</summary>
+        private static void Strip(RectTransform panel, string markup)
+        {
+            RectTransform band = Ui.Row(panel, "LF_Strip", 10f);
+            HorizontalLayoutGroup across = band.GetComponent<HorizontalLayoutGroup>();
+            across.padding = new RectOffset(22, 22, 8, 8);
+            Image board = band.gameObject.AddComponent<Image>();
+            board.raycastTarget = false;
+            board.sprite = GameArt.RoundBox;
+            if (board.sprite != null && board.sprite.border != Vector4.zero) board.type = Image.Type.Sliced;
+            board.color = Chalkboard;
+            Outline frame = board.gameObject.AddComponent<Outline>();
+            frame.effectColor = new Color(0.55f, 0.36f, 0.2f, 1f);
+            frame.effectDistance = new Vector2(4f, -4f);
+            band.gameObject.AddComponent<LayoutElement>().minHeight = 64f;
+            var line = new Line();
+            Fill(band, markup, 28, 48f, TextAnchor.MiddleCenter, line);
+            foreach (Graphic g in line.Parts)
+            {
+                Text t = g as Text;
+                if (t != null) t.color = Chalk;
+            }
         }
 
         /// <summary>Up/down between lines (the nearest column), left/right along the line, round at the ends.</summary>
@@ -238,6 +303,7 @@ namespace LastFrontier.UI
                 Object.Destroy(child.gameObject);
             }
             Card card = seat.Cards[seat.Index];
+            if (seat.YesText != null) seat.YesText.text = card.Pick.Length > 0 ? card.Pick : seat.YesLabel ?? "";
             Sprite sprite;
             Color colour;
             if (Icons.Get(card.Icon, out sprite, out colour))
@@ -291,8 +357,9 @@ namespace LastFrontier.UI
             float age = now - seat.Bought;
             if (seat.Plus == null && age < 0.9f && seat.Index < seat.Tiles.Count && seat.Tiles[seat.Index] != null)
             {
-                seat.Plus = Ui.AddText(seat.Tiles[seat.Index].Inner, GameArt.Header, 40, new Color(0.3f, 0.75f, 0.3f, 1f), TextAnchor.MiddleCenter);
-                seat.Plus.text = "+1";
+                Card card = seat.Cards[seat.Index];
+                seat.Plus = Ui.AddText(seat.Tiles[seat.Index].Inner, GameArt.Header, 40, card.PopColour, TextAnchor.MiddleCenter);
+                seat.Plus.text = card.Pop;
                 Outline rim = seat.Plus.gameObject.AddComponent<Outline>();
                 rim.effectColor = new Color(1f, 1f, 1f, 0.9f);
                 rim.effectDistance = new Vector2(2f, -2f);

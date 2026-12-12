@@ -1,9 +1,9 @@
 # The Last Frontier — "Homestead" (s_lf_homestead), the hub. 40 x 28 tiles (1.2 m). Row 0 = north (top of the screen).
-# Zones (stores: the 13 upgrade posts and 12 shop crates became the builder and the general store. M8: the pigsty and pens by the barn, jam/pickle/dryer/bun works by the mill and their upgrade posts on the road, the preserves crates in the seed shed, bun/rice/seaweed crates in the kitchen, meat/prawn in the cold room, the feed bin by the compost, the map board and the coast road sign at the east end, five more menu boards, gated tables and planters in the dining room. M6: the chapter goals board by the restaurant sign, the catering board by the merchant, the festival road sign under the Meadow sign, the wagon packing spot next to the unload, cucumber crates, three more menu boards. M5: the honey crate in the kitchen, the honey cake board, the road sign to Sunridge Meadow under the Greenvale sign, the woodpile by the road (upgrades take wood from it), the cold box and fishing rod posts in the yard. M4: the dining room holds the six menu boards (row 7) and the tables, decor and pizza oven upgrade posts (row 9); the bakery table and the dough crate stand in the kitchen; the merchant's contract board by the market. M3: the workshop with the mill, dairy, cow and compost bin between the yard and the farm; the hen coop by the cold room): the restaurant top-left (kitchen with the pantry crate wall, dining room below, door + sign at col 7),
+# Zones (menu: the fifteen menu boards became one menu board by the kitchen door, a list of every dish; the dining room was furnished: a fireplace and firewood, two plate dressers and wall decorations along the kitchen wall, a runner rug down the aisle, four laid tables, potted trees, and the tables upgrade's table with its two chairs. Stores: the 13 upgrade posts and 12 shop crates became the builder and the general store. M8: the pigsty and pens by the barn, jam/pickle/dryer/bun works by the mill and their upgrade posts on the road, the preserves crates in the seed shed, bun/rice/seaweed crates in the kitchen, meat/prawn in the cold room, the feed bin by the compost, the map board and the coast road sign at the east end, five more menu boards, gated tables and planters in the dining room. M6: the chapter goals board by the restaurant sign, the catering board by the merchant, the festival road sign under the Meadow sign, the wagon packing spot next to the unload, cucumber crates, three more menu boards. M5: the honey crate in the kitchen, the honey cake board, the road sign to Sunridge Meadow under the Greenvale sign, the woodpile by the road (upgrades take wood from it), the cold box and fishing rod posts in the yard. M4: the dining room holds the six menu boards (row 7) and the tables, decor and pizza oven upgrade posts (row 9); the bakery table and the dough crate stand in the kitchen; the merchant's contract board by the market. M3: the workshop with the mill, dairy, cow and compost bin between the yard and the farm; the hen coop by the cold room): the restaurant top-left (kitchen with the pantry crate wall, dining room below, door + sign at col 7),
 #   the cold room east of the kitchen (its own yard door), the forest edge top-right (3 mushroom nodes, 1 berry bush),
 #   the pond right (a dock with 2 fishing spots), the seed shed and the fenced farm in the middle (2 beds of 4 plots,
-#   gates W/N/E/S on the shared dirt paths), the yard with the well left, the builder (every upgrade, from a list) by the woodpile, and the road along the bottom with the
-#   wagon (unload), the market stall (sell) with the general store (goods from a list, into the pantry, cold room or seed shed) east of it, and the travel sign to Greenvale at its east end.
+#   gates W/N/E/S on the shared dirt paths), the yard with the well left, the woodpile by the road, and the road along the bottom with the
+#   wagon (unload), the market stall (sell) with the general store (goods from a list, into the pantry, cold room or seed shed) and the builder (every upgrade, from a list) east of it, and the travel sign to Greenvale at its east end.
 # Kitchen flow: crates and the hob line share the back lane (row 2); boards, mixer and staging islands in row 3;
 #   sink, plate return, plates and the pass on the front counter (row 5); the bin and extinguisher at the ends.
 # Ground: .=grass ,=dirt _=wood :=stone ~=water (no floor: chefs fall in and respawn) 1-4=chef spawn
@@ -19,21 +19,23 @@
 #!marks I=intake|pantry J=intake|cold 9=unload|cargo $=sell|market !=sign|restaurant >=travel|greenvale »=travel|meadow Ŵ=intake|yard
 #!marks Ŝ=store|goods ŝ=store|upgrades
 #!marks ?=work|mill /=work|dairy `=work|coop -=work|barn \=work|compost ß=work|bakery
-#!marks α=menu|tomato_salad β=menu|mushroom_soup γ=menu|pancake δ=menu|carrot_bun ε=menu|steamed_fish ζ=menu|pizza η=menu|honey_cake κ=menu|cucumber_salad μ=menu|onion_soup ν=menu|carrot_cake
+#!marks α=menu|board
 #!marks σ=contract|merchant
 #!marks ƒ=travel|festival Ç=catering|board Ĝ=goals|board Ķ=intake|cargo
 #!auto p=plot|{:02d} m=forage|mushroom.{:02d} b=forage|berries.{:02d} f=fish|{:02d}
 #!props Y=tree A=pine %=bush &=hedge ==fence W=wall V=wall_window L=lamp @=well
-#!props U=barrel N=crate_stack (=table )=chair ^=log
+#!props U=barrel N=crate_stack (=dining_table )=chair ^=log
 #!props ç=chicken ö=cow ĥ=henhouse
+#!props Ƥ=pot_plant
 # Decor walled in by the tree border stays a blocked prop (its tile would be unreachable floor).
 #!props ɱ=mushrooms ʀ=reeds ʉ=cattails
-#!walkprops "=cattails '=reeds *=flowers ;=mushrooms ē=pig@pigpen1 Ģ=table@tables1 ģ=planter@decor1 Ĥ=planter@decor2
+#!walkprops "=cattails '=reeds *=flowers ;=mushrooms ē=pig@pigpen1 Ģ=dining_table@tables1 ģ=planter@decor1:wood Ĥ=planter@decor2:wood
 #!walkprops D=door_frame:wood +=dock:wood
+#!walkprops Ʃ=fireplace:wood ƀ=firewood:wood Ƕ=hutch:wood ŵ=wall_art:wood ŕ=rug:wood ĉ=chair@tables1 ŀ=floor_lamp:wood ķ=coat_rack:wood
 #!crates Ā=pantry.bun ā=pantry.rice Ă=pantry.seaweed ă=cold.meat Ą=cold.prawn ą=pantry.jam Ć=pantry.pickles Ċ=pantry.dried_mushroom ċ=pantry.salt
 #!crates Č=feed.feed č=supply.compost
 #!marks Ď=work|buns ď=work|jam Đ=work|pickle đ=work|dryer Ē=work|sty
-#!marks Ę=menu|steamed_prawns ę=menu|cucumber_sushi Ě=menu|steamed_meat ě=menu|burger Ğ=menu|cheeseburger Ġ=map|board ġ=travel|coast
+#!marks Ġ=map|board ġ=travel|coast
 #!zone kitchen 2 1 17 5
 #!zone dining 2 7 17 9
 #!zone cold_room 19 1 23 3
@@ -55,9 +57,9 @@ AE_BBC_ĀCBCāĂÐħßć_WăĄ:::W..,,,..Y.,,,.AY
 AW________________WVWDWVW*.,AY,,,,,Y,.YA
 AWCRSsC_CQCXxCCCTWW..,..ç..,.Y;.A.;.,mAY
 AWWWWWWDWWWWWWWWWWW..,.ĥ.,,,..^..Y...YAA
-AWαĘβęη_γĚδěεĞζ_κ_VL.,.çç..,.m.Y..%..YAY
-AV________________W*.,.`....Y..*..Y.AYʉA
-AWμ_ν___()_Ĥ)()Ģ_ģV..,,,,,,,,,"'"Y"'"AʀY
+AWƩƀŵǶŵŕαƤ)ŵǶŵ)ŵŵƤVL.,.çç..,.m.Y..%..YAY
+AV_)()_ŕ_)(__)()_ģW*.,.`....Y..*..Y.AYʉA
+AWƤŀ__ķŕĤ___ŀ__ĉĢĉV..,,,,,,,,,"'"Y"'"AʀY
 AWWVVWWDWVVWWVVWWWW*....,....,'~~~~~~~AY
 A**...L,!.Ĝ%WadjvhyW====,====,"~~~~~~~YA
 A*...12,34..W______W*,,,,,,*=,'~~~f~~~AY
@@ -68,10 +70,10 @@ AY.*...,..*?Ďď./Đđ.=.,pppp,.=,"~~~~~~~AY
 AA.....,...........=.,,,,,,.=,"'"YA"'"AY
 AY..L..,..U...Č..\.=U,,,,,,N=,..Y*..AYAA
 AA.....,....-ö..Ēēē====,=====,.*.....YAY
-A*L....,..L*....ŝ..LŴ..,9Ķ..L,..*..L..*A
+A*L....,..L*.......LŴ..,9Ķ..L,..*..L..*A
 A,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,>A
 A,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,»A
-A..*..LU$N.Ŝ.............σ.Ç*....L.Ġ..ƒA
+A..*..LU$N.Ŝ.ŝ...........σ.Ç*....L.Ġ..ƒA
 A.*..Y............Y.....*......Y....*.ġA
 AA&&&&&&YY&&&&&&&YA&&&&&&&&Y&&&&&&&&YAYY
 A5čAYYAYAYYAYAYYAYAYYAYAYAYYAYAYAYYAYAYA

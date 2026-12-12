@@ -64,12 +64,15 @@ namespace LastFrontier.Art
             try
             {
                 Material food = Mats.Get(MatKind.Food);
+                bool drawn = false;
                 foreach (MeshFilter f in item.GetComponentsInChildren<MeshFilter>(true))
                 {
-                    if (f == null || f.sharedMesh == null || f.sharedMesh.name.StartsWith("LF_", StringComparison.Ordinal)) continue;
+                    if (f == null || f.sharedMesh == null) continue;
+                    if (f.sharedMesh.name.StartsWith("LF_", StringComparison.Ordinal)) { drawn = true; continue; }
                     MeshRenderer r = f.GetComponent<MeshRenderer>();
                     if (r == null) continue;
-                    f.sharedMesh = LookFor(f.sharedMesh, look);
+                    drawn = true;
+                    f.sharedMesh = LookFor(f.sharedMesh.bounds, f.sharedMesh.GetInstanceID(), look);
                     Material[] mats = r.sharedMaterials;
                     if (mats == null || mats.Length <= 1) r.sharedMaterial = food;
                     else
@@ -78,15 +81,32 @@ namespace LastFrontier.Art
                         r.sharedMaterials = mats;
                     }
                 }
-                // Skinned stand-ins (tomato, lettuce...: their slicing is a blend shape) get a plain mesh in their place.
+                // Skinned meshes (the whole tomato, a sliced lettuce: slicing is a blend shape) are drawn where their bones
+                // are, not at their own transform, and the game's IngredientMeshVisibility turns them back on whenever it
+                // sets the item up. So they lose their materials (nothing left to draw, whoever enables them), and an item
+                // with no plain mesh above gets one look of its own, fitted to where the skinned item is drawn.
                 SkinnedMeshRenderer[] skins = item.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                if (skins.Length > 0 && skins[0].sharedMesh != null && skins[0].transform.Find("LF_look") == null)
+                bool any = false;
+                Bounds world = new Bounds();
+                int id = 0;
+                foreach (SkinnedMeshRenderer skin in skins)
+                {
+                    if (skin == null) continue;
+                    if (skin.sharedMesh != null && skin.sharedMaterials.Length > 0)
+                    {
+                        if (!any) { world = skin.bounds; id = skin.sharedMesh.GetInstanceID(); }
+                        else world.Encapsulate(skin.bounds);
+                        any = true;
+                    }
+                    skin.sharedMaterials = new Material[0];
+                    skin.enabled = false;
+                }
+                if (any && !drawn && item.transform.Find("LF_look") == null)
                 {
                     var look3d = new GameObject("LF_look");
-                    look3d.transform.SetParent(skins[0].transform, false);
-                    look3d.AddComponent<MeshFilter>().sharedMesh = LookFor(skins[0].sharedMesh, look);
+                    look3d.transform.SetParent(item.transform, false);
+                    look3d.AddComponent<MeshFilter>().sharedMesh = LookFor(LocalBounds(item.transform, world), id, look);
                     look3d.AddComponent<MeshRenderer>().sharedMaterial = food;
-                    foreach (SkinnedMeshRenderer skin in skins) skin.enabled = false;
                 }
             }
             catch (Exception e)
@@ -447,14 +467,24 @@ namespace LastFrontier.Art
 
         // ---- wheat sheaf ----
 
-        private static Mesh LookFor(Mesh source, string look)
+        /// <summary>A world-space box in the space of t (the box around its eight corners).</summary>
+        private static Bounds LocalBounds(Transform t, Bounds world)
         {
-            if (look == "wheat") return WheatFor(source);
-            string key = source.GetInstanceID() + "|" + look;
+            Vector3 c = world.center, e = world.extents;
+            var local = new Bounds(t.InverseTransformPoint(c), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                local.Encapsulate(t.InverseTransformPoint(c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z)));
+            return local;
+        }
+
+        /// <summary>The look's mesh fitted to bounds (the space it is drawn in); id names the source for the cache.</summary>
+        private static Mesh LookFor(Bounds bounds, int id, string look)
+        {
+            if (look == "wheat") return WheatFor(bounds, id);
+            string key = id + "|" + look;
             Mesh m;
             if (s_meshes.TryGetValue(key, out m) && m != null) return m;
             // Upright, in a cube on the source's floor: flat stand-ins (pasta, noodles) would squash a jar.
-            Bounds bounds = source.bounds;
             float side = Mathf.Max(Mathf.Max(bounds.size.x, bounds.size.z), Mathf.Max(bounds.size.y, 0.05f));
             var b = new B();
             b.AoMin = 1f;
@@ -464,7 +494,7 @@ namespace LastFrontier.Art
             Color32 tint = Tint(good);
             if (kind == "jar") Jar(b, tint);
             else if (kind == "sack") Sack(b, tint, Palette.Rope, 1f);
-            else Sack(b, Palette.Canvas, tint, 0.8f);
+            else Pouch(b, tint);
             m = b.Build("item_" + kind);
             m.hideFlags = HideFlags.DontUnloadUnusedAsset;
             s_meshes[key] = m;
@@ -510,12 +540,27 @@ namespace LastFrontier.Art
             b.Prism(new Vector3(0f, 0.74f * k, 0f), 8, 0.12f * k, 0.22f * k, 0.12f * k, cloth, Palette.Shade(cloth, 1.08f), false);
         }
 
-        private static Mesh WheatFor(Mesh source)
+        /// <summary>Seed pouch in the unit cube (floor at y 0): a burlap bag with a band and tie in the crop's colour and a
+        /// sprout out of its neck, so it reads as seeds of that crop and not as a pale stand-in of the crop itself.</summary>
+        private static void Pouch(B b, Color32 crop)
         {
-            int id = source.GetInstanceID();
+            const float k = 0.8f;
+            Color32 cloth = Palette.Shade(Palette.Rope, 0.95f);
+            Sack(b, cloth, crop, k);
+            b.Prism(new Vector3(0f, 0.27f * k, 0f), 12, 0.44f * k, 0.44f * k, 0.13f * k, Palette.Shade(crop, 0.85f), crop, false);
+            Vector3 root = new Vector3(0f, 0.84f * k, 0f);
+            for (int i = 0; i < 2; i++)
+            {
+                float a = 0.6f + i * Mathf.PI;
+                b.Leaf(root, root + Dir(a, 0.24f, 0.14f), Dir(a + 1.57f, 0.1f, 0f), Palette.LeafDark, Palette.LeafLight);
+            }
+            b.Blade(root, root + new Vector3(0f, 0.16f, 0f), new Vector3(0.03f, 0f, 0f), Palette.LeafDark, Palette.Leaf);
+        }
+
+        private static Mesh WheatFor(Bounds bounds, int id)
+        {
             Mesh m;
             if (s_wheat.TryGetValue(id, out m) && m != null) return m;
-            Bounds bounds = source.bounds;
             Vector3 s = bounds.size;
             bool alongZ = s.z > s.x;
             float len = Mathf.Max(Mathf.Max(s.x, s.z), 0.05f), wid = Mathf.Max(Mathf.Min(s.x, s.z), 0.05f);

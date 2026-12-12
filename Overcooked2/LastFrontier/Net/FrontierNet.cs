@@ -160,7 +160,7 @@ namespace LastFrontier.Net
             if (!TryLobby(out coordinator, out lobby) || SteamMatchmaking.GetNumLobbyMembers(lobby) < 2) return null;
             if (Transport(coordinator) == null)
                 return Lang.T("The game's connection cannot be reached, so online Last Frontier cannot start.",
-                    "Không dùng được kết nối của trò chơi nên không thể chơi Last Frontier trực tuyến.");
+                    "Không kết nối được qua game nên không chơi Last Frontier online được.");
             var names = new List<string>();
             CSteamID self = SteamUser.GetSteamID();
             int count = SteamMatchmaking.GetNumLobbyMembers(lobby);

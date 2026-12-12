@@ -51,12 +51,12 @@ namespace GraphicsPlus
             try
             {
                 if (InSession())
-                    return Lang.T("Leave the online game first.", "Hãy rời trò chơi trực tuyến trước.");
+                    return Lang.T("Leave the online game first.", "Hãy rời phòng online trước đã.");
                 if (Team17.Online.ClientUserSystem.m_Users.Count > 1)
-                    return Lang.T("Only when you are playing alone: other players would be dropped.", "Chỉ khi bạn chơi một mình: người chơi khác sẽ bị ngắt.");
+                    return Lang.T("Only when you are playing alone: other players would be dropped.", "Chỉ chạy được khi bạn chơi một mình, không thì người chơi khác sẽ bị văng ra.");
                 MetaGameProgress progress = GameUtils.GetMetaGameProgress();
                 if (progress != null && progress.AccessOptionsData != null && progress.AccessOptionsData.AnyChangesToCommit())
-                    return Lang.T("Save or cancel your Game Settings changes first.", "Hãy lưu hoặc hủy các thay đổi trong Game Settings trước.");
+                    return Lang.T("Save or cancel your Game Settings changes first.", "Hãy lưu hoặc hủy thay đổi trong Game Settings trước đã.");
             }
             catch (Exception error) { Plugin.Log.LogWarning("Graphics Plus (benchmark check): " + error.Message); }
             return null;
@@ -92,7 +92,7 @@ namespace GraphicsPlus
             }
             Dialogs.Ask(Lang.T("Run benchmark?", "Chạy đo hiệu năng?"),
                 Lang.T("The game plays two demo kitchens for 2 to 3 minutes with your other mods paused, then comes back here. Back stops it with nothing changed.",
-                       "Game sẽ chơi thử hai nhà bếp trong 2 đến 3 phút, tạm tắt các mod khác, rồi quay lại đây. Nhấn Quay lại để dừng, không thay đổi gì."),
+                       "Game tự chơi thử hai căn bếp trong 2 đến 3 phút, tạm dừng các mod khác, rồi quay lại đây. Nhấn Quay lại để dừng, không có gì thay đổi."),
                 Lang.T("Start", "Bắt đầu"), "", Lang.T("Cancel", "Hủy"),
                 delegate { Begin(font); }, null, null);
         }
@@ -587,7 +587,7 @@ namespace GraphicsPlus
                 : second != null ? Lang.F("{0} fps in the second kitchen.", "{0} fps ở bếp thứ hai.", second)
                 : first != null ? Lang.F("{0} fps in the first kitchen.", "{0} fps ở bếp thứ nhất.", first)
                 : "";
-            string message = Lang.F("Recommended: {0}.", "Đề xuất: {0}.", name) + (fps != "" ? Punctuation.Space + fps : "");
+            string message = Lang.F("Recommended: {0}.", "Nên dùng: {0}.", name) + (fps != "" ? Punctuation.Space + fps : "");
             // The game's dialog shrinks long text: the first few changes, then a count.
             if (lowered.Count > 0)
             {
@@ -599,7 +599,7 @@ namespace GraphicsPlus
             Plugin.Log.LogInfo("Graphics Plus benchmark result: step " + answer + " (" + name + "). " + string.Join(" | ", report.ToArray()));
             Restore();   // the player's settings stay until they choose Apply
             bool shown = Dialogs.Ask(Lang.T("Benchmark result", "Kết quả đo"), message,
-                Lang.T("Apply", "Áp dụng"), "", Lang.T("Keep my settings", "Giữ cài đặt của tôi"),
+                Lang.T("Apply", "Áp dụng"), "", Lang.T("Keep my settings", "Giữ cài đặt cũ"),
                 delegate { Use(step); Finish(); },
                 null,
                 delegate { Finish(); });

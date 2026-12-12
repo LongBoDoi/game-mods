@@ -113,13 +113,13 @@ namespace GraphicsPlus
         private static List<MenuChoice> Build()
         {
             var rows = new List<MenuChoice>();
-            rows.Add(Toggle(Settings.Enabled, Lang.En("Enabled"), "Kích hoạt"));
-            rows.Add(Number(Settings.RenderScale, Lang.En("Render Scale"), "Độ phân giải dựng",
+            rows.Add(Toggle(Settings.Enabled, Lang.En("Enabled"), "Bật"));
+            rows.Add(Number(Settings.RenderScale, Lang.En("Render Scale"), "Độ phân giải render",
                 new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f },
                 v => v == 1f ? Lang.T("Off", "Tắt") : v.ToString("0.##") + "x"));
             rows.Add(Enum(Settings.AntiAliasing, Lang.En("Anti-Aliasing"), "Khử răng cưa"));
-            rows.Add(Toggle(Settings.FullResTextures, Lang.En("Full-Res Textures"), "Kết cấu đầy đủ"));
-            rows.Add(Enum(Settings.Anisotropic, Lang.En("Texture Filtering"), "Lọc kết cấu"));
+            rows.Add(Toggle(Settings.FullResTextures, Lang.En("Full-Res Textures"), "Texture đầy đủ"));
+            rows.Add(Enum(Settings.Anisotropic, Lang.En("Texture Filtering"), "Lọc texture"));
             rows.Add(Number(Settings.LodBias, Lang.En("Detail Distance"), "Tầm chi tiết",
                 new[] { 0f, 1f, 1.5f, 2f, 3f, 4f },
                 v => v == 0f ? Lang.T("Game", "Theo game") : v.ToString("0.#")));
@@ -129,18 +129,18 @@ namespace GraphicsPlus
             rows.Add(Number(Settings.ShadowDistance, Lang.En("Shadow Distance"), "Tầm xa bóng",
                 new[] { 0f, 10f, 15f, 20f, 30f, 40f, 60f, 80f, 100f, 150f },
                 v => v == 0f ? Lang.T("Game", "Theo game") : Lang.F("{0} m", "{0} m", v.ToString("0"))));
-            rows.Add(Toggle(Settings.AmbientOcclusion, Lang.En("Ambient Occlusion"), "Che khuất (AO)"));
+            rows.Add(Toggle(Settings.AmbientOcclusion, Lang.En("Ambient Occlusion"), "Bóng góc (AO)"));
             rows.Add(Toggle(Settings.BetterAO, Lang.En("Better AO"), "AO tốt hơn"));
             rows.Add(Number(Settings.AoIntensity, Lang.En("AO Strength"), "Độ đậm AO",
                 new[] { 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f }, Plain));
             rows.Add(Enum(Settings.AoSamples, Lang.En("AO Quality"), "Chất lượng AO"));
             rows.Add(Number(Settings.AoRadius, Lang.En("AO Spread"), "Độ lan AO",
                 new[] { 0.15f, 0.2f, 0.25f, 0.3f, 0.35f, 0.4f, 0.5f, 0.6f, 0.8f, 1f }, Plain));
-            rows.Add(Whole(Settings.PixelLights, Lang.En("Pixel Lights"), "Đèn từng điểm ảnh",
+            rows.Add(Whole(Settings.PixelLights, Lang.En("Pixel Lights"), "Đèn chiếu đầy đủ",
                 new[] { 0, 2, 4, 6, 8, 12, 16 },
                 v => v == 0 ? Lang.T("Game", "Theo game") : v.ToString()));
-            rows.Add(Toggle(Settings.LiveLamps, Lang.En("Live Lamps"), "Đèn sống động"));
-            rows.Add(Toggle(Settings.RichMaterials, Lang.En("Rich Materials"), "Chất liệu phong phú"));
+            rows.Add(Toggle(Settings.LiveLamps, Lang.En("Live Lamps"), "Đèn chiếu động"));
+            rows.Add(Toggle(Settings.RichMaterials, Lang.En("Rich Materials"), "Chất liệu bóng bẩy"));
             rows.Add(Number(Settings.FloorReflections, Lang.En("Floor Reflections"), "Phản chiếu sàn",
                 new[] { 0f, 0.2f, 0.35f, 0.5f, 0.75f, 1f }, v => v == 0f ? Lang.T("Off", "Tắt") : v.ToString("0.##")));
             rows.Add(Number(Settings.LightShafts, Lang.En("Light Shafts"), "Tia sáng",

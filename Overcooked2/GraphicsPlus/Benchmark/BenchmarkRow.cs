@@ -25,7 +25,7 @@ namespace GraphicsPlus
             get
             {
                 string text = Lang.T("Finds the best settings your computer can run at 60 fps. The game plays two demo kitchens for 2 to 3 minutes, starting from the highest settings and lowering them until the frame rate holds, then comes back here and shows the result. You choose whether to apply it. Back stops it with nothing changed.",
-                    "Tìm cài đặt đẹp nhất mà máy bạn chạy được ở 60 fps. Game sẽ chơi thử hai nhà bếp trong 2 đến 3 phút, bắt đầu từ cài đặt cao nhất và hạ dần đến khi giữ được tốc độ khung hình, rồi quay lại đây và cho xem kết quả. Bạn chọn có áp dụng hay không. Nhấn Quay lại để dừng, không thay đổi gì.");
+                    "Tìm mức cài đặt đẹp nhất mà máy bạn vẫn chạy được 60 fps. Game tự chơi thử hai căn bếp trong 2 đến 3 phút, bắt đầu từ cài đặt cao nhất rồi hạ dần đến khi giữ được FPS, sau đó quay lại đây báo kết quả. Áp dụng hay không là do bạn. Nhấn Quay lại để dừng, không có gì thay đổi.");
                 string why = BenchmarkRun.Blocked();
                 return why == null ? text : why + "\n" + text;
             }

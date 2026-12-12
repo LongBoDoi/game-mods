@@ -804,7 +804,7 @@ namespace ChefSkills.Specials
                 return;
             }
             PlayerControlsHelper.PlaceHeldItem_Server(controls, target);
-            if (carrier.InspectCarriedItem() == null) SpecialFx.TextAll(state.Chef, Lang.Both("x2 SERVED!", "x2 ĐÃ GIAO!"), Special.Waiter);
+            if (carrier.InspectCarriedItem() == null) SpecialFx.TextAll(state.Chef, Lang.Both("x2 SERVED!", "GIAO x2!"), Special.Waiter);
         }
 
         /// <summary>
@@ -1047,7 +1047,7 @@ namespace ChefSkills.Specials
             GameObject held = carrier.InspectCarriedItem();
             IHandlePlacement container = held != null ? PlayerControlsHelper.GetControllingPlacementHandler_Server(held) : null;
             if (container == null || held.GetComponent<ServerIngredientContainer>() == null)
-                return state.Refuse(Lang.Both("HOLD A PLATE, POT OR BOWL", "HÃY CẦM ĐĨA, NỒI HAY BÁT"));
+                return state.Refuse(Lang.Both("HOLD A PLATE, POT OR BOWL", "CẦM ĐĨA, NỒI HAY BÁT ĐÃ"));
 
             Warp.InitMasks();
             Vector3 origin = state.RequestPosition.sqrMagnitude > 1e-4f ? state.RequestPosition : state.Position;

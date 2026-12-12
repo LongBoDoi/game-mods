@@ -187,12 +187,12 @@ namespace ChefSkills
 
         private static readonly string[] SlotHelpVi =
         {
-            "Kỹ năng đặc biệt chủ động: bấm PHÍM KỸ NĂNG để dùng (có hai thì PHÍM ĐỔI chọn cái nào)",
-            "Kỹ năng đặc biệt bị động: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-            "Kỹ năng đặc biệt bị động thứ hai: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-            "Tật tùy chọn, đổi lại bạn có thêm điểm kỹ năng để cộng",
-            "Kỹ năng đặc biệt bị động thứ ba: luôn bật. Cấp các kỹ năng bị động cộng lại tối đa 3",
-            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI chọn nó, PHÍM KỸ NĂNG dùng nó. Có hai kỹ năng chủ động thì hồi chiêu lâu hơn 25%",
+            "Kỹ năng chủ động: bấm PHÍM KỸ NĂNG để dùng (có hai cái thì PHÍM ĐỔI để chọn)",
+            "Kỹ năng bị động: luôn bật. Tổng cấp bị động tối đa 3",
+            "Kỹ năng bị động thứ hai: luôn bật. Tổng cấp bị động tối đa 3",
+            "Tật không bắt buộc, đổi lại bạn được thêm điểm kỹ năng",
+            "Kỹ năng bị động thứ ba: luôn bật. Tổng cấp bị động tối đa 3",
+            "Kỹ năng chủ động thứ hai: PHÍM ĐỔI để chọn, PHÍM KỸ NĂNG để dùng. Có hai chủ động thì hồi chiêu lâu hơn 25%",
         };
 
         private static readonly string[] SlotHelpEn =
@@ -365,142 +365,142 @@ namespace ChefSkills
         private static void Vietnamese()
         {
             // 1. Movement
-            Vi(Special.Vault, "NHẢY VỌT", "Nhảy qua thứ ngay trước mặt (kể cả tường), đáp ngay phía sau nó");
-            Vi(Special.Blink, "THOẮT ẢNH", "Dịch chuyển tới chỗ trống xa nhất trong 6 m phía trước, xuyên qua quầy và tường");
-            Vi(Special.Sprinter, "NƯỚC RÚT", "Giữ LƯỚT để chạy nước rút +35% (hơn nữa nhờ LƯỚT; 4 s thể lực); bạn không lướt được");
-            Vi(Special.DoubleDash, "LƯỚT ĐÔI", "Hai lượt lướt hồi nhanh hơn 25%: lướt hai lần liền nhau");
-            Vi(Special.ChargeDash, "LƯỚT TÍCH LỰC", "Giữ LƯỚT để tích lực, thả ra để lướt xa tới gấp đôi");
-            Vi(Special.Momentum, "LẤY ĐÀ", "Chạy liên tục để tăng dần tới +30% tốc độ; dừng lại một lúc là mất dần");
-            Vi(Special.Slipstream, "BÁM ĐUÔI", "Chơi chung đội: đồng đội chạy sát sau lưng bạn được +20% tốc độ, bạn được +10%");
-            Vi(Special.SureFooted, "CHÂN VỮNG", "Không trượt trên băng, dốc hay vũng nước; băng chuyền chở bạn nhưng không làm bạn chậm");
-            Vi(Special.Immovable, "BẤT ĐỘNG", "Cú lướt, đồ bị ném, lửa và gió không đẩy được bạn");
-            Vi(Special.Ghost, "BÓNG MA", "Đi xuyên qua các đầu bếp khác (đối kháng: chỉ đồng đội)");
+            Vi(Special.Vault, "NHẢY VỌT", "Nhảy qua thứ chắn trước mặt (cả tường), đáp ngay phía sau");
+            Vi(Special.Blink, "THOẮT ẢNH", "Dịch chuyển tới chỗ trống xa nhất trong 6 m phía trước, xuyên cả quầy lẫn tường");
+            Vi(Special.Sprinter, "NƯỚC RÚT", "Giữ LƯỚT để chạy nước rút +35% (LƯỚT cao thì nhanh hơn; thể lực 4 s); không lướt được nữa");
+            Vi(Special.DoubleDash, "LƯỚT ĐÔI", "Có hai lượt lướt, hồi nhanh hơn 25%: lướt liền hai cú");
+            Vi(Special.ChargeDash, "LƯỚT TÍCH LỰC", "Giữ LƯỚT để gồng lực, thả ra lướt xa tới gấp đôi");
+            Vi(Special.Momentum, "LẤY ĐÀ", "Chạy không nghỉ để tăng dần tới +30% tốc độ; dừng lại là đà mất dần");
+            Vi(Special.Slipstream, "BÁM ĐUÔI", "Chơi chung: đồng đội chạy sát sau bạn được +20% tốc độ, bạn +10%");
+            Vi(Special.SureFooted, "CHÂN VỮNG", "Không trượt trên băng, dốc, vũng nước; băng chuyền chở bạn mà không làm chậm");
+            Vi(Special.Immovable, "BẤT ĐỘNG", "Cú lướt, đồ ném, lửa hay gió đều không đẩy được bạn");
+            Vi(Special.Ghost, "BÓNG MA", "Đi xuyên qua đầu bếp khác (đối kháng: chỉ xuyên đồng đội)");
             Vi(Special.Recall, "QUAY VỀ", "Cắm cờ; dùng lại trong 20 s để dịch chuyển về đó (hồi chiêu tính từ lúc về)");
             Vi(Special.Swap, "ĐỔI CHỖ", "Đổi chỗ với đồng đội bạn đang nhìn (hoặc người gần nhất)");
             Vi(Special.Summon, "TRIỆU HỒI", "Kéo đồng đội bạn đang nhìn (hoặc người gần nhất) về cạnh bạn");
             Vi(Special.QuickRespawn, "HỒI SINH NHANH", "Hồi sinh sau 1 s, ở chỗ an toàn cuối cùng bạn đứng");
-            Vi(Special.SafetyNet, "LƯỚI AN TOÀN", "Cứ 30 s một lần, rơi khỏi màn sẽ đưa bạn về chỗ vừa rơi");
-            Vi(Special.ConveyorRider, "CƯỠI BĂNG CHUYỀN", "Sàn di chuyển và gió đưa bạn đi nhanh gấp đôi và không bao giờ làm bạn chậm");
+            Vi(Special.SafetyNet, "LƯỚI AN TOÀN", "Mỗi 30 s một lần: rơi khỏi bếp thì được đưa về ngay chỗ vừa rơi");
+            Vi(Special.ConveyorRider, "CƯỠI BĂNG CHUYỀN", "Sàn chạy và gió đẩy bạn đi nhanh gấp đôi, không bao giờ làm bạn chậm");
             Vi(Special.BigChef, "BẾP KHỔNG LỒ", "To hơn: không bị đẩy, đẩy người khác xa hơn, lướt xa hơn 25%, -5% tốc độ");
             Vi(Special.TinyChef, "BẾP TÍ HON", "Nhỏ hơn: +15% tốc độ, nhưng bị đẩy văng xa hơn");
-            Vi(Special.Hover, "LƠ LỬNG", "Lướt qua khoảng trống, bay được tới 0.6 s (hồi 10 s)");
-            Vi(Special.Grapple, "MÓC KÉO", "Kéo mình tới quầy bạn đang nhìn, xa tới 7 m, bay qua cả khoảng trống");
+            Vi(Special.Hover, "LƠ LỬNG", "Lướt bay qua khoảng trống, lơ lửng tới 0.6 s (hồi 10 s)");
+            Vi(Special.Grapple, "MÓC KÉO", "Kéo mình tới quầy trước mặt, xa tới 7 m, bay qua cả khoảng trống");
 
             // 2. Carrying and throwing
-            Vi(Special.PackMule, "THỒ HÀNG", "Đeo thêm một món trên lưng; PHÍM KỸ NĂNG đổi đồ ở tay và lưng");
-            Vi(Special.Pocket, "TÚI ÁO", "Giấu tới 2 nguyên liệu vào túi; PHÍM KỸ NĂNG cất vào hoặc lấy món cuối ra");
-            Vi(Special.Waiter, "BỒI BÀN", "Đặt món lên món khác để bưng cả hai; giao một món thì món kia cũng được giao nếu có người gọi");
+            Vi(Special.PackMule, "THỒ HÀNG", "Đeo thêm một món sau lưng; PHÍM KỸ NĂNG đổi đồ giữa tay và lưng");
+            Vi(Special.Pocket, "TÚI ÁO", "Giấu tới 2 nguyên liệu trong túi; PHÍM KỸ NĂNG cất vào hoặc lấy món cuối ra");
+            Vi(Special.Waiter, "BỒI BÀN", "Chồng món lên món để bưng một lúc hai; giao một món thì món kia cũng giao luôn nếu có người gọi");
             Vi(Special.LongArms, "TAY DÀI", "Nhặt, đặt, thái và rửa xa thêm một ô");
-            Vi(Special.Telekinesis, "NIỆM LỰC", "Kéo món đồ bạn đang nhìn, xa tới 6 m (xuyên tường, hoặc từ thùng), vào tay bạn");
-            Vi(Special.BulkBuyer, "MUA SỈ", "Lấy đồ từ thùng thì có thêm một phần, lên thớt trống nếu thái được (8 s)");
-            Vi(Special.CatchersMitt, "GĂNG BẮT BÓNG", "Bắt được đồ từ mọi phía và ở xa hơn; đồ ném rơi gần bạn nảy lên quầy, đồ rơi trong 6 m trượt về phía bạn");
-            Vi(Special.StickyFingers, "TAY DÍNH", "Giữ được đồ khi bị xô hay rơi khỏi màn; rơi khi đang cầm đồ thì hồi sinh sau 3 s");
-            Vi(Special.StrongArm, "TAY KHỎE", "Ném được mọi thứ (nồi, món ăn), ngắm như khi ném: tới đồng đội bạn nhắm (8 m), hoặc lên trạm");
-            Vi(Special.HomingThrow, "NÉM DẪN ĐƯỜNG", "Đồ ném bay tới đồng đội bạn nhắm (10 m, xa hơn nhờ NÉM); họ bắt được từ mọi phía");
-            Vi(Special.Lob, "NÉM BỔNG", "Đồ ném bay vòng cao qua quầy và đầu bếp, và xa hơn 30%");
-            Vi(Special.AssemblyLine, "DÂY CHUYỀN", "Lấy đồ từ thùng rồi nhìn đồng đội đang rảnh tay trong 2.5 s: đồ sẽ bay tới họ");
-            Vi(Special.Juggler, "TUNG HỨNG", "Ném lại trong 2 s sau khi bắt (hoặc lấy từ thùng) để ném xa hơn 50%");
-            Vi(Special.HandOff, "TRAO TAY", "NHẶT khi nhìn đồng đội trong vòng 3 m để đưa họ đồ bạn đang cầm");
-            Vi(Special.Sweep, "QUÉT GỌN", "Thức ăn trên quầy trong vòng 2.5 m mà đĩa, nồi hay bát bạn cầm nhận được sẽ nhảy vào đó (tối đa 3)");
+            Vi(Special.Telekinesis, "NIỆM LỰC", "Hút món đồ trước mặt về tay, xa tới 6 m (xuyên tường, lấy cả từ thùng)");
+            Vi(Special.BulkBuyer, "MUA SỈ", "Lấy đồ từ thùng được thêm một phần, đặt lên thớt trống nếu thái được (8 s)");
+            Vi(Special.CatchersMitt, "GĂNG BẮT BÓNG", "Bắt đồ từ mọi phía, xa hơn; đồ ném hụt gần bạn nảy lên quầy, đồ vương vãi trong 6 m trượt về phía bạn");
+            Vi(Special.StickyFingers, "TAY DÍNH", "Bị xô hay rơi khỏi bếp vẫn giữ đồ; rơi khi cầm đồ thì hồi sinh sau 3 s");
+            Vi(Special.StrongArm, "TAY KHỎE", "Ném được mọi thứ (cả nồi, món ăn), ngắm như ném thường: tới đồng đội bạn nhắm (8 m) hoặc thẳng lên bếp, quầy");
+            Vi(Special.HomingThrow, "NÉM TỰ DẪN", "Đồ ném tự bay tới đồng đội bạn nhắm (10 m, NÉM cao thì xa hơn); họ bắt được từ mọi phía");
+            Vi(Special.Lob, "NÉM BỔNG", "Đồ ném bay bổng qua quầy và đầu bếp, xa hơn 30%");
+            Vi(Special.AssemblyLine, "DÂY CHUYỀN", "Lấy đồ từ thùng rồi quay về phía đồng đội rảnh tay trong 2.5 s: đồ tự bay sang họ");
+            Vi(Special.Juggler, "TUNG HỨNG", "Bắt được (hoặc lấy từ thùng) rồi ném tiếp trong 2 s thì ném xa hơn 50%");
+            Vi(Special.HandOff, "TRAO TAY", "Bấm NHẶT khi nhìn đồng đội (trong 3 m) để đưa họ đồ bạn đang cầm");
+            Vi(Special.Sweep, "QUÉT GỌN", "Đồ ăn trên quầy trong 2.5 m tự nhảy vào đĩa, nồi hay bát bạn cầm nếu bỏ vào được (tối đa 3)");
 
             // 3. Prep stations
-            Vi(Special.Multitask, "ĐA NHIỆM", "Tối đa 2 thớt, bồn rửa hay chồng đĩa bắn nước bạn rời đi vẫn chạy tiếp với 40% tốc độ (2 cho mỗi người chơi, cả khi chơi một mình)");
-            Vi(Special.EchoKnife, "DAO VỌNG", "60% nhát thái của bạn thái luôn thớt khác bạn dùng gần nhất (trong 6 m)");
-            Vi(Special.PowerChop, "THÁI MẠNH", "Thái xong ngay món trên thớt bạn đang nhìn");
-            Vi(Special.LuckyKnife, "DAO MAY MẮN", "Mỗi nhát thái có 10% cơ hội thái xong món ngay (nhanh hơn khoảng 30-40%)");
-            Vi(Special.PrepCook, "PHỤ BẾP", "Cứ 15 s, nguyên liệu bạn lấy từ thùng đã được thái sẵn");
-            Vi(Special.DashChop, "LƯỚT-THÁI", "Lướt ngang thớt có đồ sẽ thái nó 3 nhát (mỗi thớt một lần mỗi 2 s)");
-            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn rửa (hay chồng đĩa bẩn) bạn đang nhìn (trừ khi giá phơi đã đầy)");
-            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ món thứ hai bạn giao, đĩa (hay ly, cốc) về sạch trên giá phơi của bồn rửa (không có bồn rửa: rửa ngay khi về)");
+            Vi(Special.Multitask, "ĐA NHIỆM", "Tới 2 thớt, bồn rửa hay chồng đĩa rửa bằng súng nước bạn bỏ dở vẫn tự làm tiếp ở 40% tốc độ (mỗi người chơi 2 chỗ, kể cả chơi một mình)");
+            Vi(Special.EchoKnife, "DAO BÓNG", "60% nhát thái của bạn thái luôn cả thớt khác bạn vừa dùng (trong 6 m)");
+            Vi(Special.PowerChop, "THÁI MẠNH", "Thái xong ngay món trên thớt trước mặt");
+            Vi(Special.LuckyKnife, "DAO MAY MẮN", "Mỗi nhát thái có 10% cơ hội xong luôn cả món (nhanh hơn chừng 30-40%)");
+            Vi(Special.PrepCook, "PHỤ BẾP", "Cứ 15 s một lần, nguyên liệu lấy từ thùng ra là đã thái sẵn");
+            Vi(Special.DashChop, "LƯỚT THÁI", "Lướt ngang thớt có đồ là thái luôn 3 nhát (mỗi thớt 2 s một lần)");
+            Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn (hay chồng đĩa bẩn) trước mặt (trừ khi giá phơi đã đầy)");
+            Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ hai món bạn giao thì một đĩa (ly, cốc) về sạch sẵn trên giá phơi (không có bồn rửa: sạch ngay khi về)");
             Vi(Special.Butler, "QUẢN GIA", "Đĩa, ly, cốc bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa nếu có");
-            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Hóa ra một đĩa, ly hay cốc sạch (loại đơn cũ nhất cần) trên tay không của bạn; giao món xong thì nó biến mất");
-            Vi(Special.SparePan, "CHẢO DỰ PHÒNG", "Hóa ra bản sao của nồi, chảo hay bát rỗng bạn đang nhìn (mỗi lúc một cái); đổ ra hết thì biến mất");
+            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Biến ra một đĩa, ly hay cốc sạch (loại đơn cũ nhất cần) trên tay không; giao món xong thì nó biến mất");
+            Vi(Special.SparePan, "CHẢO DỰ PHÒNG", "Biến ra bản sao của nồi, chảo hay bát rỗng trước mặt (mỗi lúc một cái); đổ hết ra thì nó biến mất");
 
             // 4. Cooking and fire
-            Vi(Special.HotHands, "TAY NÓNG", "Nồi hay chảo bạn cầm nấu nhanh hơn trên bếp 25% và dừng khi chín");
-            Vi(Special.ColdHands, "TAY LẠNH", "Nồi, chảo bạn cầm hoặc cho đồ vào chờ 8 s khi chín rồi mới cháy");
-            Vi(Special.Rescue, "CỨU NGUY", "Hết cháy nồi hay chảo bạn cầm hoặc đang nhìn, dập lửa bếp của nó và giữ chín 10 s");
-            Vi(Special.Overclock, "ÉP XUNG", "Bếp hoặc máy trộn bạn đang nhìn chạy (và làm cháy) nhanh gấp ba trong 10 s");
-            Vi(Special.Simmer, "LIU RIU", "Nồi, chảo đang nấu trong vòng 3.5 m quanh bạn không bị quá chín trong 10 s tới (trừ cái đã nhấp nháy)");
+            Vi(Special.HotHands, "TAY NÓNG", "Nồi, chảo bạn cầm trên tay vẫn nấu, nhanh hơn trên bếp 25%, chín là dừng");
+            Vi(Special.ColdHands, "TAY LẠNH", "Nồi, chảo bạn cầm hoặc cho đồ vào: chín rồi còn chờ 8 s mới cháy");
+            Vi(Special.Rescue, "CỨU NGUY", "Cứu nồi, chảo bạn cầm hoặc trước mặt: hết khét, tắt lửa bếp, giữ ở mức chín 10 s");
+            Vi(Special.Overclock, "ÉP XUNG", "Bếp hoặc máy trộn trước mặt nấu (và làm cháy) nhanh gấp ba trong 10 s");
+            Vi(Special.Simmer, "LIU RIU", "Nồi, chảo đang nấu trong 3.5 m quanh bạn không bị quá lửa trong 10 s tới (trừ cái đã nhấp nháy)");
             Vi(Special.SizzleMaster, "VUA XÈO XÈO", "Nồi, chảo bạn cầm hoặc cho đồ vào nấu (và cháy) nhanh gấp đôi");
             Vi(Special.SteadyMixer, "TRỘN ĐỀU TAY", "Bát bạn cầm hoặc cho đồ vào trộn nhanh hơn 75%, không bao giờ quá tay");
-            Vi(Special.Fireproof, "CHỐNG CHÁY", "Đi xuyên qua lửa, và lửa sát cạnh bạn tắt sau 2 s");
-            Vi(Special.FireMarshal, "LÍNH CỨU HỎA", "Bếp dưới nồi hay chảo bạn từng cầm hoặc cho đồ vào không bao giờ bắt lửa, đồ trong đó cháy chậm gấp đôi");
+            Vi(Special.Fireproof, "CHỐNG CHÁY", "Đi xuyên lửa thoải mái, lửa sát cạnh bạn tự tắt sau 2 s");
+            Vi(Special.FireMarshal, "LÍNH CỨU HỎA", "Nồi, chảo bạn từng cầm hoặc cho đồ vào: bếp bên dưới không bao giờ bắt lửa, đồ bên trong lâu cháy gấp đôi");
             Vi(Special.FireBlast, "DẬP LỬA", "Dập ngay mọi đám lửa trong vòng 6 m");
-            Vi(Special.BuiltInExtinguisher, "TAY VÒI NƯỚC", "Giữ DÙNG khi tay không và nhìn đám lửa để phun như bình chữa cháy");
+            Vi(Special.BuiltInExtinguisher, "TAY VÒI NƯỚC", "Tay không, nhìn đám lửa rồi giữ DÙNG để phun nước như bình cứu hỏa");
             Vi(Special.SlowSpread, "LỬA CHẬM LAN", "Lửa không lan được trong vòng 7 m quanh bạn");
 
             // 5. Orders and score
             Vi(Special.Charmer, "DUYÊN DÁNG", "Món bạn giao được +50% tiền boa");
-            Vi(Special.MaitreD, "QUẢN LÝ SẢNH", "Mọi đơn kéo dài thêm 25% (cả đội; màn có đơn tính giờ)");
-            Vi(Special.Clutch, "PHÚT CHÓT", "Món giao trong 20% thời gian cuối của đơn được x1.5 điểm");
-            Vi(Special.ComboKeeper, "GIỮ CHUỖI", "Lỡ đơn hay giao sai món vẫn giữ chuỗi tiền boa (mỗi 25 s; không đi cùng CƠ HỘI THỨ HAI)");
-            Vi(Special.SecondChance, "CƠ HỘI THỨ HAI", "Lần hết giờ đầu của một đơn không mất gì, giữ chuỗi (mỗi 30 s; không đi cùng GIỮ CHUỖI)");
+            Vi(Special.MaitreD, "QUẢN LÝ SẢNH", "Mọi đơn chờ được lâu hơn 25% (cả đội; màn có đơn tính giờ)");
+            Vi(Special.Clutch, "PHÚT CHÓT", "Giao món khi đơn chỉ còn 20% thời gian: x1.5 điểm");
+            Vi(Special.ComboKeeper, "GIỮ CHUỖI", "Lỡ đơn hay giao sai món vẫn giữ chuỗi tiền boa (25 s một lần; không đi chung với CƠ HỘI THỨ HAI)");
+            Vi(Special.SecondChance, "CƠ HỘI THỨ HAI", "Đơn hết giờ lần đầu không bị trừ gì, vẫn giữ chuỗi (30 s một lần; không đi chung với GIỮ CHUỖI)");
             Vi(Special.Gambler, "CON BẠC", "Tiền boa của bạn được nhân ngẫu nhiên 0, 1, 2 hoặc 3");
-            Vi(Special.FreshDelivery, "GIAO NÓNG HỔI", "Món giao trong 25 s sau khi phần đầu tiên nấu xong được +50% tiền boa");
-            Vi(Special.Reroll, "ĐỔI ĐƠN", "Đổi đơn cũ nhất sang một món khác, không mất gì (cả đội)");
-            Vi(Special.TimeOut, "TẠM DỪNG", "Đồng hồ các đơn (và đơn mới) dừng 10 s (cả đội)");
-            Vi(Special.SweetTalk, "NÓI NGỌT", "Đơn sắp hết giờ nhất (còn dưới 40% thời gian) được thêm 20% thời gian (mỗi đơn một lần)");
-            Vi(Special.SkipTheLine, "CHEN HÀNG", "Trong 12 s, món tiếp theo CHÍNH BẠN giao không theo thứ tự vẫn giữ chuỗi tiền boa (đồng đội giao thì không tính; mỗi bếp một người)");
-            Vi(Special.CloseEnough, "TẠM CHẤP NHẬN", "Cứ 45 s, một món không ai gọi được tính là đơn cũ nhất");
-            Vi(Special.FortuneTeller, "THẦY BÓI", "Đơn tiếp theo hiện sớm trên thanh đơn và có thêm 10% thời gian (trừ màn nhiều giai đoạn)");
-            Vi(Special.BountyHunter, "SĂN TIỀN THƯỞNG", "Mỗi lúc một đơn được viền vàng: giao nó được x1.5 điểm (đơn kế sau 15 s)");
-            Vi(Special.GoldenHour, "GIỜ VÀNG", "Trong 60 s cuối màn, tiền boa của bạn được nhân đôi");
+            Vi(Special.FreshDelivery, "GIAO NÓNG HỔI", "Món giao trong 25 s kể từ lúc phần đầu tiên chín được +50% tiền boa");
+            Vi(Special.Reroll, "ĐỔI ĐƠN", "Đổi đơn cũ nhất thành món khác, miễn phí (cả đội)");
+            Vi(Special.TimeOut, "TẠM DỪNG", "Đồng hồ của mọi đơn (kể cả đơn mới) đứng yên 10 s (cả đội)");
+            Vi(Special.SweetTalk, "NÓI NGỌT", "Đơn sắp hết giờ nhất (còn dưới 40%) được cộng lại 20% thời gian (mỗi đơn một lần)");
+            Vi(Special.SkipTheLine, "CHEN HÀNG", "Trong 12 s, món kế tiếp CHÍNH BẠN giao sai thứ tự vẫn giữ chuỗi tiền boa (đồng đội giao không tính; mỗi bếp một người)");
+            Vi(Special.CloseEnough, "TẠM ĐƯỢC", "Cứ 45 s, một món không ai gọi vẫn được tính như đơn cũ nhất");
+            Vi(Special.FortuneTeller, "THẦY BÓI", "Đơn kế tiếp hiện sớm trên thanh đơn, kèm thêm 10% thời gian (trừ màn nhiều giai đoạn)");
+            Vi(Special.BountyHunter, "SĂN THƯỞNG", "Mỗi lúc có một đơn viền vàng: giao nó được x1.5 điểm (15 s sau có đơn mới)");
+            Vi(Special.GoldenHour, "GIỜ VÀNG", "60 s cuối màn, tiền boa của bạn nhân đôi");
 
             // 6. Team support
-            Vi(Special.RallyCry, "HIỆU TRIỆU", "Bạn và mọi đồng đội chạy nhanh hơn 30% trong 8 s");
-            Vi(Special.Inspiring, "TRUYỀN LỬA", "Đồng đội trong vòng 3.5 m quanh bạn thái và rửa nhanh hơn khoảng 25% (không tính đầu bếp kia của bạn khi chơi một mình)");
-            Vi(Special.Medic, "CỨU THƯƠNG", "Đồng đội tay không bị rơi hồi sinh cạnh bạn sau 1 s; bạn hồi sinh tối đa 2.5 s");
-            Vi(Special.Bodyguard, "VỆ SĨ", "Đồng đội trong vòng 6 m quanh bạn không bị đẩy lùi hay trượt ngã");
-            Vi(Special.Battery, "CỤC PIN", "Kỹ năng chủ động (hồi từ 5 s) của bạn cắt hồi chiêu dài nhất của một đồng đội, tối đa nửa hồi chiêu đó và 65% hồi chiêu của bạn (tối đa 6.5 s); mỗi 10 s một lần");
-            Vi(Special.BuddySystem, "CẠ CỨNG", "Ở gần đồng đội gần nhất (5 m) cả hai chạy nhanh hơn 15% và chia nhau hiệu ứng tăng tốc");
-            Vi(Special.Quartermaster, "HẬU CẦN", "Đồng đội lấy đồ từ thùng trong vòng 5 m quanh bạn được thêm một phần, đặt lên quầy cạnh bạn (5 s)");
-            Vi(Special.HelpingHand, "GIÚP MỘT TAY", "Đồng đội bạn chọn: nhát thái hoặc lần rửa kế tiếp của họ làm xong ngay món hay đĩa đó (mỗi người mỗi 18 s một lần)");
+            Vi(Special.RallyCry, "XUNG PHONG", "Bạn và mọi đồng đội chạy nhanh hơn 30% trong 8 s");
+            Vi(Special.Inspiring, "TRUYỀN LỬA", "Đồng đội trong 3.5 m quanh bạn thái, rửa nhanh hơn chừng 25% (chơi một mình thì đầu bếp kia của bạn không tính)");
+            Vi(Special.Medic, "CỨU THƯƠNG", "Đồng đội rơi khi tay không sẽ hồi sinh cạnh bạn sau 1 s; bạn hồi sinh không quá 2.5 s");
+            Vi(Special.Bodyguard, "VỆ SĨ", "Đồng đội trong 6 m quanh bạn không bị đẩy lùi hay trượt ngã");
+            Vi(Special.Battery, "CỤC PIN", "Dùng kỹ năng chủ động (hồi từ 5 s) là rút ngắn hồi chiêu dài nhất của một đồng đội, tối đa một nửa của nó và 65% hồi chiêu của bạn (tối đa 6.5 s); 10 s một lần");
+            Vi(Special.BuddySystem, "CẠ CỨNG", "Đứng gần đồng đội gần nhất (5 m): cả hai chạy nhanh hơn 15% và dùng chung buff tốc độ");
+            Vi(Special.Quartermaster, "HẬU CẦN", "Đồng đội lấy đồ từ thùng trong 5 m quanh bạn được thêm một phần, đặt lên quầy cạnh bạn (5 s)");
+            Vi(Special.HelpingHand, "GIÚP MỘT TAY", "Đồng đội bạn chọn: nhát thái hay lần rửa kế tiếp của họ xong ngay cả món, cả đĩa (mỗi người 18 s một lần)");
             Vi(Special.AirMail, "THƯ BAY", "Gửi đồ bạn đang cầm vào tay không của đồng đội bạn chọn, xa tới 8 m, xuyên cả tường");
-            Vi(Special.Escort, "HỘ TỐNG", "Trong 12 s, đồng đội bạn chọn không bị đẩy lùi hay trượt ngã, rơi xuống thì được đưa trở lại");
+            Vi(Special.Escort, "HỘ TỐNG", "Trong 12 s, đồng đội bạn chọn không bị đẩy lùi hay trượt ngã, có rơi cũng được đưa về");
 
             // 7. Temporary buffs
             Vi(Special.Frenzy, "CUỒNG NHIỆT", "Mọi kỹ năng +2 trong 10 s, rồi -1 trong 4 s");
             Vi(Special.Overdrive, "BỨT TỐC", "Lướt không cần hồi và +20% tốc độ trong 6 s");
             Vi(Special.Focus, "TẬP TRUNG", "Trong 6 s, bạn thái và rửa nhanh gấp đôi (cần thớt, bồn rửa hay súng nước ở gần)");
-            Vi(Special.Bullseye, "TRÚNG ĐÍCH", "Trong 10 s, đồ ăn bạn ném về phía nồi, chảo hay bát nhận được nó (8 m) sẽ bay vào đó");
+            Vi(Special.Bullseye, "TRÚNG ĐÍCH", "Trong 10 s, đồ ăn ném về phía nồi, chảo hay bát (8 m) tự bay vào trong, nếu bỏ vào được");
             Vi(Special.SecondWind, "HỒI SỨC", "Trong 60 s cuối, mọi kỹ năng +1 (CHẠY và LƯỚT +3)");
             Vi(Special.Adrenaline, "ADRENALINE", "Sau khi bị đẩy, trượt, hồi sinh hay đội mắc lỗi: +50% tốc độ chạy, lướt không cần hồi trong 8 s");
-            Vi(Special.Zen, "THIỀN", "Đứng yên (không làm gì) 1.5 s khi đang điều khiển: nhát thái hoặc lần rửa kế tiếp xong ngay");
-            Vi(Special.CoffeeRun, "CÀ PHÊ SỮA ĐÁ", "Mỗi món đúng bạn giao cho bạn +25% tốc độ chạy trong 10 s");
+            Vi(Special.Zen, "THIỀN", "Đứng yên không làm gì 1.5 s (khi đang điều khiển): nhát thái hay lần rửa kế tiếp xong ngay");
+            Vi(Special.CoffeeRun, "CÀ PHÊ SỮA ĐÁ", "Mỗi món giao đúng cho bạn +25% tốc độ chạy trong 10 s");
             Vi(Special.GlassCannon, "PHÁO THỦY TINH", "Mọi kỹ năng +1, nhưng bị đẩy (kể cả bị chặn), trượt, rơi hay đội mắc lỗi thì -1 trong 20 s");
             Vi(Special.SlowStarter, "KHỞI ĐỘNG CHẬM", "Mọi kỹ năng -1 trong 45 s đầu, sau đó +1");
-            Vi(Special.UnderPressure, "ÁP LỰC", "+7% tốc độ chạy cho mỗi đơn đang chờ từ đơn thứ ba, tối đa +21%");
+            Vi(Special.UnderPressure, "ÁP LỰC", "Từ đơn thứ ba trở đi, mỗi đơn đang chờ cho +7% tốc độ chạy, tối đa +21%");
             Vi(Special.LuckyCharm, "BÙA MAY MẮN", "Mỗi nhát thái (hoặc nửa giây rửa) có 25% cơ hội tính gấp đôi");
-            Vi(Special.HotStreak, "ĐANG NÓNG TAY", "Đội giao liên tiếp không lỡ: +3% tốc độ mỗi đơn (tối đa 15%); tới 8, mọi kỹ năng +1 trừ CHẠY và LƯỚT");
+            Vi(Special.HotStreak, "NÓNG TAY", "Đội giao liền mạch không lỡ đơn: mỗi đơn +3% tốc độ (tối đa 15%); tới 8 đơn, mọi kỹ năng +1 trừ CHẠY và LƯỚT");
 
             // 8. Level hazards and vehicles
-            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Sau cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; ngồi trong pháo, bấm DÙNG để tự bắn; lái nhanh hơn 50%");
-            Vi(Special.Lifeguard, "CỨU HỘ", "Đồng đội rơi trong vòng 7 m quanh bạn được đưa trở lại ngay");
+            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Ra khỏi cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; trong pháo, bấm DÙNG để tự bắn mình đi; lái nhanh hơn 50%");
+            Vi(Special.Lifeguard, "CỨU HỘ", "Đồng đội rơi trong 7 m quanh bạn được kéo lại ngay");
             Vi(Special.SafetyRope, "DÂY AN TOÀN", "Trong 12 s, bạn và đồng đội rơi xuống hố hay nước được đưa về chỗ vừa bước hụt (cả đội)");
-            Vi(Special.BeltRush, "BĂNG CHUYỀN NHANH", "Băng chuyền trong vòng 8 m quanh bạn chạy nhanh gấp ba trong 8 s (cả đội: mỗi bếp một người)");
+            Vi(Special.BeltRush, "BĂNG CHUYỀN NHANH", "Băng chuyền trong 8 m quanh bạn chạy nhanh gấp ba trong 8 s (cả đội: mỗi bếp một người)");
 
             // 9. Versus / party
-            Vi(Special.Shove, "XÔ ĐẨY", "Cú lướt của bạn đẩy mạnh hơn và làm đầu bếp đánh rơi đồ đang cầm (đối kháng: chỉ đối thủ)");
-            Vi(Special.Pickpocket, "MÓC TÚI", "Lướt vào đầu bếp để lấy đồ họ đang cầm (đối kháng: chỉ đối thủ; trừ người có TAY DÍNH)");
-            Vi(Special.GreaseTrail, "VỆT DẦU", "Trong 4 s bạn để lại vệt trơn; đầu bếp giẫm lên sẽ trượt (đối kháng: chỉ đối thủ)");
-            Vi(Special.SneezeBomb, "BOM HẮT XÌ", "Mọi đầu bếp trong vòng 4 m quanh bạn (cả đồng đội) hắt xì, đánh rơi đồ và đứng hình 2 s");
-            Vi(Special.Hex, "NGUYỀN RỦA", "Đầu bếp bạn đang nhìn (5 m): 10 nhát thái tiếp theo (trong 30 s) không tính, rửa đĩa chậm mất 3 s");
-            Vi(Special.DecoyOrder, "ĐƠN GIẢ", "Thêm một đơn giả vào danh sách của đội đối thủ trong 25 s (không ra điểm)");
+            Vi(Special.Shove, "XÔ ĐẨY", "Cú lướt của bạn húc mạnh hơn, làm đầu bếp khác đánh rơi đồ đang cầm (đối kháng: chỉ đối thủ)");
+            Vi(Special.Pickpocket, "MÓC TÚI", "Lướt vào đầu bếp khác là cướp luôn đồ họ đang cầm (đối kháng: chỉ đối thủ; trừ người có TAY DÍNH)");
+            Vi(Special.GreaseTrail, "VỆT DẦU", "Trong 4 s bạn để lại vệt dầu trơn; ai giẫm lên là trượt (đối kháng: chỉ đối thủ)");
+            Vi(Special.SneezeBomb, "BOM HẮT XÌ", "Mọi đầu bếp trong 4 m quanh bạn (cả đồng đội) hắt xì, đánh rơi đồ và đứng hình 2 s");
+            Vi(Special.Hex, "NGUYỀN RỦA", "Đầu bếp trước mặt (5 m): 10 nhát thái kế tiếp (trong 30 s) thành công cốc, rửa đĩa bắt đầu trễ 3 s");
+            Vi(Special.DecoyOrder, "ĐƠN GIẢ", "Nhét một đơn giả vào danh sách của đội đối thủ trong 25 s (giao cũng không có điểm)");
 
             // 10. Quirks
             Vi(Special.HeavyBoots, "GIÀY NẶNG", "Bạn không lướt được (LƯỚT không hạ dưới 0 được)");
             Vi(Special.Clumsy, "VỤNG VỀ", "Lướt là đánh rơi đĩa, ly hay cốc đang cầm (sạch, bẩn hay có món)");
             Vi(Special.WeakArm, "TAY YẾU", "Bạn không ném được (NÉM không hạ dưới 0 được)");
-            Vi(Special.Butterfingers, "TAY TRƠN", "Bạn không bắt được đồ bị ném");
-            Vi(Special.Pyrophobe, "SỢ LỬA", "Bình chữa cháy không phun khi bạn dùng");
+            Vi(Special.Butterfingers, "TAY TRƠN", "Bạn không bắt được đồ người khác ném");
+            Vi(Special.Pyrophobe, "SỢ LỬA", "Bạn cầm bình cứu hỏa thì nó không chịu phun");
             Vi(Special.Germaphobe, "SỢ BẨN", "Bạn không rửa được đĩa, ly, cốc (RỬA ĐĨA không hạ dưới 0 được)");
             Vi(Special.Vegetarian, "ĂN CHAY", "Bạn không nhặt hay bắt thịt, cá sống");
             Vi(Special.Sleepy, "BUỒN NGỦ", "Cứ 30 s bạn ngủ gật 2 s: không đi, thái hay rửa được");
             Vi(Special.Fragile, "MONG MANH", "Hồi sinh lâu hơn 5 s");
-            Vi(Special.ShowOff, "THÍCH KHOE", "Sau mỗi món bạn giao, bạn tạo dáng 1 s");
+            Vi(Special.ShowOff, "THÍCH KHOE", "Giao xong món nào là đứng tạo dáng 1 s");
             Vi(Special.TunnelVision, "MỘT VIỆC THÔI", "Bạn chỉ làm được ở thớt, bồn rửa hay súng nước bạn dùng đầu tiên");
-            Vi(Special.LoneWolf, "SÓI ĐƠN ĐỘC", "Kỹ năng đặc biệt và hào quang của đồng đội không ảnh hưởng tới bạn");
+            Vi(Special.LoneWolf, "SÓI ĐƠN ĐỘC", "Kỹ năng đặc biệt và hào quang của đồng đội không tác dụng lên bạn");
         }
 
         private static void Vi(Special id, string name, string description)

@@ -111,7 +111,7 @@ namespace LastFrontier.Game
                     Tint = KindTints[0],
                     Badge = !mode && w.restaurantOpen ? Labels.I("lock") : "",
                     Enabled = mode || !w.restaurantOpen,
-                    Detail = (mode ? Lang.T("Finish rearranging", "Kết thúc sắp xếp") : Lang.T("Rearrange the homestead", "Sắp xếp lại trang trại"))
+                    Detail = (mode ? Lang.T("Finish rearranging", "Xong sắp xếp") : Lang.T("Rearrange the homestead", "Sắp xếp lại trang trại"))
                         + (!mode && w.restaurantOpen ? "\n" + Labels.I("lock") + " " + Lang.T("restaurant open", "nhà hàng đang mở") : ""),
                 });
                 ids.Add("layout");

@@ -994,7 +994,7 @@ namespace ChefSkills
             if (s_now < timing.CooldownUntil || s_now < state.PendingUntil || s_now < state.LockoutUntil)
             {
                 SpecialHud.Deny(state, s_now < state.PendingUntil || (s_now < state.LockoutUntil && s_now >= timing.CooldownUntil)
-                    ? null : Lang.Both("NOT READY", "CHƯA HỒI CHIÊU XONG"), slot);
+                    ? null : Lang.Both("NOT READY", "ĐANG HỒI CHIÊU"), slot);
                 return;
             }
             ActiveHandler handler;
@@ -1127,7 +1127,7 @@ namespace ChefSkills
             ActiveTimer timing = state.TimingOf(special);
             if (timing == null) state.RefuseReason = Lang.Both("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC");
             else if (s_now + CooldownSlack < timing.CooldownUntil || s_now + CooldownSlack < state.LockoutUntil)
-                state.RefuseReason = Lang.Both("NOT READY", "CHƯA HỒI CHIÊU XONG");
+                state.RefuseReason = Lang.Both("NOT READY", "ĐANG HỒI CHIÊU");
             else if (!s_actives.TryGetValue(special, out handler)) state.RefuseReason = Lang.Both("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC");
             else
             {
@@ -1144,7 +1144,7 @@ namespace ChefSkills
             }
             if (!ok)
             {
-                string reason = state.RefuseReason ?? Lang.Both("NOTHING TO USE IT ON", "KHÔNG CÓ GÌ ĐỂ DÙNG");
+                string reason = state.RefuseReason ?? Lang.Both("NOTHING TO USE IT ON", "KHÔNG CÓ MỤC TIÊU");
                 Plugin.Log.LogInfo("Kỹ năng " + SpecialCatalog.EnglishNameOf(special) + " không dùng được: " + SpecialNet.EnglishOf(reason));
                 SpecialNet.SendToAll(new SpecialMessage { Topic = SpecialNet.Topic.Denied, Chef = state.Id, I = (int)special, Text = reason });
                 return;

@@ -126,7 +126,7 @@ namespace LastFrontier.Game
                     if (id != "goods" && id != "upgrades") return null;
                     break;
                 case "menu":
-                    if (Defs.Dish(id) == null) return null;
+                    if (id != "board") return null;   // the one menu board: every dish, from a list (MenuBoard)
                     break;
                 case "contract":
                 case "landmark":
@@ -695,7 +695,7 @@ namespace LastFrontier.Game
                     if (Farm.Locked(w, s.state) && (p == null || string.IsNullOrEmpty(p.crop)))
                     {
                         far = Labels.I("lock");
-                        near = Lang.T("Locked", "Khóa");
+                        near = Lang.T("Locked", "Chưa mở");
                         tint = dim;
                     }
                     else if (p == null || string.IsNullOrEmpty(p.crop))
@@ -709,7 +709,7 @@ namespace LastFrontier.Game
                     {
                         bool dry = Farm.Dry(p);
                         far = dry ? Labels.I("drop") : "";  // the progress bar shows growth
-                        if (dry) near = Lang.T("Dry", "Khô");
+                        if (dry) near = Lang.T("Dry", "Cần tưới");
                         progress = (float)Math.Max(0.0, Math.Min(1.0, p.growth));
                     }
                     if (look != null) Crops.SetPlot(look, p != null ? p.crop ?? "" : "", stage, p != null ? p.water : 1.0);
@@ -722,13 +722,13 @@ namespace LastFrontier.Game
                     if (n != null && Hazards.Swarming(w, n))
                     {
                         far = Labels.I("bee") + ClockText(n.angryUntil);
-                        near = Lang.F("Bees swarming until {0}: keep away", "Ong đang vỡ tổ đến {0}: tránh xa", ClockText(n.angryUntil));
+                        near = Lang.F("Bees swarming until {0}: keep away", "Ong nổi giận đến {0}: tránh xa", ClockText(n.angryUntil));
                         tint = warm;
                     }
                     else if (s.good == "prawn" && Hazards.HighTide(w))
                     {
                         far = Labels.I("wave") + ClockText(Hazards.TideAt(w));
-                        near = Lang.F("Under the tide until {0}", "Bị thủy triều phủ đến {0}", ClockText(Hazards.TideAt(w)));
+                        near = Lang.F("Under the tide until {0}", "Ngập nước đến {0}", ClockText(Hazards.TideAt(w)));
                         tint = dim;
                     }
                     else if (available)
@@ -767,7 +767,7 @@ namespace LastFrontier.Game
                     break;
                 case "sell":
                     far = coin;
-                    near = Lang.T("Sell here", "Bán tại đây");
+                    near = Lang.T("Sell here", "Bán ở đây");
                     break;
                 case "work":
                 {
@@ -785,7 +785,7 @@ namespace LastFrontier.Game
                     else if (Events.Broken(w, d.id))
                     {
                         far = Labels.I("cross") + "  " + wood + Num(Defs.RepairWood);
-                        near = Lang.F("{0} broken: repair with {1} wood", "{0} hỏng: sửa bằng {1} gỗ", WorkName(d.id), Num(Defs.RepairWood));
+                        near = Lang.F("{0} broken: repair with {1} wood", "{0} hỏng: cần {1} gỗ để sửa", WorkName(d.id), Num(Defs.RepairWood));
                         tint = warm;
                     }
                     else if (d.animal && k != null && (Animals.Thirsty(k) || Animals.Dirty(k) || k.health < Defs.SickBelow))
@@ -793,10 +793,10 @@ namespace LastFrontier.Game
                         // The animal's needs first (feed shows below as the usual "needs" line when it is all that is missing).
                         var needs = new List<string>();
                         if (Animals.Thirsty(k)) { far = (far ?? "") + Labels.I("drop"); needs.Add(Lang.T("thirsty", "khát nước")); }
-                        if (Animals.Dirty(k)) { far = (far ?? "") + Labels.I("sack"); needs.Add(Lang.T("pen needs mucking out", "chuồng cần dọn")); }
+                        if (Animals.Dirty(k)) { far = (far ?? "") + Labels.I("sack"); needs.Add(Lang.T("pen needs mucking out", "chuồng bẩn")); }
                         if (Animals.Hungry(k, d)) { far = (far ?? "") + Labels.I("good:feed"); needs.Add(Lang.T("hungry", "đói")); }
                         far = (far ?? "") + "  " + Labels.I("heart") + Num((int)Math.Round(k.health * 100)) + "%";
-                        near = Lang.F("{0}: {1}. Use to tend.", "{0}: {1}. Bấm dùng để chăm.", WorkName(d.id), string.Join(", ", needs.ToArray()));
+                        near = Lang.F("{0}: {1}. Use to tend.", "{0}: {1}. Bấm Dùng để chăm.", WorkName(d.id), string.Join(", ", needs.ToArray()));
                         tint = warm;
                     }
                     else if (k != null && k.output >= Works.OutCap(w, d))
@@ -823,7 +823,7 @@ namespace LastFrontier.Game
                     else if (d.dryOnly && wet)
                     {
                         far = output + Labels.I("rain");
-                        near = Lang.F("{0}: waits for dry weather", "{0}: chờ trời khô", WorkName(d.id));
+                        near = Lang.F("{0}: waits for dry weather", "{0}: chờ trời tạnh", WorkName(d.id));
                         progress = (float)Math.Max(0.0, Math.Min(1.0, k.progress));
                         tint = dim;
                     }
@@ -841,31 +841,21 @@ namespace LastFrontier.Game
                     break;
                 case "menu":
                 {
-                    string dish = s.m.id;
-                    string name = DishName(dish);
-                    string icon = Labels.I("dish:" + dish);
-                    if (!Menu.Unlocked(w, dish))
-                    {
-                        string unlock = Defs.Dish(dish).unlock;
-                        far = icon + Labels.I("lock");
-                        near = name + ": " + UnlockText(unlock);
-                        tint = dim;
-                    }
-                    else if (!Menu.On(w, dish))
-                    {
-                        far = icon;
-                        near = Lang.F("{0}: off", "{0}: không bán", name);
-                        tint = dim;
-                    }
-                    else
-                    {
-                        string missing = Menu.Short(w, dish);
-                        far = icon + (missing == "" ? Labels.I("tick") : Labels.I("good:" + missing) + "?");
-                        near = missing == ""
-                            ? Lang.F("{0}: on", "{0}: đang bán", name)
-                            : Lang.F("{0}: out of {1}", "{0}: hết {1}", name, Goods.Name(missing).ToLowerInvariant());
-                        tint = missing == "" ? good : warm;
-                    }
+                    // Today's dishes as pictures; a dish short of a good for one portion shows that good, crossed.
+                    int n = Menu.Count(w);
+                    string dishes = "", missing = "", shortDish = "";
+                    if (w.menu != null)
+                        foreach (string dish in w.menu)
+                        {
+                            dishes += Labels.I("dish:" + dish);
+                            if (missing != "") continue;
+                            missing = Menu.Short(w, dish);
+                            if (missing != "") shortDish = dish;
+                        }
+                    far = Labels.I("menu") + (missing != "" ? Labels.I("good:" + missing) + Labels.I("cross") : " " + n);
+                    near = Labels.I("menu") + " " + Lang.F("Today's menu: {0} dishes", "Thực đơn hôm nay: {0} món", n) + "  " + dishes
+                        + (missing != "" ? "   " + Lang.F("{0}: out of {1}", "{0}: hết {1}", DishName(shortDish), Goods.Name(missing).ToLowerInvariant()) : "");
+                    tint = missing == "" ? good : warm;
                     break;
                 }
                 case "contract":
@@ -874,7 +864,7 @@ namespace LastFrontier.Game
                     if (c == null)
                     {
                         far = Labels.I("clock");
-                        near = Lang.T("Merchant: back at dawn", "Thương lái: quay lại lúc bình minh");
+                        near = Lang.T("Merchant: back at dawn", "Thương lái: sáng sớm sẽ quay lại");
                         tint = dim;
                     }
                     else if (!c.accepted)
@@ -897,7 +887,7 @@ namespace LastFrontier.Game
                     if (ch == null)
                     {
                         far = Labels.I("trophy") + Labels.I("tick");
-                        near = Lang.T("The campaign is complete: the frontier is yours.", "Chiến dịch hoàn tất: miền biên cương là của bạn.");
+                        near = Lang.T("The campaign is complete: the frontier is yours.", "Đã hoàn thành chiến dịch: miền biên cương giờ là của bạn.");
                         tint = good;
                         break;
                     }
@@ -916,7 +906,7 @@ namespace LastFrontier.Game
                         far = w.chapter >= Defs.CateringChapter ? Labels.I("clock") : Labels.I("lock");
                         near = w.chapter >= Defs.CateringChapter
                             ? Lang.T("Catering: no order today", "Đặt tiệc: hôm nay chưa có đơn")
-                            : Lang.T("Catering opens in chapter 4", "Đặt tiệc mở từ chương 4");
+                            : Lang.T("Catering opens in chapter 4", "Đặt tiệc: có từ chương 4");
                         tint = dim;
                         break;
                     }
@@ -962,7 +952,7 @@ namespace LastFrontier.Game
                     far = "";  // the top bar shows open or closed
                     near = w.restaurantOpen
                         ? Lang.T("Restaurant: open", "Nhà hàng: đang mở cửa")
-                        : Lang.T("Restaurant: closed", "Nhà hàng: đã đóng cửa");
+                        : Lang.T("Restaurant: closed", "Nhà hàng: đang đóng cửa");
                     tint = w.restaurantOpen ? good : dim;
                     break;
                 case "travel":
@@ -998,7 +988,7 @@ namespace LastFrontier.Game
                     Flood(s, high);
                     string at = ClockText(Hazards.TideAt(w));
                     far = Labels.I("wave") + at;
-                    near = high ? Lang.F("High tide until {0}", "Triều cường đến {0}", at) : Lang.F("The tide comes in at {0}", "Thủy triều lên lúc {0}", at);
+                    near = high ? Lang.F("High tide until {0}", "Nước lớn đến {0}", at) : Lang.F("The tide comes in at {0}", "Nước lên lúc {0}", at);
                     tint = high ? warm : plain;
                     break;
                 }
@@ -1058,8 +1048,8 @@ namespace LastFrontier.Game
                 case "dairy": return Lang.T("Dairy", "Xưởng sữa");
                 case "coop": return Lang.T("Hens", "Đàn gà");
                 case "barn": return Lang.T("Cow", "Bò sữa");
-                case "compost": return Lang.T("Compost", "Phân ủ");
-                case "bakery": return Lang.T("Bakery", "Lò bột");
+                case "compost": return Lang.T("Compost", "Thùng ủ phân");
+                case "bakery": return Lang.T("Bakery", "Lò bánh");
                 case "jam": return Lang.T("Jam pot", "Nồi mứt");
                 case "pickle": return Lang.T("Pickle crock", "Hũ dưa muối");
                 case "dryer": return Lang.T("Drying rack", "Giàn phơi");
@@ -1115,17 +1105,17 @@ namespace LastFrontier.Game
             {
                 case "wagon": return Lang.F("the wagon carries {0}", "xe hàng chở được {0} món", value);
                 case "bed2": return Lang.T("4 more farm plots", "thêm 4 ô đất trồng");
-                case "sprinkler": return Lang.T("the farm plots never dry out", "các ô đất không bao giờ bị khô");
+                case "sprinkler": return Lang.T("the farm plots never dry out", "ô đất không bao giờ khô");
                 case "coldroom": return Lang.T("food in the cold room lasts twice as long", "đồ trong kho lạnh để được lâu gấp đôi");
-                case "tables": return Lang.F("{0} orders at once and customers come sooner", "{0} đơn cùng lúc và khách đến nhanh hơn", value);
-                case "decor": return Lang.T("customers wait a quarter longer", "khách chờ lâu hơn một phần tư");
-                case "coldbox": return Lang.T("food in the wagon keeps about three times longer", "đồ trên xe hàng để được lâu gấp khoảng ba lần");
-                case "rod": return Lang.T("fish bites last longer and rare fish bite twice as often", "cá cắn câu lâu hơn và cá hiếm cắn gấp đôi");
-                case "oven": return Lang.T("cheese pizza can go on the menu", "có thể đưa pizza phô mai vào thực đơn");
-                case "mill2": return Lang.T("the mill, bakery and bun tables work faster and hold more", "cối xay, lò bột và bàn làm bánh mì làm nhanh hơn và chứa nhiều hơn");
-                case "dairy2": return Lang.T("the dairy works faster and holds more", "xưởng sữa làm nhanh hơn và chứa nhiều hơn");
-                case "preserve2": return Lang.T("jam, pickles and drying go faster and hold more", "làm mứt, dưa muối và phơi khô nhanh hơn và chứa nhiều hơn");
-                case "pigpen": return Lang.T("a pig for meat: burgers and steamed meat buns", "một con heo cho thịt: bánh burger và bánh bao thịt");
+                case "tables": return Lang.F("{0} orders at once and customers come sooner", "nhận {0} món gọi cùng lúc, khách đến sớm hơn", value);
+                case "decor": return Lang.T("customers wait a quarter longer", "khách chịu chờ lâu hơn 25%");
+                case "coldbox": return Lang.T("food in the wagon keeps about three times longer", "đồ trên xe để lâu gần gấp ba");
+                case "rod": return Lang.T("fish bites last longer and rare fish bite twice as often", "cá cắn câu lâu hơn, cá hiếm cắn nhiều gấp đôi");
+                case "oven": return Lang.T("cheese pizza can go on the menu", "pizza phô mai lên được thực đơn");
+                case "mill2": return Lang.T("the mill, bakery and bun tables work faster and hold more", "cối xay, lò bánh và bàn làm bánh mì chạy nhanh hơn, chứa nhiều hơn");
+                case "dairy2": return Lang.T("the dairy works faster and holds more", "xưởng sữa chạy nhanh hơn, chứa nhiều hơn");
+                case "preserve2": return Lang.T("jam, pickles and drying go faster and hold more", "làm mứt, muối dưa và phơi khô nhanh hơn, chứa nhiều hơn");
+                case "pigpen": return Lang.T("a pig for meat: burgers and steamed meat buns", "nuôi heo lấy thịt: làm bánh burger và bánh bao thịt");
                 default: return "";
             }
         }
@@ -1161,7 +1151,7 @@ namespace LastFrontier.Game
                 case "greenvale": return Lang.T("Greenvale Forest", "Rừng Greenvale");
                 case "meadow": return Lang.T("Sunridge Meadow", "Đồng cỏ Sunridge");
                 case "festival": return Lang.T("the Festival Grounds", "Sân lễ hội");
-                case "coast": return Lang.T("the Forgotten Coast", "Bờ biển bị lãng quên");
+                case "coast": return Lang.T("the Forgotten Coast", "Bờ biển Lãng Quên");
                 default: return key ?? "";
             }
         }
@@ -1195,7 +1185,7 @@ namespace LastFrontier.Game
         }
 
         /// <summary>What puts a dish on the menu boards, in a few words.</summary>
-        private static string UnlockText(string unlock)
+        internal static string UnlockText(string unlock)
         {
             if (unlock.StartsWith("chapter:", StringComparison.Ordinal))
                 return Lang.F("comes with chapter {0}", "có từ chương {0}", unlock.Substring(8));
@@ -1229,7 +1219,7 @@ namespace LastFrontier.Game
             {
                 case 1: return Lang.T("Chapter 1: A New Beginning", "Chương 1: Khởi đầu mới");
                 case 2: return Lang.T("Chapter 2: Growing Roots", "Chương 2: Bén rễ");
-                case 3: return Lang.T("Chapter 3: Beyond the Borders", "Chương 3: Vượt khỏi biên giới");
+                case 3: return Lang.T("Chapter 3: Beyond the Borders", "Chương 3: Vượt ra ngoài biên cương");
                 case 4: return Lang.T("Chapter 4: The Golden Age", "Chương 4: Thời hoàng kim");
                 case 5: return Lang.T("Chapter 5: The Grand Culinary Festival", "Chương 5: Đại hội ẩm thực");
                 case 6: return Lang.T("Legend of the Frontier", "Huyền thoại miền biên cương");
@@ -1248,14 +1238,14 @@ namespace LastFrontier.Game
                 case "rep": return Lang.F("reputation {0}", "danh tiếng {0}", have);
                 case "found": return Lang.T("find the old trail in Greenvale", "tìm đường mòn cũ trong rừng Greenvale");
                 case "finds": return Lang.F("rare finds {0}", "phát hiện hiếm {0}", have);
-                case "dishes": return Lang.F("every dish served once {0}", "phục vụ mỗi món một lần {0}", have);
+                case "dishes": return Lang.F("every dish served once {0}", "giao mỗi món một lần {0}", have);
             }
             switch (g.key)
             {
-                case "served": return Lang.F("dishes served {0}", "món đã phục vụ {0}", have);
+                case "served": return Lang.F("dishes served {0}", "món đã giao {0}", have);
                 case "harvested": return Lang.F("crops harvested {0}", "lần thu hoạch {0}", have);
                 case "made.": return Lang.F("goods made at the workshop {0}", "hàng làm ở xưởng {0}", have);
-                case "dish.honey_cake": return Lang.F("honey cake served {0}", "bánh mật ong đã phục vụ {0}", have);
+                case "dish.honey_cake": return Lang.F("honey cake served {0}", "bánh mật ong đã giao {0}", have);
                 case "contracts": return Lang.F("merchant contracts filled {0}", "hợp đồng thương lái đã xong {0}", have);
                 case "catering": return Lang.F("catering orders filled {0}", "đơn đặt tiệc đã xong {0}", have);
                 case "festival": return Lang.T("win the Grand Culinary Festival", "thắng Đại hội ẩm thực");
@@ -1346,7 +1336,7 @@ namespace LastFrontier.Game
             if (ch == null)
             {
                 Toasts.Push(Lang.T("Every chapter is done. Festivals still come each week, and harder each time.",
-                    "Mọi chương đã xong. Lễ hội vẫn đến mỗi tuần, mỗi lần một khó hơn."));
+                    "Đã xong mọi chương. Tuần nào cũng có lễ hội, lần sau khó hơn lần trước."));
                 return;
             }
             var goals = new List<string>();
@@ -1364,7 +1354,7 @@ namespace LastFrontier.Game
             {
                 Plot p = FindPlot(w, s.state);
                 if (Farm.Locked(w, s.state))
-                    Toasts.Push(Lang.F("This plot opens with the {0} upgrade.", "Ô đất này mở khi mua nâng cấp {0}.", UpgradeName("bed2")));
+                    Toasts.Push(Lang.F("This plot opens with the {0} upgrade.", "Mua nâng cấp {0} để mở ô đất này.", UpgradeName("bed2")));
                 else if (p == null || p.water < 1)
                     Answer(true, new Op { kind = "water", a = s.state, who = who });   // no question: watering is quick and harmless
                 return;
@@ -1380,14 +1370,14 @@ namespace LastFrontier.Game
                 Catering c = w.catering;
                 if (c == null)
                     Toasts.Push(w.chapter >= Defs.CateringChapter
-                        ? Lang.T("No catering order today. Orders come at dawn now and then.", "Hôm nay chưa có đơn đặt tiệc. Đơn thỉnh thoảng đến lúc bình minh.")
-                        : Lang.T("Catering orders come once the restaurant is known (chapter 4).", "Đơn đặt tiệc đến khi nhà hàng đã có tiếng (chương 4)."));
+                        ? Lang.T("No catering order today. Orders come at dawn now and then.", "Hôm nay chưa có đơn đặt tiệc. Thỉnh thoảng sáng sớm sẽ có đơn.")
+                        : Lang.T("Catering orders come once the restaurant is known (chapter 4).", "Nhà hàng có tiếng rồi mới có đơn đặt tiệc (chương 4)."));
                 else if (c.accepted)
                     Toasts.Push(Lang.F("Catering plates come in as tickets while the restaurant is open. Due by the end of day {0}.",
-                        "Các đĩa đặt tiệc đến dưới dạng phiếu khi nhà hàng mở cửa. Hạn chót cuối ngày {0}.", c.due));
+                        "Khi nhà hàng mở cửa, các đĩa đặt tiệc sẽ tới thành phiếu món. Hạn chót: hết ngày {0}.", c.due));
                 else
                     Prompt.Ask(seat, Lang.F("A catering order: {0} plates within {1} days, {2} coins in all: each plate pays its price at the pass, the last one the rest. Missing it costs reputation. Accept?",
-                        "Một đơn đặt tiệc: {0} đĩa trong {1} ngày, tổng {2} xu: mỗi đĩa trả giá món khi ra quầy, đĩa cuối trả phần còn lại. Trễ hạn sẽ mất danh tiếng. Nhận đơn?",
+                        "Đơn đặt tiệc: {0} đĩa trong {1} ngày, tổng cộng {2} xu. Mỗi đĩa giao xong được trả giá món, đĩa cuối nhận nốt phần còn lại. Trễ hạn sẽ mất danh tiếng. Nhận đơn không?",
                         CateringPlates(c), Defs.CateringDays + 1, c.reward), yes, no, delegate(bool ok)
                     {
                         Answer(ok, new Op { kind = "catering", who = who });
@@ -1403,7 +1393,7 @@ namespace LastFrontier.Game
                 else if (Events.Broken(w, d.id))
                 {
                     if (Stocks.Count(w, "yard", "wood") < Defs.RepairWood)
-                        Toasts.Push(Lang.F("The {0} needs {1} wood from the woodpile to be repaired.", "{0} cần {1} gỗ từ đống gỗ để sửa.", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood));
+                        Toasts.Push(Lang.F("The {0} needs {1} wood from the woodpile to be repaired.", "Cần {1} gỗ từ đống gỗ để sửa {0}.", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood));
                     else
                         Prompt.Ask(seat, Lang.F("Repair the {0} with {1} wood?", "Sửa {0} bằng {1} gỗ?", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood), yes, no, delegate(bool ok)
                         {
@@ -1413,7 +1403,7 @@ namespace LastFrontier.Game
                 else if (d.animal && k != null && (k.water < 1 || k.mess > 0))
                     Answer(true, new Op { kind = "tend", a = d.id, who = who });   // no question: fill the trough, muck out
                 else if (d.animal)
-                    Toasts.Push(Lang.F("{0}: water and pen are fine, health {1}%. Feed: {2}.", "{0}: nước và chuồng ổn, sức khỏe {1}%. Thức ăn: {2}.",
+                    Toasts.Push(Lang.F("{0}: water and pen are fine, health {1}%. Feed: {2}.", "{0}: đủ nước, chuồng sạch, sức khỏe {1}%. Thức ăn: {2}.",
                         WorkName(d.id), k != null ? (int)Math.Round(k.health * 100) : 100, WorkInput(d.id)));
                 else
                     Toasts.Push(Lang.F("{0}: put {1} here; each takes {2} min{3}.", "{0}: đặt {1} vào đây; mỗi mẻ {2} phút{3}.",
@@ -1436,26 +1426,20 @@ namespace LastFrontier.Game
             }
             if (s.kind == "menu")
             {
-                string dish = s.m.id;
-                if (!Menu.Unlocked(w, dish))
-                    Toasts.Push(DishName(dish) + ": " + UnlockText(Defs.Dish(dish).unlock));
-                else if (Menu.On(w, dish) && Menu.Count(w) <= 1)
-                    Toasts.Push(Lang.T("The menu needs at least one dish.", "Thực đơn cần ít nhất một món."));
-                else
-                    Answer(true, new Op { kind = "menu", a = dish, who = who });   // no question: a board flips back as easily
+                MenuBoard.Open(seat, who);
                 return;
             }
             if (s.kind == "contract")
             {
                 Contract c = w.contract;
                 if (c == null)
-                    Toasts.Push(Lang.T("The merchant comes back at dawn with a new offer.", "Thương lái sẽ quay lại lúc bình minh với lời mời mới."));
+                    Toasts.Push(Lang.T("The merchant comes back at dawn with a new offer.", "Sáng sớm thương lái sẽ quay lại với hợp đồng mới."));
                 else if (c.accepted)
                     Toasts.Push(Lang.F("Put {0} on this board: {1} of {2} delivered. Due by the end of day {3}.",
-                        "Đặt {0} lên bảng này: đã giao {1}/{2}. Hạn chót cuối ngày {3}.", Goods.Name(c.good).ToLowerInvariant(), c.done, c.qty, c.due));
+                        "Đặt {0} lên bảng này: đã giao {1}/{2}. Hạn chót: hết ngày {3}.", Goods.Name(c.good).ToLowerInvariant(), c.done, c.qty, c.due));
                 else
                     Prompt.Ask(seat, Lang.F("A merchant wants {0} {1} within {2} days and pays {3} coins. Missing the deadline costs reputation. Accept?",
-                        "Một thương lái cần {0} {1} trong {2} ngày và trả {3} xu. Trễ hạn sẽ mất danh tiếng. Nhận hợp đồng?",
+                        "Thương lái cần {0} {1} trong {2} ngày, trả {3} xu. Trễ hạn sẽ mất danh tiếng. Nhận hợp đồng không?",
                         c.qty, Goods.Name(c.good).ToLowerInvariant(), Defs.ContractDays + 1, c.reward), yes, no, delegate(bool ok)
                     {
                         Answer(ok, new Op { kind = "contract", who = who });
@@ -1472,7 +1456,7 @@ namespace LastFrontier.Game
             {
                 if (w.layoutMode)
                 {
-                    Toasts.Push(Lang.T("Finish rearranging at the builder first.", "Hãy kết thúc sắp xếp ở chỗ thợ xây trước."));
+                    Toasts.Push(Lang.T("Finish rearranging at the builder first.", "Ra chỗ thợ xây để xong việc sắp xếp trước đã."));
                     return;
                 }
                 bool open = !w.restaurantOpen;
@@ -1506,9 +1490,9 @@ namespace LastFrontier.Game
             bool alone = Split.Allowed;
             if (alone ? Journey.Holding(chef) : Journey.Chefs().Exists(Journey.Holding))
             {
-                Toasts.Push(alone ? Lang.T("Put it down first. Goods travel in the wagon.", "Hãy đặt đồ xuống trước. Hàng hoá đi bằng xe kéo.")
+                Toasts.Push(alone ? Lang.T("Put it down first. Goods travel in the wagon.", "Đặt đồ xuống trước đã. Muốn mang hàng thì chất lên xe.")
                     : Lang.T("Everyone must put down what they carry first. Goods travel in the wagon.",
-                        "Mọi người cần đặt đồ đang cầm xuống trước. Hàng hoá đi bằng xe kéo."));
+                        "Mọi người phải đặt đồ đang cầm xuống trước. Muốn mang hàng thì chất lên xe."));
                 return;
             }
             uint id = EntitySerialisationRegistry.GetId(chef.gameObject);

@@ -35,7 +35,12 @@ namespace LastFrontier.Game
 
                 if (!Frontier.Save()) Plugin.Log.LogWarning("Last Frontier: không lưu được trước khi lên đường; vẫn đi tiếp.");
                 for (int i = 0; i < chefs.Count; i++)
-                    if (team || chefs[i] == chef) Move(chefs[i], Where.Spawn(to, i + 1));
+                    if (team || chefs[i] == chef)
+                    {
+                        string from = Where.OfChef(chefs[i]);
+                        if (from != "") s_left[Key(chefs[i], from)] = chefs[i].transform.position;
+                        Move(chefs[i], Return(chefs[i], to, i + 1));
+                    }
                 Travel.Arrive(w, team ? "" : who ?? "", to);
                 FrontierSync.Commit();
                 Plugin.Log.LogInfo("Last Frontier: " + (team ? "cả đội" : who) + " lên đường tới " + to + ".");
@@ -78,20 +83,61 @@ namespace LastFrontier.Game
             return (server != null && server.InspectCarriedItem() != null) || (client != null && client.InspectCarriedItem() != null);
         }
 
-        /// <summary>Every machine: a chef that drowns or falls comes back in the place it is in, on its spawn of that place.
-        /// Only a respawn point in another place is moved, so a mod's own point nearby (ChefSkills' Quick Respawn) stays.</summary>
+        // Host: where each chef stood when it last left a place (chef ID + place), so a trip back puts it there again.
+        private static readonly Dictionary<string, Vector3> s_left = new Dictionary<string, Vector3>();
+
+        internal static void Reset()
+        {
+            s_left.Clear();
+        }
+
+        private static string Key(PlayerControls chef, string place)
+        {
+            PlayerIDProvider id = chef.GetComponent<PlayerIDProvider>();
+            return (id != null ? ((int)id.GetID()).ToString(System.Globalization.CultureInfo.InvariantCulture) : chef.name) + "|" + place;
+        }
+
+        /// <summary>Where a chef arriving at a place stands: where it left that place last time if that spot is still free
+        /// (the layout may have changed since), else its spawn there.</summary>
+        private static Vector3 Return(PlayerControls chef, string to, int slot)
+        {
+            Vector3 at;
+            if (s_left.TryGetValue(Key(chef, to), out at) && Where.Of(at) == to && Free(at, chef)) return at;
+            return Where.Spawn(to, slot);
+        }
+
+        // Nothing solid at a chef's body height over the spot (the ground under it is not in the sphere).
+        private static bool Free(Vector3 at, PlayerControls chef)
+        {
+            foreach (Collider c in Physics.OverlapSphere(at + Vector3.up * 0.7f, 0.35f, ~0, QueryTriggerInteraction.Ignore))
+                if (c != null && c.attachedRigidbody == null && !c.transform.IsChildOf(chef.transform)) return false;
+            return true;
+        }
+
+        /// <summary>Every machine: a chef that drowns or falls comes back where it last stood on solid ground, not at the
+        /// place's spawn. Only moved while the chef is up and standing, so a point a mod names as it falls (ChefSkills'
+        /// Quick Respawn) stays for that respawn.</summary>
         internal static void KeepRespawns()
         {
             List<PlayerControls> chefs = Chefs();
             for (int i = 0; i < chefs.Count; i++)
             {
-                PlayerRespawnBehaviour r = chefs[i].GetComponent<PlayerRespawnBehaviour>();
-                string place = Where.OfChef(chefs[i]);
-                if (r == null || place == "") continue;
+                PlayerControls chef = chefs[i];
+                PlayerRespawnBehaviour r = chef.GetComponent<PlayerRespawnBehaviour>();
+                string place = Where.OfChef(chef);
+                if (r == null || place == "" || chef.m_bRespawning) continue;
+                GroundCast ground = chef.GetComponent<GroundCast>();
                 Vector3 at = r.m_startParent != null ? r.m_startParent.TransformPoint(r.m_startLocation) : r.m_startLocation;
-                if (Where.Of(at) == place) continue;
-                r.m_startParent = null;
-                r.m_startLocation = Where.Spawn(place, i + 1);
+                if (ground != null && ground.HasGroundContact() && ground.GetGroundCollider() != null && !ground.GetGroundCollider().isTrigger)
+                {
+                    r.m_startParent = null;
+                    r.m_startLocation = chef.transform.position;
+                }
+                else if (Where.Of(at) != place)
+                {
+                    r.m_startParent = null;
+                    r.m_startLocation = Where.Spawn(place, i + 1);
+                }
             }
         }
 
@@ -104,6 +150,43 @@ namespace LastFrontier.Game
                 body.velocity = Vector3.zero;
             }
             chef.transform.position = to;
+        }
+
+        /// <summary>
+        /// Every machine: the respawn countdown stands over the spot the chef comes back to. The game places it as an offset
+        /// from the respawn point's parent, and with no parent (the point is a world position here, as ChefSkills' Quick
+        /// Respawn's) it reads the offset as a screen position; a transform at the origin turns it back into the world point.
+        /// </summary>
+        [HarmonyLib.HarmonyPatch(typeof(ClientPlayerRespawnBehaviour), "ApplyServerEvent")]
+        private static class CounterAtSpot
+        {
+            private static readonly System.Reflection.FieldInfo BehaviourField = HarmonyLib.AccessTools.Field(typeof(ClientPlayerRespawnBehaviour), "m_PlayerRespawnBehaviour");
+            private static readonly System.Reflection.FieldInfo CounterField = HarmonyLib.AccessTools.Field(typeof(ClientPlayerRespawnBehaviour), "m_hoverIconUiController");
+            private static Transform s_origin;
+
+            private static bool Prepare() { return BehaviourField != null && CounterField != null; }
+
+            private static void Postfix(ClientPlayerRespawnBehaviour __instance)
+            {
+                try
+                {
+                    if (!Frontier.Active) return;
+                    var r = BehaviourField.GetValue(__instance) as PlayerRespawnBehaviour;
+                    var counter = CounterField.GetValue(__instance) as HoverIconUIController;
+                    if (r == null || counter == null || r.m_startParent != null) return;
+                    if (s_origin == null)
+                    {
+                        var go = new GameObject("LF_RespawnOrigin");
+                        UnityEngine.Object.DontDestroyOnLoad(go);
+                        s_origin = go.transform;   // stays at the origin, unrotated, unscaled: its points are world points
+                    }
+                    counter.SetFollowTransform(s_origin, r.m_startLocation);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Fail("Journey.CounterAtSpot", e);
+                }
+            }
         }
     }
 }

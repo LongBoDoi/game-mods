@@ -672,7 +672,7 @@ namespace ChefSkills.Specials
             }
             holder.SetCount(Special.Battery, message.I);
             if (message.I > 0 && holder.Chef != null)
-                SpecialFx.Text(holder.Chef, Lang.T("CHARGE STORED", "ĐÃ TÍCH SẠC"), SpecialFx.ColourOf(Special.Battery));
+                SpecialFx.Text(holder.Chef, Lang.T("CHARGE STORED", "ĐÃ TÍCH ĐIỆN"), SpecialFx.ColourOf(Special.Battery));
         }
 
         // --- every frame ------------------------------------------------------------------------

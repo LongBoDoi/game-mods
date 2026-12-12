@@ -148,7 +148,7 @@ namespace LastFrontier.UI
             RectTransform money = Ui.Row(s_card, "LF_Money", 44f);
             Tile(money, "coin", "+" + Num(y.income), Green, 40, Lang.T("Earned", "Thu"));
             Tile(money, "coin", "−" + Num(y.expense), Red, 40, Lang.F("Spent (upkeep {0})", "Chi (phí duy trì {0})", Num(y.upkeep)));
-            Tile(money, "coin", Signed(net), net >= 0 ? Green : Red, 56, Lang.T("Net", "Lãi"));
+            Tile(money, "coin", Signed(net), net >= 0 ? Green : Red, 56, Lang.T("Net", "Lãi/lỗ"));
 
             Image rule = Ui.AddImage(s_card, "LF_Rule", null, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.18f));
             LayoutElement line = rule.gameObject.AddComponent<LayoutElement>();
@@ -156,13 +156,13 @@ namespace LastFrontier.UI
             line.preferredWidth = 560f;
 
             RectTransform service = Ui.Row(s_card, "LF_Service", 36f);
-            Tile(service, "tick", Num(y.served), Ui.Ink, 36, Lang.T("Served", "Phục vụ"));
+            Tile(service, "tick", Num(y.served), Ui.Ink, 36, Lang.T("Served", "Đã giao"));
             Tile(service, "cross", Num(y.lost), y.lost > 0 ? Red : Ui.Ink, 36, Lang.T("Left", "Bỏ về"));
             Tile(service, "crate", Num(y.sold), Ui.Ink, 36, Lang.T("Sold", "Đã bán"));
             Tile(service, "wheat", Num(y.harvested), Ui.Ink, 36, Lang.T("Harvested", "Thu hoạch"));
             Tile(service, "star", Signed(y.rep), y.rep >= 0 ? Green : Red, 36, Lang.T("Reputation", "Danh tiếng"));
 
-            Caption(s_card, body, Lang.T("Market prices have changed.", "Giá chợ đã thay đổi."));
+            Caption(s_card, body, Lang.T("Market prices have changed.", "Giá chợ đã đổi."));
         }
 
         // An icon and a number over a small caption.

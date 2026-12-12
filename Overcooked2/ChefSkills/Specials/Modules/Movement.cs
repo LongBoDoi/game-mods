@@ -771,7 +771,7 @@ namespace ChefSkills.Specials
         {
             bool down = DashHeld(state);
             if (down && !data.HeavyWasDown && Controllable(state))
-                SpecialFx.Text(state.Chef, Lang.T("TOO HEAVY TO DASH", "QUÁ NẶNG ĐỂ LƯỚT"), SpecialFx.ColourOf(Special.HeavyBoots));
+                SpecialFx.Text(state.Chef, Lang.T("TOO HEAVY TO DASH", "LƯỚT KHÔNG NỔI"), SpecialFx.ColourOf(Special.HeavyBoots));
             data.HeavyWasDown = down;
         }
 

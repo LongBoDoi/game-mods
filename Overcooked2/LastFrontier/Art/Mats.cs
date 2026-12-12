@@ -16,11 +16,11 @@ namespace LastFrontier.Art
         private const string Gloss = "Overcooked_2/OC2_gloss_d";
         private static readonly string[] Names =
         {
-            Gloss, "Overcooked_2/OC2_gloss_d_plant", "Overcooked_2/OC2_gloss_d_hl", "Overcooked_2/OC2_gloss_d_e_hl", Gloss,
+            Gloss, "Overcooked_2/OC2_gloss_d_plant", "Overcooked_2/OC2_gloss_d_hl", "Overcooked_2/OC2_gloss_d_hl", Gloss,
         };
         private static readonly string[] BundlePaths =
         {
-            null, "assets/shaders/sh_gloss_d_plant.shader", "assets/shaders/sh_gloss_d_hl.shader", "assets/shaders/sh_gloss_d_e_hl.shader", null,
+            null, "assets/shaders/sh_gloss_d_plant.shader", "assets/shaders/sh_gloss_d_hl.shader", "assets/shaders/sh_gloss_d_hl.shader", null,
         };
         private static readonly float[] Roughness = { 0.85f, 0.9f, 0.7f, 0.6f, 0.15f };
 

@@ -55,7 +55,7 @@ namespace LastFrontier.Game
                 if (orders == null) return;
                 World w = Frontier.W;
                 bool want = Serving;
-                if (MaxField != null && w != null) MaxField.SetValue(orders, Customers.MaxOrders(w));
+                if (MaxField != null && w != null) MaxField.SetValue(orders, TutorialSalad ? 1 : Customers.MaxOrders(w));
                 if (AutoField != null)
                 {
                     object current = AutoField.GetValue(orders);
@@ -82,6 +82,11 @@ namespace LastFrontier.Game
                 return w.restaurantOpen || Festival.Open(w);
             }
         }
+
+        /// <summary>Host: the first-day tutorial asks for a tomato salad. Until its cook step is done, one order is out at a
+        /// time and it is that salad (whatever the menu boards say); the day's menu takes over once it is served.</summary>
+        internal const string TutorialDish = "tomato_salad";
+        internal static bool TutorialSalad { get { return UI.Tutorial.BeforeFirstServe; } }
 
         internal static ServerOrderControllerBase Controller()
         {
@@ -118,6 +123,11 @@ namespace LastFrontier.Game
             }
             if (festival && ids.Count == 0)   // none of them on the menu boards: any festival dish, never one the festival can't cook
                 foreach (string d in Defs.FestivalDishes) if (byId.ContainsKey(d)) ids.Add(d);
+            if (!festival && TutorialSalad && byId.ContainsKey(TutorialDish))
+            {
+                Seating = Customers.Pick(w);
+                return byId[TutorialDish];
+            }
             // Festival grounds: every customer is a guest. At home, catering tickets come first while too few are out.
             if (festival) Seating = "guest";
             else

@@ -37,14 +37,14 @@ namespace ChefSkills
                 s_modes[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarPlayer" + (i + 1), SkillBarMode.OnScreen, new ConfigDescription(
                     Lang.Setting("Where player {0} on this PC (counted in player order, online too) sees their skill bar in a level: OnScreen, AboveHead (small, over their chef, " +
                         "every icon with its timers, no key names) or Hidden. Also the skill screen's DISPLAY row.",
-                        "Nơi người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến) thấy thanh kỹ năng của mình trong màn chơi: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
-                        "mọi biểu tượng cùng thời gian của chúng, không có tên phím) hoặc Hidden (ẩn). Cũng đặt được ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
+                        "Người chơi {0} trên máy này (theo thứ tự người chơi, cả khi chơi online) thấy thanh kỹ năng ở đâu khi nấu: OnScreen (trên màn hình), AboveHead (nhỏ, trên đầu đầu bếp, " +
+                        "đủ biểu tượng và thời gian hồi, không có tên phím) hoặc Hidden (ẩn). Chỉnh được cả ở dòng HIỂN THỊ của màn chọn kỹ năng.", player),
                     null,
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar: player {0}", "Thanh kỹ năng: người chơi {0}", player),
                         ObjToStr = FormatMode, Order = -10 - 3 * i, CategoryOrder = 10 }));
                 s_sizes[i] = config.Bind(Lang.Key("Display", "Hiển thị"), "SkillBarSizePlayer" + (i + 1), 100, new ConfigDescription(
                     Lang.Setting("How big player {0} on this PC (counted in player order, online too)'s skill bar is drawn, in percent (on screen and over the head). Also the skill screen's BAR SIZE row.",
-                        "Cỡ thanh kỹ năng của người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến), tính bằng phần trăm (trên màn hình và trên đầu). Cũng đặt được ở dòng CỠ THANH của màn chọn kỹ năng.", player),
+                        "Cỡ thanh kỹ năng của người chơi {0} trên máy này (theo thứ tự người chơi, cả khi chơi online), tính bằng phần trăm (cả trên màn hình lẫn trên đầu). Chỉnh được cả ở dòng CỠ THANH của màn chọn kỹ năng.", player),
                     new AcceptableValueRange<int>(MinSize, MaxSize),
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar size: player {0}", "Cỡ thanh kỹ năng: người chơi {0}", player),
                         Order = -11 - 3 * i, CategoryOrder = 10 }));
@@ -52,9 +52,9 @@ namespace ChefSkills
                     Lang.Setting("Where player {0} on this PC (counted in player order, online too)'s on-screen skill bar sits: Auto (along the bottom, next to the other players') or x,y " +
                         "(the bar's bottom centre, as fractions of the screen from the bottom-left, e.g. 0.15,0.05). " +
                         "Easiest set on the skill screen's BAR POSITION row.",
-                        "Vị trí thanh kỹ năng trên màn hình của người chơi {0} trên máy này (đếm theo thứ tự người chơi, cả khi chơi trực tuyến): Auto (dọc cạnh dưới, cạnh thanh của những người chơi khác) hoặc x,y " +
+                        "Chỗ đặt thanh kỹ năng trên màn hình của người chơi {0} trên máy này (theo thứ tự người chơi, cả khi chơi online): Auto (dọc cạnh dưới, cạnh thanh của người khác) hoặc x,y " +
                         "(điểm giữa cạnh dưới của thanh, tính theo tỉ lệ màn hình từ góc dưới bên trái, ví dụ 0.15,0.05). " +
-                        "Dễ nhất là đặt ở dòng VỊ TRÍ THANH của màn chọn kỹ năng.", player),
+                        "Dễ nhất là chỉnh ở dòng VỊ TRÍ THANH của màn chọn kỹ năng.", player),
                     null,
                     new ConfigurationManagerAttributes { DispName = Lang.Setting("Skill bar position: player {0}", "Vị trí thanh kỹ năng: người chơi {0}", player),
                         Order = -12 - 3 * i, CategoryOrder = 10 }));
@@ -177,7 +177,7 @@ namespace ChefSkills
         {
             if (Get(rank) != SkillBarMode.OnScreen) return "-";
             Vector2 spot;
-            return Position(rank, out spot) ? Lang.T("CUSTOM", "TỰ CHỌN") : Lang.T("AUTO", "TỰ ĐỘNG");
+            return Position(rank, out spot) ? Lang.T("CUSTOM", "TỰ ĐẶT") : Lang.T("AUTO", "TỰ ĐỘNG");
         }
 
         private static string FormatMode(object value)

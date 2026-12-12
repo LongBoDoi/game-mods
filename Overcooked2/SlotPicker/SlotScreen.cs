@@ -493,7 +493,9 @@ namespace SlotPicker
         {
             Spot start = Spots.ByNumber(from);
             Vector2 origin;
-            if (start == null || _view == null || !_view.TryScreen(start.WorldPosition, out origin)) return 0;
+            // "That way" as the player sees it: through the ChefCam view following this chef, when there is one.
+            GameObject chef = Spots.Chef(seat.Chef);
+            if (start == null || _view == null || !_view.TryScreen(start.WorldPosition, chef, out origin)) return 0;
             int best = 0, wrap = 0;
             float bestScore = float.MaxValue, wrapScore = float.MaxValue;
             foreach (Spot spot in TeamSpots(seat.Team))
@@ -502,7 +504,7 @@ namespace SlotPicker
                 Seat holder = HolderOf(seats, spot.Number);
                 if (holder != null && holder != seat && Locked(holder, seat)) continue;
                 Vector2 point;
-                if (!_view.TryScreen(spot.WorldPosition, out point)) continue;
+                if (!_view.TryScreen(spot.WorldPosition, chef, out point)) continue;
                 Vector2 offset = point - origin;
                 float distance = Mathf.Max(offset.magnitude, 1f);
                 float along = Vector2.Dot(offset, direction);
@@ -720,7 +722,11 @@ namespace SlotPicker
             card.Cancel = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, player);
             card.Skip = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISkip, player);
             card.Switch = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player);
+            // Start on the chef the game has selected (the one ChefCam's view follows).
             card.Active = 0;
+            GameObject selected = ChefSwitch.Selected(player);
+            for (int i = 0; i < card.Seats.Count; i++)
+                if (selected != null && Spots.Chef(card.Seats[i].Chef) == selected) card.Active = i;
             // Ignore presses left over from the loading screen.
             ClaimAll(card);
         }
@@ -760,6 +766,9 @@ namespace SlotPicker
             if (switched && card.Seats.Count > 1 && !card.Ready)
             {
                 card.Active = (card.Active + 1) % card.Seats.Count;
+                // The game's own selection follows, so a camera that follows the selected chef (ChefCam's view)
+                // shows the chef being moved, and the level starts with it.
+                ChefSwitch.Select(card.Player, Spots.Chef(card.Seats[card.Active].Chef));
                 card.PunchAt = Time.unscaledTime;
                 PlaySound(GameOneShotAudioTag.UIHighlight);
             }

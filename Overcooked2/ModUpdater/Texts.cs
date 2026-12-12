@@ -16,10 +16,10 @@ namespace ModUpdater
                 case "uptodate":
                     return Lang.F("Already up to date ({0})", "Đã là bản mới nhất ({0})", known ? report.Installed : latest);
                 case "available":
-                    return Lang.F("Version {0} is out: it installs when the game starts again", "Có bản {0}: được cài khi mở lại game", latest);
+                    return Lang.F("Version {0} is out: it installs when the game starts again", "Có bản {0}: mở lại game là cài", latest);
                 case "applying": return Lang.F("Installing version {0}...", "Đang cài bản {0}...", latest);
                 case "applied": return Lang.F("Updated to version {0}", "Đã cập nhật lên bản {0}", report.Installed);
-                case "changed": return Lang.T("Your mod changes are installed", "Đã cài hoặc gỡ mod theo lựa chọn của bạn");
+                case "changed": return Lang.T("Your mod changes are installed", "Đã cài/gỡ mod theo ý bạn");
                 case "error": return Error(report);
                 default: return Lang.T("Not checked yet", "Chưa kiểm tra");
             }
@@ -35,13 +35,13 @@ namespace ModUpdater
                         "Không kết nối được GitHub, sẽ thử lại lần mở game sau");
                 case "norelease": return Lang.T("No release published yet", "Chưa có bản phát hành nào");
                 case "download":
-                    return Lang.F("Couldn't download version {0}, will try again", "Tải bản {0} không được, sẽ thử lại", latest);
+                    return Lang.F("Couldn't download version {0}, will try again", "Không tải được bản {0}, sẽ thử lại", latest);
                 case "denied":
                     return Lang.F("Couldn't install version {0} yet: can't write to the game folder",
                         "Chưa cài được bản {0}: không ghi được vào thư mục game", latest);
                 case "install":
                     return Lang.F("Installing version {0} failed (see BepInEx\\cache\\ModUpdater\\update.log)",
-                        "Cài bản {0} không được (xem BepInEx\\cache\\ModUpdater\\update.log)", latest);
+                        "Không cài được bản {0} (xem BepInEx\\cache\\ModUpdater\\update.log)", latest);
                 default:
                     return Lang.T("The updater ran into an error (see BepInEx\\cache\\ModUpdater\\update.log)",
                         "Trình cập nhật gặp lỗi (xem BepInEx\\cache\\ModUpdater\\update.log)");
@@ -51,8 +51,8 @@ namespace ModUpdater
         /// <summary>A mod's row on the MOD Settings page.</summary>
         internal static string ModState(Catalog.Mod mod, string queued)
         {
-            if (queued == ModQueue.Install) return Lang.T("Installs on restart", "Cài khi khởi động lại");
-            if (queued == ModQueue.Remove) return Lang.T("Removed on restart", "Gỡ khi khởi động lại");
+            if (queued == ModQueue.Install) return Lang.T("Installs on restart", "Cài khi mở lại game");
+            if (queued == ModQueue.Remove) return Lang.T("Removed on restart", "Gỡ khi mở lại game");
             string version = Catalog.Version(mod);
             if (version != null) return Lang.F("Installed · {0}", "Đã cài · {0}", version);
             if (Catalog.Blocked(mod)) return Lang.F("Needs {0}", "Cần {0}", mod.RequiresName);
@@ -68,7 +68,7 @@ namespace ModUpdater
                 lines.Add(Lang.F("Version {0} is installed.", "Đã cài bản {0}.", report.Installed));
             if (report.Added != "") lines.Add(Lang.F("Added: {0}.", "Đã cài: {0}.", Names(report.Added)));
             if (report.Removed != "") lines.Add(Lang.F("Removed: {0}.", "Đã gỡ: {0}.", Names(report.Removed)));
-            if (report.Failed != "") lines.Add(Lang.F("Couldn't change: {0}.", "Không thay đổi được: {0}.", Names(report.Failed)));
+            if (report.Failed != "") lines.Add(Lang.F("Couldn't change: {0}.", "Không đổi được: {0}.", Names(report.Failed)));
             return string.Join(" ", lines.ToArray());
         }
 

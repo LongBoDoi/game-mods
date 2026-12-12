@@ -1227,47 +1227,47 @@ namespace ChefSkills
                 case KeySetting:
                     return info.Capturing
                         ? (info.Keyboard
-                            ? Lang.T("Press any key now (Esc: cancel, Backspace: back to emote)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: về phím biểu cảm)")
-                            : Lang.T("Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)", "Bấm nút bất kỳ ngay: vai, cò, d-pad... (Start: hủy, Y: về nút biểu cảm)"))
+                            ? Lang.T("Press any key now (Esc: cancel, Backspace: back to emote)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: về phím biểu cảm)")
+                            : Lang.T("Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)", "Bấm một nút bất kỳ: vai, cò, d-pad... (Start: hủy, Y: về nút biểu cảm)"))
                         : Lang.T("The key or button that uses the skill in your ACTIVE 1 slot. SELECT to change it",
                             "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 1. SELECT để đổi");
                 case SwitchSetting:
                     return info.Capturing
                         ? (info.Keyboard
-                            ? Lang.T("Press any key now (Esc: cancel, Backspace: automatic)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: tự động)")
-                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
+                            ? Lang.T("Press any key now (Esc: cancel, Backspace: automatic)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: tự động)")
+                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : Lang.T("With two actives, the key or button that swaps the skills in your ACTIVE 1 and ACTIVE 2 slots. SELECT to change it",
-                            "Có hai kỹ năng chủ động: phím hoặc nút đổi chỗ hai kỹ năng ở ô CHỦ ĐỘNG 1 và CHỦ ĐỘNG 2. SELECT để đổi");
+                            "Khi có hai kỹ năng chủ động: phím hoặc nút đổi chỗ ô CHỦ ĐỘNG 1 và CHỦ ĐỘNG 2. SELECT để đổi");
                 case Skill2Setting:
                     return info.Capturing
                         ? (info.Keyboard
-                            ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
-                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
+                            ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: bỏ phím)")
+                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : Lang.T("The key or button that uses the skill in your ACTIVE 2 slot. SELECT to change it",
                             "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 2. SELECT để đổi");
                 case DetailsSetting:
                     string detailsKey = info.DetailsKeyName;
                     return info.Capturing
                         ? (info.Keyboard
-                            ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm phím bất kỳ ngay (Esc: hủy, Backspace: bỏ phím)")
-                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm nút bất kỳ ngay (Start: hủy, bấm lại nút cũ: bỏ nút)"))
+                            ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: bỏ phím)")
+                            : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : detailsKey == null || detailsKey == "NONE" || detailsKey == Lang.T("NONE", "KHÔNG CÓ")
                             ? Lang.T("In the kitchen, a key shows or hides your skills' details. SELECT to change it",
-                                "Trong bếp, một phím hiện hoặc ẩn chi tiết kỹ năng của bạn. SELECT để đổi")
+                                "Trong bếp, đặt một phím để hiện/ẩn chi tiết kỹ năng. SELECT để đổi")
                             : Lang.F("In the kitchen, {0} shows or hides your skills' details. SELECT to change it",
-                                "Trong bếp, {0} hiện hoặc ẩn chi tiết kỹ năng của bạn. SELECT để đổi", detailsKey);
+                                "Trong bếp, bấm {0} để hiện/ẩn chi tiết kỹ năng. SELECT để đổi", detailsKey);
                 case BarSetting:
                     return Lang.T("Your skill bar in the kitchen: on screen, over your chef or hidden. LEFT / RIGHT to change",
-                        "Thanh kỹ năng của bạn trong bếp: trên màn hình, trên đầu đầu bếp hoặc ẩn. TRÁI / PHẢI để đổi");
+                        "Thanh kỹ năng khi nấu: trên màn hình, trên đầu bạn hoặc ẩn đi. TRÁI / PHẢI để đổi");
                 case SizeSetting:
                     return Lang.T("How big your skill bar is, on screen and over your head. LEFT / RIGHT to change",
-                        "Cỡ thanh kỹ năng của bạn, trên màn hình và trên đầu. TRÁI / PHẢI để đổi");
+                        "Thanh kỹ năng to hay nhỏ (trên màn hình lẫn trên đầu). TRÁI / PHẢI để đổi");
                 default:
                     return info.Placing
                         ? Lang.T("Move the bar with the directions. SELECT: done, BACK: cancel, HIDE: back to automatic",
                             "Di chuyển thanh bằng phím hướng. SELECT: xong, BACK: hủy, ẨN: về tự động")
                         : Lang.T("Where your bar sits on screen: automatic, or anywhere you put it. SELECT to move it",
-                            "Vị trí thanh trên màn hình: tự động, hoặc nơi bạn đặt. SELECT để di chuyển");
+                            "Thanh nằm đâu trên màn hình: tự động, hoặc chỗ bạn tự đặt. SELECT để dời");
             }
         }
 

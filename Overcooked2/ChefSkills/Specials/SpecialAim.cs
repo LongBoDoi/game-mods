@@ -517,8 +517,8 @@ namespace ChefSkills
                 FxLabels.Hold(chosen.Chef.Chef, Vector3.zero, "aim/" + chef.Chef.GetInstanceID(), SpecialCatalog.NameOf(session.Special) + "?", colour, LabelHold, NameSize);
             // How to use it, over the chef.
             string hint = session.Targets.Count > 1
-                ? Lang.T("MOVE: CHOOSE  -  LET GO: USE", "DI CHUYỂN: CHỌN  -  THẢ RA: DÙNG")
-                : Lang.T("LET GO: USE", "THẢ RA: DÙNG");
+                ? Lang.T("MOVE: CHOOSE  -  LET GO: USE", "DI CHUYỂN: CHỌN  -  THẢ NÚT: DÙNG")
+                : Lang.T("LET GO: USE", "THẢ NÚT: DÙNG");
             FxLabels.Hold(chef.Chef, Vector3.zero, "aim/hint", hint, new Color(1f, 1f, 1f, appear), LabelHold, HintSize);
         }
 

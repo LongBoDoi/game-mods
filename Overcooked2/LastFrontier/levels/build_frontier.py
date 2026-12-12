@@ -77,7 +77,8 @@ FLOOR = {"grass": (C03, 500083350490316379), "dirt": (C03, 5369691507079102136),
          "wood": (C03, -3160662754967962061), "stone": (C03, -3160662754967962061)}
 GROUND = {".": "grass", ",": "dirt", "_": "wood", ":": "stone", "°": "sand"}
 WATER, SPAWNS, KITCHEN = "~", "1234", "CKBHPGMOTEQSsXxR"
-LINEAR = {"fence", "hedge", "wall", "wall_window", "dock", "log", "door_frame", "roof_edge"}
+LINEAR = {"fence", "hedge", "wall", "wall_window", "dock", "log", "door_frame", "roof_edge", "rug"}
+WALLED = {"fireplace", "firewood", "hutch", "wall_art"}  # their back (+Z) against the wall next to them
 CONFIG = dict(orderLifeTime=140, timeBetweenOrders=26, plateReturnTime=10, roundTime=3600, survivalTimeMultiplier=1.0,
               m_OneStarScore=100, m_TwoStarScore=200, m_ThreeStarScore=300, m_FourStarScore=400)
 
@@ -93,7 +94,7 @@ LEVELS = [
          cargo_from=("greenvale", "meadow", "coast"), plates=4, cam=(24.0, 56.0),
          need={"plot": 8, "forage|mushroom": 3, "forage|berries": 1, "fish": 2, "intake|pantry": 1, "intake|cold": 1,
                "unload|cargo": 1, "sell|market": 1, "sign|restaurant": 1, "travel|greenvale": 1,
-               "crate|pantry": 18, "crate|cold": 6, "crate|seed": 7, "menu": 15, "contract|merchant": 1,
+               "crate|pantry": 18, "crate|cold": 6, "crate|seed": 7, "menu|board": 1, "contract|merchant": 1,
                "travel|meadow": 1, "intake|yard": 1, "travel|festival": 1, "goals|board": 1, "catering|board": 1,
                "intake|cargo": 1, "travel|coast": 1, "map|board": 1, "crate|feed": 1, "crate|supply": 2, "store|goods": 1, "store|upgrades": 1}),
     dict(key="greenvale", scene="s_lf_greenvale", info_key="LF_Greenvale", template="LevelInfo_Test_1",
@@ -243,6 +244,13 @@ class Layout:
                 votes[GROUND[q]] += 1
             elif own(q):
                 votes[own(q)] += 1
+        if not votes and self.leg["props"].get(ch) == "pot_plant":  # an indoor plant walled in (beside the menu board): the diagonal floor
+            for dc, dr in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                q = self.at(c + dc, r + dr)
+                if q in GROUND:
+                    votes[GROUND[q]] += 1
+                elif own(q):
+                    votes[own(q)] += 1
         if not votes or (self.cls(c, r) != "station" and len(votes) > 1):
             return "grass"
         return min(votes.items(), key=lambda kv: (-kv[1], kv[0]))[0]
@@ -353,9 +361,22 @@ def yaw_of(lay, c, r, kind):
                       and (same(lay.at(c, r - 1)) or same(lay.at(c, r + 1)))) else 0
     if kind == "wreck":  # Props squeezes its keel to one tile along +Z; a turn would push the ends onto the sand
         return 0
-    if kind == "chair":
-        for dc, dr, yaw in ((0, -1, 0), (1, 0, 90), (0, 1, 180), (-1, 0, 270)):
-            if lay.leg["props"].get(lay.at(c + dc, r + dr)) == "table":
+    full = lambda q: lay.leg["props"].get(q) or lay.leg["walkprops"].get(q, ":").split(":")[0]
+    base = lambda q: full(q).split("@")[0]
+    sides = ((0, -1, 0), (1, 0, 90), (0, 1, 180), (-1, 0, 270))
+    if kind.split("@")[0] == "chair":  # faces its table: one of the same upgrade first (a gated chair seats the gated table)
+        tables = ("table", "dining_table")
+        for want in (lambda q: full(q) in tuple(x + kind[5:] for x in tables), lambda q: base(q) in tables):
+            for dc, dr, yaw in sides:
+                if want(lay.at(c + dc, r + dr)):
+                    return yaw
+    if kind.split("@")[0] in ("table", "dining_table"):  # long sides towards most of its chairs
+        ns = sum(base(lay.at(c, r + d)) == "chair" for d in (-1, 1))
+        we = sum(base(lay.at(c + d, r)) == "chair" for d in (-1, 1))
+        return 90 if we > ns else 0
+    if kind in WALLED:
+        for dc, dr, yaw in sides:
+            if base(lay.at(c + dc, r + dr)) in ("wall", "wall_window"):
                 return yaw
     return (int(hashlib.md5(f"{lay.lv['key']}:{c}:{r}".encode()).hexdigest(), 16) % 24) * 15
 

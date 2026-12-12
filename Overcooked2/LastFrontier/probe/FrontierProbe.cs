@@ -368,6 +368,8 @@ public class FrontierProbe : BaseUnityPlugin
             if (sel != null) sb.Append("nav=").Append(sel.navigation.mode).Append(' ');
             var text = c as UnityEngine.UI.Text;
             if (text != null) sb.Append("text=\"").Append(text.text.Replace("\n", " ")).Append("\" enabled=").Append(text.enabled).Append(" color=").Append(text.color).Append(' ');
+            var image = c as UnityEngine.UI.Image;
+            if (image != null) sb.Append("sprite=").Append(image.sprite != null ? image.sprite.name : "none").Append(' ');
             // Layout numbers, only for the Story tab's list (where LAST FRONTIER goes).
             if (path.Contains("CampaignOptions/"))
             {

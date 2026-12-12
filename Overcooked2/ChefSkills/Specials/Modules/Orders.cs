@@ -1709,7 +1709,7 @@ namespace ChefSkills.Specials
         private static bool ExecuteDecoy(ChefState chef)
         {
             if (s_serverFlow == null) FindFlowsSoon();
-            if (!s_versus) return chef.Refuse(Lang.Both("VERSUS ONLY", "CHỈ KHI ĐỐI KHÁNG"));
+            if (!s_versus) return chef.Refuse(Lang.Both("VERSUS ONLY", "CHỈ DÙNG Ở ĐỐI KHÁNG"));
             if (ServerAddEntry == null) return chef.Refuse(Lang.Both("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC"));
             TeamID rival = TeamOf(chef) == TeamID.One ? TeamID.Two : TeamID.One;
             ServerOrderControllerBase controller = ServerController(rival);
@@ -2010,7 +2010,7 @@ namespace ChefSkills.Specials
             if (fortune)
             {
                 int extra = Mathf.RoundToInt((FortuneLifetime - 1f) * 100f);
-                SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("FORETOLD ORDER +{0}% TIME", "MÓN ĐÃ BÁO TRƯỚC +{0}% THỜI GIAN", extra.ToString()), Special.FortuneTeller);
+                SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("FORETOLD ORDER +{0}% TIME", "MÓN BÁO TRƯỚC +{0}% THỜI GIAN", extra.ToString()), Special.FortuneTeller);
                 return;
             }
             SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("NEW ORDER +{0}% TIME", "MÓN MỚI +{0}% THỜI GIAN", Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f).ToString()), Special.MaitreD);
