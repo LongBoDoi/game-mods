@@ -229,7 +229,7 @@ namespace ChefSkills.Specials
             });
             SpecialRuntime.RegisterActive(Special.DecoyOrder, new ActiveHandler { Execute = ExecuteDecoy, Duration = DecoySeconds });
             SpecialRuntime.RegisterActive(Special.SweetTalk, new ActiveHandler { Execute = ExecuteSweetTalk });
-            SpecialRuntime.RegisterActive(Special.SkipTheLine, new ActiveHandler { Execute = ExecuteSkip, Duration = SkipSeconds });
+            SpecialRuntime.RegisterActive(Special.SkipTheLine, new ActiveHandler { Execute = ExecuteSkip, OnActivated = OnSkipActivated, Duration = SkipSeconds });
         }
 
         private static void Reset()
@@ -274,6 +274,10 @@ namespace ChefSkills.Specials
             CookedAt.Clear();
             PlateCookedAt.Clear();
             CtxOrderLine.Clear();
+            CtxHandedBy = null;
+            s_plateHolder.Clear();
+            s_skipMiss[0] = s_skipMiss[1] = null;
+            s_skipSpentOnUse = null;
             CtxActive = false;
             CtxCloseEnough = false;
             CtxPlacer = null;
@@ -534,7 +538,11 @@ namespace ChefSkills.Specials
                 }
             }
 
-            if (SpecialNet.IsServer) ServerTick();
+            if (SpecialNet.IsServer)
+            {
+                ServerTick();
+                if (SpecialRuntime.AnyHas(Special.SkipTheLine)) NotePlateHolders();
+            }
 
             float now = SpecialRuntime.Now;
             if (now >= s_nextStatus)
@@ -1600,22 +1608,103 @@ namespace ChefSkills.Specials
         // --- Skip the Line --------------------------------------------------------------------------
 
         private const float SkipSeconds = 12f;
+        // Online, the skill press and the hand-in travel on different channels: a press made just
+        // before the hand-in can reach the host just after it. A press this soon after the hand-in
+        // that broke the streak (real seconds) still keeps it.
+        private const float SkipLateSeconds = 1f;
+        private static readonly MethodInfo FlowSendScore = AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "SendScore");
 
-        /// <summary>Host: only with a tip streak to keep.</summary>
+        /// <summary>Host: the streak an out-of-order hand-in just broke, while SKIP THE LINE may still come in late.</summary>
+        private sealed class SkipMiss
+        {
+            public ChefState HandedBy;
+            public float At;
+            public int Combo, Multiplier, ExpireDeductions;
+            public bool Maintained;
+        }
+
+        private static readonly SkipMiss[] s_skipMiss = new SkipMiss[2];
+        // Host: the chef whose SKIP THE LINE was spent the moment it was used (a late press).
+        private static ChefState s_skipSpentOnUse;
+        // Host: plate (instance ID) -> the chef who last held it, for a dish that reaches the
+        // pass without a chef's hand-in (a conveyor, a slide).
+        private static readonly Dictionary<int, ChefState> s_plateHolder = new Dictionary<int, ChefState>();
+        // The delivery being handled: who handed it in (the placer, else the plate's last holder).
+        internal static ChefState CtxHandedBy;
+
+        /// <summary>Host: only with a tip streak to keep (or one the same player's hand-in broke a moment ago).</summary>
         private static bool ExecuteSkip(ChefState chef)
         {
             if (!ServerFlowReady()) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
             ServerTeamMonitor monitor = s_serverFlow.GetMonitorForTeam(s_versus ? TeamOf(chef) : TeamID.One);
             if (monitor == null || monitor.Score == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
+            if (KeepMissedStreak(chef, monitor)) return true;
             if (monitor.Score.TotalCombo <= 0) return chef.Refuse(Lang.Both("NO STREAK TO KEEP", "CHƯA CÓ CHUỖI ĐỂ GIỮ"));
             return true;
         }
 
-        /// <summary>Host, before a hand-in takes its order off the bar: the bar's order, for SKIP THE LINE.</summary>
-        internal static void NoteOrderLine(ServerPlateStation station)
+        /// <summary>
+        /// Host: the press reached the host just after this player's out-of-order hand-in broke the
+        /// streak. Gives the streak back as if that dish had been in order, and spends the effect.
+        /// </summary>
+        private static bool KeepMissedStreak(ChefState chef, ServerTeamMonitor monitor)
+        {
+            int t = Idx(TeamOf(chef));
+            SkipMiss miss = s_skipMiss[t];
+            s_skipMiss[t] = null;
+            if (miss == null || !SpecialRuntime.SamePlayer(miss.HandedBy, chef)) return false;
+            if (Time.unscaledTime - miss.At > SkipLateSeconds) return false;
+            TeamMonitor.TeamScoreStats score = monitor.Score;
+            // Another hand-in or a missed order since then: too late.
+            if (score.TotalCombo != 0 || score.TotalTimeExpireDeductions != miss.ExpireDeductions) return false;
+            score.TotalCombo = miss.Combo + 1;
+            score.TotalMultiplier = miss.Multiplier < 4 ? miss.Multiplier + 1 : miss.Multiplier;
+            score.ComboMaintained = miss.Maintained;
+            if (FlowSendScore != null) FlowSendScore.Invoke(s_serverFlow, new object[] { s_versus ? TeamOf(chef) : TeamID.One });
+            s_skipSpentOnUse = chef;
+            Plugin.Log.LogInfo("SkipTheLine: late press kept the streak (chef=" + chef.Id + ", " +
+                ((Time.unscaledTime - miss.At) * 1000f).ToString("0") + " ms after the hand-in)");
+            SpecialFx.TextAllAt(PassPoint(TeamOf(chef)) + Vector3.up * 0.5f,
+                Lang.BothF("{0}: STREAK KEPT!", "{0}: GIỮ CHUỖI!", SpecialFx.NamePart(Special.SkipTheLine)), Special.SkipTheLine);
+            return true;
+        }
+
+        /// <summary>Every machine, once confirmed: a press that already kept a streak ends at once (host decides).</summary>
+        private static void OnSkipActivated(ChefState chef)
+        {
+            if (!SpecialNet.IsServer || s_skipSpentOnUse != chef) return;
+            s_skipSpentOnUse = null;
+            SpecialNet.SendToAll(new SpecialMessage { Topic = TopicSkip, Chef = chef.Id });
+        }
+
+        /// <summary>Host, every frame: who holds each plate (a dish sent down a conveyor is still theirs).</summary>
+        private static void NotePlateHolders()
+        {
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count; i++)
+            {
+                if (chefs[i].Chef == null) continue;
+                ICarrier carrier = chefs[i].Chef.RequestInterface<ICarrier>();
+                GameObject held = carrier != null ? carrier.InspectCarriedItem() : null;
+                if (held != null && held.GetComponent<ServerPlate>() != null) s_plateHolder[held.GetInstanceID()] = chefs[i];
+            }
+        }
+
+        /// <summary>Host, before a hand-in takes its order off the bar: the bar's order and who handed the dish in, for SKIP THE LINE.</summary>
+        internal static void NoteOrderLine(ServerPlateStation station, ServerPlate plate)
         {
             CtxOrderLine.Clear();
+            CtxHandedBy = CtxPlacer;
             if (station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
+            ChefState holder;
+            if (plate != null)
+            {
+                int key = plate.gameObject.GetInstanceID();
+                if (CtxHandedBy == null && s_plateHolder.TryGetValue(key, out holder)) CtxHandedBy = holder;
+                s_plateHolder.Remove(key);
+            }
+            // A hand-in (or a missed order since) closes the window for a late press.
+            for (int t = 0; t < 2; t++) s_skipMiss[t] = null;
             List<ServerOrderData> orders = ServerOrders(ServerController(station.GetTeamID()));
             if (orders == null) return;
             for (int i = 0; i < orders.Count; i++) CtxOrderLine.Add(orders[i].ID.m_id);
@@ -1625,37 +1714,44 @@ namespace ChefSkills.Specials
         /// Host, as the game scores a hand-in: a dish out of order still counts as in order while
         /// the chef who handed it in (or another chef of the same player) has SKIP THE LINE running
         /// and the team has a streak. The game then grows the streak and tells every machine. One
-        /// dish per use: the effect ends everywhere.
+        /// dish per use: the effect ends everywhere. A dish that breaks the streak is remembered a
+        /// moment, for a press still on its way (KeepMissedStreak).
         /// </summary>
         internal static void SkipTheLine(ref bool wasCombo, OrderID orderId, ServerPlateStation station)
         {
-            // shortcut: diagnostic for the online report, remove once the cause is fixed.
-            if (!wasCombo && SpecialRuntime.AnyHas(Special.SkipTheLine))
-            {
-                var running = new System.Text.StringBuilder();
-                foreach (ChefState c in SpecialRuntime.Chefs)
-                    if (c.Has(Special.SkipTheLine))
-                        running.Append(" chef=").Append(c.Id).Append(c.Local ? "(local)" : "(remote)")
-                            .Append(" until=").Append(c.RunningUntil(Special.SkipTheLine).ToString("0.0"));
-                ServerTeamMonitor m = s_serverFlow != null && station != null ? s_serverFlow.GetMonitorForTeam(s_versus ? station.GetTeamID() : TeamID.One) : null;
-                Plugin.Log.LogInfo("SkipTheLine check: now=" + SpecialRuntime.Now.ToString("0.0") + " ctx=" + CtxActive +
-                    " placer=" + (CtxPlacer != null ? CtxPlacer.Id + (CtxPlacer.Local ? "(local)" : "(remote)") : "null") +
-                    " rawPlacer=" + (LevelState.CurrentPlacer != null ? LevelState.CurrentPlacer.name : "null") +
-                    " flow=" + (s_serverFlow != null) + " combo=" + (m != null && m.Score != null ? m.Score.TotalCombo : -1) +
-                    " order=" + orderId.m_id + " line=" + string.Join(",", CtxOrderLine.ConvertAll(x => x.ToString()).ToArray()) + running);
-            }
-            if (wasCombo || !CtxActive || CtxPlacer == null || station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
+            if (wasCombo || !CtxActive || station == null || !SpecialRuntime.AnyHas(Special.SkipTheLine)) return;
             if (!ServerFlowReady()) return;
-            float now = SpecialRuntime.Now;
-            ChefState holder = null;
-            IList<ChefState> chefs = SpecialRuntime.Chefs;
-            for (int i = 0; i < chefs.Count && holder == null; i++)
-                if (SpecialRuntime.SamePlayer(chefs[i], CtxPlacer) && chefs[i].RunningUntil(Special.SkipTheLine) > now) holder = chefs[i];
-            if (holder == null) return;
             TeamID team = station.GetTeamID();
-            if (IsDecoy(Idx(team), orderId.m_id)) return;
             ServerTeamMonitor monitor = s_serverFlow.GetMonitorForTeam(s_versus ? team : TeamID.One);
             if (monitor == null || monitor.Score == null || monitor.Score.TotalCombo <= 0) return;
+            if (IsDecoy(Idx(team), orderId.m_id)) return;
+            ChefState handedBy = CtxHandedBy;
+            float now = SpecialRuntime.Now;
+            ChefState holder = null, owner = null;
+            IList<ChefState> chefs = SpecialRuntime.Chefs;
+            for (int i = 0; i < chefs.Count && handedBy != null; i++)
+            {
+                if (!chefs[i].Has(Special.SkipTheLine) || !SpecialRuntime.SamePlayer(chefs[i], handedBy)) continue;
+                owner = chefs[i];
+                if (chefs[i].RunningUntil(Special.SkipTheLine) > now) holder = chefs[i];
+            }
+            Plugin.Log.LogInfo("SkipTheLine check: order=" + orderId.m_id + " combo=" + monitor.Score.TotalCombo +
+                " placer=" + (CtxPlacer != null ? CtxPlacer.Id.ToString() : "none") +
+                " handedBy=" + (handedBy != null ? handedBy.Id + (handedBy.Local ? "(local)" : "(remote)") : "none") +
+                " running=" + (holder != null) + (owner != null ? " until=" + owner.RunningUntil(Special.SkipTheLine).ToString("0.0") : "") +
+                " now=" + now.ToString("0.0"));
+            if (holder == null)
+            {
+                // Not running (yet): if this player has SKIP THE LINE, its press may still be on its way.
+                if (owner != null)
+                    s_skipMiss[Idx(team)] = new SkipMiss
+                    {
+                        HandedBy = handedBy, At = Time.unscaledTime, Combo = monitor.Score.TotalCombo,
+                        Multiplier = monitor.Score.TotalMultiplier, Maintained = monitor.Score.ComboMaintained,
+                        ExpireDeductions = monitor.Score.TotalTimeExpireDeductions
+                    };
+                return;
+            }
             wasCombo = true;
             // The order came off the bar before the streak's next one: that one moved left.
             ServerOrderControllerBase controller = monitor.OrdersController;
@@ -2254,9 +2350,9 @@ namespace ChefSkills.Specials
                 OrdersModule.CtxDecoy = false;
                 OrdersModule.CtxPlacer = SpecialRuntime.StateOf(LevelState.CurrentPlacer);
                 OrdersModule.CtxCookedAt = -1f;
-                OrdersModule.NoteOrderLine(_station);
                 ServerPlate plate = _station != null && OrdersModule.StationPlate != null
                     ? OrdersModule.StationPlate.GetValue(_station) as ServerPlate : null;
+                OrdersModule.NoteOrderLine(_station, plate);
                 if (plate != null)
                 {
                     int key = plate.gameObject.GetInstanceID();
@@ -2289,6 +2385,7 @@ namespace ChefSkills.Specials
                 OrdersModule.CtxCloseEnough = false;
                 OrdersModule.KeepStreak = false;
                 OrdersModule.CtxPlacer = null;
+                OrdersModule.CtxHandedBy = null;
             }
         }
     }
