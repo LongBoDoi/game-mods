@@ -39,3 +39,7 @@ old P2P (direct)	旧版 P2P（直连）	舊版 P2P（直連）
 {0}, they don't have RelayNet	{0}，对方没有 RelayNet	{0}，對方沒有 RelayNet
 {0}, relay failed	{0}，中继失败	{0}，中繼失敗
 {0} · game RTT {1} ms	{0} · 游戏 RTT {1} ms	{0} · 遊戲 RTT {1} ms
+this PC {0} fps	本机 {0} fps	本機 {0} fps
+Game RTT well above relay ping is frame timing: turn V-Sync off if it is on, or raise the fps (both players).	游戏 RTT 明显高出中继延迟的部分来自帧率等待：如开着垂直同步请关闭，或提高帧率（双方都要）。	遊戲 RTT 明顯高於中繼延遲的部分來自影格等待：如開著垂直同步請關閉，或提高 FPS（雙方都要）。
+{0} · loss in {1:0.#}% out {2:0.#}%	{0} · 丢包 收 {1:0.#}% 发 {2:0.#}%	{0} · 掉包 收 {1:0.#}% 送 {2:0.#}%
+{0} · send queue {1} ms	{0} · 发送排队 {1} ms	{0} · 傳送佇列 {1} ms

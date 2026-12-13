@@ -48,7 +48,7 @@ namespace RelayNet
 
         private const int IdentityTypeSteamId = 16;   // k_ESteamNetworkingIdentityType_SteamID
         private const int IdentitySize = 136;          // sizeof(SteamNetworkingIdentity)
-        private const int MaxBatch = 64;
+        internal const int MaxBatch = 64;
 
         // vtable slots of ISteamNetworkingMessages002, in declaration order
         private const int SlotSend = 0;
@@ -64,11 +64,15 @@ namespace RelayNet
         private const int InfoFlagRelayed = 16;        // k_nSteamNetworkConnectionInfoFlags_Relayed
         // SteamNetConnectionRealTimeStatus_t
         private const int StatusPing = 4;
+        private const int StatusQualityLocal = 8;      // float: share of their packets that reached us, -1 = no data yet
+        private const int StatusQualityRemote = 12;    // float: share of ours that reached them
+        private const int StatusQueueTime = 48;        // int64: microseconds a message sent now waits before it goes out
 
         private static IntPtr iface;
         private static bool thisCallStubs;
         private static IntPtr identity, sendBuffer, messages, infoBuffer, statusBuffer;
         private static int sendCapacity;
+        private static readonly float[] quality = new float[2];
 
         // SteamNetworkingMessage_t offsets for this process
         private static int offSize, offIdentity, offRelease, offChannel;
@@ -195,6 +199,8 @@ namespace RelayNet
             if (Error == null) Error = why;
         }
 
+        private static IntPtr Offset(IntPtr p, int offset) { return new IntPtr(p.ToInt64() + offset); }
+
         private static IntPtr Alloc(int size)
         {
             IntPtr p = Marshal.AllocHGlobal(size);
@@ -295,18 +301,34 @@ namespace RelayNet
             if (thisCallStubs) closeS(iface, identity); else closeC(iface, identity);
         }
 
-        /// <summary>The state of the session with a user, with its ping and the relay it goes through.</summary>
-        internal static int SessionInfo(ulong user, out int ping, out bool relayed, out string relayPop, out string remotePop)
+        /// <summary>
+        /// The state of the session with a user, with its ping and the relay it goes through, plus
+        /// what decides the remaining transport delays: packet delivery each way (0..1, -1 until
+        /// Steam has measured it; one lost reliable packet holds back everything after it for about
+        /// a round trip) and how long a message sent now would queue (-1 when unknown).
+        /// </summary>
+        internal static int SessionInfo(ulong user, out int ping, out bool relayed, out string relayPop, out string remotePop,
+            out float qualityLocal, out float qualityRemote, out long queueMicroseconds)
         {
             ping = -1; relayed = false; relayPop = null; remotePop = null;
+            qualityLocal = qualityRemote = -1f; queueMicroseconds = -1;
             if (!Ready) return StateNone;
             SetIdentity(user);
             Marshal.WriteInt32(statusBuffer, StatusPing, -1);
+            quality[0] = quality[1] = -1f;
+            Marshal.Copy(quality, 0, Offset(statusBuffer, StatusQualityLocal), 2);
+            Marshal.WriteInt64(statusBuffer, StatusQueueTime, -1);
             int state = thisCallStubs
                 ? infoS(iface, identity, infoBuffer, statusBuffer)
                 : infoC(iface, identity, infoBuffer, statusBuffer);
             if (state == StateNone) return state;
             ping = Marshal.ReadInt32(statusBuffer, StatusPing);
+            // Anything out of range is a field Steam has not filled yet (or a misread layout): not shown.
+            Marshal.Copy(Offset(statusBuffer, StatusQualityLocal), quality, 0, 2);
+            if (quality[0] >= 0f && quality[0] <= 1f) qualityLocal = quality[0];
+            if (quality[1] >= 0f && quality[1] <= 1f) qualityRemote = quality[1];
+            long queue = Marshal.ReadInt64(statusBuffer, StatusQueueTime);
+            if (queue >= 0 && queue < 10000000) queueMicroseconds = queue;
             relayed = (Marshal.ReadInt32(infoBuffer, InfoFlags) & InfoFlagRelayed) != 0;
             relayPop = PopName((uint)Marshal.ReadInt32(infoBuffer, InfoPopRelay));
             remotePop = PopName((uint)Marshal.ReadInt32(infoBuffer, InfoPopRemote));

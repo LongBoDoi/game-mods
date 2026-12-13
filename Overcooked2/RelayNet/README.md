@@ -37,6 +37,8 @@ During online play, an overlay in the top-right corner (**F9** shows or hides it
 - `Steam direct 35 ms · game RTT 45 ms`: Steam found a faster direct path (see `DirectConnection` below)
 - `old P2P (relayed) · game RTT 210 ms`: on the old path, which Steam says is going through its old relay
 
+The first line shows this PC's frame rate. On the relay, each player also gets the packet loss each way once Steam has measured it, and the send queue when messages wait more than 1 ms. If the game RTT is more than 30 ms above the relay ping, a hint says the gap is frame timing: each PC reads the network once a frame, so V-Sync on a 60 Hz monitor or a low frame rate on either PC adds to every round trip. Turning V-Sync off in the game's options on both PCs is then the cheapest win.
+
 **game RTT** is the round trip the game itself measures (`LatencyMeasure`), which is what you feel. To compare, play a session with `Enabled = false` (old path, still measured), then one with RelayNet on. The log (`BepInEx/LogOutput.log`) also gets a line per player every 30 s.
 
 ## Settings
@@ -66,11 +68,12 @@ Steam Datagram Relay can also try a direct UDP path to the other player (ICE) an
 
 ### Prediction (`PredictActions`)
 
-The host runs the kitchen, so a client's pick-up or put-down is a request to the host, and the item only moves when the answer comes back one round trip later. With `PredictActions` on, a client shows the result straight away: the item appears in the chef's hand, or on the empty counter in front of them. It's only a picture. The real item stays where the game has it, hidden for that moment, and the host still decides. When the host's answer arrives, the picture goes and the real item shows, in the same frame. If the host refuses (the other player grabbed it first), the item reappears where it really is after about two round trips.
+The host runs the kitchen, so a client's pick-up or put-down is a request to the host, and the item only moves when the answer comes back one round trip later. With `PredictActions` on, a client shows the result straight away: the item appears in the chef's hand, or on the empty counter in front of them. It's only a picture. The real item stays where the game has it, hidden for that moment, and the host still decides. The chef's arms and the pick-up or put-down sound go with the picture, so a right guess looks finished at once: when the host's answer arrives, the picture swaps for the real item in the same frame, and nothing plays again. If the host refuses (the other player grabbed it first), the item reappears where it really is after about two round trips. If the host's answer still comes after that (the host's game stalled), the log says so and later guesses wait that long before giving up.
 
-- Predicted: picking up an item lying loose or on a counter, and putting an item on an empty counter that accepts it. Not a clean plate stack on a counter: it hands over one plate, not the stack.
-- Not predicted, so they work as before: crates, plate stacks, bins, putting food onto a plate or into a pan, throws and catches, chopping.
-- The chef's arms move when the host answers, so for a moment the item floats in front of the chef.
+- Predicted: picking up an item lying loose or on a counter, the top plate of a clean plate stack, and what a crate or dispenser hands out; putting an item on an empty counter that accepts it, a plate under food lying on a counter, and food onto a plate or into a pan, pot or mixer. The picture already has the look and the turn the item will have there, so a right guess doesn't change when the host agrees.
+- A throw plays the chef's swing and whoosh at release; the item itself still leaves the hand when the host answers.
+- Not predicted, so they work as before: bins, sinks, pouring a pan onto a plate, catches, chopping (the game already shows its own chopping at once).
+- After a refused pick-up you can press again at once (the game otherwise ignores pick-ups for 0.5 s).
 - Only the client needs it. On the host and in local play it does nothing.
 - The overlay counts the predictions the host confirmed and the ones that were undone. The log gets one line per undone guess with the reason (no answer in time, the other player took it, the host handed over something else), so you can see what to tune.
 
@@ -79,6 +82,20 @@ The host runs the kitchen, so a client's pick-up or put-down is a request to the
 The game predicts your own chef's movement and pulls it towards the host's position, matched by time. But as soon as you let go of the stick, it stops doing that and puts your chef straight onto the newest position from the host, which is a round trip old: the host hasn't seen you stop yet. So the chef jumps back along its path, slides forward again, and ends where the host stopped it, and a button pressed in that moment uses the station behind you. A faster chef (Chef Skills' RUNNING) or a longer round trip makes the jump bigger.
 
 With `SmoothStops` on (default), the time-matched correction keeps running after you stop, until the host's chef has stopped too (1 s at most). Your chef stays put and only drifts gently onto the host's final spot. Only the client needs it; on the host and offline it changes nothing.
+
+The same setting smooths how chefs are drawn on a client:
+
+- **The other players' chefs** are drawn about 80-100 ms fresher. The game glides each chef towards every position the host sends over the send interval plus a fixed 0.1 s, so it is always drawn about 133 ms behind. RelayNet makes the glide last the host's send interval plus a little for measured jitter.
+- **When the game teleports your chef** to the host's position (a wall between you), the chef's mesh slides there over 0.3 s instead of popping. Only for jumps of 5 cm to 2 m: portals, respawns and falls stay instant.
+
+### On the host
+
+While you host an online session with RelayNet on, two things change that no client needs to understand, so players without RelayNet are fine:
+
+- Chef positions go to the clients 60 times a second instead of 30, so every client sees the chefs up to 17 ms fresher. It costs a few KB/s.
+- Three debug lines the game writes to its log many times a second when a client's input arrives early ("AheadMessageRecived" and two others) are left out, because writing them can make the host's frames hitch.
+
+Both sides also read the relay a second time each frame, just before the game sends its replies, so a message that lands mid-frame is answered in that frame instead of the next.
 
 ## Build
 

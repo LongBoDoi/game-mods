@@ -53,9 +53,15 @@ namespace RelayNet
         private static readonly FieldInfo ReliableField = AccessTools.Field(typeof(LatencyMeasure), "m_bReliable");
         private static readonly FieldInfo AverageField = AccessTools.Field(typeof(LatencyMeasure), "m_fAverageOneWayLatency");
 
+        // Game RTT this much above the relay ping is time spent waiting for frames, not network.
+        // Two PCs at 60 fps with V-Sync off already show about 17-20 ms, so the hint starts above that.
+        private const float FrameGapHint = 30f;
+
         private Harmony _harmony;
         private GUIStyle _style;
         private readonly StringBuilder _text = new StringBuilder();
+        private int _frames, _fps;
+        private float _fpsSince;
 
         private void Awake()
         {
@@ -103,6 +109,10 @@ namespace RelayNet
                 catch (Exception error) { Log.LogWarning("PredictActions không dùng được với bản game này: " + error.Message); }
                 try { RelayNet.SmoothStops.Patch(_harmony); }
                 catch (Exception error) { Log.LogWarning("SmoothStops không dùng được với bản game này: " + error.Message); }
+                try { PatchLateReceive(_harmony); }
+                catch (Exception error) { Log.LogWarning("Không đọc relay lần hai mỗi khung hình được với bản game này: " + error.Message); }
+                try { HostTweaks.Patch(_harmony); }
+                catch (Exception error) { Log.LogWarning("HostTweaks không dùng được với bản game này: " + error.Message); }
                 Log.LogInfo("Đã tải RelayNet " + Version + ": chơi online qua mạng relay của Steam.");
             }
             catch (Exception error)
@@ -111,6 +121,19 @@ namespace RelayNet
                 _harmony = null;
                 Log.LogError("Không thể bật RelayNet: " + error);
             }
+        }
+
+        /// <summary>
+        /// The game handles received messages as they are read and sends every reply in
+        /// MultiplayerController.LateUpdate. The relay is read in the transport's Update, so a
+        /// message that lands while the rest of Update runs would wait a whole frame. Reading the
+        /// relay again just before LateUpdate sends gets it answered in the same frame.
+        /// </summary>
+        private static void PatchLateReceive(Harmony harmony)
+        {
+            MethodInfo late = AccessTools.Method(typeof(MultiplayerController), "LateUpdate");
+            if (late == null) throw new MissingMethodException("MultiplayerController.LateUpdate");
+            harmony.Patch(late, prefix: new HarmonyMethod(typeof(Plugin), "BeforeLateUpdate"));
         }
 
         private static ConfigDescription Describe(string name, string description, int order)
@@ -125,12 +148,25 @@ namespace RelayNet
             {
                 SelfTest.Tick();
                 Prediction.Tick();
+                CountFrames();
                 if (StatsKey.Value.IsDown()) ShowStats.Value = !ShowStats.Value;
             }
             catch (Exception error)
             {
                 Log.LogError("RelayNet: " + error);
             }
+        }
+
+        /// <summary>This PC's frame rate for the overlay, over half-second windows. Each side reads
+        /// the network once a frame, so a low or V-Sync-capped frame rate adds to every round trip.</summary>
+        private void CountFrames()
+        {
+            _frames++;
+            float now = Time.realtimeSinceStartup, elapsed = now - _fpsSince;
+            if (elapsed < 0.5f) return;
+            _fps = Mathf.RoundToInt(_frames / elapsed);
+            _frames = 0;
+            _fpsSince = now;
         }
 
         private void OnDestroy()
@@ -149,18 +185,27 @@ namespace RelayNet
             if (Relay.RelayOn) _text.Append(Lang.T("RelayNet", "RelayNet"));
             else _text.Append(Enabled.Value ? Lang.T("RelayNet — relay unavailable", "RelayNet — không dùng được relay")
                 : Lang.T("RelayNet — off", "RelayNet — đang tắt"));
+            if (_fps > 0) _text.Append(" · ").Append(Lang.F("this PC {0} fps", "máy này {0} fps", _fps));
             if (Relay.RelayOn && Direct.Value)
                 _text.Append('\n').Append(DirectConnection.On ? Lang.T("Direct connection: on here", "Kết nối trực tiếp: đã bật ở máy này")
                     : DirectConnection.Failed ? Lang.T("Direct connection: could not turn on (see the log)", "Kết nối trực tiếp: không bật được (xem log)")
                     : Lang.T("Direct connection: from the next online session", "Kết nối trực tiếp: bật từ lần online sau"));
             int rows = 0;
+            bool frameGap = false;
             foreach (Peer p in Relay.Peers)
             {
                 if (!p.GameTalks && !p.HeardFrom) continue;
                 _text.Append('\n').Append(Relay.Name(p.Id)).Append(": ").Append(Relay.Describe(p, true));
                 rows++;
+                // The game's round trip includes each side's wait for its next frame; Steam's ping doesn't.
+                // Unreliable first: a resent reliable Pong would count packet loss as frame time.
+                float rtt = p.GameRttUnreliable >= 0f ? p.GameRttUnreliable : p.GameRttReliable;
+                if (p.Upgraded && p.RelayPing >= 0 && rtt >= 0f && rtt - p.RelayPing > FrameGapHint) frameGap = true;
             }
             if (rows == 0) _text.Append('\n').Append(Lang.T("waiting for players…", "đang chờ người chơi…"));
+            if (frameGap)
+                _text.Append('\n').Append(Lang.T("Game RTT well above relay ping is frame timing: turn V-Sync off if it is on, or raise the fps (both players).",
+                    "Game đo cao hơn hẳn ping relay là do khung hình: tắt V-Sync nếu đang bật, hoặc tăng fps (cả hai người)."));
             if (PredictActions.Value && Prediction.Predicted > 0)
                 _text.Append('\n').Append(Lang.F("predicted: {0} confirmed, {1} undone", "đoán trước: {0} đúng, {1} bị trả lại",
                     Prediction.Confirmed, Prediction.Undone));
@@ -240,6 +285,12 @@ namespace RelayNet
         {
             try { Relay.Pump(__instance, receiveBuffer); }
             catch (Exception error) { Log.LogError("RelayNet (Update): " + error); }
+        }
+
+        private static void BeforeLateUpdate()
+        {
+            try { Relay.ReceiveNow(); }
+            catch (Exception error) { Log.LogError("RelayNet (LateUpdate): " + error); }
         }
 
         private static bool BeforeOnDataEvent(CSteamID fromSteamId, byte[] data, int dataSizeInBytes)

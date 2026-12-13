@@ -32,6 +32,8 @@ namespace RelayNet
         internal int RelayPing = -1;
         internal string RelayPop;
         internal bool RelayRelayed;
+        internal float QualityLocal = -1f, QualityRemote = -1f;   // relay packet delivery in / out, 0..1, -1 = no data
+        internal long QueueMicroseconds = -1;                     // relay send queue, -1 = unknown
         internal bool OldActive, OldRelay;
         internal float GameRttReliable = -1f, GameRttUnreliable = -1f;
         internal int SentRelay, SentOld, ReceivedRelay;
@@ -82,6 +84,7 @@ namespace RelayNet
         private const float StatusInterval = 1f;
         private const float LogInterval = 30f;
         private const int MaxHeld = 1024;
+        private const int MaxDrainRounds = 8;       // batches per channel per read: 8 x 64 messages
 
         private static readonly byte[] Magic = { (byte)'R', (byte)'N', (byte)'E', (byte)'T' };
         private static readonly byte[] SwitchMarker = Marker("SWITCH");
@@ -292,14 +295,7 @@ namespace RelayNet
 
             if (relayOn)
             {
-                if (SteamMessages.Receive(ControlChannel, onControl) < 0 ||
-                    !FlushReady() ||
-                    SteamMessages.Receive(DataChannel, onData) < 0 ||
-                    SteamMessages.Receive(VoipChannel, onVoip) < 0)
-                {
-                    Fail();
-                    return;
-                }
+                if (!ReceiveNow()) return;
                 foreach (Peer p in peers.Values) Step(p, now);
                 if (now >= nextAccept)
                 {
@@ -318,6 +314,38 @@ namespace RelayNet
                 nextLog = now + LogInterval;
                 if (peers.Count > 0) LogSummary("Tình trạng");
             }
+        }
+
+        /// <summary>
+        /// Reads everything waiting on the relay and hands it to the game. Runs in the transport
+        /// Update and again just before MultiplayerController.LateUpdate sends the frame's batches,
+        /// so a message that lands while the game runs its Update is handled, and answered, in the
+        /// same frame instead of the next. Running it twice is safe: each channel is still read in
+        /// order, and data from a player whose switch marker hasn't come is still held. Uses the
+        /// receive buffer the last Pump bound. False when the relay failed and was switched off.
+        /// </summary>
+        internal static bool ReceiveNow()
+        {
+            if (!open || !relayOn || buffer == null) return true;
+            if (Drain(ControlChannel, onControl) && FlushReady() && Drain(DataChannel, onData) && Drain(VoipChannel, onVoip))
+                return true;
+            Fail();
+            return false;
+        }
+
+        /// <summary>
+        /// Receives on a channel until a batch comes back less than full, so a burst over one batch
+        /// isn't left for the next frame. Bounded, so a flood can't stall the frame.
+        /// </summary>
+        private static bool Drain(int channel, SteamMessages.MessageHandler handler)
+        {
+            for (int round = 0; round < MaxDrainRounds; round++)
+            {
+                int n = SteamMessages.Receive(channel, handler);
+                if (n < 0) return false;
+                if (n < SteamMessages.MaxBatch) break;
+            }
+            return true;
         }
 
         private static void Fail()
@@ -531,8 +559,12 @@ namespace RelayNet
             catch (Exception) { }
 
             if (!relayOn || (!p.Upgraded && !p.HeardFrom)) return;
-            int ping; bool relayed; string relayPop, remotePop;
-            int state = SteamMessages.SessionInfo(p.Id, out ping, out relayed, out relayPop, out remotePop);
+            int ping; bool relayed; string relayPop, remotePop; float qualityLocal, qualityRemote; long queue;
+            int state = SteamMessages.SessionInfo(p.Id, out ping, out relayed, out relayPop, out remotePop,
+                out qualityLocal, out qualityRemote, out queue);
+            p.QualityLocal = qualityLocal;
+            p.QualityRemote = qualityRemote;
+            p.QueueMicroseconds = queue;
             if (state != p.State)
                 Plugin.Log.LogInfo("Phiên relay với " + Name(p.Id) + ": " + StateName(state) + (ping >= 0 ? ", ping " + ping + " ms" : "") + ".");
             p.State = state;
@@ -611,6 +643,16 @@ namespace RelayNet
             }
             float rtt = p.GameRttReliable >= 0f ? p.GameRttReliable : p.GameRttUnreliable;
             if (rtt >= 0f) path = Say(forScreen, Lang.En("{0} · game RTT {1} ms"), "{0} · game đo được {1} ms", path, Mathf.RoundToInt(rtt));
+            if (p.Upgraded)
+            {
+                // Loss on the relay: each lost reliable packet holds the game's ordered stream back
+                // about a round trip. A queue over 1 ms means Steam's send rate is the limit.
+                if (p.QualityLocal >= 0f && p.QualityRemote >= 0f)
+                    path = Say(forScreen, Lang.En("{0} · loss in {1:0.#}% out {2:0.#}%"), "{0} · mất gói vào {1:0.#}% ra {2:0.#}%",
+                        path, (1f - p.QualityLocal) * 100f, (1f - p.QualityRemote) * 100f);
+                if (p.QueueMicroseconds >= 1000)
+                    path = Say(forScreen, Lang.En("{0} · send queue {1} ms"), "{0} · hàng chờ gửi {1} ms", path, p.QueueMicroseconds / 1000);
+            }
             return path;
         }
 
