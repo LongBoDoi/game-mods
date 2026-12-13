@@ -24,6 +24,7 @@ namespace ChefCam
         internal sealed class View
         {
             internal PlayerInputLookup.Player Player;
+            internal int Slot;       // which player on this PC (0-based, in player order): picks the Distance setting
             internal readonly List<PlayerControls> Chefs = new List<PlayerControls>();
             internal bool OneChef;   // EveryChef: always Chefs[0], never the player's selected chef
             internal Camera World;
@@ -49,6 +50,7 @@ namespace ChefCam
         private static GenericVoid<Rect, float, float> s_ratioCallback;
         private static int s_vsync = -1, s_fps;
         private static float s_distance;
+        private static float s_mainFar;
         private static float s_floor;
         private static string s_key;
         private static float s_nextScan;
@@ -135,6 +137,7 @@ namespace ChefCam
             s_mainLocalPos = main.transform.localPosition;
             s_mainLocalRot = main.transform.localRotation;
             s_rotation = main.transform.rotation;
+            s_mainFar = main.farClipPlane;
             s_switching = Object.FindObjectOfType<PlayerSwitchingManager>();
 
             // The game's camera scripts would move it back and reset its viewport every frame.
@@ -164,6 +167,7 @@ namespace ChefCam
             for (int i = 0; i < views.Count; i++)
             {
                 View v = views[i];
+                v.Slot = views.Select(w => w.Player).Distinct().TakeWhile(p => p != v.Player).Count();
                 v.Display = displays[i];
                 v.Rect = rects[i];
                 v.Pos = main.transform.position;
@@ -206,6 +210,7 @@ namespace ChefCam
                 s_main.ResetAspect();
                 s_main.transform.localPosition = s_mainLocalPos;
                 s_main.transform.localRotation = s_mainLocalRot;
+                s_main.farClipPlane = s_mainFar;
             }
             if (s_ratio != null && s_ratioCallback != null)
             {
@@ -251,11 +256,15 @@ namespace ChefCam
         /// moving the parent, shakes, viewport resets) never reaches a view, and no view reads another.</summary>
         private static void Follow()
         {
-            Vector3 back = s_rotation * Vector3.forward * s_distance;
             float dt = Time.unscaledDeltaTime;
             Steadiness s = Steadiness.Of(Plugin.Follow.Value);
             foreach (View v in All)
             {
+                // Each player's own distance (Plugin.Distance): a change glides over like any other move.
+                float zoom = Plugin.DistanceOf(v.Slot);
+                Vector3 back = s_rotation * Vector3.forward * (s_distance * zoom);
+                float far = s_mainFar * Mathf.Max(1f, zoom);   // a farther camera still reaches the far side of the kitchen
+                if (v.World.farClipPlane != far) v.World.farClipPlane = far;
                 Transform chef = Target(v);
                 if (chef != null)
                 {

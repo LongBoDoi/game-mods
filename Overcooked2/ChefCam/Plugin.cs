@@ -39,6 +39,16 @@ namespace ChefCam
         internal static ConfigEntry<string> PlayerMonitors;
         internal static ConfigEntry<bool> EveryChef;
         internal static ConfigEntry<FollowStyle> Follow;
+        /// <summary>How far each player's camera is from their chef, by player on this PC (1 = the kitchen camera's distance).</summary>
+        internal static readonly ConfigEntry<float>[] Distance = new ConfigEntry<float>[4];
+        internal const float MinDistance = 0.5f, MaxDistance = 2f;
+
+        /// <summary>The distance setting of a player on this PC (0-based); 1 for anyone past the fourth.</summary>
+        internal static float DistanceOf(int player)
+        {
+            ConfigEntry<float> entry = player >= 0 && player < Distance.Length ? Distance[player] : null;
+            return entry != null ? Mathf.Clamp(entry.Value, MinDistance, MaxDistance) : 1f;
+        }
 
         /// <summary>The view in use: Off when the mod is switched off. LastFrontier reads
         /// <see cref="Enabled"/> and <see cref="Mode"/> by name.</summary>
@@ -75,6 +85,20 @@ namespace ChefCam
                 Lang.T("How closely each camera follows its chef. Calm: the chef can move about a little before the camera moves, and it glides gently back onto them. Normal: less room and a quicker glide. Tight: the camera stays on the chef at every step (the old way).",
                     "Camera bám theo đầu bếp sát đến đâu. Êm: đầu bếp đi lại một chút thì camera vẫn đứng yên, rồi nhẹ nhàng lướt về theo. Vừa: ít khoảng trống hơn, lướt về nhanh hơn. Bám sát: camera dính theo đầu bếp từng bước (kiểu cũ)."),
                 null, new ConfigurationManagerAttributes { DispName = Lang.T("Camera follow", "Camera bám theo"), Order = 0, ObjToStr = EnumLabel }));
+
+            string[] distanceNames =
+            {
+                Lang.T("Camera distance: player 1", "Khoảng cách camera: người chơi 1"),
+                Lang.T("Camera distance: player 2", "Khoảng cách camera: người chơi 2"),
+                Lang.T("Camera distance: player 3", "Khoảng cách camera: người chơi 3"),
+                Lang.T("Camera distance: player 4", "Khoảng cách camera: người chơi 4"),
+            };
+            string distanceText = Lang.T("How far this player's camera is from their chef. 1 = the kitchen's own distance; smaller is closer (0.5 = half as far), bigger is farther (2 = twice as far, more of the kitchen in view). With A view for each chef, both of the player's chefs use it. Changes show straight away.",
+                "Camera của người chơi này cách đầu bếp bao xa. 1 = khoảng cách gốc của bếp; nhỏ hơn là gần hơn (0.5 = gần gấp đôi), lớn hơn là xa hơn (2 = xa gấp đôi, thấy được nhiều bếp hơn). Khi bật Mỗi đầu bếp một góc nhìn, cả hai đầu bếp của người đó dùng chung mục này. Đổi là thấy ngay.");
+            for (int i = 0; i < Distance.Length; i++)
+                Distance[i] = Config.Bind(general, "Player" + (i + 1) + "Distance", 1f, new ConfigDescription(distanceText,
+                    new AcceptableValueRange<float>(MinDistance, MaxDistance),
+                    new ConfigurationManagerAttributes { DispName = distanceNames[i], Order = -1 - i }));
 
             SceneManager.activeSceneChanged += (from, to) => Views.SceneChanged();
             Log.LogInfo("Đã tải Chef Cam: mỗi người chơi một máy quay riêng.");

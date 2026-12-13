@@ -6,6 +6,9 @@ Date: 2026-12-02 · Status: approved design
 > BepInEx preloader (`ModUpdater.Preloader.dll`) runs the helper while the game starts, before any
 > mod loads. Updates install automatically then, with no dialog asking first, and so do the queued
 > installs and uninstalls. See README.md.
+>
+> **Superseded in ModUpdater 3.2 (2026-12-13):** updates install every mod of the collection, new
+> ones included, except the mods the player uninstalled (`BepInEx\config\com.manhl.overcooked2.removed.txt`).
 
 ## Goal
 

@@ -27,10 +27,10 @@
       Install.ps1 -Only BepInEx -BepInExVersion 5.4.23.2    pin a version
       Install.ps1 -Uninstall                       ask what to remove, until you quit
       Install.ps1 -Uninstall -All                  remove all mods and the loader, once
-      Install.ps1 -Update                          upgrade only the mods already installed, once;
-                                                   never adds one
-      Install.ps1 -Update -Add GraphicsPlus        the same, plus these mods (Mod Updater's Install
-                                                   button in MOD Settings)
+      Install.ps1 -Update                          upgrade to this release, once: every mod, new ones
+                                                   included, except those you uninstalled
+      Install.ps1 -Update -Add GraphicsPlus        the same, plus these mods even if you uninstalled
+                                                   them (Mod Updater's Install button in MOD Settings)
       Install.ps1 -Update -GameStarting            what Mod Updater runs while the game starts: the
                                                    game is running, but no plugin is loaded yet
 #>
@@ -119,6 +119,33 @@ $Targets = @(
 # Which release these files came from: Release.ps1 puts version.txt in the zip. Recorded in the
 # game on install so Mod Updater knows what is there. A repo checkout has none and records nothing.
 $PackageVersionName = 'com.manhl.overcooked2.package.txt'
+
+# The mods the player took out (here or with Uninstall on Mod Updater's page), one key per line.
+# An update installs every mod of the release, new ones included, except these. Installing a mod
+# again takes it off the list. Mod Updater's ModUpdater.ps1 writes it too.
+$RemovedListName = 'com.manhl.overcooked2.removed.txt'
+
+function Get-RemovedMods {
+    $list = Join-Path $configDir $RemovedListName
+    if (-not (Test-Path -LiteralPath $list)) { return @() }
+    return @(Get-Content -LiteralPath $list | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9]+$' } | Select-Object -Unique)
+}
+
+# Adds the keys to the list ($removed) or takes them off it.
+function Set-ModsRemoved($keys, [bool]$removed) {
+    $keys = @($keys | Where-Object { $_ })
+    if (-not $keys.Count) { return }
+    $current = @(Get-RemovedMods)
+    $next = if ($removed) { @($current + $keys | Select-Object -Unique) } else { @($current | Where-Object { $keys -notcontains $_ }) }
+    if (($current -join ',') -eq ($next -join ',')) { return }
+    $list = Join-Path $configDir $RemovedListName
+    if ($next.Count) {
+        New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+        Set-Content -LiteralPath $list -Value $next -Encoding ASCII
+    } elseif (Test-Path -LiteralPath $list) {
+        Remove-Item -LiteralPath $list -Force
+    }
+}
 
 # Mods that were renamed: installing or removing the new one also takes out the old plugin, so the
 # two never load side by side. (ChefRoles 1.0.0 became ChefSkills 2.0.0; its role settings don't
@@ -876,6 +903,9 @@ function Invoke-Remove($selected) {
     if ($selected | Where-Object { $_.Kind -eq 'Levels' }) { Remove-CustomLevels }
     if ($selected | Where-Object { $_.Kind -eq 'Pack' }) { Remove-DiyPack }
 
+    # Taken out on purpose, so updates leave them out.
+    Set-ModsRemoved @($selected | Where-Object { $_.Kind -in 'Mod', 'Levels' } | ForEach-Object Key) $true
+
     if (-not ($selected | Where-Object { $_.Kind -eq 'Loader' })) { return }
 
     # Removing the loader stops every BepInEx mod in this game.
@@ -1128,6 +1158,7 @@ function Invoke-Install($selected) {
     $installedNames = @($payloads | ForEach-Object { $_.Target.Key })
     if ($packInstalled) { $installedNames += 'Third-party mods' }
     if ($levelsInstalled) { $installedNames += 'CustomLevels' }
+    Set-ModsRemoved $installedNames $false
 
     $versionFile = Join-Path $here 'version.txt'
     if (-not (Test-Path -LiteralPath $versionFile) -and $script:releaseDir) { $versionFile = Join-Path $script:releaseDir 'version.txt' }
@@ -1228,12 +1259,16 @@ try {
         # choseAll distinguishes "everything" from a deliberate pick, so optional extras that need a
         # separate download can be skipped quietly instead of interrogating someone who pressed Enter.
         if ($Update) {
-            # The mods already installed are upgraded (and Mod Updater, which installs the update), plus
-            # the ones named with -Add (installed from Mod Updater's page). A release never adds a mod
-            # on its own. Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install.
+            # Every mod of the release, new ones included, except the ones the player took out (the
+            # removed list); those only come back when named with -Add (Install on Mod Updater's page).
+            # Mods already installed are always upgraded, and Mod Updater, which installs the update.
+            # Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install, which skips
+            # a mod whose requirement is missing.
+            $removedMods = @(Get-RemovedMods)
             $selected = @($Targets | Where-Object {
-                ($_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $Add -contains $_.Key)) -or
-                ($_.Kind -eq 'Levels' -and (@(Get-InstalledLevelSets).Count -or $Add -contains $_.Key))
+                $wanted = $Add -contains $_.Key -or $removedMods -notcontains $_.Key
+                ($_.Kind -eq 'Mod' -and ($_.Key -eq 'ModUpdater' -or (Get-InstalledDll $_) -or $wanted)) -or
+                ($_.Kind -eq 'Levels' -and (@(Get-InstalledLevelSets).Count -or $wanted))
             })
             $unknown = @($Add | Where-Object { $_ -and -not ($Targets | Where-Object Key -eq $_) })
             if ($unknown.Count) { Write-Warn "Not mods of this release, skipped: $($unknown -join ', ')." }

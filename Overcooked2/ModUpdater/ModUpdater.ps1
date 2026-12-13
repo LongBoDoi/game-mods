@@ -9,7 +9,9 @@
                      is newer than the package installed (BepInEx\config\com.manhl.overcooked2.package.txt),
                      or mods are queued as "install <Mod>" (Install in MOD Settings), it downloads
                      the release zip into a temporary folder and runs that release's Install.ps1
-                     -Update [-Add <mods>] -GameStarting. Then it deletes the download.
+                     -Update [-Add <mods>] -GameStarting. Then it deletes the download. An update
+                     installs every mod of the release, new ones included, except the ones the player
+                     uninstalled (BepInEx\config\com.manhl.overcooked2.removed.txt).
                 With -NoCheck ("Update when the game starts" is off) it skips GitHub, unless the
                 Check button found a new version. Queued installs then come from the release
                 already installed.
@@ -48,6 +50,9 @@ $packageFile = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.package.
 # CustomLevels is level sets, not a DLL: the installer lists the sets it put in OC2DIYLevel\levels here.
 $levelsList  = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.customlevels.manifest'
 $levelsRoot  = Join-Path $pluginRoot 'OC2DIYLevel\levels'
+# The mods the player uninstalled: an update installs every mod of the release, new ones included,
+# except these (the release's Install.ps1 reads it; it also writes it for its own installs and removals).
+$removedList = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.removed.txt'
 
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 
@@ -169,6 +174,35 @@ function Test-ModInstalled($key) {
     return Test-Path -LiteralPath (Join-Path $pluginRoot "$key\$key.dll")
 }
 
+# Our mods on disk: plugins\<Key>\<Key>.dll, and CustomLevels. Compared before and after an update,
+# so the mods it brought in are reported like the ones installed from MOD Settings.
+function Get-InstalledMods {
+    $keys = @()
+    if (Test-Path -LiteralPath $pluginRoot) {
+        $keys = @(Get-ChildItem -LiteralPath $pluginRoot -Directory | Where-Object {
+            $_.Name -match '^[A-Za-z0-9]+$' -and (Test-Path -LiteralPath (Join-Path $_.FullName "$($_.Name).dll"))
+        } | ForEach-Object Name)
+    }
+    if (Test-ModInstalled 'CustomLevels') { $keys += 'CustomLevels' }
+    return $keys
+}
+
+# Adds the keys to the removed list ($removed) or takes them off it.
+function Set-ModsRemoved($keys, [bool]$removed) {
+    $keys = @($keys | Where-Object { $_ })
+    if (-not $keys.Count) { return }
+    $current = @()
+    if (Test-Path -LiteralPath $removedList) {
+        $current = @(Get-Content -LiteralPath $removedList | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9]+$' } | Select-Object -Unique)
+    }
+    $next = if ($removed) { @($current + $keys | Select-Object -Unique) } else { @($current | Where-Object { $keys -notcontains $_ }) }
+    if (($current -join ',') -eq ($next -join ',')) { return }
+    try {
+        if ($next.Count) { Set-Content -LiteralPath $removedList -Value $next -Encoding ASCII }
+        elseif (Test-Path -LiteralPath $removedList) { Remove-Item -LiteralPath $removedList -Force }
+    } catch { Write-Log "Could not write the removed list: $($_.Exception.Message)" }
+}
+
 if ($Restart) {
     if ($WaitPid -gt 0) {
         $game = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
@@ -264,6 +298,8 @@ try {
             $remaining += [pscustomobject]@{ Op = 'remove'; Key = $key }
         }
     }
+    # Before the installer runs, so the update below leaves them out too.
+    Set-ModsRemoved $removes $true
 
     # The update and the installs: the downloaded release's own installer.
     $update = $latest -and (Test-Newer $latest.Version $script:installed)
@@ -288,6 +324,7 @@ try {
             $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $dir 'Install.ps1'),
                 '-GameDir', $GameDir, '-Update', '-GameStarting')
             if ($installs.Count) { $arguments += @('-Add', ($installs -join ',')) }
+            $before = @(Get-InstalledMods)
             # Windows PowerShell turns a child's stderr lines into errors, which 'Stop' would make
             # fatal here; the exit code is what says whether the install worked.
             $ErrorActionPreference = 'Continue'
@@ -306,6 +343,12 @@ try {
                     # Not there after a good run: its requirement (OC2DIYLevel) is missing. Asking
                     # again would not help, so it leaves the queue and is reported.
                     if (Test-ModInstalled $key) { $added += $key } else { $failed += $key }
+                }
+                # Wanted again: installing it took it off the removed list (an older installer may not have).
+                Set-ModsRemoved $added $false
+                # The mods the update brought in by itself: new in this release, or not installed before.
+                foreach ($key in @(Get-InstalledMods)) {
+                    if ($before -notcontains $key -and $added -notcontains $key) { $added += $key }
                 }
             } else {
                 $reason = if ($output -match 'Cannot write') { 'denied' } else { 'install' }

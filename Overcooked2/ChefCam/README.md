@@ -29,6 +29,7 @@ English, Vietnamese, Simplified Chinese and Traditional Chinese; any other game 
 | General / PlayerMonitors (Monitor of each player) | empty | Monitors mode: the monitor of player 1, 2, 3 and 4, e.g. `2,1`; MOD Settings draws it as a monitor picker (`MonitorPicker.cs`). Empty: player 1 on monitor 1, player 2 on monitor 2, and so on. A monitor that has been opened stays black until the game closes (Unity can't close it) |
 | General / EveryChef (A view for each chef) | false | A view per chef instead of per player |
 | General / Follow (Camera follow) | Calm | Calm: the chef moves about 1.8 m across (1.3 m up and down) before the camera moves, then it glides back onto them over about 2 s. Normal: 1 m and quicker. Tight: on the chef at every step (before this setting) |
+| General / Player1Distance … Player4Distance (Camera distance: player 1 … 4) | 1 | How far each player's camera is from their chef, 0.5 to 2 times the kitchen camera's distance (smaller is closer). Players are counted in player order on this PC, so online the one local player is player 1; with EveryChef both of a player's chefs use theirs. Changes glide in straight away; a farther camera's far clip plane grows with it |
 
 ## How it works
 

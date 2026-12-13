@@ -8,7 +8,7 @@ Keeps this repo's Overcooked! 2 mods on the newest GitHub release, and lets play
 
 1. **When the game starts**, BepInEx runs Mod Updater's launch step (`BepInEx\patchers\ModUpdater.Preloader.dll`) before it loads any mod. That step runs `ModUpdater.ps1` hidden and waits for it.
 2. **The script asks GitHub** for the newest `Overcooked2-v<version>` release and compares it with the release you installed. The installer records that version in `BepInEx\config\com.manhl.overcooked2.package.txt`.
-3. **If the release is newer**, the script downloads its zip into a temporary folder (`BepInEx\cache\ModUpdater\download\`). It runs that release's own `Install.ps1 -Update`, then deletes the folder. **An update only upgrades the mods you have installed**, Mod Updater included. It never adds a mod you don't have: new mods appear on the MOD Settings page instead, where you can install them.
+3. **If the release is newer**, the script downloads its zip into a temporary folder (`BepInEx\cache\ModUpdater\download\`). It runs that release's own `Install.ps1 -Update`, then deletes the folder. **An update installs every mod of the collection**, new mods included, Mod Updater too. Only the mods you uninstalled stay out: uninstalling (on the MOD Settings page or with `Install.cmd`) puts a mod in `BepInEx\config\com.manhl.overcooked2.removed.txt`, and installing it again takes it off. A mod that needs OC2DIYLevel is skipped while that pack is missing.
 4. **The game carries on loading**, now with the new versions. On the main menu, a dialog says once what was installed or removed, or what went wrong.
 
 Checking takes a second or two. A download adds the time a 15 MB zip takes. Offline, the check gives up after 15 seconds and the game starts with what you have.
@@ -55,6 +55,7 @@ Without MOD Settings, the switch is `CheckOnStart` in `BepInEx\config\com.manhl.
   - `state.txt`: the status the plugin reads.
   - `update.log`: everything the script and the installer printed.
   - `changes.txt`: the mods to install or remove.
+  - `BepInEx\config\com.manhl.overcooked2.removed.txt` (in the config folder): the mods you uninstalled, which updates leave out.
   - `reported.txt`: the last outcome already shown.
   - `download\`: the release being installed, only while the game starts.
 

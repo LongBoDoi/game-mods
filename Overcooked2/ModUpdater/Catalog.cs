@@ -9,8 +9,9 @@ namespace ModUpdater
     /// <summary>
     /// The mods of this collection a player can install or remove from Mod Updater's page in MOD
     /// Settings. The same mods as the Kind = 'Mod' and 'Levels' targets of installer\Install.ps1, except
-    /// Mod Updater itself (the installer handles that, the loader and the level pack). Mod Updater
-    /// updates itself, so a mod added in a later release shows up once that update is installed.
+    /// Mod Updater itself (the installer handles that, the loader and the level pack). An update
+    /// installs every one of them, new ones included, except those the player uninstalled (see
+    /// ModUpdater.ps1); Mod Updater updates itself too, so a mod added later shows up here with it.
     /// </summary>
     internal static class Catalog
     {

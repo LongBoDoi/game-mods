@@ -779,6 +779,11 @@ OwnSetting		A view for each chef	Mỗi đầu bếp một góc nhìn
 OwnSetting		A view for every chef on this PC instead of every player, so a player alone with two chefs sees both at once.	Chia góc nhìn theo từng đầu bếp chứ không theo người chơi, để ai chơi một mình với hai đầu bếp vẫn thấy cả hai cùng lúc.
 OwnSetting		Camera follow	Camera bám theo
 OwnSetting		How closely each camera follows its chef. Calm: the chef can move about a little before the camera moves, and it glides gently back onto them. Normal: less room and a quicker glide. Tight: the camera stays on the chef at every step (the old way).	Camera bám theo đầu bếp sát đến đâu. Êm: đầu bếp đi lại một chút thì camera vẫn đứng yên, rồi nhẹ nhàng lướt về theo. Vừa: ít khoảng trống hơn, lướt về nhanh hơn. Bám sát: camera dính theo đầu bếp từng bước (kiểu cũ).
+OwnSetting		Camera distance: player 1	Khoảng cách camera: người chơi 1
+OwnSetting		Camera distance: player 2	Khoảng cách camera: người chơi 2
+OwnSetting		Camera distance: player 3	Khoảng cách camera: người chơi 3
+OwnSetting		Camera distance: player 4	Khoảng cách camera: người chơi 4
+OwnSetting		How far this player's camera is from their chef. 1 = the kitchen's own distance; smaller is closer (0.5 = half as far), bigger is farther (2 = twice as far, more of the kitchen in view). With A view for each chef, both of the player's chefs use it. Changes show straight away.	Camera của người chơi này cách đầu bếp bao xa. 1 = khoảng cách gốc của bếp; nhỏ hơn là gần hơn (0.5 = gần gấp đôi), lớn hơn là xa hơn (2 = xa gấp đôi, thấy được nhiều bếp hơn). Khi bật Mỗi đầu bếp một góc nhìn, cả hai đầu bếp của người đó dùng chung mục này. Đổi là thấy ngay.
 # ChefSkills settings, worded with Lang.T: each pair matches the code exactly.
 OwnSetting		Turns on the skill screen before each level and the skills' effects.	Bật màn chọn kỹ năng trước mỗi màn và hiệu ứng kỹ năng.
 OwnSetting		Lets players pick special skills (up to 2 actives, up to 3 passives whose levels add up to at most 3, 1 quirk). Online, the host's setting is used.	Cho phép chọn kỹ năng đặc biệt (tới 2 chủ động, tới 3 bị động có tổng cấp tối đa 3, 1 tật). Khi chơi trực tuyến dùng cài đặt của chủ phòng.

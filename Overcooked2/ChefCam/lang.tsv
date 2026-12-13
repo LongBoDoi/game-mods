@@ -27,3 +27,8 @@ Monitors	多显示器	多顯示器
 Calm	平稳	平穩
 Normal	一般	一般
 Tight	紧跟	緊跟
+Camera distance: player 1	镜头距离：玩家 1	鏡頭距離：玩家 1
+Camera distance: player 2	镜头距离：玩家 2	鏡頭距離：玩家 2
+Camera distance: player 3	镜头距离：玩家 3	鏡頭距離：玩家 3
+Camera distance: player 4	镜头距离：玩家 4	鏡頭距離：玩家 4
+How far this player's camera is from their chef. 1 = the kitchen's own distance; smaller is closer (0.5 = half as far), bigger is farther (2 = twice as far, more of the kitchen in view). With A view for each chef, both of the player's chefs use it. Changes show straight away.	该玩家的镜头离其厨师多远。1 = 厨房原本的距离；更小则更近（0.5 = 一半远），更大则更远（2 = 两倍远，能看到更多厨房）。开启“每位厨师一个视角”时，该玩家的两位厨师都使用此项。更改立即生效。	該玩家的鏡頭離其廚師多遠。1 = 廚房原本的距離；更小則更近（0.5 = 一半遠），更大則更遠（2 = 兩倍遠，能看到更多廚房）。開啟「每位廚師一個視角」時，該玩家的兩位廚師都使用此項。更改立即生效。
