@@ -5,6 +5,7 @@ My mods for various games, one folder per game. Each game has its own GitHub rel
 | Game | Mods | Loader | Release |
 |---|---|---|---|
 | [Bone's Cafe](BonesCafe/) | BonesTweaks (fast Act hold, infinite ingredients, infinite souls, cafe size) | BepInEx 5 (Mono) | [BonesCafe](../../releases?q=BonesCafe) |
+| [Cooking Simulator](CookingSimulator/) | RelayCoop (online co-op for 2–4 over Steam Datagram Relay: the host's kitchen, items, cooking, stoves, orders and money shared) | BepInEx 5.4.23.5 (Mono, x64) | [CookingSimulator](../../releases?q=CookingSimulator) |
 | [Kebab Chefs! - Restaurant Simulator](KebabChefs/) | PlayerTweaks, LoadTweaks | BepInEx 6 (IL2CPP) | [KebabChefs](../../releases?q=KebabChefs) |
 | [Lemon Cake](LemonCake/) | LemonCoop (split-screen co-op, save backup + upgrade repair, achievements) | UE4SS 3.0.1 (Lua) + patch pak | [LemonCake](../../releases?q=LemonCake) |
 | [Mortal Kombat 11](MK11/) | MK11Tweaks | Ultimate ASI Loader (C++) | [MK11](../../releases?q=MK11) |
