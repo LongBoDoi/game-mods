@@ -228,7 +228,8 @@ namespace RelayCoop
                 case Kind.Temp: { float temp = r.Float(); string name = r.Str(); Plugin.Instance.StartCoroutine(Check(() =>
                 {
                     var p = Movables.Find(a) as ProductPart;
-                    return (p != null && Mathf.Abs(p.Temperature - temp) < 3f, $"{name} at {temp:0.0} C: here {(p == null ? "missing" : p.Temperature.ToString("0.0"))} C");
+                    bool ok = p != null && Mathf.Abs(p.Temperature - temp) < 3f;
+                    return (ok, $"{name} at {temp:0.0} C: here {(p == null ? "missing" : p.Temperature.ToString("0.0"))} C{(ok ? "" : $" ({Movables.Describe(a)})")}");
                 })); break; }
             }
         }

@@ -87,6 +87,8 @@ namespace RelayCoop
         public static bool Host(ITransport t)
         {
             if (Active) Leave("starting a new session");
+            // Lets the players on this PC (local co-op) join next to the online ones at any time.
+            if (!(t is MultiTransport)) t = new MultiTransport(t);
             if (!t.StartHost(out var err)) { Status = $"Could not host: {err}"; Log.Warn(Status); return false; }
             Attach(t);
             Role = Role.Host;
@@ -598,13 +600,15 @@ namespace RelayCoop
 
         private static string MakeLocalName()
         {
-            try { if (Steamworks.CallbackDispatcher.IsInitialized) return Steamworks.SteamFriends.GetPersonaName(); }
+            string name = Environment.UserName;
+            try { if (Steamworks.CallbackDispatcher.IsInitialized) name = Steamworks.SteamFriends.GetPersonaName(); }
             catch { }
-            return Environment.UserName;
+            return name + LocalCoop.NameSuffix;
         }
 
         public static ulong LocalSteamId()
         {
+            if (LocalCoop.IsGuest) return 0;   // the same Steam account as Player 1's window
             try { if (Steamworks.CallbackDispatcher.IsInitialized) return Steamworks.SteamUser.GetSteamID().m_SteamID; }
             catch { }
             return 0;

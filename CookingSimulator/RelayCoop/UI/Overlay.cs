@@ -28,7 +28,7 @@ namespace RelayCoop
 
         public override void Update()
         {
-            if (CoopPanel.KeyPressed(Plugin.StatsKey.Value)) Plugin.ShowStats.Value = !Plugin.ShowStats.Value;
+            if (CoopMenu.KeyPressed(Plugin.StatsKey.Value)) Plugin.ShowStats.Value = !Plugin.ShowStats.Value;
             toasts.RemoveAll(t => Time.unscaledTime > t.Until);
         }
 

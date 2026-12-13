@@ -21,12 +21,13 @@ namespace RelayCoop
     //   Net/Session.cs       host/client roles, handshake, routing, big-message chunking, world epochs
     //   Net/Lobby.cs         Steam lobby, invites, join requests
     //   Sync/*.cs            what gets replicated (ids, snapshot, players, movables, appliances, game flow)
-    //   UI/*.cs              F8 co-op panel, main-menu button, F9 stats overlay
+    //   UI/*.cs              co-op menu (from the game's main and pause menu buttons), F9 stats overlay
+    //   Local/*.cs           local co-op: a window (a copy of the game) per extra player on this PC, joined over loopback
     [BepInPlugin(Guid, "Relay Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.manhl.cookingsim.relaycoop";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         internal static Plugin Instance;
         internal static ConfigFile Cfg;
@@ -43,21 +44,28 @@ namespace RelayCoop
             Instance = this;
             Cfg = Config;
             Log.Source = Logger;
+            LocalCoop.ReadArgs();
+            // Every window on this PC reads the same config file; only Player 1's writes it.
+            if (LocalCoop.IsGuest) Config.SaveOnConfigSet = false;
 
             MaxPlayers = Config.Bind("Session", "MaxPlayers", 4,
                 new ConfigDescription("Most players in one kitchen, host included.", new AcceptableValueRange<int>(2, 4)));
             PanelKey = Config.Bind("Keys", "CoopPanel", "F8",
-                "Opens the co-op panel (host, invite, join, leave). A key name from Unity's Input System, e.g. F8.");
+                "Opens the co-op menu (host, invite, leave, players on this PC). A key name from Unity's Input System, e.g. F8.");
             StatsKey = Config.Bind("Keys", "Stats", "F9", "Shows or hides the connection overlay.");
             ShowStats = Config.Bind("Display", "ShowStats", true, "Show the connection overlay while in a session.");
             TcpPort = Config.Bind("Testing", "TcpPort", 27641,
                 "Port for the direct (TCP) connection used to test two copies of the game on one PC or a LAN. " +
                 "Online play goes through Steam and does not use it.");
 
+            LocalCoop.Bind(Config);
+
             // A host that alt-tabs must keep simulating the kitchen for everybody else.
             Application.runInBackground = true;
 
             Harmony = new Harmony(Guid);
+            // Before the game reads its settings, saves and PlayerPrefs.
+            LocalCoop.Install(Harmony);
             foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
             {
                 if (type.GetCustomAttributes(typeof(HarmonyPatch), false).Length == 0) continue;
@@ -85,7 +93,12 @@ namespace RelayCoop
         }
         private void LateUpdate() => Modules.LateUpdate();
         private void OnGUI() => Modules.OnGUI();
-        private void OnApplicationQuit() => Guard.Run("Session.Shutdown", () => Session.Leave("game closed"));
+        private void OnApplicationQuit()
+        {
+            Guard.Run("Session.Shutdown", () => Session.Leave("game closed"));
+            Guard.Run("Local.Shutdown", Launcher.Shutdown);
+            Guard.Run("Local.Flush", GuestIsolation.Flush);
+        }
     }
 
     internal static class Log

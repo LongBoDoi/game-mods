@@ -7,7 +7,7 @@ namespace RelayCoop
 {
     // Command-line automation for testing two copies on one PC:
     //   -relaycoop-host direct|steam        host as soon as the main menu is up
-    //   -relaycoop-panel                    open the co-op panel once the main menu is up
+    //   -relaycoop-panel                    open the co-op menu once the main menu is up
     //   -relaycoop-host steamsocket         host over Steam without a lobby (nobody can join; checks the relay works)
     //   -relaycoop-join direct:<addr>|steam:<lobby id>   join once at the main menu (retries while the host starts)
     //   -relaycoop-sandbox                  (not with -join) then start a Sandbox in BaseKitchen
@@ -64,7 +64,7 @@ namespace RelayCoop
             }
         }
 
-        private static bool MenuUp()
+        internal static bool MenuUp()
         {
             var gm = Singleton<GameManager>.Me;
             var menu = GUIMenu.Me;
@@ -75,7 +75,7 @@ namespace RelayCoop
         public override void Update()
         {
             // The game applies its own video settings at startup and on scene loads; keep re-applying the test window.
-            if (winW > 0 && (Screen.fullScreenMode != FullScreenMode.Windowed || Screen.width != winW))
+            if (winW > 0 && !WindowLayout.HasTarget && (Screen.fullScreenMode != FullScreenMode.Windowed || Screen.width != winW))
                 Screen.SetResolution(winW, winH, FullScreenMode.Windowed);
             if (host == null && join == null && !sandbox && !panel) return;
             if (Session.IsClient && Session.LocalSlot >= 0) welcomed = true;
@@ -83,7 +83,7 @@ namespace RelayCoop
             if (menuSince < 0f) menuSince = Time.unscaledTime;
             if (Time.unscaledTime - menuSince < 1f) return;   // let the menu settle (music, Steam setup, next-frame callbacks)
 
-            if (panel) { panel = false; CoopPanel.Open(); }
+            if (panel) { panel = false; if (!CoopMenu.IsOpen) CoopMenu.Toggle(); }
 
             if (host != null && !hosted)
             {

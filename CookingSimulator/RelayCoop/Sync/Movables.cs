@@ -86,6 +86,12 @@ namespace RelayCoop
 
         // ------------------------------------------------------------------ public API
 
+        /// <summary>One line on how this machine tracks an object, for test failures.</summary>
+        internal static string Describe(int id) =>
+            byId.TryGetValue(id, out var t)
+                ? $"owner P{t.Owner + 1}, holder {(t.Holder < 0 ? "-" : "P" + (t.Holder + 1))}, local-only {t.LocalOnly}, driven {t.Driven}, state sig {t.StateSig}"
+                : "not tracked";
+
         public static IMovable Find(int id)
         {
             if (byId.TryGetValue(id, out var t) && Alive(t.M)) return t.M;

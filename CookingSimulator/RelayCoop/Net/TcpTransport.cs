@@ -52,7 +52,12 @@ namespace RelayCoop
             public string Error;      // set when the socket broke; Poll reports it
         }
 
-        public string Name => "Direct (TCP)";
+        // loopbackOnly: the listener for the other windows on this PC (local co-op): 127.0.0.1 only, any free port.
+        public TcpTransport(bool loopbackOnly = false) { loopback = loopbackOnly; }
+
+        private readonly bool loopback;
+        public int Port { get; private set; }
+        public string Name => loopback ? "this PC" : "Direct (TCP)";
         public event Action<int> Connected;
         public event Action<int, string> Disconnected;
         public event Action<int, byte[], int> Received;
@@ -67,14 +72,15 @@ namespace RelayCoop
         public bool StartHost(out string error)
         {
             error = null;
-            int port = Plugin.TcpPort.Value;
+            int port = loopback ? 0 : Plugin.TcpPort.Value;
             try
             {
                 listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-                listener.Bind(new IPEndPoint(IPAddress.Any, port));
+                listener.Bind(new IPEndPoint(loopback ? IPAddress.Loopback : IPAddress.Any, port));
                 listener.Listen(8);
                 listener.Blocking = false;
-                Log.Info($"TCP host listening on port {port}");
+                Port = ((IPEndPoint)listener.LocalEndPoint).Port;
+                Log.Info($"TCP host listening on {(loopback ? "127.0.0.1" : "all interfaces")} port {Port}");
                 return true;
             }
             catch (Exception e)

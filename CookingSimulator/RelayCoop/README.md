@@ -13,7 +13,7 @@ No port forwarding is needed, and nobody sees anyone else's IP address.
 1. Everyone installs the mod (see the [game README](../README.md)).
 2. The host opens the kitchen to share: **Career** or **Sandbox**, in the base kitchen or the
    skyscraper kitchen.
-3. The host presses **F8** (or **Co-op** in the main menu) and chooses **Host online (Steam)**, then
+3. The host picks **Co-op** in the main menu or the pause menu (or presses **F8**) and chooses **Host online (Steam)**, then
    **Invite friends**, which opens Steam's invite window.
 4. Friends accept the invite, or click **Join game** on the host in their Steam friends list. Their
    game goes to the main menu if needed, connects, and loads the host's kitchen.
@@ -21,6 +21,41 @@ No port forwarding is needed, and nobody sees anyone else's IP address.
 Each friend appears as a chef in their own colour, with their Steam name over their head. **F9**
 shows or hides the connection overlay (each player's ping and route). **F8 → Leave** ends the
 session for you. When the host leaves, everyone else goes back to the main menu.
+
+## Playing on one PC (local co-op)
+
+Up to 4 players on one PC, each with their own monitor and controller. Each extra player gets their
+own copy of the game in their own window, joined to Player 1's kitchen like an online friend. So
+everything in the next section applies to them too, and online friends can join the same kitchen.
+
+1. Start the game as usual (from Steam).
+2. Press **F7** (or **F8 → Add a player**). A window opens for Player 2; press F7 again for Players 3
+   and 4. **Shift+F7** closes the most recently opened one.
+3. Player 2 presses **LB + RB together** on a controller. That controller is theirs from now on,
+   and stops working in Player 1's window.
+4. Player 1 opens a Career or Sandbox kitchen. The other windows join it on their own.
+
+| Players | Enough monitors | One monitor |
+|---|---|---|
+| 2 | a monitor each | left and right halves (or top and bottom) |
+| 3–4 | a monitor each while there are enough, otherwise quarters of Player 1's monitor | quarters |
+
+- **Player 1** keeps the keyboard, the mouse, and every controller nobody else has taken.
+- **Every other player** needs a controller (tested with Xbox-style XInput controllers). Their window
+  never takes the keyboard from Player 1, even when clicked, and stays on top of other apps.
+- Player 1 hosts for the other windows by themselves (on this PC only). To have online friends join
+  as well, use **F8 → Host online (Steam)** as usual: the other windows rejoin the new session.
+- Only Player 1's window plays sound (`Local.GuestSound` turns it on for the others). Rumble goes to
+  each player's own controller.
+- While windows are open, each one draws no faster than its monitor's refresh rate (or the game's FPS
+  setting when lower), because they share one graphics card. Every window logs `Frames: …` to its
+  BepInEx log every 10 seconds.
+- The other players' windows keep their own data in
+  `Documents\Wastelands-Interactive\CookingSim\LocalCoop\Player<n>\`: saves, a copy of `settings.ini`
+  (refreshed from Player 1's at every start), PlayerPrefs, and their Unity log. They never write
+  Player 1's saves, settings or PlayerPrefs. Unity's own window settings (in the registry, shared by
+  every copy) are put back once every window has closed.
+- Closing Player 1's game closes the other windows.
 
 ## What is shared, and who decides
 
@@ -42,7 +77,7 @@ host's kitchen, and their own saves are left alone.
 ## Not covered yet
 
 - DLC kitchens and modes (Pizza, Sushi, Baking, BBQ, Shelter), challenges, Cooking School, tutorials.
-  The co-op panel says why a kitchen can't be shared.
+  The co-op menu says why a kitchen can't be shared.
 - Recipe unlocks, perks and skills, decorations, contests and the juror are the host's only.
 - The kitchen's random "box of stuff" is different for each player.
 - Machines that make things by themselves (kneading machine, dough machine) may not start for others.
@@ -56,10 +91,17 @@ host's kitchen, and their own saves are left alone.
 | Setting | Default | |
 |---|---|---|
 | `Session.MaxPlayers` | `4` | Most players in one kitchen, host included (2–4) |
-| `Keys.CoopPanel` | `F8` | Opens the co-op panel |
+| `Keys.CoopPanel` | `F8` | Opens the co-op menu (in a kitchen, through the pause menu) |
 | `Keys.Stats` | `F9` | Shows or hides the connection overlay |
 | `Display.ShowStats` | `true` | Show the overlay while in a session |
 | `Testing.TcpPort` | `27641` | Port for the direct connection used for testing (below) |
+| `Local.AddPlayerKey` | `F7` | Opens a window for another player on this PC; with Shift, closes the last one |
+| `Local.Layout` | `Auto` | `Auto`: a monitor each when there are enough; `SplitScreen`: always share Player 1's monitor |
+| `Local.TwoPlayerSplit` | `SideBySide` | Two players on one monitor: `SideBySide` or `Stacked` |
+| `Local.FrameRateCap` | `0` | Highest frame rate per window while playing together; `0` = the monitor's refresh rate |
+| `Local.GuestSound` | `false` | Sound in the other players' windows too |
+| `Local.AutoHost` | `true` | Host for the other windows when Player 1 is not in a session |
+| `Local.PlayersAtStart` | `1` | Open this many windows (Player 1 included) at the main menu; also `-relaycoop-players <n>` |
 
 ## How it works
 
@@ -85,18 +127,19 @@ mode was set, which order started) instead of key presses.
 ## Testing on one PC
 
 Two copies of the game can't both use one Steam account for the Steam connection, so there is a
-direct (TCP) connection for testing: **F8 → Testing → Host direct / Join direct** (`127.0.0.1`).
-The game also accepts these command-line options:
+direct (TCP) connection for testing, started from the command line (`-relaycoop-host direct` in one
+copy, `-relaycoop-join direct:127.0.0.1` in the other). The game accepts these command-line options:
 
 | Option | |
 |---|---|
 | `-relaycoop-host direct` / `steam` | host as soon as the main menu is up |
 | `-relaycoop-host steamsocket` | host over Steam without a lobby: nobody can join, but the log shows whether the Steam relay works on this PC |
-| `-relaycoop-panel` | open the co-op panel at the main menu |
+| `-relaycoop-panel` | open the co-op menu at the main menu |
 | `-relaycoop-join direct:<address>` / `steam:<lobby id>` | join as soon as the main menu is up |
 | `-relaycoop-sandbox` | host: then open a Sandbox in the base kitchen |
 | `-relaycoop-windowed [WxH]` | keep this copy in a window (default 960x540) |
 | `-relaycoop-tcpport <n>` | TCP port for this copy only |
+| `-relaycoop-players <n>` | open windows for local co-op at the main menu (with `-relaycoop-selftest`, they run it too) |
 | `-relaycoop-selftest` | once the kitchen is shared, each copy picks up, puts down, cuts, heats, throws and bins items and clicks a stove knob, and the other copy checks its own kitchen and logs `SelfTest PASS` or `SelfTest FAIL` for each check |
 
 Start `CookingSim.exe` directly for this, with a `steam_appid.txt` containing `641320` next to it,

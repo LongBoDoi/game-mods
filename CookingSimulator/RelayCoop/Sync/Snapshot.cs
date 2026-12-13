@@ -19,7 +19,7 @@ namespace RelayCoop
     {
         // This machine is playing a kitchen that came from a host snapshot (saving stays off until the menu).
         public static bool InCoopWorld { get; private set; }
-        // Why the host's current kitchen can't be shared, or null when it can. For the co-op panel.
+        // Why the host's current kitchen can't be shared, or null when it can. For the co-op menu.
         public static string RefuseReason { get; private set; }
 
         private const float LoadTimeout = 120f;
@@ -172,7 +172,8 @@ namespace RelayCoop
                 deferredLoad = bytes;
                 return;
             }
-            if (GameManager.DuringGame && !InCoopWorld)
+            // Another player's window on this PC has nothing of its own to keep: it always goes to Player 1's kitchen.
+            if (GameManager.DuringGame && !InCoopWorld && !LocalCoop.IsGuest)
             {
                 // Loading would throw away the player's unsaved own game; holding it would make the host queue for us forever.
                 CoopToast.Show("The host opened a kitchen while you were playing your own game, so you left the co-op session. Save, then join again.", 10f);

@@ -219,7 +219,7 @@ namespace RelayCoop
 
         internal static void Update()
         {
-            // Registered early so a "Join game" click is not missed while nobody has opened the co-op panel.
+            // Registered early so a "Join game" click is not missed while nobody has opened the co-op menu.
             if (createResult == null && SteamReady) EnsureCallbacks();
             if (pendingJoin != 0) TryPendingJoin();
         }
@@ -227,7 +227,9 @@ namespace RelayCoop
 
     internal sealed class LobbyModule : Module
     {
-        public override void Init() => Lobby.Init();
-        public override void Update() => Lobby.Update();
+        // Another player's window on this PC (local co-op) is Player 1's Steam account: it must not take
+        // Player 1's invites or rich presence.
+        public override void Init() { if (!LocalCoop.IsGuest) Lobby.Init(); }
+        public override void Update() { if (!LocalCoop.IsGuest) Lobby.Update(); }
     }
 }
