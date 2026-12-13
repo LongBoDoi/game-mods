@@ -11,7 +11,7 @@
                      the release zip into a temporary folder and runs that release's Install.ps1
                      -Update [-Add <mods>] -GameStarting. Then it deletes the download. An update
                      installs every mod of the release, new ones included, except the ones the player
-                     uninstalled (BepInEx\config\com.manhl.overcooked2.removed.txt).
+                     uninstalled (BepInEx\config\com.manhl.overcooked2.uninstalled.txt).
                 With -NoCheck ("Update when the game starts" is off) it skips GitHub, unless the
                 Check button found a new version. Queued installs then come from the release
                 already installed.
@@ -52,7 +52,7 @@ $levelsList  = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.customle
 $levelsRoot  = Join-Path $pluginRoot 'OC2DIYLevel\levels'
 # The mods the player uninstalled: an update installs every mod of the release, new ones included,
 # except these (the release's Install.ps1 reads it; it also writes it for its own installs and removals).
-$removedList = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.removed.txt'
+$removedList = Join-Path $GameDir 'BepInEx\config\com.manhl.overcooked2.uninstalled.txt'
 
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 

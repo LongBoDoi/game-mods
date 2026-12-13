@@ -123,7 +123,11 @@ $PackageVersionName = 'com.manhl.overcooked2.package.txt'
 # The mods the player took out (here or with Uninstall on Mod Updater's page), one key per line.
 # An update installs every mod of the release, new ones included, except these. Installing a mod
 # again takes it off the list. Mod Updater's ModUpdater.ps1 writes it too.
-$RemovedListName = 'com.manhl.overcooked2.removed.txt'
+$RemovedListName = 'com.manhl.overcooked2.uninstalled.txt'
+# Older releases kept such a list as removed.txt (Mod Updater before 3.1, and 5.7.11). Deleted, so
+# a mod those left out (LastFrontier, say) comes in with the next update; only what is uninstalled
+# from now on stays out.
+$LegacyRemovedList = 'com.manhl.overcooked2.removed.txt'
 
 function Get-RemovedMods {
     $list = Join-Path $configDir $RemovedListName
@@ -1199,6 +1203,8 @@ function Invoke-Install($selected) {
 }
 
 # --- The menu, round after round --------------------------------------------
+$legacyList = Join-Path $configDir $LegacyRemovedList
+if (Test-Path -LiteralPath $legacyList) { Remove-Item -LiteralPath $legacyList -Force -ErrorAction SilentlyContinue }
 # Flags mean "do this one thing": looping on them would never end.
 $oneShot = [bool]($All -or $Only -or $Yes -or $Update)
 if ($Update -and $Uninstall) { Fail '-Update and -Uninstall cannot be used together.' }

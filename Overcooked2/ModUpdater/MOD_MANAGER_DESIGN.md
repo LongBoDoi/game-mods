@@ -8,7 +8,9 @@ Date: 2026-12-02 · Status: approved design
 > installs and uninstalls. See README.md.
 >
 > **Superseded in ModUpdater 3.2 (2026-12-13):** updates install every mod of the collection, new
-> ones included, except the mods the player uninstalled (`BepInEx\config\com.manhl.overcooked2.removed.txt`).
+> ones included, except the mods the player uninstalled from then on
+> (`BepInEx\config\com.manhl.overcooked2.uninstalled.txt`; the old `removed.txt` below is deleted,
+> so a mod left out before is installed with the next release).
 
 ## Goal
 
