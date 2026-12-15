@@ -15,9 +15,9 @@ namespace ChefCam
     /// kitchen camera's angle and distance and stays centred on that chef, drawn into its own part
     /// of a display. The first view is the kitchen camera itself (Camera.main, so the game's sound
     /// and anything reading Camera.main keep working); the others are copies with the same
-    /// post-processing. With two or more views each also gets a UI camera that draws its own hover
-    /// icons; the HUD is one per monitor (<see cref="UiMirror"/>). Only kitchens have the game's MultiplayerCamera, so
-    /// menus and the world map are never touched.
+    /// post-processing. With two or more views, or a view on another monitor, each also gets a UI camera that
+    /// draws its own hover icons; the HUD is one per monitor (<see cref="UiMirror"/>). Only kitchens have the game's
+    /// MultiplayerCamera, so menus and the world map are never touched.
     /// </summary>
     internal static class Views
     {
@@ -48,13 +48,14 @@ namespace ChefCam
         private static Quaternion s_rotation;
         private static FixedAspectRatioManager s_ratio;
         private static GenericVoid<Rect, float, float> s_ratioCallback;
-        private static int s_vsync = -1, s_fps;
+        private static Camera s_clear;   // clears the main window when no view is on it
         private static float s_distance;
         private static float s_mainFar;
         private static float s_floor;
         private static string s_key;
         private static float s_nextScan;
         private static bool s_broken;
+        private static string s_lastError;
         private static PlayerSwitchingManager s_switching;
         private static readonly List<Held> s_paused = new List<Held>();
 
@@ -85,21 +86,51 @@ namespace ChefCam
             if (All.Count == 0) return;
             KeepPaused();
             Follow();
-            if (All.Count > 1) UiMirror.Tick();
+            if (All[0].Ui != null) UiMirror.Tick();
         }
 
-        /// <summary>Called when something failed: everything goes back to the game's camera until the next scene.</summary>
+        /// <summary>Called when something failed: everything goes back to the game's camera until a setting changes or the
+        /// next scene. The same error coming back after a setting change isn't logged again.</summary>
         internal static void Fail(Exception error)
         {
             if (s_broken) return;
             s_broken = true;
-            Plugin.Log.LogError("Chef Cam turned itself off until the next level: " + error);
+            string text = error.ToString();
+            if (text == s_lastError) return;
+            s_lastError = text;
+            Plugin.Log.LogError("Chef Cam turned itself off until a setting changes or the next level: " + text);
         }
 
         internal static void SceneChanged()
         {
             Stop();
             s_broken = false;
+            s_lastError = null;
+        }
+
+        /// <summary>A setting changed: look again on the next frame (not up to half a second later) and give a failed
+        /// state another try.</summary>
+        internal static void Poke()
+        {
+            s_nextScan = 0f;
+            s_broken = false;
+        }
+
+        /// <summary>The World camera of the view under the mouse and the mouse in that camera's pixels (what
+        /// ScreenPointToRay takes), on whichever monitor it is; false when no view is under it. Other mods call it by name.</summary>
+        internal static bool Mouse(out Camera world, out Vector3 pixel)
+        {
+            world = null;
+            Vector3 at = Displays.Cursor();
+            pixel = new Vector3(at.x, at.y, 0f);
+            int display = (int)at.z;
+            foreach (View v in All)
+                if (v.Display == display && v.World != null && v.World.pixelRect.Contains(pixel))
+                {
+                    world = v.World;
+                    return true;
+                }
+            return false;
         }
 
         /// <summary>Who is playing on this PC; rebuilds the views when that or a setting changed.</summary>
@@ -121,7 +152,7 @@ namespace ChefCam
                 view.Chefs.Add(chef);
             }
 
-            string key = mode + "|" + Plugin.PlayerMonitors.Value + "|" + Display.displays.Length + "|"
+            string key = mode + "|" + Plugin.PlayerMonitors.Value + "|" + everyChef + "|" + Display.displays.Length + "|"
                 + string.Join(",", views.Select(v => (int)v.Player + ":" + string.Join("+", v.Chefs.Select(c => c.GetInstanceID().ToString()).ToArray())).ToArray());
             if (key == s_key) return;
             Stop();
@@ -163,7 +194,7 @@ namespace ChefCam
             var rects = new Rect[views.Count];
             // Only the Windows player opens extra monitors reliably: on the Mac, Display.Activate can abort the game.
             Place(mode, Plugin.PlayerMonitors.Value, Application.platform == RuntimePlatform.WindowsPlayer ? Display.displays.Length : 1, displays, rects);
-            bool split = views.Count > 1;
+            bool split = views.Count > 1 || displays.Any(d => d != 0);
             for (int i = 0; i < views.Count; i++)
             {
                 View v = views[i];
@@ -180,15 +211,9 @@ namespace ChefCam
                 All.Add(v);
             }
             if (split) UiMirror.Start();
-            // Two monitors each waiting for their own vsync make the frame rate jump between their refresh rates:
-            // pace the frames by the main monitor instead.
-            if (displays.Distinct().Count() > 1)
-            {
-                s_vsync = QualitySettings.vSyncCount;
-                s_fps = Application.targetFrameRate;
-                QualitySettings.vSyncCount = 0;
-                Application.targetFrameRate = Screen.currentResolution.refreshRate > 0 ? Screen.currentResolution.refreshRate : 60;
-            }
+            else UiMirror.Letterbox(true);   // the one view fills the window: the game's 16:9 bars would cover its edges
+            // Nothing else draws on the main window then: without this it keeps smearing its last frame under the menus.
+            if (!displays.Contains(0)) s_clear = ClearCamera();
             Plugin.Log.LogInfo("Chef Cam: " + string.Join("; ", All.Select(v =>
                 "player " + ((int)v.Player + 1) + " (" + string.Join(", ", v.Chefs.Select(c => c.name).ToArray()) + ") on display " + (v.Display + 1) + " " + v.Rect).ToArray())
                 + ", distance " + s_distance.ToString("0.0"));
@@ -197,12 +222,15 @@ namespace ChefCam
         internal static void Stop()
         {
             UiMirror.Stop();
+            UiMirror.Letterbox(false);
             foreach (View v in All)
             {
                 if (v.World != null && v.World != s_main) Object.Destroy(v.World.gameObject);
                 if (v.Ui != null) Object.Destroy(v.Ui.gameObject);
             }
             All.Clear();
+            if (s_clear != null) Object.Destroy(s_clear.gameObject);
+            s_clear = null;
             if (s_main != null)
             {
                 s_main.rect = s_mainRect;
@@ -212,19 +240,16 @@ namespace ChefCam
                 s_main.transform.localRotation = s_mainLocalRot;
                 s_main.farClipPlane = s_mainFar;
             }
-            if (s_ratio != null && s_ratioCallback != null)
+            // Only while the kitchen's camera lives: after a scene change a dead callback would throw on the next resize
+            // and keep the new scene's camera and HUD from hearing of it.
+            Object target = s_ratioCallback != null ? s_ratioCallback.Target as Object : null;
+            if (s_ratio != null && target != null)
             {
                 s_ratio.RegisterOnResolutionChanged(s_ratioCallback);
                 if (s_main != null) s_ratio.InitialiseComponent(s_ratioCallback);   // the viewport for the screen as it is now
             }
             s_ratio = null;
             s_ratioCallback = null;
-            if (s_vsync >= 0)
-            {
-                QualitySettings.vSyncCount = s_vsync;
-                Application.targetFrameRate = s_fps;
-                s_vsync = -1;
-            }
             foreach (Held h in s_paused)
                 if (h.B != null) h.B.enabled = h.On;
             s_paused.Clear();
@@ -367,6 +392,21 @@ namespace ChefCam
             camera.allowMSAA = false;
             camera.rect = v.Rect;
             camera.targetDisplay = v.Display;
+            return camera;
+        }
+
+        private static Camera ClearCamera()
+        {
+            var go = new GameObject("ChefCam clear display 1");
+            Camera camera = go.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.cullingMask = 0;
+            camera.depth = -100;
+            camera.useOcclusionCulling = false;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+            camera.targetDisplay = 0;
             return camera;
         }
 

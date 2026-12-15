@@ -61,7 +61,8 @@ namespace LastFrontier.UI
         private static Canvas s_canvas;
         private static RectTransform s_card, s_actionRow, s_bar, s_fill, s_edge;
         private static CanvasGroup s_group;
-        private static Image s_stripe, s_fillImage, s_edgeImage;
+        private static Image s_stripe, s_fillImage;
+        private static readonly List<Canvas> s_edgeViews = new List<Canvas>();   // an edge arrow per ChefCam view (Labels.ViewCanvases)
         private static Text s_headText, s_titleText, s_bodyText, s_countText, s_footText;
         private static RectTransform s_picRow;
         private static string s_built = "", s_actionBuilt = "", s_picBuilt = "";
@@ -798,6 +799,8 @@ namespace LastFrontier.UI
             if (s_canvas == null) Build();
             bool show = !hidden && s_has && Frontier.Running;
             if (s_canvas.enabled != show) s_canvas.enabled = show;
+            foreach (Canvas view in s_edgeViews)
+                if (view != null && view.enabled != show) view.enabled = show;
             if (!show) return;
             s_canvas.sortingOrder = Ui.BaseOrder() + 4;
             if (s_built != s_key + s_title)
@@ -872,32 +875,60 @@ namespace LastFrontier.UI
                 : Lang.T("More in the guide at the goals board", "Xem thêm trong sổ tay ở bảng mục tiêu");
         }
 
-        // An arrow on the screen's edge toward the first marker while it is off screen (one camera only).
+        // An arrow on the edge toward the first marker while it is out of sight: in each ChefCam view (each player looks
+        // their own way, maybe on their own monitor), else on the screen.
         private static void Edge(float now)
         {
-            Camera camera = Ui.GameCamera();
             Transform target = s_pins.Count > 0 ? s_pinAt[0] : null;
-            bool off = false;
-            if (camera != null && target != null && !Labels.Split)
+            bool views = Labels.ViewCanvases(s_edgeViews, "LF_TutorialEdge", Ui.BaseOrder() + 4, null);
+            List<Labels.View> all = Labels.Views();
+            for (int i = 0; i < s_edgeViews.Count; i++)
             {
+                Transform canvas = s_edgeViews[i].transform;
+                Point(canvas.childCount > 0 ? (RectTransform)canvas.GetChild(0) : Arrow(canvas), all[i].World, all[i].Ui, target, now);
+            }
+            Point(s_edge, views ? null : Ui.GameCamera(), null, target, now);
+        }
+
+        /// <summary>Pins the arrow to the edge of the camera's part of its monitor, toward the target, while the target is outside it (ui: the canvas's camera, null for the overlay).</summary>
+        private static void Point(RectTransform arrow, Camera camera, Camera ui, Transform target, float now)
+        {
+            bool off = false;
+            if (camera != null && target != null)
+            {
+                Rect area = camera.pixelRect;
                 Vector3 screen = camera.WorldToScreenPoint(target.position);
-                Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
+                Vector2 centre = area.center;
                 Vector2 d = (Vector2)screen - centre;
                 if (screen.z < 0f) d = -d;
-                off = screen.z < 0f || screen.x < EdgeMargin || screen.x > Screen.width - EdgeMargin
-                    || screen.y < EdgeMargin || screen.y > Screen.height - EdgeMargin;
-                if (off && d.sqrMagnitude > 1f)
+                Canvas canvas = arrow.parent.GetComponent<Canvas>();
+                float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+                float halfX = Mathf.Max(1f, area.width * 0.5f - EdgeMargin * scale), halfY = Mathf.Max(1f, area.height * 0.5f - EdgeMargin * scale);
+                off = screen.z < 0f || Mathf.Abs(d.x) > halfX || Mathf.Abs(d.y) > halfY;
+                Vector2 local;
+                if (off && d.sqrMagnitude > 1f
+                    && RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)arrow.parent,
+                        centre + d * Mathf.Min(halfX / Mathf.Max(1f, Mathf.Abs(d.x)), halfY / Mathf.Max(1f, Mathf.Abs(d.y))), ui, out local))
                 {
-                    float k = Mathf.Min((centre.x - EdgeMargin) / Mathf.Max(1f, Mathf.Abs(d.x)), (centre.y - EdgeMargin) / Mathf.Max(1f, Mathf.Abs(d.y)));
-                    Vector2 at = centre + d * k;
-                    float scale = s_canvas.scaleFactor > 0f ? s_canvas.scaleFactor : 1f;
-                    float push = 8f * Mathf.Sin(now * 6f);
-                    s_edge.anchoredPosition = at / scale + d.normalized * push;
-                    s_edge.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-                    s_edgeImage.color = s_colour;
+                    arrow.anchoredPosition = local + d.normalized * 8f * Mathf.Sin(now * 6f);
+                    arrow.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+                    arrow.GetComponent<Image>().color = s_colour;
                 }
             }
-            if (s_edge.gameObject.activeSelf != off) s_edge.gameObject.SetActive(off);
+            if (arrow.gameObject.activeSelf != off) arrow.gameObject.SetActive(off);
+        }
+
+        private static RectTransform Arrow(Transform canvas)
+        {
+            Image image = Ui.AddImage(canvas, "LF_TutorialEdge", GameArt.Shape("arrow"), Green);
+            RectTransform arrow = image.rectTransform;
+            arrow.anchorMin = arrow.anchorMax = arrow.pivot = new Vector2(0.5f, 0.5f);
+            arrow.sizeDelta = new Vector2(76f, 76f);
+            Outline rim = image.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color(0.08f, 0.05f, 0.03f, 0.8f);
+            rim.effectDistance = new Vector2(2f, -2f);
+            arrow.gameObject.SetActive(false);
+            return arrow;
         }
 
         private static void Build()
@@ -957,15 +988,7 @@ namespace LastFrontier.UI
             s_countText = Wrapped(GameArt.Header, 24, Ui.Ink);
             s_footText = Wrapped(GameArt.Body, 19, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.55f));
 
-            s_edgeImage = Ui.AddImage(s_canvas.transform, "LF_TutorialEdge", GameArt.Shape("arrow"), Green);
-            s_edge = s_edgeImage.rectTransform;
-            s_edge.anchorMin = s_edge.anchorMax = Vector2.zero;
-            s_edge.pivot = new Vector2(0.5f, 0.5f);
-            s_edge.sizeDelta = new Vector2(76f, 76f);
-            Outline rim = s_edgeImage.gameObject.AddComponent<Outline>();
-            rim.effectColor = new Color(0.08f, 0.05f, 0.03f, 0.8f);
-            rim.effectDistance = new Vector2(2f, -2f);
-            s_edge.gameObject.SetActive(false);
+            s_edge = Arrow(s_canvas.transform);
         }
 
         // The step's pictures, centred and shrunk to fit one row of the card.

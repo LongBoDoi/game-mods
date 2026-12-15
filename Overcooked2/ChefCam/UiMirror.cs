@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -12,7 +13,8 @@ namespace ChefCam
     /// <summary>
     /// The UI with several views. The HUD (orders, score, timer, menus, other mods' panels) stays one
     /// per monitor: the game's own on the main one, untouched, and in Monitors mode a copy of every
-    /// screen-wide canvas on each other monitor that has a view. Hover icons (progress bars, warnings,
+    /// screen-wide canvas on each other monitor that has a view, mouse included: what is clicked on a copy is
+    /// clicked on the original. Hover icons (progress bars, warnings,
     /// respawn counters: the game's HoverIconCanvas) belong to a view: the game's own layer moves into
     /// a canvas on view 1's UI camera, so it lines up with view 1 and is cut off at its edge, and every
     /// other view gets a copy on its own UI camera.
@@ -41,6 +43,7 @@ namespace ChefCam
         private sealed class Hud
         {
             internal Canvas Canvas;
+            internal int From;   // the display the original is drawn on: it gets no copy
             internal readonly List<Mirror> Copies = new List<Mirror>();
         }
 
@@ -49,7 +52,10 @@ namespace ChefCam
 
         private static readonly List<IconLayer> s_icons = new List<IconLayer>();
         private static readonly Dictionary<Canvas, Hud> s_huds = new Dictionary<Canvas, Hud>();
-        private static int[] s_otherDisplays = new int[0];
+        private static int[] s_displays = new int[0];   // the displays that have a view
+        private static bool s_copies;                    // a view is on a display other than 0, so some canvas needs a copy
+        private static readonly HashSet<Canvas> s_skip = new HashSet<Canvas>();
+        private static readonly List<Canvas> s_letterboxes = new List<Canvas>();
         private static bool s_on;
 
         private static readonly FieldInfo MoveMaterial = AccessTools.Field(typeof(UI_Move), "m_Material");
@@ -63,8 +69,33 @@ namespace ChefCam
         {
             if (s_on) return;
             s_on = true;
-            s_otherDisplays = Views.All.Select(v => v.Display).Where(d => d != 0).Distinct().ToArray();
+            s_displays = Views.All.Select(v => v.Display).Distinct().ToArray();
+            s_copies = s_displays.Any(d => d != 0);
+            Letterbox(true);
             Canvas.willRenderCanvases += Sync;
+        }
+
+        /// <summary>
+        /// Hides (or brings back) the game's 16:9 bars: they are sized for its own viewport, and the views fill their
+        /// rects, so the bars would cover them. Views can call it for a single view too, which needs no mirror.
+        /// </summary>
+        internal static void Letterbox(bool hide)
+        {
+            if (!hide)
+            {
+                foreach (Canvas c in s_letterboxes)
+                    if (c != null) c.enabled = true;
+                s_letterboxes.Clear();
+                return;
+            }
+            foreach (FixedAspectRatioLetterbox box in Object.FindObjectsOfType<FixedAspectRatioLetterbox>())
+            {
+                Canvas c = box.GetComponentInParent<Canvas>();
+                if (c != null) c = c.rootCanvas;
+                if (c == null || !c.enabled || s_letterboxes.Contains(c)) continue;
+                c.enabled = false;
+                s_letterboxes.Add(c);
+            }
         }
 
         internal static void Stop()
@@ -88,6 +119,8 @@ namespace ChefCam
             foreach (Hud hud in s_huds.Values)
                 foreach (Mirror copy in hud.Copies) copy.Destroy();
             s_huds.Clear();
+            s_skip.Clear();
+            Letterbox(false);
         }
 
         /// <summary>Takes hover icon layers and (for other monitors) screen-wide canvases that appeared since the last frame.</summary>
@@ -95,18 +128,76 @@ namespace ChefCam
         {
             foreach (GameObject go in GameObject.FindGameObjectsWithTag("Canvas"))   // how the game finds it (GameUtils.GetNamedCanvas)
                 if (go.name == IconCanvas && go.GetComponentInParent<Copy>() == null && !s_icons.Any(l => l.Original == go)) TakeIcons(go);
-            if (s_otherDisplays.Length == 0) return;
+            if (!s_copies) return;
             Camera main = Views.Main;
             foreach (Canvas c in Object.FindObjectsOfType<Canvas>())
             {
-                if (!c.isRootCanvas || s_huds.ContainsKey(c) || c.GetComponent<Copy>() != null) continue;
-                bool screen = c.renderMode == RenderMode.ScreenSpaceOverlay && c.targetDisplay == 0
-                    || c.renderMode == RenderMode.ScreenSpaceCamera && (c.worldCamera == null || c.worldCamera == main);
-                if (!screen) continue;
-                var hud = new Hud { Canvas = c };
-                foreach (int d in s_otherDisplays) hud.Copies.Add(new Mirror(c.transform, Root(c.name, c, c.GetComponent<CanvasScaler>(), null, d), c, null, false));
+                if (!c.isRootCanvas) continue;
+                int from = From(c, main);
+                Hud hud;
+                if (s_huds.TryGetValue(c, out hud))
+                {
+                    // A mod may mark its canvas as its own after the first frame: then its copies go.
+                    bool marked = Marked(c);
+                    if (hud.From == from && !marked) continue;
+                    foreach (Mirror copy in hud.Copies) copy.Destroy();   // moved to another display or camera: copy it afresh
+                    s_huds.Remove(c);
+                    if (marked)
+                    {
+                        s_skip.Add(c);
+                        continue;
+                    }
+                }
+                if (from < 0 || s_skip.Contains(c)) continue;
+                if (Skip(c))
+                {
+                    s_skip.Add(c);
+                    continue;
+                }
+                hud = new Hud { Canvas = c, From = from };
+                foreach (int d in s_displays)
+                    if (d != from) hud.Copies.Add(new Mirror(c.transform, Root(c.name, c, c.GetComponent<CanvasScaler>(), null, d), c, null, false));
                 s_huds[c] = hud;
             }
+        }
+
+        /// <summary>The display a screen-wide canvas is drawn on; -1 for any other (world space, a view's own, one for one monitor).</summary>
+        private static int From(Canvas c, Camera main)
+        {
+            // A camera canvas without a camera is drawn like an overlay.
+            if (c.renderMode == RenderMode.ScreenSpaceOverlay || c.renderMode == RenderMode.ScreenSpaceCamera && c.worldCamera == null)
+                return c.targetDisplay == 0 ? 0 : -1;
+            if (c.renderMode == RenderMode.ScreenSpaceCamera && main != null && c.worldCamera == main) return main.targetDisplay;
+            return -1;
+        }
+
+        /// <summary>
+        /// Canvases never copied: ours, the game's letterbox bars, MOD Settings' page and OC2HudCustomization's editor
+        /// (they are used on the main monitor), and any a mod marks as drawn per view by itself: a name ending in
+        /// "[ChefCam:local]" or a component named ChefCamNoMirror.
+        /// </summary>
+        private static bool Skip(Canvas c)
+        {
+            string name = c.name;
+            if (name == "ModSettingsGlobalHost" || name == "HudEditorNativeCanvas" || c.GetComponent<Copy>() != null || Marked(c)) return true;
+            return c.GetComponentInChildren<FixedAspectRatioLetterbox>(true) != null;
+        }
+
+        /// <summary>A mod's mark that it draws this canvas per view by itself.</summary>
+        private static bool Marked(Canvas c)
+        {
+            if (c.name.EndsWith("[ChefCam:local]", StringComparison.Ordinal)) return true;
+            foreach (Component part in c.GetComponents<Component>())
+                if (part != null && part.GetType().Name == "ChefCamNoMirror") return true;
+            return false;
+        }
+
+        /// <summary>A display's size in the pixels Unity draws it at (the game window's for display 0).</summary>
+        private static Vector2 Size(int display)
+        {
+            if (display <= 0 || display >= Display.displays.Length) return new Vector2(Screen.width, Screen.height);
+            Display d = Display.displays[display];
+            return d.renderingWidth > 0 && d.renderingHeight > 0 ? new Vector2(d.renderingWidth, d.renderingHeight) : new Vector2(d.systemWidth, d.systemHeight);
         }
 
         private static void TakeIcons(GameObject go)
@@ -158,7 +249,18 @@ namespace ChefCam
                 root.sortingLayerID = like.sortingLayerID;
                 root.sortingOrder = like.sortingOrder;
             }
-            if (scaler != null)
+            if (ui == null && like != null && like.GetComponent<FixedAspectRatioRootCanvas>() == null)
+            {
+                // Not the game's HUD: laid out in main-window units, so Mirror.Sync scales it to fit this monitor.
+                CanvasScaler s = go.AddComponent<CanvasScaler>();
+                s.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                if (scaler != null)
+                {
+                    s.referencePixelsPerUnit = scaler.referencePixelsPerUnit;
+                    s.dynamicPixelsPerUnit = scaler.dynamicPixelsPerUnit;
+                }
+            }
+            else if (scaler != null)
             {
                 CanvasScaler s = go.AddComponent<CanvasScaler>();
                 s.uiScaleMode = scaler.uiScaleMode;
@@ -173,9 +275,9 @@ namespace ChefCam
                 s.dynamicPixelsPerUnit = scaler.dynamicPixelsPerUnit;
                 // The game fits its HUD to the main monitor's shape (FixedAspectRatioRootCanvas); another monitor
                 // may have another shape: wider than 16:9 fits the height, else the width, as the game does.
-                Display screen = display > 0 && display < Display.displays.Length ? Display.displays[display] : null;
-                if (screen != null && screen.systemHeight > 0 && scaler.GetComponent<FixedAspectRatioRootCanvas>() != null)
-                    s.matchWidthOrHeight = screen.systemWidth * 9 > screen.systemHeight * 16 ? 1f : 0f;
+                Vector2 screen = Size(display);
+                if (screen.y > 0 && scaler.GetComponent<FixedAspectRatioRootCanvas>() != null)
+                    s.matchWidthOrHeight = screen.x * 9 > screen.y * 16 ? 1f : 0f;
             }
             // CanvasScaler sizes a canvas by Canvas.targetDisplay: on another monitor that is its size, not the main one's.
             if (display > 0) root.targetDisplay = display;
@@ -215,6 +317,8 @@ namespace ChefCam
             private readonly Camera camera;   // the view an icon layer copy is for
             private readonly bool first;      // the first copy also refreshes the original icons, after the cameras moved
             private readonly Node top;
+            private readonly CanvasScaler fit;   // a HUD copy that is not the game's HUD: scaled to fit its monitor
+            private Rect aspect;                  // the game's 16:9 part of this copy's monitor (FixedAspectRatioCanvas)
             private readonly Dictionary<Transform, Node> nodes = new Dictionary<Transform, Node>();
             private readonly Dictionary<Material, Material> materials = new Dictionary<Material, Material>();
 
@@ -229,6 +333,9 @@ namespace ChefCam
                     top = new Node { Src = src, Dst = root.transform };
                     AddParts(top);
                     nodes[src] = top;
+                    fit = root.GetComponent<CanvasScaler>();
+                    if (fit != null && fit.uiScaleMode != CanvasScaler.ScaleMode.ConstantPixelSize) fit = null;
+                    if (root.targetDisplay > 0) root.gameObject.AddComponent<Clicks>().Mirror = this;
                 }
                 else top = Make(src, root.transform);
             }
@@ -253,6 +360,15 @@ namespace ChefCam
                 root.enabled = source.enabled;
                 root.sortingLayerID = source.sortingLayerID;
                 root.sortingOrder = source.sortingOrder;
+                Vector2 size = Size(root.targetDisplay);
+                aspect = FixedAspectRatio.ComputeAspectRatioRect(16f, 9f, size.x, size.y);
+                Rect from = source.pixelRect;   // the main window, or Views.Main's rect for a camera canvas
+                if (fit != null && from.width > 0 && from.height > 0)
+                {
+                    // The original's units always fit this monitor; things anchored to an edge still sit at its edge.
+                    float scale = source.scaleFactor * Mathf.Min(size.x / from.width, size.y / from.height);
+                    if (fit.scaleFactor != scale) fit.scaleFactor = scale;
+                }
                 SyncParts(top);
                 SyncKids(top);
             }
@@ -266,8 +382,11 @@ namespace ChefCam
                 var d = n.Dst as RectTransform;
                 if (s != null && d != null)
                 {
-                    if (d.anchorMin != s.anchorMin) d.anchorMin = s.anchorMin;
-                    if (d.anchorMax != s.anchorMax) d.anchorMax = s.anchorMax;
+                    // The game anchors these to the main window's 16:9 part; a copy uses its own monitor's.
+                    Vector2 min = n.Fixed && source != null ? aspect.min : s.anchorMin;
+                    Vector2 max = n.Fixed && source != null ? aspect.max : s.anchorMax;
+                    if (d.anchorMin != min) d.anchorMin = min;
+                    if (d.anchorMax != max) d.anchorMax = max;
                     if (d.pivot != s.pivot) d.pivot = s.pivot;
                     if (d.sizeDelta != s.sizeDelta) d.sizeDelta = s.sizeDelta;
                     if (d.anchoredPosition3D != s.anchoredPosition3D) d.anchoredPosition3D = s.anchoredPosition3D;
@@ -371,6 +490,7 @@ namespace ChefCam
                     n.Shadows.Add(shadow);
                     n.Shadows.Add((Shadow)dst.AddComponent(shadow.GetType()));
                 }
+                n.Fixed = src.GetComponent<FixedAspectRatioCanvas>() != null;
                 n.Move = src.GetComponent<UI_Move>();
                 n.Hover = src.GetComponent<HoverIconUIController>();
             }
@@ -379,7 +499,7 @@ namespace ChefCam
             {
                 if (n.Move != null) SyncMove(n);
                 if (n.DstG != null) SyncGraphic(n);
-                if (n.DstGroup != null && n.SrcGroup != null) n.DstGroup.alpha = n.SrcGroup.alpha;
+                SyncGroup(n);
                 if (n.DstCanvas != null && n.SrcCanvas != null)
                 {
                     n.DstCanvas.enabled = n.SrcCanvas.enabled;
@@ -404,57 +524,122 @@ namespace ChefCam
                 }
             }
 
-            // UGUI's setters do nothing when the value is unchanged, so these mark nothing dirty in a still frame.
+            /// <summary>Mods add and remove canvas groups after the copy was made (OC2HudCustomization's AlphaLayer).</summary>
+            private static void SyncGroup(Node n)
+            {
+                if (n.SrcGroup == null) n.SrcGroup = n.Src.GetComponent<CanvasGroup>();
+                CanvasGroup s = n.SrcGroup;
+                if (s == null)
+                {
+                    if (n.DstGroup != null) Object.Destroy(n.DstGroup);
+                    n.DstGroup = null;
+                    return;
+                }
+                if (n.DstGroup == null) n.DstGroup = n.Dst.gameObject.AddComponent<CanvasGroup>();
+                CanvasGroup d = n.DstGroup;
+                if (d.alpha != s.alpha) d.alpha = s.alpha;
+                if (d.interactable != s.interactable) d.interactable = s.interactable;
+                if (d.blocksRaycasts != s.blocksRaycasts) d.blocksRaycasts = s.blocksRaycasts;
+                if (d.ignoreParentGroups != s.ignoreParentGroups) d.ignoreParentGroups = s.ignoreParentGroups;
+            }
+
+            // Only changes are set: mods hook some setters (TiengViet hooks Text.text), and those hooks would run every frame.
             private void SyncGraphic(Node n)
             {
                 Graphic s = n.SrcG, d = n.DstG;
                 if (s == null) return;
-                d.enabled = s.enabled;
-                d.color = s.color;
+                if (d.enabled != s.enabled) d.enabled = s.enabled;
+                if (d.color != s.color) d.color = s.color;
                 Material m = s.material, mine;
-                d.material = m != null && materials.TryGetValue(m, out mine) ? mine : m;
+                if (m != null && materials.TryGetValue(m, out mine)) m = mine;
+                if (d.material != m) d.material = m;
 
                 var si = s as Image;
                 if (si != null)
                 {
                     var di = (Image)d;
-                    di.sprite = si.overrideSprite;
-                    di.type = si.type;
-                    di.preserveAspect = si.preserveAspect;
-                    di.fillCenter = si.fillCenter;
-                    di.fillMethod = si.fillMethod;
-                    di.fillAmount = si.fillAmount;
-                    di.fillClockwise = si.fillClockwise;
-                    di.fillOrigin = si.fillOrigin;
+                    if (di.sprite != si.overrideSprite) di.sprite = si.overrideSprite;
+                    if (di.type != si.type) di.type = si.type;
+                    if (di.preserveAspect != si.preserveAspect) di.preserveAspect = si.preserveAspect;
+                    if (di.fillCenter != si.fillCenter) di.fillCenter = si.fillCenter;
+                    if (di.fillMethod != si.fillMethod) di.fillMethod = si.fillMethod;
+                    if (di.fillAmount != si.fillAmount) di.fillAmount = si.fillAmount;
+                    if (di.fillClockwise != si.fillClockwise) di.fillClockwise = si.fillClockwise;
+                    if (di.fillOrigin != si.fillOrigin) di.fillOrigin = si.fillOrigin;
                     return;
                 }
                 var st = s as Text;
                 if (st != null)
                 {
                     var dt = (Text)d;
-                    dt.font = st.font;
-                    dt.fontSize = st.fontSize;
-                    dt.fontStyle = st.fontStyle;
-                    dt.lineSpacing = st.lineSpacing;
-                    dt.supportRichText = st.supportRichText;
-                    dt.alignment = st.alignment;
-                    dt.alignByGeometry = st.alignByGeometry;
-                    dt.resizeTextForBestFit = st.resizeTextForBestFit;
-                    dt.resizeTextMinSize = st.resizeTextMinSize;
-                    dt.resizeTextMaxSize = st.resizeTextMaxSize;
-                    dt.horizontalOverflow = st.horizontalOverflow;
-                    dt.verticalOverflow = st.verticalOverflow;
-                    dt.text = st.text;
+                    if (dt.font != st.font) dt.font = st.font;
+                    if (dt.fontSize != st.fontSize) dt.fontSize = st.fontSize;
+                    if (dt.fontStyle != st.fontStyle) dt.fontStyle = st.fontStyle;
+                    if (dt.lineSpacing != st.lineSpacing) dt.lineSpacing = st.lineSpacing;
+                    if (dt.supportRichText != st.supportRichText) dt.supportRichText = st.supportRichText;
+                    if (dt.alignment != st.alignment) dt.alignment = st.alignment;
+                    if (dt.alignByGeometry != st.alignByGeometry) dt.alignByGeometry = st.alignByGeometry;
+                    if (dt.resizeTextForBestFit != st.resizeTextForBestFit) dt.resizeTextForBestFit = st.resizeTextForBestFit;
+                    if (dt.resizeTextMinSize != st.resizeTextMinSize) dt.resizeTextMinSize = st.resizeTextMinSize;
+                    if (dt.resizeTextMaxSize != st.resizeTextMaxSize) dt.resizeTextMaxSize = st.resizeTextMaxSize;
+                    if (dt.horizontalOverflow != st.horizontalOverflow) dt.horizontalOverflow = st.horizontalOverflow;
+                    if (dt.verticalOverflow != st.verticalOverflow) dt.verticalOverflow = st.verticalOverflow;
+                    string text = st.text;
+                    if (!string.Equals(dt.text, text)) dt.text = text;
                     return;
                 }
                 var sr = s as RawImage;
                 if (sr != null)
                 {
                     var dr = (RawImage)d;
-                    dr.texture = sr.texture;
-                    dr.uvRect = sr.uvRect;
+                    if (dr.texture != sr.texture) dr.texture = sr.texture;
+                    if (dr.uvRect != sr.uvRect) dr.uvRect = sr.uvRect;
                 }
             }
+
+            /// <summary>
+            /// GraphicRaycaster for this copy: when the cursor is on the copy's monitor, the original graphics under it
+            /// (topmost first, as GraphicRaycaster orders them), so the EventSystem clicks and hovers the real UI.
+            /// </summary>
+            internal void Hit(BaseRaycaster module, Vector2 position, List<RaycastResult> results)
+            {
+                int display = root.targetDisplay;
+                if (display == 0 || source == null || !root.isActiveAndEnabled) return;
+                Vector3 at = Display.RelativeMouseAt(position);
+                if (at == Vector3.zero || (int)at.z != display) return;
+                var p = new Vector2(at.x, at.y);
+                s_hits.Clear();
+                foreach (Node n in nodes.Values)
+                {
+                    Graphic g = n.SrcG;
+                    if (n.DstG == null || g == null || !g.raycastTarget || g.depth == -1 || !g.isActiveAndEnabled || g.canvasRenderer.cull) continue;
+                    // The copy's own groups and masks mirror the original's, so its graphic's Raycast filters like the original's.
+                    if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)n.Dst, p, null) || !n.DstG.Raycast(p, null)) continue;
+                    Canvas c = g.canvas;
+                    GraphicRaycaster caster = c != null ? c.GetComponent<GraphicRaycaster>() : null;
+                    if (caster != null && caster.isActiveAndEnabled) s_hits.Add(g);   // else the original takes no mouse there either
+                }
+                s_hits.Sort((a, b) => b.depth.CompareTo(a.depth));
+                foreach (Graphic g in s_hits)
+                {
+                    Canvas c = g.canvas;
+                    results.Add(new RaycastResult
+                    {
+                        gameObject = g.gameObject,
+                        module = module,
+                        distance = 0f,
+                        screenPosition = p,
+                        index = results.Count,
+                        depth = g.depth,
+                        sortingLayer = c.sortingLayerID,
+                        sortingOrder = c.sortingOrder
+                    });
+                }
+                s_hits.Clear();
+            }
+
+            internal int SortOrder { get { return source != null ? source.sortingOrder : 0; } }
+            internal int RenderOrder { get { return source != null ? source.rootCanvas.renderOrder : 0; } }
 
             /// <summary>This view's copy of a UI_Move material, shifted to where the icon is in this view.</summary>
             private void SyncMove(Node n)
@@ -488,6 +673,25 @@ namespace ChefCam
             }
         }
 
+        private static readonly List<Graphic> s_hits = new List<Graphic>();
+
+        /// <summary>Mouse input for a HUD copy on another monitor, handed to its original (see Mirror.Hit).</summary>
+        private sealed class Clicks : BaseRaycaster
+        {
+            internal Mirror Mirror;
+
+            public override Camera eventCamera { get { return null; } }
+            public override int sortOrderPriority { get { return Mirror != null ? Mirror.SortOrder : base.sortOrderPriority; } }
+            public override int renderOrderPriority { get { return Mirror != null ? Mirror.RenderOrder : base.renderOrderPriority; } }
+
+            public override void Raycast(PointerEventData eventData, List<RaycastResult> resultAppendList)
+            {
+                if (Mirror == null) return;
+                try { Mirror.Hit(this, eventData.position, resultAppendList); }
+                catch (Exception error) { Views.Fail(error); }
+            }
+        }
+
         private sealed class Node
         {
             internal Transform Src;
@@ -499,6 +703,7 @@ namespace ChefCam
             internal Mask SrcMask, DstMask;
             internal RectMask2D SrcRectMask, DstRectMask;
             internal readonly List<Shadow> Shadows = new List<Shadow>();   // source, copy, source, copy...
+            internal bool Fixed;   // the source has FixedAspectRatioCanvas
             internal UI_Move Move;
             internal HoverIconUIController Hover;
             internal Material OwnMaterial;   // the source material this node's copy was made for

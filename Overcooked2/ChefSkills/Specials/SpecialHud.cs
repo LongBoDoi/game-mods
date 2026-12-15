@@ -23,6 +23,8 @@ namespace ChefSkills
     /// Each local player picks where theirs goes (<see cref="SkillBarSettings"/>): on screen
     /// (several players' bars spread over the bottom in lanes, each tagged P1..P4 and underlined in
     /// that player's colour), over their chef's head (small, following the chef, no key caps), or hidden.
+    /// With ChefCam's views (see <see cref="ChefCamViews"/>), each bar and details card goes in the view
+    /// of the player who owns that chef, laid out within that view.
     /// </summary>
     internal sealed class SpecialHud
     {
@@ -107,6 +109,17 @@ namespace ChefSkills
         private readonly Canvas _canvas;
         private readonly Dictionary<ChefState, Bar> _bars = new Dictionary<ChefState, Bar>();
         private readonly SpecialDetails _details;
+
+        /// <summary>One ChefCam view's own canvas, for the bars and details cards of the players it shows.</summary>
+        private sealed class ViewCanvas
+        {
+            public Camera World, Ui;
+            public Canvas Canvas;
+            public RectTransform Details;
+            public Canvas DetailsSorting;
+        }
+
+        private readonly List<ViewCanvas> _views = new List<ViewCanvas>();
 
         private static readonly System.Reflection.FieldInfo InRoundResults =
             HarmonyLib.AccessTools.Field(typeof(T17InGameFlow), "m_bInRoundResults");
@@ -324,6 +337,9 @@ namespace ChefSkills
             // Hidden as a whole: a game menu, the skill screen, a tutorial popup, a cutscene or a
             // screen wipe is over the level.
             if (_canvas != null && _canvas.enabled == hidden) _canvas.enabled = !hidden;
+            bool split = SyncViews();
+            foreach (ViewCanvas v in _views)
+                if (v.Canvas.enabled == hidden) v.Canvas.enabled = !hidden;
 
             // The players on this machine in player order: each one's rank picks their own DISPLAY
             // setting, and their own info key opens their own details card.
@@ -354,8 +370,14 @@ namespace ChefSkills
             modes.Clear();
             scales.Clear();
             spots.Clear();
+            _owners.Clear();
+            _holders.Clear();
             foreach (ChefState state in shown)
             {
+                // Each player's bar and card go in the view that player looks through.
+                ViewCanvas owner = split ? OwnerOf(state) : null;
+                _owners[state] = owner;
+                if (owner != null) _holders[state] = owner.Details;
                 int rank = players.IndexOf(PlayerOf(state));
                 SkillBarMode mode = SkillBarSettings.Get(rank);
                 modes[state] = mode;
@@ -365,11 +387,27 @@ namespace ChefSkills
                 if (SkillBarSettings.Position(rank, out spot)) spots[state] = spot;
                 else auto.Add(state);
             }
-            float lane;
-            Dictionary<ChefState, float> lefts = LayOut(auto, scales, out lane);
+            // The bars sharing the bottom of one canvas (the screen, or a view) get lanes across it.
+            _lefts.Clear();
+            _lanes.Clear();
+            for (int g = split ? 0 : -1; g < (split ? _views.Count : 0); g++)
+            {
+                ViewCanvas view = g >= 0 ? _views[g] : null;
+                _group.Clear();
+                foreach (ChefState state in auto)
+                    if (_owners[state] == view) _group.Add(state);
+                if (_group.Count == 0) continue;
+                float half = Mathf.Min(LanesHalfWidth, HolderOf(view).rect.width * 0.5f);
+                float lane;
+                foreach (KeyValuePair<ChefState, float> pair in LayOut(_group, scales, half, out lane))
+                {
+                    _lefts[pair.Key] = pair.Value;
+                    if (_group.Count > 1) _lanes[pair.Key] = lane;
+                }
+            }
+            Dictionary<ChefState, float> lefts = _lefts;
             bool several = players.Count > 1;
             Camera camera = SpecialFx.GameCamera();
-            Rect canvas = ((RectTransform)_root.transform).rect;
 
             HashSet<ChefState> seen = _seen;
             seen.Clear();
@@ -380,8 +418,13 @@ namespace ChefSkills
                 TrackReady(state, bar);
                 SkillBarMode mode = modes[state];
                 float scale = scales[state];
+                ViewCanvas view = _owners[state];
+                RectTransform holder = HolderOf(view);
+                if (bar.Root.parent != holder) bar.Root.SetParent(holder, false);
+                Rect canvas = holder.rect;
                 bool visible = !hidden && mode != SkillBarMode.Hidden;
-                if (visible && mode == SkillBarMode.AboveHead) visible = PlaceOverhead(state, bar, camera, scale);
+                if (visible && mode == SkillBarMode.AboveHead)
+                    visible = view != null ? PlaceOverhead(state, bar, view.World, view.Ui, view.Canvas, scale) : PlaceOverhead(state, bar, camera, null, _canvas, scale);
                 else if (visible)
                 {
                     bar.Root.localScale = new Vector3(scale, scale, 1f);
@@ -399,7 +442,8 @@ namespace ChefSkills
                 }
                 if (bar.Root.gameObject.activeSelf != visible) bar.Root.gameObject.SetActive(visible);
                 // Chips wrap within the bar's lane when bars share the bottom (in the bar's own units).
-                float chipRow = auto.Count > 1 && auto.Contains(state) ? (lane - 20f) / scale : ChipMaxRow;
+                float lane;
+                float chipRow = _lanes.TryGetValue(state, out lane) ? (lane - 20f) / scale : ChipMaxRow;
                 if (visible) Draw(state, bar, several, mode, chipRow);
             }
             List<ChefState> gone = _gone;
@@ -411,7 +455,90 @@ namespace ChefSkills
                 if (_bars[state].Root != null) Object.Destroy(_bars[state].Root.gameObject);
                 _bars.Remove(state);
             }
-            if (!hidden) _details.Update(shown, players);
+            if (!hidden)
+            {
+                // The cards are read, so they go over the kitchen's words (which go over the skill bar).
+                int order = FxLabels.SortingOrder + 10;
+                foreach (ViewCanvas v in _views)
+                {
+                    if (!v.DetailsSorting.overrideSorting) v.DetailsSorting.overrideSorting = true;
+                    if (v.DetailsSorting.sortingOrder != order) v.DetailsSorting.sortingOrder = order;
+                }
+                _details.Update(shown, players, _holders);
+            }
+        }
+
+        // Reused every frame: each bar's view (null: the screen-wide canvas), the details cards' places,
+        // the bars of one canvas, and where each on-screen bar goes and how wide its lane is.
+        private readonly Dictionary<ChefState, ViewCanvas> _owners = new Dictionary<ChefState, ViewCanvas>();
+        private readonly Dictionary<ChefState, RectTransform> _holders = new Dictionary<ChefState, RectTransform>();
+        private readonly List<ChefState> _group = new List<ChefState>();
+        private readonly Dictionary<ChefState, float> _lefts = new Dictionary<ChefState, float>();
+        private readonly Dictionary<ChefState, float> _lanes = new Dictionary<ChefState, float>();
+
+        private RectTransform HolderOf(ViewCanvas view)
+        {
+            return view != null ? (RectTransform)view.Canvas.transform : (RectTransform)_root.transform;
+        }
+
+        /// <summary>The view showing this chef's player (the first view if none does).</summary>
+        private ViewCanvas OwnerOf(ChefState state)
+        {
+            ChefCamViews.View view = ChefCamViews.Of(state.Chef, PlayerOf(state));
+            foreach (ViewCanvas v in _views)
+                if (view != null && v.Ui == view.Ui) return v;
+            return _views[0];
+        }
+
+        /// <summary>
+        /// Follows ChefCam's views: true while each has its own UI camera (and so its own canvas here).
+        /// ChefCam makes them again when players or settings change; so are the canvases here.
+        /// </summary>
+        private bool SyncViews()
+        {
+            List<ChefCamViews.View> views = ChefCamViews.Current();
+            bool same = views.Count == _views.Count;
+            for (int i = 0; same && i < views.Count; i++)
+                same = _views[i].Canvas != null && _views[i].World == views[i].World && _views[i].Ui == views[i].Ui;
+            if (!same)
+            {
+                DropViews();
+                for (int i = 0; i < views.Count; i++) _views.Add(MakeView(views[i], i));
+            }
+            foreach (ViewCanvas v in _views)
+            {
+                float scale = ChefCamViews.Scale(v.Ui);
+                if (!Mathf.Approximately(v.Canvas.scaleFactor, scale)) v.Canvas.scaleFactor = scale;
+            }
+            return _views.Count > 0;
+        }
+
+        private ViewCanvas MakeView(ChefCamViews.View view, int index)
+        {
+            Canvas canvas = ChefCamViews.MakeCanvas("ChefSkills_SkillBar view " + (index + 1), view, _root.layer, 4000);
+            RectTransform details = Rect("Details", canvas.transform, Vector2.zero, Vector2.zero, Vector2.zero);
+            details.anchorMax = Vector2.one;
+            details.offsetMin = details.offsetMax = Vector2.zero;
+            CanvasGroup group = details.gameObject.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            Canvas sorting = details.gameObject.AddComponent<Canvas>();
+            sorting.overrideSorting = true;
+            return new ViewCanvas { World = view.World, Ui = view.Ui, Canvas = canvas, Details = details, DetailsSorting = sorting };
+        }
+
+        /// <summary>
+        /// Removes the views' canvases, the bars and cards on them first taken back onto the screen-wide
+        /// one (a camera canvas without its camera would cover the whole screen).
+        /// </summary>
+        private void DropViews()
+        {
+            foreach (Bar bar in _bars.Values)
+                if (bar.Root != null && bar.Root.parent != _root.transform) bar.Root.SetParent(_root.transform, false);
+            _details.Reclaim();
+            foreach (ViewCanvas v in _views)
+                if (v.Canvas != null) Object.Destroy(v.Canvas.gameObject);
+            _views.Clear();
         }
 
         /// <summary>
@@ -419,11 +546,11 @@ namespace ChefSkills
         /// each across the middle of the screen, in player order, so they stand well apart (packed
         /// with a wide gap when they don't fit their lanes). <paramref name="lane"/>: each lane's width.
         /// </summary>
-        private static Dictionary<ChefState, float> LayOut(List<ChefState> bars, Dictionary<ChefState, float> scales, out float lane)
+        private static Dictionary<ChefState, float> LayOut(List<ChefState> bars, Dictionary<ChefState, float> scales, float halfWidth, out float lane)
         {
             var lefts = new Dictionary<ChefState, float>();
             int n = bars.Count;
-            lane = n > 0 ? 2f * LanesHalfWidth / n : 0f;
+            lane = n > 0 ? 2f * halfWidth / n : 0f;
             if (n == 0) return lefts;
             if (n == 1)
             {
@@ -441,7 +568,7 @@ namespace ChefSkills
             if (fits)
             {
                 for (int i = 0; i < n; i++)
-                    lefts[bars[i]] = -LanesHalfWidth + lane * (i + 0.5f) - BarWidth(bars[i]) * scales[bars[i]] * 0.5f;
+                    lefts[bars[i]] = -halfWidth + lane * (i + 0.5f) - BarWidth(bars[i]) * scales[bars[i]] * 0.5f;
                 return lefts;
             }
             total += (n - 1) * PackedGap;
@@ -494,16 +621,17 @@ namespace ChefSkills
         }
 
         /// <summary>
-        /// Puts the bar over its chef's head, drawn small. False when the chef isn't in front of the
-        /// camera (nothing to show it over).
+        /// Puts the bar over its chef's head as <paramref name="camera"/> sees it, drawn small on
+        /// <paramref name="canvas"/> (<paramref name="ui"/>: its camera, null for the overlay). False
+        /// when the chef isn't in front of the camera (nothing to show it over).
         /// </summary>
-        private bool PlaceOverhead(ChefState state, Bar bar, Camera camera, float size)
+        private bool PlaceOverhead(ChefState state, Bar bar, Camera camera, Camera ui, Canvas canvas, float size)
         {
-            if (camera == null) return false;
+            if (camera == null || canvas == null) return false;
             Vector3 screen = camera.WorldToScreenPoint(state.Position + Vector3.up * HeadHeight);
             if (screen.z <= 0f) return false;
             Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)_root.transform, screen, null, out local))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, screen, ui, out local))
                 return false;
             float scale = OverheadScale * size;
             bar.Root.anchorMin = bar.Root.anchorMax = new Vector2(0.5f, 0.5f);
@@ -512,22 +640,35 @@ namespace ChefSkills
             // label under the button isn't drawn here, so drop by its height.
             bar.Root.anchoredPosition = local + new Vector2(-bar.CompactWidth * scale * 0.5f, -30f * scale);
             // Its top on the screen, so the words over this chef go above it (FxLabels).
-            float factor = _canvas != null ? _canvas.scaleFactor : 1f;
-            s_overheadTop[state.Chef.GetInstanceID()] = new Vector2(Time.frameCount, screen.y + (ActiveSize - 30f) * scale * factor);
+            s_overheadTop[state.Chef.GetInstanceID()] = new Overhead
+            {
+                Frame = Time.frameCount, Top = screen.y + (ActiveSize - 30f) * scale * canvas.scaleFactor, Camera = camera
+            };
             return true;
         }
 
-        // Chef instance ID -> (frame drawn, top of its over-head bar in screen pixels).
-        private static readonly Dictionary<int, Vector2> s_overheadTop = new Dictionary<int, Vector2>();
-
-        /// <summary>The top (screen pixels) of the bar drawn over this chef's head this frame or the last.</summary>
-        internal static bool OverheadTop(GameObject chef, out float top)
+        /// <summary>An over-head bar: when it was drawn, its top in screen pixels, and the camera it was placed through.</summary>
+        private struct Overhead
         {
-            Vector2 entry;
+            public int Frame;
+            public float Top;
+            public Camera Camera;
+        }
+
+        // Chef instance ID -> its over-head bar.
+        private static readonly Dictionary<int, Overhead> s_overheadTop = new Dictionary<int, Overhead>();
+
+        /// <summary>
+        /// The top (screen pixels) of the bar drawn over this chef's head this frame or the last, if it was
+        /// placed through <paramref name="camera"/> (a view without the bar has nothing to keep clear of).
+        /// </summary>
+        internal static bool OverheadTop(GameObject chef, Camera camera, out float top)
+        {
+            Overhead entry;
             top = 0f;
-            if (chef == null || !s_overheadTop.TryGetValue(chef.GetInstanceID(), out entry) || Time.frameCount - (int)entry.x > 2)
+            if (chef == null || !s_overheadTop.TryGetValue(chef.GetInstanceID(), out entry) || Time.frameCount - entry.Frame > 2 || entry.Camera != camera)
                 return false;
-            top = entry.y;
+            top = entry.Top;
             return true;
         }
 
@@ -1407,6 +1548,11 @@ namespace ChefSkills
 
         internal void Destroy()
         {
+            foreach (ViewCanvas v in _views)
+                if (v.Canvas != null) Object.Destroy(v.Canvas.gameObject);
+            _views.Clear();
+            foreach (Bar bar in _bars.Values)
+                if (bar.Root != null) Object.Destroy(bar.Root.gameObject);
             if (_root != null) Object.Destroy(_root);
             _bars.Clear();
         }

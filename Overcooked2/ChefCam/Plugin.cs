@@ -73,8 +73,8 @@ namespace ChefCam
             // A saved Mode = Off (from before the switch) reads as SplitScreen now: carry it over to the switch.
             if (wasOff) Enabled.Value = false;
             PlayerMonitors = Config.Bind(general, "PlayerMonitors", "", new ConfigDescription(
-                Lang.T("Monitors view: which monitor each player on this PC gets. Drag a player onto a monitor, or press a player to move them to the next one; players sharing a monitor split it. Monitor 1 is the main one. A monitor that has been opened stays black until the game closes.",
-                    "Dùng cho Nhiều màn hình: mỗi người chơi chung máy dùng màn hình nào. Kéo người chơi thả vào một màn hình, hoặc bấm vào người chơi để chuyển sang màn hình tiếp theo; ai chung màn hình thì chia nhau. Màn hình 1 là màn hình chính. Màn hình nào đã mở sẽ để đen cho đến khi tắt game."),
+                Lang.T("Monitors view: which monitor each player on this PC gets. Drag a player onto a monitor, or press a player to move them to the next one; players sharing a monitor split it. Monitor 1 is the main one. A monitor no player is on shows the desktop again.",
+                    "Dùng cho Nhiều màn hình: mỗi người chơi chung máy dùng màn hình nào. Kéo người chơi thả vào một màn hình, hoặc bấm vào người chơi để chuyển sang màn hình tiếp theo; ai chung màn hình thì chia nhau. Màn hình 1 là màn hình chính. Màn hình nào không có ai dùng sẽ hiện lại màn hình desktop."),
                 null, new ConfigurationManagerAttributes { DispName = Lang.T("Monitor of each player", "Màn hình của từng người"), Order = 2 }));
             EveryChef = Config.Bind(general, "EveryChef", false, new ConfigDescription(
                 Lang.T("A view for every chef on this PC instead of every player, so a player alone with two chefs sees both at once.",
@@ -101,13 +101,16 @@ namespace ChefCam
                     new ConfigurationManagerAttributes { DispName = distanceNames[i], Order = -1 - i }));
 
             SceneManager.activeSceneChanged += (from, to) => Views.SceneChanged();
+            Config.SettingChanged += (sender, e) => Views.Poke();   // settings apply on the next frame, in menus too
             Log.LogInfo("Đã tải Chef Cam: mỗi người chơi một máy quay riêng.");
         }
 
         // After every plugin's Awake, so MOD Settings is up.
         private void Start()
         {
-            MonitorPicker.Register(PlayerMonitors);
+            MonitorPicker.Register(PlayerMonitors, MonitorPicker.Create);
+            foreach (ConfigEntry<float> distance in Distance) MonitorPicker.Register(distance, DistanceSlider.Create);
+            Patches.HostUtilities();
         }
 
         /// <summary>The names MOD Settings shows for the View and Camera follow choices, in the language in use
@@ -147,7 +150,15 @@ namespace ChefCam
         {
             try { Views.Tick(); }
             catch (Exception error) { Views.Fail(error); }
+            try { Displays.Tick(); }
+            catch (Exception error)
+            {
+                if (!displaysFailed) Log.LogError("Chef Cam không quản lý được các màn hình phụ: " + error);
+                displaysFailed = true;
+            }
         }
+
+        private bool displaysFailed;
 
         private void OnDestroy()
         {

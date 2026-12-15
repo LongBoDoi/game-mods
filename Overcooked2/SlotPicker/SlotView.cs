@@ -389,7 +389,11 @@ namespace SlotPicker
                 }
                 if (_markersRoot.gameObject.activeSelf) Reposition(_markers, _markersRoot, KitchenCamera(), null, RootScale());
                 foreach (ViewLayer v in _views)
+                {
+                    // ChefCam took the view away since Render: a canvas without its camera would be drawn over the whole main screen.
+                    if (v.Canvas != null && v.Ui == null && v.Canvas.enabled) v.Canvas.enabled = false;
                     if (v.Canvas != null && v.World != null && v.Ui != null) Reposition(v.Markers, v.Layer, v.World, v.Ui, ViewScale(v));
+                }
             }
             catch (Exception error)
             {
@@ -423,11 +427,15 @@ namespace SlotPicker
             return _canvas != null ? Mathf.Max(0.01f, _canvas.scaleFactor) : 1f;
         }
 
-        /// <summary>A view's canvas is sized by the view's height, as the kitchen in it is (the camera keeps its vertical field of view).</summary>
+        /// <summary>
+        /// A view's canvas is sized by the view's height, as the kitchen in it is (the camera keeps its vertical field of view),
+        /// and belongs to the view's monitor (a canvas reads its own display's size, not the camera's).
+        /// </summary>
         private static float ViewScale(ViewLayer v)
         {
             float scale = Mathf.Max(0.01f, v.Ui.pixelHeight / 1080f);
             if (!Mathf.Approximately(v.Canvas.scaleFactor, scale)) v.Canvas.scaleFactor = scale;
+            if (v.Canvas.targetDisplay != v.Ui.targetDisplay) v.Canvas.targetDisplay = v.Ui.targetDisplay;   // ChefCam's World and Ui share it
             return scale;
         }
 
@@ -459,14 +467,14 @@ namespace SlotPicker
         }
 
         /// <summary>
-        /// Follows ChefCam's views (read by name, as it is optional): true when there are two or more, each with
-        /// its own UI camera. ChefCam makes them again when players or settings change; so are the canvases here.
+        /// Follows ChefCam's views (read by name, as it is optional): true when every view has its own UI camera (two or
+        /// more views, or one on another monitor). ChefCam makes them again when players or settings change; so are the canvases here.
         /// </summary>
         private bool SyncViews()
         {
             s_wanted.Clear();
             IList all = ChefCamViews();
-            if (all != null && all.Count > 1)
+            if (all != null && all.Count > 0)
                 foreach (object view in all)
                 {
                     var world = s_viewWorld.GetValue(view) as Camera;

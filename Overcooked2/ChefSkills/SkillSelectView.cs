@@ -556,7 +556,9 @@ namespace ChefSkills
         {
             public string CardKey;
             public string Label;
-            /// <summary>The bar's bottom centre, as fractions of the screen from its bottom-left.</summary>
+            /// <summary>Whose bar: with ChefCam's views it is drawn in that player's view.</summary>
+            public PlayerInputLookup.Player Player;
+            /// <summary>The bar's bottom centre, as fractions of the screen (or the player's view) from its bottom-left.</summary>
             public Vector2 Spot;
             /// <summary>Its size in the skill bar's own canvas units (already scaled by the player's size).</summary>
             public float Width, Height;
@@ -588,7 +590,10 @@ namespace ChefSkills
                 }
                 float w = preview.Width * factor, h = preview.Height * factor;
                 rect.sizeDelta = new Vector2(w, h);
+                rect.anchorMin = rect.anchorMax = Vector2.zero;
                 rect.anchoredPosition = SpecialHud.SpotToCorner(preview.Spot, w, h, canvas.rect);
+                ChefCamViews.View view = ChefCamViews.Of(null, preview.Player);
+                if (view != null) InView(rect, preview, view, own != null ? own.scaleFactor : 1f);
                 rect.SetAsLastSibling();
                 Color tint = TintOf(preview.CardKey);
                 float pulse = 0.5f + 0.5f * Mathf.Sin(now * 5f);
@@ -612,6 +617,29 @@ namespace ChefSkills
             foreach (Card card in _cards)
                 if (card.Key == cardKey) return card.Tint;
             return TitleColour;
+        }
+
+        /// <summary>
+        /// A preview of a bar that will sit in a ChefCam view: placed within that view's part of its
+        /// monitor (as a fraction of the screen, so ChefCam's copy of this screen on that monitor shows
+        /// it there), sized as the view's canvas will draw it.
+        /// </summary>
+        private static void InView(RectTransform rect, BarPreview preview, ChefCamViews.View view, float ownScale)
+        {
+            Vector2 monitor = new Vector2(Screen.width, Screen.height);
+            if (view.Display > 0 && view.Display < Display.displays.Length)
+                monitor = new Vector2(Display.displays[view.Display].renderingWidth, Display.displays[view.Display].renderingHeight);
+            Vector2 px = Vector2.Scale(view.Rect.size, monitor);
+            float viewScale = Mathf.Max(0.01f, Mathf.Sqrt(px.x / 1920f * (px.y / 1080f)));
+            float w = preview.Width * viewScale, h = preview.Height * viewScale;
+            Vector2 corner = SpecialHud.SpotToCorner(preview.Spot, w, h, new Rect(0f, 0f, px.x, px.y));
+            rect.anchorMin = rect.anchorMax = view.Rect.min + new Vector2(corner.x / Mathf.Max(1f, monitor.x), corner.y / Mathf.Max(1f, monitor.y));
+            rect.anchoredPosition = Vector2.zero;
+            // This canvas' units on that monitor: ChefCam scales its copy so the main window's layout fits that monitor.
+            float scale = view.Display > 0
+                ? Mathf.Max(0.01f, ownScale * Mathf.Min(monitor.x / Mathf.Max(1f, Screen.width), monitor.y / Mathf.Max(1f, Screen.height)))
+                : Mathf.Max(0.01f, ownScale);
+            rect.sizeDelta = new Vector2(w, h) / scale;
         }
 
         private RectTransform BuildPreview(string key)
@@ -671,10 +699,9 @@ namespace ChefSkills
             CanvasScaler scaler = _root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            // Fit the 1920x1080 layout inside the screen whatever its shape.
-            float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
-            scaler.matchWidthOrHeight = aspect >= 16f / 9f ? 1f : 0f;
+            // Fit the 1920x1080 layout inside the screen whatever its shape (ChefCam scales its copies
+            // on other monitors so this layout fits each of them too).
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             RectTransform dim = Stretch(Child("Dim", _root.transform));
             _dim = AddImage(dim, null, DimColour);

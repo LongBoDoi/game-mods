@@ -47,6 +47,7 @@ Checklist trong game:
 - Menu More Levels có đúng một nút ngẫu nhiên, có thể chọn bằng bàn phím và tay cầm; hủy chọn ô lưu rồi chọn màn cụ thể vẫn hoạt động bình thường.
 - Chơi xong hai màn liên tiếp: Continue chuyển thẳng sang màn khác, điểm và sao vẫn lưu vào ô đã chọn.
 - Gợi ý **F7 — Về menu chính** tự hiện khi bảng kết quả xuất hiện; không có khung menu, nút bấm hay thông tin bổ sung. F7 chỉ có hiệu lực sau khi hoạt ảnh kết quả hoàn tất. Vào màn mới thì gợi ý ẩn.
+- Với Chef Cam ở chế độ nhiều màn hình, gợi ý F7 hiện ở góc trên bên phải của mọi màn hình có người chơi, không chỉ màn hình chính.
 - Restart tại bảng kết quả và Restart trong menu tạm dừng giữ nguyên màn; không tiêu thụ thêm màn trong lượt ngẫu nhiên.
 - Không có bảng điều khiển của RandomLevel trong lúc chơi; F8 vẫn chuyển thẳng sang màn khác, không hiện bảng kết quả hay ghi điểm cho ván dở. Thử cả khi đang tạm dừng.
 - Bấm F8 nhiều lần hoặc Restart ngay sau F8 chỉ tải một lần; sau khi màn mới bắt đầu và hết thời gian chờ, có thể bỏ qua tiếp.

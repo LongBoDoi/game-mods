@@ -10,6 +10,7 @@ using OC2DIYLevel;
 using OC2DIYLevel.Extension;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace RandomLevel
 {
@@ -32,7 +33,9 @@ namespace RandomLevel
         private Harmony harmony;
         private ConfigEntry<KeyboardShortcut> exitKey;
         private ConfigEntry<KeyboardShortcut> skipKey;
-        private GUIStyle resultsHintStyle;
+        private GameObject resultsHintRoot;
+        private Text resultsHint;
+        private bool resultsHintFailed;
         internal static StarRatingUIController Results;
         internal static bool ResultsInputReady;
 
@@ -144,6 +147,7 @@ namespace RandomLevel
         {
             if (Enabled && CanControl() && skipKey.Value.IsDown()) SkipLevel.TrySkip(Time.realtimeSinceStartup);
             if (ShowResults() && ResultsInputReady && Results.AllowedToSkip() && exitKey.Value.IsDown()) ExitResults();
+            ShowResultsHint();
         }
 
         private static void ExitResults()
@@ -152,24 +156,66 @@ namespace RandomLevel
             GameUtils.QuitLevel();
         }
 
-        private void OnGUI()
+        /// <summary>The exit key hint on the results screen. A screen-wide uGUI canvas rather than
+        /// OnGUI, so Chef Cam copies it onto every monitor that shows a player.</summary>
+        private void ShowResultsHint()
         {
-            if (!ShowResults()) return;
-            if (resultsHintStyle == null)
-                resultsHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = 22 };
-            float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
-            var oldMatrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
-            resultsHintStyle.normal.textColor = ResultsInputReady ? Color.white : Color.gray;
-            GUI.Label(new Rect(Screen.width / scale - 570, 18, 550, 36),
-                Lang.F("{0} — Main menu", "{0} — Về menu chính", exitKey.Value), resultsHintStyle);
-            GUI.matrix = oldMatrix;
+            if (resultsHintFailed) return;
+            try
+            {
+                bool show = ShowResults();
+                if (resultsHint == null)
+                {
+                    if (!show) return;
+                    resultsHint = MakeResultsHint();
+                }
+                if (resultsHintRoot.activeSelf != show) resultsHintRoot.SetActive(show);
+                if (!show) return;
+                string words = Lang.F("{0} — Main menu", "{0} — Về menu chính", exitKey.Value);
+                if (resultsHint.text != words) resultsHint.text = words;
+                Color color = ResultsInputReady ? Color.white : Color.gray;
+                if (resultsHint.color != color) resultsHint.color = color;
+            }
+            catch (Exception error)
+            {
+                resultsHintFailed = true;
+                Log.LogError("Không hiện được gợi ý phím ở bảng kết quả: " + error);
+            }
+        }
+
+        /// <summary>Top right of a 1920x1080 layout, where the OnGUI hint used to be.</summary>
+        private Text MakeResultsHint()
+        {
+            resultsHintRoot = new GameObject("RandomLevel results hint");
+            DontDestroyOnLoad(resultsHintRoot);
+            Canvas canvas = resultsHintRoot.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.targetDisplay = 0;
+            canvas.sortingOrder = 30000;   // above the results panel, as OnGUI was
+            CanvasScaler scaler = resultsHintRoot.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            var label = new GameObject("Hint", typeof(RectTransform));
+            label.transform.SetParent(resultsHintRoot.transform, false);
+            var rect = (RectTransform)label.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-20f, -18f);
+            rect.sizeDelta = new Vector2(550f, 36f);
+            Text text = label.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.fontSize = 22;
+            text.alignment = TextAnchor.MiddleRight;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.raycastTarget = false;
+            return text;
         }
 
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= SceneLoaded;
             if (harmony != null) harmony.UnpatchSelf();
+            if (resultsHintRoot != null) Destroy(resultsHintRoot);
             Reset();
         }
     }

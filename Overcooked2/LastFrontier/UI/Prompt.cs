@@ -11,7 +11,8 @@ namespace LastFrontier.UI
     /// A small yes/no panel near the bottom for one local seat. It never pauses: only that seat's
     /// chefs are held (PlayerControls.Suppress, as the game's emote wheel does) while it is open.
     /// Confirm/back are that seat's own UI buttons from the game's lookup (keyboard side, pad or half
-    /// pad), plus A/B read straight from a whole pad.
+    /// pad), plus A/B read straight from a whole pad. With ChefCam's views, the panel sits in the view of that seat's
+    /// chef, so only that player sees it, on their own monitor.
     /// </summary>
     public static partial class Prompt
     {
@@ -59,6 +60,7 @@ namespace LastFrontier.UI
         private static readonly List<Seat> s_open = new List<Seat>();
         private static readonly List<Seat> s_sorted = new List<Seat>();
         private static Canvas s_canvas;
+        private static readonly List<Canvas> s_views = new List<Canvas>();   // one per ChefCam view (Labels.ViewCanvases)
 
         public static bool IsOpen
         {
@@ -213,21 +215,40 @@ namespace LastFrontier.UI
 
             bool show = !hidden && s_open.Count > 0;
             if (s_canvas.enabled != show) s_canvas.enabled = show;
+            foreach (Canvas view in s_views)
+                if (view != null && view.enabled != show) view.enabled = show;
             if (!show) return;
-            s_canvas.sortingOrder = Ui.BaseOrder() + 10;
-            // Side by side along the bottom, in seat order.
+            int order = Ui.BaseOrder() + 10;
+            s_canvas.sortingOrder = order;
             s_sorted.Clear();
             s_sorted.AddRange(s_open);
             s_sorted.Sort(delegate(Seat x, Seat y) { return x.Id.CompareTo(y.Id); });
+            // Each panel in its seat's ChefCam view (a panel whose view goes comes back to the screen first), else on the screen.
+            bool views = Labels.ViewCanvases(s_views, "LF_Prompt", order, s_canvas.transform);
+            for (int i = 0; i < s_sorted.Count; i++)
+            {
+                int at = views ? Labels.ViewOf(s_sorted[i].Chefs) : -1;
+                Transform parent = at >= 0 ? s_views[at].transform : s_canvas.transform;
+                if (s_sorted[i].Rect.parent != parent) s_sorted[i].Rect.SetParent(parent, false);
+            }
             float now = Time.unscaledTime;
-            // Side by side; shrunk together when wider than the screen (two shop grids).
+            Lay(s_canvas.transform, now);
+            foreach (Canvas view in s_views) Lay(view.transform, now);
+        }
+
+        /// <summary>The panels on one canvas side by side along its bottom, in seat order; shrunk together when wider than it (two shop grids).</summary>
+        private static void Lay(Transform canvas, float now)
+        {
             float total = -Gap;
-            for (int i = 0; i < s_sorted.Count; i++) total += s_sorted[i].Width + Gap;
-            float fit = Mathf.Min(1f, 1880f / Mathf.Max(1f, total));
+            for (int i = 0; i < s_sorted.Count; i++)
+                if (s_sorted[i].Rect.parent == canvas) total += s_sorted[i].Width + Gap;
+            if (total <= 0f) return;
+            float fit = Mathf.Min(1f, Mathf.Max(1f, ((RectTransform)canvas).rect.width - 40f) / total);
             float left = -total * 0.5f * fit;
             for (int i = 0; i < s_sorted.Count; i++)
             {
                 Seat seat = s_sorted[i];
+                if (seat.Rect.parent != canvas) continue;
                 seat.Rect.anchoredPosition = new Vector2(left + seat.Width * 0.5f * fit, Bottom);
                 left += (seat.Width + Gap) * fit;
                 float t = Mathf.Clamp01((now - seat.Opened) / 0.15f);

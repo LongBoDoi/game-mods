@@ -24,9 +24,10 @@ namespace ChefCam
         internal const string ModSettingsId = "com.ch3ngyz.plugin.overcooked2.modsettings";
         internal const int Players = 4;
 
-        private static IDisposable s_lease;
+        private static readonly List<IDisposable> s_leases = new List<IDisposable>();
 
-        internal static void Register(ConfigEntry<string> entry)
+        /// <summary>Has MOD Settings draw <paramref name="entry"/> with <paramref name="create"/> (renderer API v1).</summary>
+        internal static void Register(ConfigEntryBase entry, Func<RectTransform, ConfigEntryBase, IDictionary<string, object>, IDisposable> create)
         {
             try
             {
@@ -41,23 +42,24 @@ namespace ChefCam
                 if ((int)apiVersion.Invoke(host, null) != 1 || (string)status.Invoke(host, null) != "ready") return;
                 var protocol = new Dictionary<string, object>();
                 protocol["Version"] = 1;
-                protocol["Create"] = (Func<RectTransform, ConfigEntryBase, IDictionary<string, object>, IDisposable>)Create;
-                s_lease = register.Invoke(host, new object[] { entry, protocol }) as IDisposable;
+                protocol["Create"] = create;
+                var lease = register.Invoke(host, new object[] { entry, protocol }) as IDisposable;
+                if (lease != null) s_leases.Add(lease);
             }
             catch (Exception error)
             {
-                Plugin.Log.LogWarning("Không thêm được bảng chọn màn hình vào MOD Settings: " + error);
+                Plugin.Log.LogWarning("Không thêm được cách vẽ riêng cho " + entry.Definition.Key + " vào MOD Settings: " + error);
             }
         }
 
         internal static void Unregister()
         {
-            if (s_lease == null) return;
-            try { s_lease.Dispose(); } catch { }
-            s_lease = null;
+            foreach (IDisposable lease in s_leases)
+                try { lease.Dispose(); } catch { }
+            s_leases.Clear();
         }
 
-        private static IDisposable Create(RectTransform area, ConfigEntryBase entry, IDictionary<string, object> context)
+        internal static IDisposable Create(RectTransform area, ConfigEntryBase entry, IDictionary<string, object> context)
         {
             var picker = area.gameObject.AddComponent<Picker>();
             picker.Build(area, (ConfigEntry<string>)entry, context);
@@ -86,7 +88,7 @@ namespace ChefCam
             return plain ? "" : string.Join(",", display.Select(d => (d + 1).ToString()).ToArray());
         }
 
-        private sealed class Lease : IDisposable
+        internal sealed class Lease : IDisposable
         {
             private Action release;
             internal Lease(Action release) { this.release = release; }
@@ -134,7 +136,8 @@ namespace ChefCam
             internal bool Main;
         }
 
-        private static Rect[] FromWindows(int count)
+        /// <summary>Null when Windows doesn't list as many monitors as Unity has displays.</summary>
+        internal static Rect[] FromWindows(int count)
         {
             var found = new List<Monitor>();
             MonitorEnumProc each = delegate(IntPtr monitor, IntPtr hdc, ref RECT clip, IntPtr data)
@@ -156,22 +159,8 @@ namespace ChefCam
             GC.KeepAlive(each);
             if (found.Count != count || count == 0) return null;
 
-            // Unity puts the main monitor first; the rest keep Windows' order, matched by size where that tells them apart.
-            var left = found.OrderBy(m => m.Main ? 0 : 1).ToList();
-            var areas = new Rect[count];
-            for (int i = 0; i < count; i++)
-            {
-                int pick = 0;
-                Display d = i < Display.displays.Length ? Display.displays[i] : null;
-                if (i > 0 && d != null)
-                {
-                    int same = left.FindIndex(m => (int)m.Area.width == d.systemWidth && (int)m.Area.height == d.systemHeight);
-                    if (same >= 0) pick = same;
-                }
-                areas[i] = left[pick].Area;
-                left.RemoveAt(pick);
-            }
-            return areas;
+            // Unity's order: the main monitor first, then the rest left to right, then top to bottom.
+            return found.OrderBy(m => m.Main ? 0 : 1).ThenBy(m => m.Area.xMin).ThenBy(m => m.Area.yMin).Select(m => m.Area).ToArray();
         }
 
         private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, ref RECT clip, IntPtr data);

@@ -40,6 +40,8 @@ namespace GraphicsPlus
 
         private Harmony harmony;
         private float nextCameraScan;
+        /// <summary>The cameras before the last frame was drawn, and a buffer for this frame's.</summary>
+        private static Camera[] seen = new Camera[0], now = new Camera[0];
 
         private void Awake()
         {
@@ -86,6 +88,7 @@ namespace GraphicsPlus
                 Log.LogError("Graphics Plus benchmark: " + error);
             }
             SceneManager.sceneLoaded += SceneLoaded;
+            Canvas.willRenderCanvases += BeforeRender;
             Running = true;
             Log.LogInfo("Đã tải Graphics Plus " + Version + ": "
                 + (Settings.Active ? "đang bật" : "đang tắt") + " (Cài đặt → Game Settings → Đồ họa nâng cao, và nút Đồ họa trong menu tạm dừng).");
@@ -141,9 +144,39 @@ namespace GraphicsPlus
                 if (Time.unscaledTime >= nextCameraScan)
                 {
                     nextCameraScan = Time.unscaledTime + 0.5f;
-                    foreach (Camera camera in Camera.allCameras)
-                        if (CameraFx.Wants(camera)) camera.gameObject.AddComponent<CameraFx>();
+                    ScanCameras();
                 }
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Graphics Plus: " + error);
+            }
+        }
+
+        private static void ScanCameras()
+        {
+            foreach (Camera camera in Camera.allCameras)
+                if (CameraFx.Wants(camera)) camera.gameObject.AddComponent<CameraFx>();
+        }
+
+        /// <summary>Runs after every LateUpdate and before any camera renders. When the cameras
+        /// changed (Chef Cam builds its views in its LateUpdate, sometimes as many as it just
+        /// destroyed), they get their effects before their first frame instead of up to half a
+        /// second later.</summary>
+        private static void BeforeRender()
+        {
+            try
+            {
+                int count = Camera.allCamerasCount;
+                if (now.Length != count) now = new Camera[count];
+                Camera.GetAllCameras(now);
+                // Compared by who they are, not how many: the same number can be new cameras.
+                bool changed = now.Length != seen.Length;
+                for (int i = 0; i < now.Length && !changed; i++) changed = !ReferenceEquals(now[i], seen[i]);
+                Camera[] last = seen;
+                seen = now;
+                now = last;
+                if (changed) ScanCameras();
             }
             catch (Exception error)
             {
@@ -181,6 +214,7 @@ namespace GraphicsPlus
         {
             Running = false;
             SceneManager.sceneLoaded -= SceneLoaded;
+            Canvas.willRenderCanvases -= BeforeRender;
             try
             {
                 foreach (CameraFx fx in CameraFx.All.ToArray())

@@ -74,12 +74,15 @@ public class CamProbe : BaseUnityPlugin
         else Logger.LogWarning("unknown " + a);
     }
 
-    // SET:EveryChef=true / SET:Mode=Off : a ChefCam setting, as MOD Settings would change it.
+    // SET:EveryChef=true / SET:Enabled=false : a ChefCam setting, as MOD Settings would change it.
     private void Set(string arg)
     {
         string[] kv = arg.Split('=');
         Type plugin = AccessTools.TypeByName("ChefCam.Plugin");
-        object entry = plugin.GetField(kv[0], All).GetValue(null);
+        // Name[i] picks from an array of entries (Distance[1] = player 2's camera distance).
+        int at = kv[0].IndexOf('[');
+        object entry = plugin.GetField(at < 0 ? kv[0] : kv[0].Substring(0, at), All).GetValue(null);
+        if (at >= 0) entry = ((Array)entry).GetValue(int.Parse(kv[0].Substring(at + 1).TrimEnd(']')));
         PropertyInfo boxed = entry.GetType().GetProperty("BoxedValue");
         Type type = entry.GetType().GetGenericArguments()[0];
         boxed.SetValue(entry, type.IsEnum ? Enum.Parse(type, kv[1]) : Convert.ChangeType(kv[1], type), null);

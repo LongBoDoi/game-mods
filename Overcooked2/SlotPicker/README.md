@@ -27,11 +27,11 @@ Your chef keeps its colour, controls and name: only where it stands changes. Its
 
 With ChefCam (any Mode but Off), the spot screen works in every view:
 
-- **Markers in every view**: with split screen (or a view per monitor), every view gets its own spot markers, placed through that view's camera. A spot outside a view (a view shows only part of the kitchen) has its marker pinned to that view's edge, toward the spot, smaller and fainter, so every player sees every spot and who stands there. With one view following one chef (online), the same goes for spots off the screen.
+- **Markers in every view**: with split screen, a view per monitor (monitors of different sizes too), or one view sent to another monitor, every view gets its own spot markers, placed through that view's camera and sized to that view's height. A spot outside a view (a view shows only part of the kitchen) has its marker pinned to that view's edge, toward the spot, smaller and fainter, so every player sees every spot and who stands there. With one view following one chef (online), the same goes for spots off the screen.
 - **Directions as you see them**: LEFT / RIGHT / UP / DOWN pick the nearest spot that way in *your* view (the one following the chef you move).
 - **Chef switch**: a player alone with two chefs switches the game's chef too, so their view follows the chef they are moving.
-- The markers are placed after ChefCam has moved its cameras each frame, so they don't trail a view gliding after its chef.
-- The CHOOSE YOUR SPOT plate and the controls stay one per screen, like the game's HUD; in Monitors mode ChefCam copies them to the other monitors.
+- The markers are placed after ChefCam has moved its cameras each frame, so they don't trail a view gliding after its chef. When ChefCam rebuilds its views (a setting or a player changed), a view's markers hide until the new view is there, rather than flash across the main screen.
+- The CHOOSE YOUR SPOT plate and the controls stay one per screen, like the game's HUD; in Monitors mode ChefCam copies them to the other monitors, fitted to each. The controls show the first local player's buttons on every monitor.
 
 SlotPicker reads ChefCam's views by name (`ChefCam.Views.All`, each view's `World` and `Ui` cameras and `Chefs`); neither mod references the other.
 
@@ -89,5 +89,5 @@ With ChefCam (one PC is enough):
 - [ ] Three and four players: the markers fit each quarter, and the wide bottom view.
 - [ ] In each view, LEFT / RIGHT / UP / DOWN go the way the spots lie in that view.
 - [ ] A player alone with two chefs: the chef-switch button moves the arrows and the view to the other chef; the level starts with that chef.
-- [ ] Monitors mode: markers on every monitor, the plate and controls on each.
+- [ ] Monitors mode: markers on every monitor, the plate and controls on each; also with monitors of different resolutions, and with one player sent to monitor 2.
 - [ ] ChefCam Mode Off: the screen looks as without ChefCam.

@@ -860,10 +860,12 @@ namespace ChefSkills
 
         /// <summary>
         /// About where the bar sits when automatic: its lane along the bottom among this machine's
-        /// players (see SpecialHud.LayOut), as screen fractions.
+        /// players (see SpecialHud.LayOut), as screen fractions; alone in the middle of its player's
+        /// ChefCam view, when there are views.
         /// </summary>
         private static Vector2 AutoSpot(Slot slot)
         {
+            if (ChefCamViews.Of(null, slot.Player) != null) return new Vector2(0.5f, 26f / 1080f);
             int count = _slots != null ? Mathf.Max(1, _slots.Count) : 1;
             float lane = 1320f / count;
             float x = count == 1 ? 0f : -660f + lane * (slot.Rank + 0.5f);
@@ -883,6 +885,9 @@ namespace ChefSkills
             if (slot.Up.IsDown()) move.y += 1f;
             if (slot.Down.IsDown()) move.y -= 1f;
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
+            // With ChefCam's views the spot is in the player's view, so it moves by that view's shape.
+            ChefCamViews.View view = ChefCamViews.Of(null, slot.Player);
+            if (view != null && view.World.pixelHeight > 0) aspect = (float)view.World.pixelWidth / view.World.pixelHeight;
             slot.PlaceSpot = new Vector2(Mathf.Clamp01(slot.PlaceSpot.x + move.x * step / aspect * (16f / 9f)),
                 Mathf.Clamp01(slot.PlaceSpot.y + move.y * step));
             bool done = slot.Select.JustPressed() | slot.LockIn.JustPressed();
@@ -920,6 +925,7 @@ namespace ChefSkills
                 previews.Add(new SkillSelectView.BarPreview
                 {
                     CardKey = "L" + (int)slot.Player,
+                    Player = slot.Player,
                     Label = slot.Title,
                     Spot = slot.PlaceSpot,
                     Width = Mathf.Max(SpecialHud.FullWidth(slot.Specials), 220f) * scale,
@@ -1062,8 +1068,9 @@ namespace ChefSkills
         private static void HandleMouse(List<Slot> slots)
         {
             if (_view == null || _view.Hidden || !Input.GetMouseButtonDown(0)) return;
-            Vector3 mouse = Input.mousePosition;
-            if (SkillPicker.AnyAt(mouse)) return;
+            Vector3 mouse;
+            // A click on another monitor is on ChefCam's picture of this screen, not on it.
+            if (!ChefCamViews.MouseOnMain(out mouse) || SkillPicker.AnyAt(mouse)) return;
             foreach (Slot slot in slots)
             {
                 if (!slot.SettingsOpen || slot.Capture != null || slot.Placing) continue;

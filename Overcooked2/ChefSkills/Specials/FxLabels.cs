@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace ChefSkills
 {
@@ -26,6 +28,10 @@ namespace ChefSkills
     /// the special's icon in a disc in front when it comes from one. An active going off gets a
     /// badge: its icon big in a disc springing up over the plate with its name. Words pop in with
     /// a little overshoot; their objects are kept and reused.
+    ///
+    /// With ChefCam's views (see <see cref="ChefCamViews"/>), each view draws the words over what it
+    /// sees on a canvas of its own UI camera, each word animating on its own there; the screen-wide
+    /// layer (which ChefCam would copy onto every monitor) is off meanwhile.
     /// </summary>
     internal static class FxLabels
     {
@@ -74,11 +80,30 @@ namespace ChefSkills
             public Sprite Icon;
             /// <summary>An active going off: its icon big in a disc, the name on the plate under it.</summary>
             public bool Badge;
+            /// <summary>How each layer draws it (see <see cref="s_surfaces"/>, same order).</summary>
+            internal readonly List<Drawn> On = new List<Drawn>();
+        }
+
+        /// <summary>A word as one layer draws it: the screen-wide one, or a ChefCam view's.</summary>
+        internal sealed class Drawn
+        {
             internal Visual V;
             internal float Y;
             internal bool Placed;
             // 1 = shown, 0 = given way to something drawn over the words (an emote wheel).
             internal float Shown = 1f;
+        }
+
+        /// <summary>Where words are drawn: the screen-wide layer, or one ChefCam view's own canvas.</summary>
+        private sealed class Surface
+        {
+            public Canvas Canvas;
+            public RectTransform Layer;
+            // A view's cameras; null for the screen-wide layer (an overlay over the kitchen camera).
+            public Camera World, Ui;
+            public readonly List<Visual> Pool = new List<Visual>();
+            // Where the things drawn over the words are this frame (in the layer's units).
+            public readonly List<Rect> Covers = new List<Rect>();
         }
 
         /// <summary>What draws a word (kept and reused).</summary>
@@ -107,6 +132,8 @@ namespace ChefSkills
             public float RenderersAt = float.MinValue;
             // The middle of the station, in its own space (its pivot can be off to one side).
             public Vector3 LocalCentre;
+            // How far the game's icons over it reach above the anchor this frame, in metres (negative infinity: none; can be below it).
+            public float IconMetres;
         }
 
         private sealed class Cover
@@ -118,7 +145,8 @@ namespace ChefSkills
         private static readonly List<Stack> s_stacks = new List<Stack>();
         private static readonly List<Line> s_held = new List<Line>();
         private static readonly List<Line> s_floating = new List<Line>();
-        private static readonly List<Visual> s_pool = new List<Visual>();
+        // The screen-wide layer first (once made), then one per ChefCam view.
+        private static readonly List<Surface> s_surfaces = new List<Surface>();
         private static readonly Vector3[] s_corners = new Vector3[4];
         private static GameObject s_canvasObject;
         private static Canvas s_canvas;
@@ -132,9 +160,10 @@ namespace ChefSkills
         private static float s_reportedAt = float.MinValue;
         private static float s_iconsAt = float.MinValue;
         private static float s_wheelsAt = float.MinValue;
-        // Things drawn over the words, and where they are this frame (in the layer's units).
+        // Things drawn over the words.
         private static readonly List<Cover> s_covers = new List<Cover>();
-        private static readonly List<Rect> s_coverRects = new List<Rect>();
+        private static bool s_hide, s_late;
+        private static int s_updatedFrame = -1;
 
         private static readonly FieldInfo WheelSelector =
             HarmonyLib.AccessTools.Field(typeof(ClientEmoteWheel), "m_emoteSelector");
@@ -363,7 +392,7 @@ namespace ChefSkills
 
         // --- drawing --------------------------------------------------------------------------------
 
-        /// <summary>Every frame (from SpecialFx.Update).</summary>
+        /// <summary>Every frame (from SpecialFx.Update): ends the words whose time is up.</summary>
         internal static void Update(bool hide)
         {
             float now = Time.unscaledTime;
@@ -378,47 +407,124 @@ namespace ChefSkills
                     }
                 if (stack.Lines.Count == 0) s_stacks.RemoveAt(s);
             }
+            s_hide = hide;
+            s_updatedFrame = Time.frameCount;
+            if (!s_late)
+            {
+                // The cameras (the game's, ChefCam's) move in LateUpdate, after this: the words are placed
+                // right before the canvases are drawn, so they never trail a gliding camera by a frame.
+                Canvas.willRenderCanvases += Late;
+                s_late = true;
+            }
+        }
+
+        private static void Late()
+        {
+            try
+            {
+                // ChefCam took a view away: its canvas without the camera would cover the whole screen.
+                for (int i = 1; i < s_surfaces.Count; i++)
+                    if (s_surfaces[i].Canvas != null && s_surfaces[i].Ui == null) s_surfaces[i].Canvas.enabled = false;
+                if (s_updatedFrame == Time.frameCount) DrawAll();
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("FxLabels", error);
+            }
+        }
+
+        private static void DrawAll()
+        {
             if (s_stacks.Count == 0 || !Layer()) return;
+            bool split = SyncViews();
+            // The screen-wide layer lines up with one view only (and ChefCam copies it onto every
+            // monitor): off while the views draw their own.
+            if (s_canvas.enabled == split) s_canvas.enabled = !split;
             Camera camera = SpecialFx.GameCamera();
-            bool show = !hide && camera != null;
-            if (s_layer.gameObject.activeSelf != show) s_layer.gameObject.SetActive(show);
+            bool show = !s_hide && camera != null;
+            int first = split ? 1 : 0, last = split ? s_surfaces.Count : 1;
+            for (int i = first; i < last; i++)
+                if (s_surfaces[i].Layer.gameObject.activeSelf != show) s_surfaces[i].Layer.gameObject.SetActive(show);
             if (!show) return;
+            float now = Time.unscaledTime;
             Refresh(now);
-            if (s_canvas.sortingOrder != s_order) s_canvas.sortingOrder = s_order;
-            PlaceCovers();
-            float scale = Mathf.Max(0.01f, s_canvas.scaleFactor);
             float step = Mathf.Clamp01(Time.unscaledDeltaTime * 14f);
             float give = Time.unscaledDeltaTime * 8f;
             for (int s = 0; s < s_stacks.Count; s++)
-                Draw(s_stacks[s], now, camera, scale, step, give);
+            {
+                Stack stack = s_stacks[s];
+                stack.Anchor = AnchorOf(stack);
+                stack.IconMetres = IconMetres(stack, camera);
+            }
+            for (int i = first; i < last; i++)
+            {
+                Surface into = s_surfaces[i];
+                float scale;
+                if (into.Ui == null)
+                    scale = Mathf.Max(0.01f, s_canvas.scaleFactor);
+                else
+                {
+                    scale = ChefCamViews.Scale(into.Ui);
+                    if (!Mathf.Approximately(into.Canvas.scaleFactor, scale)) into.Canvas.scaleFactor = scale;
+                }
+                if (into.Canvas.sortingOrder != s_order) into.Canvas.sortingOrder = s_order;
+                PlaceCovers(into);
+                Camera world = into.World != null ? into.World : camera;
+                for (int s = 0; s < s_stacks.Count; s++)
+                    Draw(s_stacks[s], i, into, world, now, scale, step, give);
+            }
         }
 
-        private static void Draw(Stack stack, float now, Camera camera, float scale, float step, float give)
+        /// <summary>
+        /// How far the game's icons over a stack's thing reach above its anchor, in metres (negative infinity: none),
+        /// measured through the kitchen camera, whose view the game's own icon layer lines up with.
+        /// shortcut: the other ChefCam views reuse view 1's measure (their icons are ChefCam's copies, with
+        /// nothing to read them by), wrong only when a view sees it from far off; measure per view if that shows.
+        /// </summary>
+        private static float IconMetres(Stack stack, Camera camera)
         {
-            stack.Anchor = AnchorOf(stack);
+            if (!stack.HasRoot || stack.Root == null) return float.NegativeInfinity;
             Vector3 screen = camera.WorldToScreenPoint(stack.Anchor);
-            bool visible = screen.z > 0f;
+            if (screen.z <= 0f) return float.NegativeInfinity;
+            float perMetre = PerMetre(camera, stack.Anchor, screen);
+            float top = IconsTop(stack.Root, screen, perMetre);
+            return top < 0f ? float.NegativeInfinity : (top - screen.y) / perMetre;
+        }
+
+        /// <summary>Pixels for a metre over there (the words keep their size in the kitchen as the camera moves).</summary>
+        private static float PerMetre(Camera camera, Vector3 anchor, Vector3 screen)
+        {
+            return Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(anchor + camera.transform.up) - (Vector2)screen).magnitude);
+        }
+
+        private static void Draw(Stack stack, int surface, Surface into, Camera camera, float now, float scale, float step, float give)
+        {
+            Vector3 screen = camera.WorldToScreenPoint(stack.Anchor);
+            // A view draws only the stacks over what it shows (its canvas is cut off at its edge anyway).
+            bool visible = screen.z > 0f && (into.Ui == null || camera.pixelRect.Contains(screen));
             for (int i = 0; i < stack.Lines.Count; i++)
-                if (stack.Lines[i].V != null && stack.Lines[i].V.Rect.gameObject.activeSelf != visible)
-                    stack.Lines[i].V.Rect.gameObject.SetActive(visible);
+            {
+                List<Drawn> on = stack.Lines[i].On;
+                Visual v = surface < on.Count ? on[surface].V : null;
+                if (v != null && v.Rect != null && v.Rect.gameObject.activeSelf != visible) v.Rect.gameObject.SetActive(visible);
+            }
             if (!visible) return;
-            // Pixels for a metre over there (the words keep their size in the kitchen as the camera moves).
-            float perMetre = Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(stack.Anchor + camera.transform.up) - (Vector2)screen).magnitude);
+            float perMetre = PerMetre(camera, stack.Anchor, screen);
             float bottom = screen.y;
-            if (stack.HasRoot && stack.Root != null) bottom = Mathf.Max(bottom, IconsTop(stack.Root, screen, perMetre) + Gap * perMetre);
+            if (!float.IsNegativeInfinity(stack.IconMetres)) bottom = Mathf.Max(bottom, screen.y + (stack.IconMetres + Gap) * perMetre);
             float bar;
-            if (stack.IsChef && stack.Root != null && SpecialHud.OverheadTop(stack.Root.gameObject, out bar))
+            if (stack.IsChef && stack.Root != null && SpecialHud.OverheadTop(stack.Root.gameObject, camera, out bar))
                 bottom = Mathf.Max(bottom, bar + Gap * perMetre);
             Vector2 local;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(s_layer, new Vector2(screen.x, bottom), null, out local))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(into.Layer, new Vector2(screen.x, bottom), into.Ui, out local))
                 return;
 
-            float y = DrawHeld(stack, now, local, perMetre, scale, step, give);
-            DrawFloating(stack, now, local.x, y, perMetre, scale, step, give);
+            float y = DrawHeld(stack, surface, into, now, local, perMetre, scale, step, give);
+            DrawFloating(stack, surface, into, now, local.x, y, perMetre, scale, step, give);
         }
 
         /// <summary>The labels, one above the other (the oldest lowest); returns the top.</summary>
-        private static float DrawHeld(Stack stack, float now, Vector2 local, float perMetre, float scale, float step, float give)
+        private static float DrawHeld(Stack stack, int surface, Surface into, float now, Vector2 local, float perMetre, float scale, float step, float give)
         {
             s_held.Clear();
             for (int i = 0; i < stack.Lines.Count; i++)
@@ -430,14 +536,14 @@ namespace ChefSkills
             {
                 Line line = s_held[i];
                 float height = Mathf.Clamp(line.Metres * perMetre, 16f, 72f) / scale;
-                Ensure(line);
+                Drawn d = Ensure(line, surface, into);
                 // A new label rises into its place; the ones over a label that went slide down.
-                if (!line.Placed)
+                if (!d.Placed)
                 {
-                    line.Y = y - height * 0.4f;
-                    line.Placed = true;
+                    d.Y = y - height * 0.4f;
+                    d.Placed = true;
                 }
-                line.Y = Mathf.Lerp(line.Y, y, step);
+                d.Y = Mathf.Lerp(d.Y, y, step);
                 float age = now - line.Start;
                 float pop = Mathf.LerpUnclamped(0.7f, 1f, Back(age / 0.2f));
                 // Fully shown while it keeps being held: a label renewed every frame with a short hold
@@ -445,8 +551,8 @@ namespace ChefSkills
                 // never sitting half faded because the hold is shorter than HeldFade.
                 float fade = Mathf.Min(HeldFade, Mathf.Max(0.02f, line.Hold * 0.6f));
                 float alpha = Mathf.Clamp01((line.End - now) / fade) * Mathf.Clamp01(age / 0.12f);
-                Place(line, local.x, height, pop, alpha, give, age);
-                y += height * (line.V.Rows + 0.14f);
+                Place(line, d, into, local.x, height, pop, alpha, give, age);
+                y += height * (d.V.Rows + 0.14f);
             }
             return y;
         }
@@ -455,7 +561,8 @@ namespace ChefSkills
         /// The floating words over the labels: each flies up over its life, the newest lowest, and
         /// one that would run into the word above pushes it up.
         /// </summary>
-        private static void DrawFloating(Stack stack, float now, float x, float bottom, float perMetre, float scale, float step, float give)
+        private static void DrawFloating(Stack stack, int surface, Surface into, float now, float x, float bottom, float perMetre, float scale,
+            float step, float give)
         {
             s_floating.Clear();
             for (int i = 0; i < stack.Lines.Count; i++)
@@ -471,44 +578,44 @@ namespace ChefSkills
                 float height = Mathf.Clamp(line.Metres * perMetre, 16f, 72f) / scale;
                 float rise = (line.Badge ? BadgeRise : FloatRise) * perMetre / scale * (1f - (1f - t) * (1f - t));
                 float target = Mathf.Max(bottom + rise, above);
-                Ensure(line);
-                if (!line.Placed)
+                Drawn d = Ensure(line, surface, into);
+                if (!d.Placed)
                 {
-                    line.Y = target;
-                    line.Placed = true;
+                    d.Y = target;
+                    d.Placed = true;
                 }
                 // Follows its place closely (it is always moving up), easing when pushed.
-                line.Y = Mathf.Max(target, Mathf.Lerp(line.Y, target, step));
-                if (line.Y > target + height * 3f) line.Y = target;
-                above = line.Y + height * (line.V.Rows + 0.12f);
+                d.Y = Mathf.Max(target, Mathf.Lerp(d.Y, target, step));
+                if (d.Y > target + height * 3f) d.Y = target;
+                above = d.Y + height * (d.V.Rows + 0.12f);
 
                 float age = now - line.Start;
                 // Springs in with a little overshoot (a badge from smaller, so it bounces more).
                 float pop = line.Badge ? Mathf.LerpUnclamped(0.4f, 1f, Back(age / 0.25f)) : Mathf.LerpUnclamped(0.55f, 1f, Back(age / 0.22f));
                 float alpha = Mathf.Min(Mathf.Clamp01(age / 0.08f), Mathf.Clamp01((line.End - now) / FloatFade));
-                Place(line, x, height, pop, alpha, give, age);
+                Place(line, d, into, x, height, pop, alpha, give, age);
             }
         }
 
         /// <summary>Puts a word at its place and size, fading it out where something covers the words.</summary>
-        private static void Place(Line line, float x, float height, float pop, float alpha, float give, float age)
+        private static void Place(Line line, Drawn d, Surface into, float x, float height, float pop, float alpha, float give, float age)
         {
-            Visual v = line.V;
-            v.Rect.anchoredPosition = new Vector2(x, line.Y);
+            Visual v = d.V;
+            v.Rect.anchoredPosition = new Vector2(x, d.Y);
             float size = height / FontSize * pop;
             v.Rect.localScale = new Vector3(size, size, 1f);
-            if (s_coverRects.Count > 0)
+            if (into.Covers.Count > 0)
             {
                 float width = v.Width * size;
-                var area = new Rect(x - width * 0.5f, line.Y, width, height * v.Rows * pop);
+                var area = new Rect(x - width * 0.5f, d.Y, width, height * v.Rows * pop);
                 bool covered = false;
-                for (int c = 0; c < s_coverRects.Count && !covered; c++)
-                    covered = s_coverRects[c].Overlaps(area);
-                line.Shown = Mathf.MoveTowards(line.Shown, covered ? 0f : 1f, give);
+                for (int c = 0; c < into.Covers.Count && !covered; c++)
+                    covered = into.Covers[c].Overlaps(area);
+                d.Shown = Mathf.MoveTowards(d.Shown, covered ? 0f : 1f, give);
             }
-            else line.Shown = Mathf.MoveTowards(line.Shown, 1f, give);
+            else d.Shown = Mathf.MoveTowards(d.Shown, 1f, give);
             // One fade for the whole word (its pictures keep their colours, so nothing is rebuilt).
-            v.Group.alpha = Mathf.Clamp01(line.Colour.a * alpha * line.Shown);
+            v.Group.alpha = Mathf.Clamp01(line.Colour.a * alpha * d.Shown);
             if (line.Badge && line.Icon != null)
             {
                 // The disc springs up just after the plate, then bobs; its glow flares and settles.
@@ -527,20 +634,26 @@ namespace ChefSkills
             return 1f + 2.70158f * t * t * t + 1.70158f * t * t;
         }
 
-        /// <summary>Gives a word its objects (if it has none yet) laid out for what it shows now.</summary>
-        private static void Ensure(Line line)
+        /// <summary>Gives a word its objects on this layer (if it has none yet) laid out for what it shows now.</summary>
+        private static Drawn Ensure(Line line, int surface, Surface into)
         {
-            if (line.V == null) line.V = Take();
-            Layout(line);
+            while (line.On.Count <= surface) line.On.Add(new Drawn());
+            Drawn d = line.On[surface];
+            if (d.V == null || d.V.Rect == null)
+            {
+                d.V = Take(into);
+                d.Placed = false;
+            }
+            Layout(line, d.V);
+            return d;
         }
 
         /// <summary>
         /// Lays a word out (only when its word, colour or icon changed): the plate round the word,
         /// the icon disc in front of it or, on a badge, big over it.
         /// </summary>
-        private static void Layout(Line line)
+        private static void Layout(Line line, Visual v)
         {
-            Visual v = line.V;
             Color rgb = line.Colour;
             rgb.a = 1f;
             if (v.Laid && v.Text == line.Text && v.Icon == line.Icon && v.Badge == line.Badge && v.Colour == rgb) return;
@@ -761,10 +874,13 @@ namespace ChefSkills
             return root != null && root.renderMode == RenderMode.ScreenSpaceOverlay ? root.sortingOrder : int.MinValue + 1;
         }
 
-        /// <summary>Where the open covers are this frame, in the words' layer.</summary>
-        private static void PlaceCovers()
+        /// <summary>Where the open covers are this frame, in a words' layer.</summary>
+        private static void PlaceCovers(Surface into)
         {
-            s_coverRects.Clear();
+            into.Covers.Clear();
+            // The game's own wheel is drawn over the whole main screen (or through the game camera),
+            // so the view that camera is also counts it.
+            Camera game = into.Ui != null && into.Ui.targetDisplay == 0 && into.World != null && into.World == SpecialFx.GameCamera() ? into.World : null;
             for (int i = 0; i < s_covers.Count; i++)
             {
                 Cover cover = s_covers[i];
@@ -777,12 +893,15 @@ namespace ChefSkills
                     Graphic graphic = cover.Graphics[g];
                     if (graphic == null || !graphic.enabled || !graphic.gameObject.activeInHierarchy || graphic.color.a < 0.02f) continue;
                     Camera camera = CameraOf(graphic.canvas);
+                    // shortcut: a view covers only with what its own camera draws and, in the game camera's
+                    // view, the game's wheel, so other views' copies of a wheel don't push words aside; map them if missed.
+                    if (into.Ui != null && camera != into.Ui && !(game != null && (camera == null || camera == game))) continue;
                     graphic.rectTransform.GetWorldCorners(s_corners);
                     for (int c = 0; c < 4; c++)
                     {
                         Vector2 screen = RectTransformUtility.WorldToScreenPoint(camera, s_corners[c]);
                         Vector2 local;
-                        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(s_layer, screen, null, out local)) continue;
+                        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(into.Layer, screen, into.Ui, out local)) continue;
                         if (!any)
                         {
                             minX = maxX = local.x;
@@ -798,7 +917,7 @@ namespace ChefSkills
                         }
                     }
                 }
-                if (any) s_coverRects.Add(Rect.MinMaxRect(minX - 8f, minY - 8f, maxX + 8f, maxY + 8f));
+                if (any) into.Covers.Add(Rect.MinMaxRect(minX - 8f, minY - 8f, maxX + 8f, maxY + 8f));
             }
         }
 
@@ -828,16 +947,68 @@ namespace ChefSkills
             s_layer.anchorMin = Vector2.zero;
             s_layer.anchorMax = Vector2.one;
             s_layer.offsetMin = s_layer.offsetMax = Vector2.zero;
+            var main = new Surface { Canvas = s_canvas, Layer = s_layer };
+            if (s_surfaces.Count == 0) s_surfaces.Add(main);
+            else s_surfaces[0] = main;
             return s_canvas != null;
         }
 
-        /// <summary>A word's objects: one put by, or new ones (the newest drawn over the others).</summary>
-        private static Visual Take()
+        /// <summary>
+        /// Follows ChefCam's views: true while each has its own UI camera (and so its own layer here).
+        /// ChefCam makes them again when players or settings change; so are the layers here.
+        /// </summary>
+        private static bool SyncViews()
         {
-            while (s_pool.Count > 0)
+            List<ChefCamViews.View> views = ChefCamViews.Current();
+            bool same = views.Count == s_surfaces.Count - 1;
+            for (int i = 0; same && i < views.Count; i++)
             {
-                Visual pooled = s_pool[s_pool.Count - 1];
-                s_pool.RemoveAt(s_pool.Count - 1);
+                Surface had = s_surfaces[i + 1];
+                same = had.Canvas != null && had.Layer != null && had.World == views[i].World && had.Ui == views[i].Ui;
+            }
+            if (!same)
+            {
+                DropViews();
+                for (int i = 0; i < views.Count; i++) s_surfaces.Add(MakeView(views[i], i));
+            }
+            return views.Count > 0;
+        }
+
+        private static Surface MakeView(ChefCamViews.View view, int index)
+        {
+            Canvas canvas = ChefCamViews.MakeCanvas("ChefSkills_Words view " + (index + 1), view, s_canvasObject.layer, s_order);
+            var go = new GameObject("Words", typeof(RectTransform));
+            go.layer = canvas.gameObject.layer;
+            var layer = (RectTransform)go.transform;
+            layer.SetParent(canvas.transform, false);
+            layer.anchorMin = Vector2.zero;
+            layer.anchorMax = Vector2.one;
+            layer.offsetMin = layer.offsetMax = Vector2.zero;
+            return new Surface { Canvas = canvas, Layer = layer, World = view.World, Ui = view.Ui };
+        }
+
+        /// <summary>Removes the views' layers (their words' objects with them); the words start again on the next ones.</summary>
+        private static void DropViews()
+        {
+            for (int i = 1; i < s_surfaces.Count; i++)
+                if (s_surfaces[i].Canvas != null) Object.Destroy(s_surfaces[i].Canvas.gameObject);
+            if (s_surfaces.Count > 1) s_surfaces.RemoveRange(1, s_surfaces.Count - 1);
+            for (int s = 0; s < s_stacks.Count; s++)
+                for (int i = 0; i < s_stacks[s].Lines.Count; i++)
+                {
+                    List<Drawn> on = s_stacks[s].Lines[i].On;
+                    if (on.Count > 1) on.RemoveRange(1, on.Count - 1);
+                }
+        }
+
+        /// <summary>A word's objects on a layer: one put by, or new ones (the newest drawn over the others).</summary>
+        private static Visual Take(Surface into)
+        {
+            List<Visual> pool = into.Pool;
+            while (pool.Count > 0)
+            {
+                Visual pooled = pool[pool.Count - 1];
+                pool.RemoveAt(pool.Count - 1);
                 if (pooled.Rect == null) continue;
                 pooled.Rect.gameObject.SetActive(true);
                 pooled.Rect.SetAsLastSibling();
@@ -845,7 +1016,7 @@ namespace ChefSkills
                 return pooled;
             }
             var v = new Visual();
-            v.Rect = Child(s_layer, "Word");
+            v.Rect = Child(into.Layer, "Word");
             v.Rect.pivot = new Vector2(0.5f, 0f);
             v.Rect.sizeDelta = Vector2.zero;
             v.Group = v.Rect.gameObject.AddComponent<CanvasGroup>();
@@ -885,7 +1056,7 @@ namespace ChefSkills
         private static RectTransform Child(Transform parent, string name)
         {
             var go = new GameObject(name, typeof(RectTransform));
-            go.layer = s_layer.gameObject.layer;
+            go.layer = parent.gameObject.layer;
             var rect = (RectTransform)go.transform;
             rect.SetParent(parent, false);
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -903,15 +1074,19 @@ namespace ChefSkills
 
         private static void Destroy(Line line)
         {
-            Visual v = line.V;
-            line.V = null;
-            if (v == null || v.Rect == null) return;
-            if (s_pool.Count < MaxPooled)
+            for (int i = 0; i < line.On.Count; i++)
             {
-                v.Rect.gameObject.SetActive(false);
-                s_pool.Add(v);
+                Visual v = line.On[i].V;
+                if (v == null || v.Rect == null) continue;
+                Surface from = i < s_surfaces.Count ? s_surfaces[i] : null;
+                if (from != null && from.Layer != null && v.Rect.parent == from.Layer && from.Pool.Count < MaxPooled)
+                {
+                    v.Rect.gameObject.SetActive(false);
+                    from.Pool.Add(v);
+                }
+                else Object.Destroy(v.Rect.gameObject);
             }
-            else Object.Destroy(v.Rect.gameObject);
+            line.On.Clear();
         }
 
         /// <summary>Removes every word (the level ended).</summary>
@@ -920,19 +1095,22 @@ namespace ChefSkills
             for (int s = 0; s < s_stacks.Count; s++)
                 for (int i = 0; i < s_stacks[s].Lines.Count; i++) Destroy(s_stacks[s].Lines[i]);
             s_stacks.Clear();
-            // Their objects go with the layer.
-            s_pool.Clear();
+            // Their objects go with the layers.
+            DropViews();
+            s_surfaces.Clear();
             s_graphics.Clear();
             s_groups.Clear();
             s_icons = new HoverIconUIController[0];
             s_iconCanvas = null;
             s_hudCanvas = null;
             s_covers.Clear();
-            s_coverRects.Clear();
             s_wheelsAt = float.MinValue;
             if (s_layer != null) Object.Destroy(s_layer.gameObject);
             s_layer = null;
+            if (s_canvas != null) s_canvas.enabled = true;
             s_canvas = null;
+            if (s_late) Canvas.willRenderCanvases -= Late;
+            s_late = false;
         }
     }
 }

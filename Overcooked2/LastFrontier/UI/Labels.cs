@@ -11,8 +11,9 @@ namespace LastFrontier.UI
     /// Badges over stations, on one overlay canvas, projected from their world anchor each frame
     /// (the FxLabels way: size follows the camera zoom). A badge is a row of icons and short numbers;
     /// the station nearest a chef shows its words instead. Optional progress bar under the row.
-    /// With ChefCam's split views, each view gets copies of the labels on a canvas of its own UI camera,
-    /// placed through that view's camera and cut off at its edge.
+    /// With ChefCam's views (split screen, a view per monitor, or one view on another monitor), each view gets copies
+    /// of the labels on a canvas of its own UI camera, placed through that view's camera and cut off at its edge.
+    /// Prompt and Tutorial draw into the same views through <see cref="Views"/> and <see cref="ViewCanvases"/>.
     /// </summary>
     public static class Labels
     {
@@ -37,14 +38,14 @@ namespace LastFrontier.UI
             return Mark + key + Mark;
         }
 
-        private sealed class Part
+        internal sealed class Part
         {
             internal Graphic G;
             internal Color Base;
             internal bool Icon;
         }
 
-        private sealed class Entry
+        internal sealed class Entry
         {
             internal Transform Anchor;
             internal float Top;
@@ -60,17 +61,18 @@ namespace LastFrontier.UI
             internal int Version;   // bumped when the look changes, so the views' copies are made again
         }
 
-        /// <summary>A ChefCam split view and its copies of the labels.</summary>
-        private sealed class View
+        /// <summary>A ChefCam view and its copies of the labels.</summary>
+        internal sealed class View
         {
             internal Camera World, Ui;
+            internal IList Chefs;   // ChefCam's own list of the chefs this view follows (null: unknown)
             internal Canvas Canvas;
             internal RectTransform Layer;
             internal readonly Dictionary<Entry, Copy> Copies = new Dictionary<Entry, Copy>();
             internal readonly List<KeyValuePair<float, Transform>> Stack = new List<KeyValuePair<float, Transform>>();
         }
 
-        private sealed class Copy
+        internal sealed class Copy
         {
             internal RectTransform Rect, Fill;
             internal Image FillImage;
@@ -85,8 +87,13 @@ namespace LastFrontier.UI
         private static RectTransform s_layer;
         private static readonly List<View> s_views = new List<View>();
         private static readonly List<Camera> s_wanted = new List<Camera>();   // world, UI, world, UI...
-        private static FieldInfo s_chefCamAll, s_viewWorld, s_viewUi;
+        private static readonly List<IList> s_wantedChefs = new List<IList>();
+        private static FieldInfo s_chefCamAll, s_viewWorld, s_viewUi, s_viewChefs;
         private static bool s_chefCamLooked;
+        private static int s_syncedFrame = -1;
+        // Every canvas drawn by a view's UI camera (labels, prompts, tutorial arrows), for Guard.
+        private static readonly List<Canvas> s_viewCanvases = new List<Canvas>();
+        private static bool s_guarded;
 
         /// <summary>
         /// Adds or updates the label under <paramref name="key"/>: <paramref name="far"/> for everyone, <paramref name="near"/>
@@ -212,7 +219,7 @@ namespace LastFrontier.UI
         internal static void Frame(bool hidden)
         {
             if (s_canvas == null) return;
-            bool split = SyncViews();
+            bool split = Views().Count > 0;
             Camera camera = Ui.GameCamera();
             bool show = !hidden && camera != null && s_entries.Count > 0;
             bool whole = show && !split;
@@ -322,7 +329,9 @@ namespace LastFrontier.UI
             if (rect.gameObject.activeSelf != visible) rect.gameObject.SetActive(visible);
             if (!visible) return;
             float perMetre = Mathf.Max(1f, ((Vector2)camera.WorldToScreenPoint(at + camera.transform.up) - (Vector2)screen).magnitude);
-            float height = Mathf.Clamp(Metres * perMetre, MinPixels, MaxPixels) / scale;
+            // A view's canvas is scaled to its monitor (Fit), so the limits grow on a 4K monitor; the screen's stay in plain pixels.
+            float k = ui != null ? scale : 1f;
+            float height = Mathf.Clamp(Metres * perMetre, MinPixels * k, MaxPixels * k) / scale;
             Vector2 local;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, screen, ui, out local)) return;
             rect.anchoredPosition = local;
@@ -331,14 +340,18 @@ namespace LastFrontier.UI
         }
 
         /// <summary>
-        /// Follows ChefCam's views (read by name, as it is optional): true when there are two or more, each with
-        /// its own UI camera. ChefCam makes them again when players or settings change; so are the canvases here.
+        /// ChefCam's views this frame (read by name, as it is optional), when every view has its own UI camera (two or more
+        /// views, or one on another monitor); empty: draw screen-wide. ChefCam makes them again when players or settings
+        /// change; so are the canvases here. Each view's canvas is fitted to it again every frame.
         /// </summary>
-        private static bool SyncViews()
+        internal static List<View> Views()
         {
+            if (s_syncedFrame == Time.frameCount) return s_views;
+            s_syncedFrame = Time.frameCount;
             s_wanted.Clear();
+            s_wantedChefs.Clear();
             IList all = ChefCamViews();
-            if (all != null && all.Count > 1)
+            if (all != null)
                 foreach (object view in all)
                 {
                     var world = s_viewWorld.GetValue(view) as Camera;
@@ -346,10 +359,12 @@ namespace LastFrontier.UI
                     if (world == null || ui == null)
                     {
                         s_wanted.Clear();
+                        s_wantedChefs.Clear();
                         break;
                     }
                     s_wanted.Add(world);
                     s_wanted.Add(ui);
+                    s_wantedChefs.Add(s_viewChefs != null ? s_viewChefs.GetValue(view) as IList : null);
                 }
             bool same = s_wanted.Count == s_views.Count * 2;
             for (int i = 0; same && i < s_views.Count; i++)
@@ -357,18 +372,110 @@ namespace LastFrontier.UI
             if (!same)
             {
                 DropViews();
-                for (int i = 0; i + 1 < s_wanted.Count; i += 2) s_views.Add(MakeView(s_wanted[i], s_wanted[i + 1], i / 2));
+                s_syncedFrame = Time.frameCount;
+                for (int i = 0; i + 1 < s_wanted.Count; i += 2) s_views.Add(MakeView(s_wanted[i], s_wanted[i + 1], s_wantedChefs[i / 2], i / 2));
             }
-            return s_views.Count > 0;
+            foreach (View v in s_views) Fit(v.Canvas, v);
+            return s_views;
         }
 
-        /// <summary>ChefCam splits the screen into two or more views (one screen point means nothing then).</summary>
-        internal static bool Split
+        /// <summary>Which of <see cref="Views"/> follows one of these chefs (ChefCam's view Chefs); -1: none.</summary>
+        internal static int ViewOf(List<PlayerControls> chefs)
         {
-            get
+            List<View> views = Views();
+            for (int i = 0; i < views.Count; i++)
+                if (views[i].Chefs != null)
+                    foreach (PlayerControls chef in chefs)
+                        if (chef != null && views[i].Chefs.Contains(chef)) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// Keeps one canvas per view in <paramref name="canvases"/>, in <see cref="Views"/> order and fitted this frame;
+        /// false when there are no views (draw screen-wide then). A canvas whose view is gone is destroyed, after its
+        /// children moved to <paramref name="keep"/> (null: they go with it).
+        /// </summary>
+        internal static bool ViewCanvases(List<Canvas> canvases, string name, int order, Transform keep)
+        {
+            List<View> views = Views();
+            bool same = canvases.Count == views.Count;
+            for (int i = 0; same && i < views.Count; i++) same = canvases[i] != null && canvases[i].worldCamera == views[i].Ui;
+            if (!same)
             {
-                IList all = ChefCamViews();
-                return all != null && all.Count > 1;
+                foreach (Canvas old in canvases)
+                {
+                    if (old == null) continue;
+                    if (keep != null)
+                        for (int c = old.transform.childCount - 1; c >= 0; c--) old.transform.GetChild(c).SetParent(keep, false);
+                    Object.Destroy(old.gameObject);
+                }
+                canvases.Clear();
+                for (int i = 0; i < views.Count; i++) canvases.Add(ViewCanvas(name + " view " + (i + 1), views[i], order));
+            }
+            for (int i = 0; i < canvases.Count; i++)
+            {
+                Fit(canvases[i], views[i]);
+                if (canvases[i].sortingOrder != order) canvases[i].sortingOrder = order;
+            }
+            return canvases.Count > 0;
+        }
+
+        /// <summary>A canvas drawn by one view's UI camera only: cut off at the view's edge, never copied by ChefCam.</summary>
+        private static Canvas ViewCanvas(string name, View v, int order)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            Object.DontDestroyOnLoad(go);
+            int uiLayer = LayerMask.NameToLayer("UI");
+            if (uiLayer >= 0) go.layer = uiLayer;   // the UI layer, which ChefCam's UI cameras draw
+            Canvas canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = v.Ui;
+            canvas.planeDistance = 10f;
+            canvas.sortingOrder = order;
+            Fit(canvas, v);
+            s_viewCanvases.Add(canvas);
+            if (!s_guarded)
+            {
+                Canvas.willRenderCanvases += Guard;
+                s_guarded = true;
+            }
+            return canvas;
+        }
+
+        /// <summary>
+        /// A view's canvas is scaled as the screen canvas's CanvasScaler would scale it on the view's monitor (a scaler
+        /// only knows whole screens), so panels and limits keep their size in a quarter view, and belongs to that monitor
+        /// (a canvas reads its own display's size; ChefCam's World and Ui cameras share it).
+        /// </summary>
+        private static void Fit(Canvas canvas, View v)
+        {
+            int d = v.Ui.targetDisplay;
+            float w = Screen.width, h = Screen.height;
+            if (d > 0 && d < Display.displays.Length) { w = Display.displays[d].renderingWidth; h = Display.displays[d].renderingHeight; }
+            float scale = Mathf.Max(0.01f, Mathf.Sqrt(w / 1920f * h / 1080f));   // Ui.MakeCanvas: 1920x1080, half width half height
+            if (!Mathf.Approximately(canvas.scaleFactor, scale)) canvas.scaleFactor = scale;
+            if (canvas.targetDisplay != v.Ui.targetDisplay) canvas.targetDisplay = v.Ui.targetDisplay;
+        }
+
+        /// <summary>
+        /// Right before the canvases are drawn: ChefCam may have made its views again after this mod's LateUpdate, and a
+        /// canvas whose camera is gone would be drawn over the whole main screen for a frame. It stays off; the next frame replaces it.
+        /// </summary>
+        private static void Guard()
+        {
+            try
+            {
+                for (int i = s_viewCanvases.Count - 1; i >= 0; i--)
+                {
+                    Canvas canvas = s_viewCanvases[i];
+                    if (canvas == null) s_viewCanvases.RemoveAt(i);
+                    else if (canvas.enabled && canvas.worldCamera == null) canvas.enabled = false;
+                }
+            }
+            catch (System.Exception error)
+            {
+                Canvas.willRenderCanvases -= Guard;
+                Plugin.Log.LogDebug("Không tắt được khung của góc nhìn Chef Cam đã mất: " + error.Message);
             }
         }
 
@@ -384,6 +491,7 @@ namespace LastFrontier.UI
                     s_chefCamAll = AccessTools.Field(views, "All");
                     s_viewWorld = AccessTools.Field(view, "World");
                     s_viewUi = AccessTools.Field(view, "Ui");
+                    s_viewChefs = AccessTools.Field(view, "Chefs");   // optional: which view a seat's prompt goes to
                 }
                 if (s_chefCamAll == null || s_viewWorld == null || s_viewUi == null) s_chefCamAll = null;
                 else Plugin.Log.LogInfo("Last Frontier: có Chef Cam, nhãn sẽ hiện trong từng góc nhìn.");
@@ -391,17 +499,12 @@ namespace LastFrontier.UI
             return s_chefCamAll == null ? null : s_chefCamAll.GetValue(null) as IList;
         }
 
-        private static View MakeView(Camera world, Camera ui, int index)
+        private static View MakeView(Camera world, Camera ui, IList chefs, int index)
         {
-            var go = new GameObject("LF_Labels view " + (index + 1), typeof(RectTransform));
-            Object.DontDestroyOnLoad(go);
-            go.layer = s_canvas.gameObject.layer;   // the UI layer, which ChefCam's UI cameras draw
-            Canvas canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = ui;
-            canvas.planeDistance = 10f;
-            canvas.enabled = false;
-            var v = new View { World = world, Ui = ui, Canvas = canvas, Layer = Ui.Child(go.transform, "LF_Words") };
+            var v = new View { World = world, Ui = ui, Chefs = chefs };
+            v.Canvas = ViewCanvas("LF_Labels view " + (index + 1), v, Order);
+            v.Canvas.enabled = false;
+            v.Layer = Ui.Child(v.Canvas.transform, "LF_Words");
             Ui.Stretch(v.Layer);
             return v;
         }
@@ -432,6 +535,7 @@ namespace LastFrontier.UI
             foreach (View v in s_views)
                 if (v.Canvas != null) Object.Destroy(v.Canvas.gameObject);   // its copies with it
             s_views.Clear();
+            s_syncedFrame = -1;
         }
 
         // Each chef reads the one labelled station nearest to it (words of every station in reach would overlap).

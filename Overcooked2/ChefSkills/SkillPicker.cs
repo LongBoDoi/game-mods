@@ -244,7 +244,7 @@ namespace ChefSkills
             _group = GroupOf(slot);
             _art = art;
             _openedAt = Time.unscaledTime;
-            _lastMouse = Input.mousePosition;
+            ChefCamViews.MouseOnMain(out _lastMouse);
             _mouseAnchor = _lastMouse;
             _pad = new SpecialInput.PadNav(player);
             _activeKeys[0] = SpecialInput.NameFor(player);
@@ -584,13 +584,15 @@ namespace ChefSkills
             bool back = keys[SpecialInput.PadNav.Cancel];
             int tab = (keys[SpecialInput.PadNav.TabRight] ? 1 : 0) - (keys[SpecialInput.PadNav.TabLeft] ? 1 : 0);
 
-            Vector3 mouse = Input.mousePosition;
+            Vector3 mouse;
+            // On another monitor the mouse is over ChefCam's picture of this screen: as good as away.
+            bool hasMouse = ChefCamViews.MouseOnMain(out mouse);
             if (tab != 0 && !choose && !back)
             {
                 // A tab press on a frame that also brought SELECT or BACK is that menu button instead.
                 TabTo(tab, loadout);
                 _mouseMode = false;
-                _mouseAnchor = mouse;
+                if (hasMouse) _mouseAnchor = mouse;
                 return Outcome.Moved;
             }
             if (back) return Outcome.Closed;
@@ -617,13 +619,13 @@ namespace ChefSkills
             if (keyed)
             {
                 _mouseMode = false;
-                _mouseAnchor = mouse;
+                if (hasMouse) _mouseAnchor = mouse;
             }
-            else if (!_mouseMode && (mouse - _mouseAnchor).sqrMagnitude > 144f) _mouseMode = true;
-            bool mouseMoved = (mouse - _lastMouse).sqrMagnitude > 4f;
-            _lastMouse = mouse;
-            bool inPanel = RectTransformUtility.RectangleContainsScreenPoint(_panel, mouse, null);
-            if (_mouseMode && !keyed)
+            else if (hasMouse && !_mouseMode && (mouse - _mouseAnchor).sqrMagnitude > 144f) _mouseMode = true;
+            bool mouseMoved = hasMouse && (mouse - _lastMouse).sqrMagnitude > 4f;
+            if (hasMouse) _lastMouse = mouse;
+            bool inPanel = hasMouse && RectTransformUtility.RectangleContainsScreenPoint(_panel, mouse, null);
+            if (hasMouse && _mouseMode && !keyed)
             {
                 int under = TileUnder(mouse);
                 // Pointing doesn't scroll: the grid moving under a still pointer would move the highlight again.

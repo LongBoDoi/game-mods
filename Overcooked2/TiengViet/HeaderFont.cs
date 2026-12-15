@@ -270,7 +270,15 @@ namespace TiengViet
             else if (font != null && font == substitute)
             {
                 swapped = text.GetComponent<Swapped>();
-                if (swapped == null) return;
+                if (swapped == null)
+                {
+                    // A copy made with the substitute already on it (Chef Cam's copy of the HUD on
+                    // another monitor): moved like the title it copies, from the game's title font.
+                    if (original == null || !NeedsSubstitute(text.text)) return;
+                    swapped = text.gameObject.AddComponent<Swapped>();
+                    swapped.Copy = true;
+                    swapped.Remember(text, original);
+                }
                 if (NeedsSubstitute(text.text)) swapped.Fit();
                 else swapped.Restore();
             }
@@ -374,6 +382,9 @@ namespace TiengViet
             /// <summary>The label's own sizes, and the sizes it was last left with here.</summary>
             private int size, largest, shownSize, shownLargest;
             private bool fitting;
+            /// <summary>Chef Cam's copy of a title: it only gets the move, since Chef Cam already
+            /// copies the sizes the title was fitted to (fitting again would shrink it twice).</summary>
+            internal bool Copy;
 
             internal void Remember(Text owner, Font font)
             {
@@ -424,6 +435,7 @@ namespace TiengViet
                         shiftPerSize = shift;
                         text.SetVerticesDirty();
                     }
+                    if (Copy) return;
                     Adopt();
                     if (size <= 0) return;
                     Show(size, largest);
@@ -496,6 +508,13 @@ namespace TiengViet
 
             internal void Restore()
             {
+                if (Copy)
+                {
+                    // Chef Cam gives the copy its font and size back from the title it copies.
+                    if (shiftPerSize != 0f && text != null) text.SetVerticesDirty();
+                    shiftPerSize = 0f;
+                    return;
+                }
                 if (text == null || original == null) return;
                 Adopt();
                 shiftPerSize = 0f;

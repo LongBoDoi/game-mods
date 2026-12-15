@@ -12,7 +12,8 @@ namespace ChefSkills
     /// passives and quirk: icon, name, slot (cooldown, points, team-wide) and what it does. Each
     /// player opens and closes their own card with their own skill info key (see SpecialInput).
     /// Player 1 docks left, 2 right, 3 left under 1, 4 right under 2; open cards on a side stack. It slides and fades in and out, and
-    /// hides with the skill bar (skill screen, pause menu).
+    /// hides with the skill bar (skill screen, pause menu). With ChefCam's views, each card docks the same
+    /// way inside the view of its player (the skill bar gives where), among the players in that view.
     /// </summary>
     internal sealed class SpecialDetails
     {
@@ -84,25 +85,34 @@ namespace ChefSkills
         /// <summary>
         /// Every frame while the skill bar shows: (re)builds the cards and runs each one's
         /// transition. <paramref name="players"/>: the players on this machine in order (player 1
-        /// docks left, 2 right, 3 left under 1, 4 right under 2).
+        /// docks left, 2 right, 3 left under 1, 4 right under 2). <paramref name="holders"/>: where a
+        /// chef's card goes instead of the screen (its player's ChefCam view).
         /// </summary>
-        internal void Update(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players)
+        internal void Update(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players, Dictionary<ChefState, RectTransform> holders)
         {
             if (_root == null) return;
             // While every card is closed (and faded out), a change (a SWITCH press flips the slots)
             // waits for one to open.
-            if (_open.Count > 0 || _root.gameObject.activeSelf)
+            bool any = _open.Count > 0 || _root.gameObject.activeSelf;
+            // A card gone with its view's canvas (a new scene) is made again.
+            for (int i = 0; i < _cards.Count; i++)
+                if (_cards[i] == null)
+                {
+                    any = true;
+                    _builtFor = null;
+                }
+            if (any)
             {
-                string key = Signature(chefs, players);
+                string key = Signature(chefs, players, holders);
                 if (key != _builtFor)
                 {
-                    Build(chefs, players);
+                    Build(chefs, players, holders);
                     _builtFor = key;
                 }
             }
 
             float step = Time.unscaledDeltaTime / FadeSeconds;
-            bool any = false;
+            any = false;
             for (int i = 0; i < _cards.Count; i++)
             {
                 bool want = _open.Contains(_cardPlayers[i]);
@@ -110,21 +120,33 @@ namespace ChefSkills
                 if (_cardShown[i] > 0f) any = true;
             }
             if (_root.gameObject.activeSelf != any) _root.gameObject.SetActive(any);
-            if (!any) return;
+            if (!any)
+            {
+                // A card in a view is outside _root, so hiding _root doesn't hide it.
+                foreach (RectTransform card in _cards)
+                    if (card != null && card.gameObject.activeSelf) card.gameObject.SetActive(false);
+                return;
+            }
             // The cards are read, so they go over the kitchen's words (which go over the skill bar).
             if (_sorting == null) _sorting = _root.gameObject.AddComponent<Canvas>();
             if (!_sorting.overrideSorting) _sorting.overrideSorting = true;
             int order = FxLabels.SortingOrder + 10;
             if (_sorting.sortingOrder != order) _sorting.sortingOrder = order;
 
-            // The open cards on each side stack, centred together; a closed one leaves no gap.
-            for (int side = 0; side < 2; side++)
+            // The open cards on each side of each place (the screen, or a view) stack, centred
+            // together; a closed one leaves no gap.
+            for (int first = 0; first < _cards.Count; first++)
             {
+                Transform place = _cards[first].parent;
+                bool right = _cardRight[first];
+                bool done = false;
+                for (int i = 0; i < first && !done; i++) done = _cards[i].parent == place && _cardRight[i] == right;
+                if (done) continue;
                 float total = 0f;
                 int count = 0;
                 for (int i = 0; i < _cards.Count; i++)
                 {
-                    if (_cardRight[i] != (side == 1) || _cardShown[i] <= 0f) continue;
+                    if (_cardRight[i] != right || _cards[i].parent != place || _cardShown[i] <= 0f) continue;
                     total += _cardHeights[i];
                     count++;
                 }
@@ -132,7 +154,7 @@ namespace ChefSkills
                 float top = CentreY + total * 0.5f;
                 for (int i = 0; i < _cards.Count; i++)
                 {
-                    if (_cardRight[i] != (side == 1)) continue;
+                    if (_cardRight[i] != right || _cards[i].parent != place) continue;
                     RectTransform card = _cards[i];
                     bool on = _cardShown[i] > 0f;
                     if (card.gameObject.activeSelf != on) card.gameObject.SetActive(on);
@@ -148,12 +170,13 @@ namespace ChefSkills
             }
         }
 
-        private static string Signature(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players)
+        private static string Signature(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players, Dictionary<ChefState, RectTransform> holders)
         {
             var text = new StringBuilder();
             foreach (ChefState state in chefs)
             {
-                text.Append(state.GetHashCode()).Append(':');
+                RectTransform holder = HolderOf(state, holders);
+                text.Append(state.GetHashCode()).Append(':').Append(holder != null ? holder.GetInstanceID() : 0).Append(':');
                 for (int i = 0; i < SpecialCatalog.SlotCount; i++) text.Append(state.Loadout[i]).Append(',');
                 PlayerInputLookup.Player player = PlayerOf(state);
                 text.Append(players.IndexOf(player)).Append(SpecialInput.DetailsNameFor(player));
@@ -171,13 +194,47 @@ namespace ChefSkills
 
         // --- building ---------------------------------------------------------------------------
 
-        private void Build(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players)
+        /// <summary>A chef's card's place: its player's view, else the screen (null: the screen-wide layer).</summary>
+        private static RectTransform HolderOf(ChefState state, Dictionary<ChefState, RectTransform> holders)
+        {
+            RectTransform holder;
+            return holders.TryGetValue(state, out holder) && holder != null ? holder : null;
+        }
+
+        /// <summary>Takes every card back onto the screen-wide layer (the view canvases they sit on are going).</summary>
+        internal void Reclaim()
+        {
+            foreach (RectTransform card in _cards)
+                if (card != null && card.parent != _root) card.SetParent(_root, false);
+        }
+
+        /// <summary>Which of the players docking in <paramref name="holder"/> this one is (in player order).</summary>
+        private static int RankIn(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players, PlayerInputLookup.Player player,
+            RectTransform holder, Dictionary<ChefState, RectTransform> holders)
+        {
+            int rank = 0;
+            foreach (PlayerInputLookup.Player other in players)
+            {
+                if (other == player) return rank;
+                foreach (ChefState state in chefs)
+                    if (PlayerOf(state) == other && HolderOf(state, holders) == holder)
+                    {
+                        rank++;
+                        break;
+                    }
+            }
+            return 0;
+        }
+
+        private void Build(IList<ChefState> chefs, IList<PlayerInputLookup.Player> players, Dictionary<ChefState, RectTransform> holders)
         {
             // Keep how far each player's card had faded, so a rebuild doesn't restart it.
             var shownBefore = new Dictionary<PlayerInputLookup.Player, float>();
             for (int i = 0; i < _cards.Count; i++) shownBefore[_cardPlayers[i]] = _cardShown[i];
-            for (int i = _root.childCount - 1; i >= 0; i--) Object.Destroy(_root.GetChild(i).gameObject);
+            foreach (RectTransform old in _cards)
+                if (old != null) Object.Destroy(old.gameObject);
             _cards.Clear();
+
             _cardGroups.Clear();
             _cardRight.Clear();
             _cardHeights.Clear();
@@ -187,9 +244,13 @@ namespace ChefSkills
             foreach (ChefState state in chefs)
             {
                 PlayerInputLookup.Player player = PlayerOf(state);
-                bool right = Mathf.Max(0, players.IndexOf(player)) % 2 == 1;
+                RectTransform holder = HolderOf(state, holders);
+                // On the screen every local player keeps a side; in a view only its own players count.
+                int rank = holder == null ? Mathf.Max(0, players.IndexOf(player)) : RankIn(chefs, players, player, holder, holders);
+                bool right = rank % 2 == 1;
                 float height;
                 RectTransform card = BuildCard(state, right, players.Count > 1, out height);
+                if (holder != null) card.SetParent(holder, false);
                 CanvasGroup group = card.gameObject.AddComponent<CanvasGroup>();
                 group.interactable = false;
                 group.blocksRaycasts = false;
