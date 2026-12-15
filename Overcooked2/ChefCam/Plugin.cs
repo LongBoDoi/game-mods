@@ -6,8 +6,8 @@ using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
 
 namespace ChefCam
 {
@@ -26,7 +26,7 @@ namespace ChefCam
     /// a monitor each; the views on one monitor share its HUD, and every view has its own icons (see <see cref="Views"/> and
     /// <see cref="UiMirror"/>). Online, each PC follows only its own chefs; nothing is sent.
     /// </summary>
-    [BepInPlugin(Id, "Chef Cam", "1.0.1")]
+    [BepInPlugin(Id, "Chef Cam", "1.0.2")]
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(MonitorPicker.ModSettingsId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
