@@ -29,7 +29,6 @@ namespace StreamerTweaks
         internal static ConfigEntry<bool> NoHackAttacks;
         internal static ConfigEntry<bool> EasyBots;
 
-        private static int _pickUpPatched;
 
         private void Awake()
         {
@@ -46,11 +45,16 @@ namespace StreamerTweaks
                 "Countar Strika bots are all the easiest level: slow fire, short sight, little armor, low damage. Applies from the next round.");
 
             var h = Harmony.CreateAndPatchAll(typeof(Plugin), Guid);
+            // 3 hold-E code paths in the current game. Any other count of 110s means a game update changed
+            // them, and a 110 that is not the timer must not be touched: then the game keeps its own.
             var pickUp = new HarmonyMethod(typeof(Plugin), "PickUpEndCall");
-            h.Patch(AccessTools.Method(typeof(PlayerRay), "Update"), null, null, pickUp);
-            h.Patch(AccessTools.Method(typeof(PlayerRay), "CheckTriggerPoint"), null, null, pickUp);
-            // 3 hold-E code paths in the current game; fewer means a game update moved them.
-            if (_pickUpPatched != 3) Log.LogWarning("Pick-up timer: patched " + _pickUpPatched + " of 3 places (game updated?).");
+            var holdE = new[] { AccessTools.Method(typeof(PlayerRay), "Update"), AccessTools.Method(typeof(PlayerRay), "CheckTriggerPoint") };
+            int found = 0;
+            foreach (var m in holdE)
+                foreach (var i in PatchProcessor.GetOriginalInstructions(m))
+                    if (IsPickUpEnd(i)) found++;
+            if (found == 3) foreach (var m in holdE) h.Patch(m, null, null, pickUp);
+            else Log.LogWarning("Pick-up timer: found " + found + " of 3 places, left the game's own (game updated?).");
 
             // Our own object rather than the plugin's, so the panel survives every scene load.
             var host = new GameObject("StreamerTweaks.UI");
@@ -88,16 +92,17 @@ namespace StreamerTweaks
 
         private static float PickUpEnd() { return InstantPickUp.Value ? 10f : 110f; }
 
+        private static bool IsPickUpEnd(CodeInstruction i) { return i.opcode == OpCodes.Ldc_R4 && (float)i.operand == 110f; }
+
         private static IEnumerable<CodeInstruction> PickUpEndCall(IEnumerable<CodeInstruction> code)
         {
             MethodInfo end = AccessTools.Method(typeof(Plugin), "PickUpEnd");
             foreach (var i in code)
             {
-                if (i.opcode == OpCodes.Ldc_R4 && (float)i.operand == 110f)
+                if (IsPickUpEnd(i))
                 {
                     i.opcode = OpCodes.Call; // keeps the instruction's labels
                     i.operand = end;
-                    _pickUpPatched++;
                 }
                 yield return i;
             }
