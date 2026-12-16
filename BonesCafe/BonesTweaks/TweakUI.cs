@@ -54,7 +54,7 @@ namespace BonesTweaks
             if (text != _toggleKeyText)
             {
                 _toggleKeyText = text;
-                if (!Enum.TryParse(text, true, out _toggleKey) || _toggleKey == Key.None)
+                if (!Plugin.TryKey(text, out _toggleKey))
                 {
                     Plugin.Log.LogWarning($"ToggleKey '{text}' is not a key name; using F1.");
                     _toggleKey = Key.F1;
