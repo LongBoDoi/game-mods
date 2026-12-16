@@ -1382,40 +1382,12 @@ namespace ChefSkills.Specials
         }
     }
 
-    /// <summary>Whose pot: a chef puts a pot, pan or bowl down, or puts food into one.</summary>
-    [HarmonyPatch(typeof(PlayerControlsHelper), "PlaceHeldItem_Server")]
+    /// <summary>
+    /// Whose pot for the cooking specials: a chef puts a pot, pan or bowl down, or puts food into
+    /// one. Reached through <see cref="PlacementPatch"/>, which also sees every pour and catch.
+    /// </summary>
     internal static class CookingPlacementPatch
     {
-        private static void Prefix(PlayerControls _control, out GameObject __state)
-        {
-            __state = null;
-            if (_control == null || !SpecialRuntime.InLevel) return;
-            try
-            {
-                ServerPlayerAttachmentCarrier carrier = _control.GetComponent<ServerPlayerAttachmentCarrier>();
-                __state = carrier != null ? carrier.InspectCarriedItem() : null;
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("Cooking.Place", error);
-            }
-        }
-
-        private static void Postfix(PlayerControls _control, GameObject _target, GameObject __state)
-        {
-            if (_control == null || __state == null || !SpecialRuntime.InLevel) return;
-            try
-            {
-                ServerPlayerAttachmentCarrier carrier = _control.GetComponent<ServerPlayerAttachmentCarrier>();
-                if (carrier != null && carrier.InspectCarriedItem() == __state) return; // nothing was placed
-                Credit(_control.gameObject, __state, _target);
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("Cooking.Placed", error);
-            }
-        }
-
         /// <summary>
         /// A chef put <paramref name="placed"/> onto or into <paramref name="target"/> (by hand, or a
         /// Strong Arm toss that came down there).
@@ -1442,72 +1414,6 @@ namespace ChefSkills.Specials
             GameObject item = station.InspectItem();
             if (item == null) return null;
             return item.GetComponent<ServerCookingHandler>() != null || item.GetComponent<ServerMixingHandler>() != null ? item : null;
-        }
-    }
-
-    /// <summary>
-    /// Whose pot: a chef pours one container into another (bowl into a pan on the stove, pot into
-    /// pot). The poured-from container stays in their hands, so CookingPlacementPatch sees nothing
-    /// placed; the one filled reaches here, on the host, while LevelState.CurrentPlacer is them.
-    /// </summary>
-    [HarmonyPatch(typeof(ServerCookableContainer), "TransferPrecookedContents")]
-    internal static class CookingPourIntoPotPatch
-    {
-        private static void Prefix(ServerCookableContainer __instance)
-        {
-            GameObject chef = LevelState.CurrentPlacer;
-            if (chef == null || __instance == null || !SpecialRuntime.InLevel) return;
-            try
-            {
-                CookingModule.NoteHandled(chef, __instance.gameObject, false);
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("Cooking.PourPot", error);
-            }
-        }
-    }
-
-    /// <summary>Whose bowl: the same for a mixing bowl being filled.</summary>
-    [HarmonyPatch(typeof(ServerMixableContainer), "TransferPremixedContents")]
-    internal static class CookingPourIntoBowlPatch
-    {
-        private static void Prefix(ServerMixableContainer __instance)
-        {
-            GameObject chef = LevelState.CurrentPlacer;
-            if (chef == null || __instance == null || !SpecialRuntime.InLevel) return;
-            try
-            {
-                CookingModule.NoteHandled(chef, __instance.gameObject, false);
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("Cooking.PourBowl", error);
-            }
-        }
-    }
-
-    /// <summary>Whose pot: thrown food lands in a pot, pan or bowl (the thrower filled it).</summary>
-    [HarmonyPatch(typeof(ServerIngredientCatcher), "HandleCatch")]
-    internal static class CookingCatchPatch
-    {
-        private static void Prefix(ServerIngredientCatcher __instance, ICatchable _object)
-        {
-            if (!SpecialRuntime.InLevel || __instance == null || _object == null) return;
-            try
-            {
-                GameObject container = __instance.gameObject;
-                if (container.GetComponent<ServerCookingHandler>() == null && container.GetComponent<ServerMixingHandler>() == null) return;
-                GameObject food = _object.AccessGameObject();
-                IThrowable throwable = food != null ? food.RequestInterface<IThrowable>() : null;
-                IThrower thrower = throwable != null ? throwable.GetThrower() : null;
-                MonoBehaviour behaviour = thrower as MonoBehaviour;
-                if (behaviour != null) CookingModule.NoteHandled(behaviour.gameObject, container, false);
-            }
-            catch (Exception error)
-            {
-                SpecialRuntime.Fail("Cooking.Catch", error);
-            }
         }
     }
 

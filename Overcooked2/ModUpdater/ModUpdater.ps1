@@ -187,7 +187,8 @@ function Get-InstalledMods {
     return $keys
 }
 
-# Adds the keys to the removed list ($removed) or takes them off it.
+# Adds the keys to the removed list ($removed) or takes them off it. Same list and format as Install.ps1's
+# Set-ModsRemoved (this one runs before any installer is downloaded): keep the two in step.
 function Set-ModsRemoved($keys, [bool]$removed) {
     $keys = @($keys | Where-Object { $_ })
     if (-not $keys.Count) { return }

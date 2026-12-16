@@ -273,13 +273,22 @@ namespace ChefSkills
 
         /// <summary>
         /// A chef put <paramref name="placed"/> onto or into <paramref name="target"/> (by hand, or a
-        /// Strong Arm toss that came down there): whose pot, pan or bowl it now is.
+        /// Strong Arm toss that came down there): whose pot, pan or bowl it now is, for the COOKING
+        /// skill and the cooking specials alike.
         /// </summary>
         internal static void Credit(GameObject chef, GameObject placed, GameObject target)
         {
             if (chef == null || !Plugin.Enabled.Value) return;
             MarkContainer(placed, chef);  // carried a pot/bowl and put it down (e.g. on the stove)
             MarkContainer(target, chef);  // put food into a pot/bowl (directly or sitting on a station)
+            try
+            {
+                Specials.CookingPlacementPatch.Credit(chef, placed, target);
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("Cooking.Placed", error);
+            }
         }
 
         /// <summary>
@@ -290,6 +299,15 @@ namespace ChefSkills
         {
             if (thrower == null || !Plugin.Enabled.Value) return;
             MarkContainer(container, thrower);
+            if (Container(container) == null) return;
+            try
+            {
+                Specials.CookingModule.NoteHandled(thrower, container, false);
+            }
+            catch (Exception error)
+            {
+                SpecialRuntime.Fail("Cooking.Fill", error);
+            }
         }
 
         [HarmonyFinalizer]
@@ -399,10 +417,7 @@ namespace ChefSkills
         private static void Postfix(PlateReturnController __instance, float __state, PlatingStepData _plateType, ServerPlateStation _station)
         {
             if (__state < 0f) return;
-            var config = (PlateReturnController.PlateReturnControllerConfig)ConfigField.GetValue(__instance);
-            float sooner = config.m_plateReturnTime;
-            config.m_plateReturnTime = __state;
-            ConfigField.SetValue(__instance, config);
+            float sooner = ((PlateReturnController.PlateReturnControllerConfig)ConfigField.GetValue(__instance)).m_plateReturnTime;
 
             // Show it at the plate return (or the pass, when the plate goes to one chosen later).
             try
@@ -416,6 +431,16 @@ namespace ChefSkills
             {
                 Plugin.Log.LogDebug("StationFx (serving): " + error.Message);
             }
+        }
+
+        // Put back even if the game's method threw: else the next delivery would halve the halved time.
+        [HarmonyFinalizer]
+        private static void Finalizer(PlateReturnController __instance, float __state)
+        {
+            if (__state < 0f) return;
+            var config = (PlateReturnController.PlateReturnControllerConfig)ConfigField.GetValue(__instance);
+            config.m_plateReturnTime = __state;
+            ConfigField.SetValue(__instance, config);
         }
     }
 

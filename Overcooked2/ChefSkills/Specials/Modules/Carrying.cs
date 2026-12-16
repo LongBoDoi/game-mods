@@ -1118,7 +1118,6 @@ namespace ChefSkills.Specials
                     continue;
                 }
                 PlacementPatch.Credit(state.Chef, food, held);
-                CookingPlacementPatch.Credit(state.Chef, food, held);
                 SpecialFx.BeamAll(at, state.Position + Vector3.up * 0.8f, Special.Sweep, 0.4f);
                 SpecialFx.BurstAll(at, Special.Sweep);
                 taken++;
@@ -1332,7 +1331,6 @@ namespace ChefSkills.Specials
                 // it keeps flying, as a pot stays in the hands when a chef does that.
                 if (hands.InspectCarriedItem() == item) return false;
                 PlacementPatch.Credit(thrower.Chef, item, target);
-                CookingPlacementPatch.Credit(thrower.Chef, item, target);
                 Vector3 where = item != null && item.activeInHierarchy ? item.transform.position : at;
                 SpecialFx.BeamAll(flight.From, where, Special.StrongArm, 0.5f);
                 SpecialFx.BurstAll(where, Special.StrongArm);

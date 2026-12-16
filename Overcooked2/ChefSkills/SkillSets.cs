@@ -25,6 +25,8 @@ namespace ChefSkills
         }
 
         private static List<Set> s_sets;
+        // The file was there but couldn't be read: saving now would replace every set with the few in memory.
+        private static bool s_unreadable;
 
         private static string FilePath
         {
@@ -45,8 +47,10 @@ namespace ChefSkills
             var sets = new List<Set>();
             try
             {
-                if (!File.Exists(FilePath)) return sets;
-                foreach (string line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                // A save cut off between its delete and its move leaves only the temporary file.
+                string path = File.Exists(FilePath) ? FilePath : FilePath + ".tmp";
+                if (!File.Exists(path)) return sets;
+                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
                 {
                     Set set = ParseLine(line);
                     if (set != null) sets.Add(set);
@@ -55,6 +59,7 @@ namespace ChefSkills
             catch (Exception error)
             {
                 Plugin.Log.LogError("Không đọc được bộ kỹ năng đã lưu: " + error.Message);
+                s_unreadable = true;
             }
             return sets;
         }
@@ -97,6 +102,11 @@ namespace ChefSkills
             {
                 var lines = new List<string>();
                 foreach (Set set in All) lines.Add(FormatLine(set));
+                if (s_unreadable)
+                {
+                    Plugin.Log.LogError("Không lưu bộ kỹ năng: tệp cũ không đọc được, ghi đè sẽ mất các bộ trong đó.");
+                    return false;
+                }
                 string path = FilePath, temp = path + ".tmp";
                 File.WriteAllLines(temp, lines.ToArray(), new UTF8Encoding(false));
                 if (File.Exists(path)) File.Delete(path);

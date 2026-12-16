@@ -381,6 +381,11 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
             $rows = @($built | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Result = 'NEW' } })
             $rows += @($levelFiles | ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring($dist.Length + 1); Result = 'NEW' } })
         }
+        # The installer and the updater script ship as files, not DLLs: a fix to them alone is a release too.
+        if ($newest) {
+            $rows += @(Invoke-Git diff --name-only $newest HEAD -- "$Game/installer" "$Game/ModUpdater/ModUpdater.ps1" |
+                ForEach-Object { [pscustomobject]@{ Name = $_; Result = 'CHANGED' } })
+        }
         foreach ($r in $rows) {
             $color = switch ($r.Result) { 'same' { 'DarkGray' } 'CHANGED' { 'Yellow' } default { 'Green' } }
             Write-Host ('    {0,-22} {1}' -f $r.Name, $r.Result) -ForegroundColor $color
@@ -388,10 +393,10 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         $changed = @($rows | Where-Object Result -ne 'same')
         if (-not $changed) {
             Write-Host ''
-            Warn "No new DLLs or levels: all $($rows.Count) files match $newest. Nothing to release."
+            Warn "No new DLLs, levels or installer changes: all $($rows.Count) files match $newest. Nothing to release."
             return 0
         }
-        Ok "$($changed.Count) of $($rows.Count) files (DLLs and levels) are new or changed"
+        Ok "$($changed.Count) of $($rows.Count) files (DLLs, levels, installer) are new or changed"
 
         # Every changed DLL has to carry a new version of itself.
         $stale = @()
@@ -439,7 +444,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         $head = Invoke-Git rev-parse HEAD
         Row 'Release' $tag 'White'
         Row 'Commit' $head.Substring(0, 8)
-        Row 'Changed DLLs' (($changed | ForEach-Object Name) -join ', ') 'Yellow'
+        Row 'Changed files' (($changed | ForEach-Object Name) -join ', ') 'Yellow'
         if (-not $NoAsk -and -not (Ask-YesNo "Publish $tag to GitHub?")) { Warn 'Cancelled. Nothing was published.'; return 0 }
 
         # 5 -------------------------------------------------------------------------------

@@ -431,13 +431,30 @@ namespace ChefSkills
         /// <summary>This player controls two chefs (set by the skill screen and the kitchen).</summary>
         internal static void SetSolo(PlayerInputLookup.Player player, bool solo)
         {
-            if (solo) s_solo.Add(player);
-            else s_solo.Remove(player);
+            if (solo ? s_solo.Add(player) : s_solo.Remove(player)) ForgetResolved();
         }
 
-        // Per player, per frame: the skill and switch buttons worked out (they are read every frame).
-        private static readonly Dictionary<PlayerInputLookup.Player, KeyValuePair<int, ControlPadInput.Button[]>> s_resolved =
-            new Dictionary<PlayerInputLookup.Player, KeyValuePair<int, ControlPadInput.Button[]>>();
+        // The buttons and keys are read every frame but only change with settings, solo play or the
+        // game's bindings: worked out at most once a second (and at once after a setting changes).
+        private const float ResolveSeconds = 1f;
+
+        private sealed class Resolved
+        {
+            public float At;
+            public PadSide Side;
+            public ControlPadInput.Button[] Buttons;
+        }
+
+        private static readonly Dictionary<PlayerInputLookup.Player, Resolved> s_resolved =
+            new Dictionary<PlayerInputLookup.Player, Resolved>();
+        private static readonly KeyCode[] s_switchKeys = new KeyCode[2];
+        private static readonly float[] s_switchKeysAt = { -100f, -100f };
+
+        private static void ForgetResolved()
+        {
+            s_resolved.Clear();
+            s_switchKeysAt[0] = s_switchKeysAt[1] = -100f;
+        }
 
         /// <summary>
         /// This controller player's skill button ([0]; Invalid = the game's EMOTE) and switch
@@ -445,8 +462,9 @@ namespace ChefSkills
         /// </summary>
         private static ControlPadInput.Button[] PadButtonsFor(PlayerInputLookup.Player player, PadSide side)
         {
-            KeyValuePair<int, ControlPadInput.Button[]> cached;
-            if (s_resolved.TryGetValue(player, out cached) && cached.Key == Time.frameCount) return cached.Value;
+            Resolved cached;
+            if (s_resolved.TryGetValue(player, out cached) && cached.Side == side && Time.unscaledTime - cached.At < ResolveSeconds)
+                return cached.Buttons;
             HashSet<ControlPadInput.Button> game = GameButtons(player);
             PadKey skillSetting = s_button != null ? s_button.Value : DefaultSkillButton;
             PadKey switchSetting = s_switchButton != null ? s_switchButton.Value : DefaultSwitchButton;
@@ -466,7 +484,7 @@ namespace ChefSkills
                     skill == ControlPadInput.Button.Invalid ? ControlPadInput.Button.Y : skill);
             if (second == change) second = ControlPadInput.Button.Invalid;
             var result = new[] { skill, change, second };
-            s_resolved[player] = new KeyValuePair<int, ControlPadInput.Button[]>(Time.frameCount, result);
+            s_resolved[player] = new Resolved { At = Time.unscaledTime, Side = side, Buttons = result };
             return result;
         }
 
@@ -596,8 +614,12 @@ namespace ChefSkills
         /// <summary>The keyboard SWITCH KEY for the left (or only) player, or the right-hand one.</summary>
         private static KeyCode SwitchKeyFor(bool right)
         {
+            int i = right ? 1 : 0;
+            if (Time.unscaledTime - s_switchKeysAt[i] < ResolveSeconds) return s_switchKeys[i];
             KeyCode key = ConfiguredSwitchKey(right);
-            return key != KeyCode.None ? key : AutoSwitchKey(right);
+            s_switchKeys[i] = key != KeyCode.None ? key : AutoSwitchKey(right);
+            s_switchKeysAt[i] = Time.unscaledTime;
+            return s_switchKeys[i];
         }
 
         // --- the skill key -----------------------------------------------------------------------
@@ -1032,19 +1054,6 @@ namespace ChefSkills
                 buttonLeft = tabs.Left;
                 buttonRight = tabs.Right;
             }
-
-            /// <summary>The tab keys' names ("Q" / "E", "LB" / "RB"; "" for a tab with no key).</summary>
-            internal static void TabNames(PlayerInputLookup.Player player, out string left, out string right)
-            {
-                bool keyboard;
-                KeyCode keyLeft, keyRight;
-                ControlPadInput.Button buttonLeft, buttonRight;
-                Tabs(player, out keyboard, out keyLeft, out keyRight, out buttonLeft, out buttonRight);
-                left = keyboard ? (keyLeft != KeyCode.None ? KeyName(keyLeft) : "")
-                    : buttonLeft != ControlPadInput.Button.Invalid ? ButtonName(buttonLeft) : "";
-                right = keyboard ? (keyRight != KeyCode.None ? KeyName(keyRight) : "")
-                    : buttonRight != ControlPadInput.Button.Invalid ? ButtonName(buttonRight) : "";
-            }
         }
 
         // --- names ------------------------------------------------------------------------------
@@ -1333,6 +1342,7 @@ namespace ChefSkills
             if (entry == null) return;
             entry.Value = value;
             Save(entry.ConfigFile);
+            ForgetResolved();
             Plugin.Log.LogInfo("Phím (bàn phím) " + entry.Definition.Key + ": " + value);
         }
 
@@ -1344,7 +1354,7 @@ namespace ChefSkills
             if (entry == null) return;
             entry.Value = value;
             Save(entry.ConfigFile);
-            s_resolved.Clear();
+            ForgetResolved();
             Plugin.Log.LogInfo("Nút (tay cầm) " + entry.Definition.Key + ": " + value);
         }
 

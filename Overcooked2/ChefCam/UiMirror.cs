@@ -57,6 +57,7 @@ namespace ChefCam
         private static readonly HashSet<Canvas> s_skip = new HashSet<Canvas>();
         private static readonly List<Canvas> s_letterboxes = new List<Canvas>();
         private static bool s_on;
+        private static int s_nextTick;   // scene scans allocate: every few frames is soon enough for new canvases
 
         private static readonly FieldInfo MoveMaterial = AccessTools.Field(typeof(UI_Move), "m_Material");
         private static readonly FieldInfo FollowOffset = AccessTools.Field(typeof(HoverIconUIController), "m_followOffset");
@@ -120,12 +121,15 @@ namespace ChefCam
                 foreach (Mirror copy in hud.Copies) copy.Destroy();
             s_huds.Clear();
             s_skip.Clear();
+            s_nextTick = 0;
             Letterbox(false);
         }
 
         /// <summary>Takes hover icon layers and (for other monitors) screen-wide canvases that appeared since the last frame.</summary>
         internal static void Tick()
         {
+            if (Time.frameCount < s_nextTick) return;
+            s_nextTick = Time.frameCount + 10;
             foreach (GameObject go in GameObject.FindGameObjectsWithTag("Canvas"))   // how the game finds it (GameUtils.GetNamedCanvas)
                 if (go.name == IconCanvas && go.GetComponentInParent<Copy>() == null && !s_icons.Any(l => l.Original == go)) TakeIcons(go);
             if (!s_copies) return;

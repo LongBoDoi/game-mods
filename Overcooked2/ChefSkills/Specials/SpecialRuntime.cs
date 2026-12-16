@@ -582,16 +582,6 @@ namespace ChefSkills
             return false;
         }
 
-        /// <summary>Every chef with this special.</summary>
-        internal static List<ChefState> With(Special special)
-        {
-            var list = new List<ChefState>();
-            if (!s_inLevel) return list;
-            for (int i = 0; i < s_chefs.Count; i++)
-                if (s_chefs[i].Has(special)) list.Add(s_chefs[i]);
-            return list;
-        }
-
         /// <summary>Chefs on the same team as this one, not counting it.</summary>
         internal static List<ChefState> Teammates(ChefState chef)
         {
@@ -636,30 +626,6 @@ namespace ChefSkills
         {
             PlayerControls controls = chef != null ? chef.Controls : null;
             return controls != null && controls.enabled && !controls.IsSuppressed();
-        }
-
-        /// <summary>
-        /// The teammate this chef is facing (within <paramref name="arc"/> degrees and
-        /// <paramref name="range"/>), else the nearest one within range; null if none.
-        /// </summary>
-        internal static ChefState FacedTeammate(ChefState chef, float range, float arc)
-        {
-            ChefState faced = null, nearest = null;
-            float facedDistance = float.MaxValue, nearestDistance = float.MaxValue;
-            foreach (ChefState other in Teammates(chef))
-            {
-                Vector3 offset = other.Position - chef.Position;
-                offset.y = 0f;
-                float distance = offset.magnitude;
-                if (distance > range || other.Chef == null) continue;
-                if (distance < nearestDistance) { nearest = other; nearestDistance = distance; }
-                if (distance > 0.01f && Vector3.Angle(chef.Forward, offset) <= arc && distance < facedDistance)
-                {
-                    faced = other;
-                    facedDistance = distance;
-                }
-            }
-            return faced ?? nearest;
         }
 
         // --- buffs ------------------------------------------------------------------------------
@@ -713,13 +679,12 @@ namespace ChefSkills
             return chef != null && chef.Buffs.TryGetValue(buff, out value) && value.Until > s_now ? value.Strength : 0f;
         }
 
-        internal static void EndBuff(ChefState chef, int buff)
-        {
-            if (chef != null) chef.Buffs.Remove(buff);
-        }
+        /// <summary>Longest buff a message may ask for; anything longer (or not a number) is a bad packet.</summary>
+        private const float MaxBuffSeconds = 60f;
 
         private static void OnBuff(SpecialMessage message)
         {
+            if (!(message.A >= 0f && message.A <= MaxBuffSeconds) || float.IsNaN(message.B) || float.IsInfinity(message.B)) return;
             ChefState target = StateById(message.Chef);
             AddBuffLocal(target, message.I, message.A, message.B, StateById((uint)message.D));
         }
@@ -887,7 +852,8 @@ namespace ChefSkills
         {
             s_nextRefresh = Time.unscaledTime + RefreshSeconds;
             PlayerControls[] all = Object.FindObjectsOfType<PlayerControls>();
-            if (all.Length == 0 && s_chefs.Count > 0)
+            // s_byObject, not s_chefs: Update drops destroyed chefs from s_chefs first, s_byObject waits for NewLevel.
+            if (all.Length == 0 && s_byObject.Count > 0)
             {
                 // The kitchen is gone: the level was left.
                 NewLevel();
@@ -1080,6 +1046,11 @@ namespace ChefSkills
         {
             ChefState state = StateById(message.Chef);
             if (state == null) return;
+            // Only the chef's own machine may use its specials (an unknown owner has no loadout yet: denied below).
+            string owner = state.Local ? null : SkillSync.RemoteOwner(state.Id);
+            if (state.Local ? message.From != SpecialNet.Self()
+                            : owner != null && !owner.StartsWith(message.From.m_SteamID.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"))
+                return;
             var special = (Special)message.I;
             if (!state.HasActive(special))
             {

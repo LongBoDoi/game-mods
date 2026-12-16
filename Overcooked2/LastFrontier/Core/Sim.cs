@@ -90,7 +90,6 @@ namespace LastFrontier.Core
             if (w.feed == null) w.feed = new List<Feed>();
             if (w.stats == null) w.stats = new Dictionary<string, int>();
             if (w.discoveries == null) w.discoveries = new List<string>();
-            if (w.unlocks == null) w.unlocks = new List<string>();
             if (w.upgrades == null) w.upgrades = new Dictionary<string, int>();
             if (w.prices == null) w.prices = new Dictionary<string, int>();
             if (w.works == null) w.works = new List<Work>();

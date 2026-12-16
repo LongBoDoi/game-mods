@@ -265,16 +265,6 @@ namespace ChefSkills.Specials
             return SolidRay(from, direction, range, mask, out hit);
         }
 
-        /// <summary>Something solid (not a chef) right at <paramref name="p"/>.</summary>
-        internal static bool InsideSolid(Vector3 p)
-        {
-            InitMasks();
-            Collider[] hits = Physics.OverlapSphere(p, 0.05f, SolidMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hits.Length; i++)
-                if (hits[i] != null && !IsChefPart(hits[i])) return true;
-            return false;
-        }
-
         internal static bool IsChefPart(Collider collider)
         {
             return collider.GetComponentInParent<PlayerControls>() != null;

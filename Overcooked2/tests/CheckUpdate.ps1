@@ -2,13 +2,15 @@
     Checks what Install.ps1 -Update (what Mod Updater runs while the game starts) installs, by
     running the real installer against a throwaway game folder.
 
-    An update upgrades only the mods that are there (GraphicsPlus included) and never adds one;
-    -Add names the mods to install as well (Mod Updater's Install button in MOD Settings), and
-    a companion whose third-party plugin is missing is still skipped. Mods that left the
-    collection (OC2Tweaks, DIYChefFix, the Relay Kitchen level) are taken back out.
+    An update upgrades the mods that are there and installs the rest of the release, except those
+    in the uninstalled list; -Add names mods to install even if they were uninstalled (Mod Updater's
+    Install button in MOD Settings), and a companion whose third-party plugin is missing is still
+    skipped. Mods that left the collection (OC2Tweaks, DIYChefFix, the Relay Kitchen level) are taken
+    back out. A third-party pack replaces only its own entries: plugins added by hand stay, and its
+    save files survive both installing and removing it.
 
-    Needs every mod's build.cmd to have run (..\dist), and a real BepInEx.dll to copy in so the
-    installer sees a loader and never reaches the network.
+    Needs every mod's build.cmd run with OC2_BUILD_OUT set to ..\dist (otherwise the installer
+    downloads the release instead), and a real BepInEx.dll to copy in so the installer sees a loader.
 
         powershell -NoProfile -File tests\CheckUpdate.ps1
 #>
@@ -54,17 +56,20 @@ try {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $plugins $stub)) | Out-Null
         Set-Content -LiteralPath (Join-Path $plugins $stub) -Value 'old' -Encoding Ascii
     }
+    # Uninstalled before: an update must leave it out.
+    Set-Content -LiteralPath (Join-Path $config 'com.manhl.overcooked2.uninstalled.txt') -Value 'SlotPicker' -Encoding Ascii
 
     Check ((Invoke-Installer '-Update') -eq 0) 'update exited 0'
     Check ((Get-Content -LiteralPath (Join-Path $plugins 'ChefSkills\ChefSkills.dll') -Raw) -ne "old`r`n") 'installed mod upgraded'
     Check (Test-Path -LiteralPath (Join-Path $plugins 'ModUpdater\ModUpdater.ps1')) 'Mod Updater upgraded with its script'
-    Check (-not (Installed 'TiengViet')) 'update did not add TiengViet'
+    Check (Installed 'TiengViet') 'update installed TiengViet'
+    Check (-not (Installed 'SlotPicker')) 'update left out SlotPicker, which is in the uninstalled list'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2Tweaks'))) 'retired OC2Tweaks removed with its folder'
     Check ((Get-Content -LiteralPath (Join-Path $plugins 'RandomLevel\RandomLevel.dll') -Raw) -ne "old`r`n") 'RandomLevel upgraded with OC2DIYLevel there'
     Check (Test-Path -LiteralPath (Join-Path $plugins 'RandomLevel\keep.txt')) 'other files in its folder kept'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\manhl_relay_kitchen'))) 'retired Relay Kitchen level removed'
-    Check (-not (Installed 'EmoteSync')) 'update did not add EmoteSync'
-    Check (-not (Installed 'GraphicsPlus')) 'update did not add GraphicsPlus'
+    Check (Installed 'EmoteSync') 'update installed EmoteSync'
+    Check (Installed 'GraphicsPlus') 'update installed GraphicsPlus'
     Check (-not (Installed 'DIYChefFix')) 'retired DIYChefFix removed'
 
     # --- -Add installs the mods named along with the update ------------------------------------
@@ -91,8 +96,32 @@ try {
     Invoke-Installer '-Update', '-Add', 'RandomLevel' | Out-Null
     Check (-not (Installed 'RandomLevel')) 'update -Add RandomLevel skipped without OC2DIYLevel'
 
+    # --- a third-party pack: hand-installed plugins and the pack's saves survive it ------------
+    $other = Join-Path $plugins 'Other\x.dll'
+    $save  = Join-Path $plugins 'OC2DIYLevel\savefiles\slot.sav'
+    foreach ($stub in $other, $save) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $stub) | Out-Null
+        Set-Content -LiteralPath $stub -Value 'mine' -Encoding Ascii
+    }
+    $packSrc = Join-Path $root 'packsrc'
+    foreach ($stub in 'plugins\OC2DIYLevel\OC2DIYLevel.dll', 'plugins\PackExtra.dll') {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $packSrc $stub)) | Out-Null
+        Set-Content -LiteralPath (Join-Path $packSrc $stub) -Value 'pack' -Encoding Ascii
+    }
+    $packZip = Join-Path $root 'pack.zip'
+    Compress-Archive -Path (Join-Path $packSrc 'plugins') -DestinationPath $packZip
+    Check ((Invoke-Installer '-Only', 'ThirdParty', '-ThirdPartyZip', $packZip, '-Yes') -eq 0) 'pack install exited 0'
+    Check (Test-Path -LiteralPath (Join-Path $plugins 'PackExtra.dll')) 'pack installed'
+    Check (Test-Path -LiteralPath $other) 'pack install kept a hand-installed plugin'
+    Check (Test-Path -LiteralPath $save) 'pack install kept the pack save files'
+    Check ((Invoke-Installer '-Uninstall', '-Only', 'ThirdParty', '-Yes') -eq 0) 'pack removal exited 0'
+    Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'PackExtra.dll'))) 'pack removed'
+    Check (Test-Path -LiteralPath $other) 'pack removal kept a hand-installed plugin'
+    Check ((Invoke-Installer '-Only', 'ThirdParty', '-ThirdPartyZip', $packZip, '-Yes') -eq 0) 'pack reinstall exited 0'
+    Check (Test-Path -LiteralPath $save) 'pack save files back after remove and reinstall'
+
     if ($failed.Count) { throw "$($failed.Count) check(s) failed." }
-    Write-Host "PASS: $checked checks (-Update upgrades only installed mods incl. GraphicsPlus, -Add installs, requirements respected, retired mods dropped)."
+    Write-Host "PASS: $checked checks (-Update installs all but uninstalled mods, -Add installs, requirements respected, retired mods dropped, pack keeps other plugins and saves)."
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
 }

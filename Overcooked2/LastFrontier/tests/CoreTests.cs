@@ -822,7 +822,7 @@ namespace LastFrontier.Tests
         {
             var w = Json.Sample();
             Check(w.stock.Count > 0 && w.plots.Count > 0 && w.nodes.Count > 0 && w.feed.Count > 0 && w.history.Count > 0
-                && w.stats.Count > 0 && w.unlocks.Count > 0 && w.discoveries.Count > 0, "sample fills every list");
+                && w.stats.Count > 0 && w.discoveries.Count > 0, "sample fills every list");
             string a = Json.Write(w);
             var back = Json.Read<World>(a);
             string err;
@@ -830,7 +830,7 @@ namespace LastFrontier.Tests
             Eq(a, Json.Write(back), "write(read(write)) is stable");
             Check(a.Contains("\\u0001") && a.Contains("\\/") && a.Contains("\\\"") && a.Contains("\\n"), "escapes written");
             Check(a.Contains("Tiếng Việt") && a.Contains("🍅"), "unicode written raw");
-            Eq(1.0 / 3, back.plots[0].planted, "1/3 exact");
+            Eq(1.0 / 3, back.plots[0].growth, "1/3 exact");
             Eq(1e-300, back.nodes[0].regrowAt, "1e-300 exact");
             Eq(1.7976931348623157e308, back.nodes[1].nextBite, "max double exact");
             Eq(4321.123456789, back.minutes, "minutes exact");
@@ -885,7 +885,7 @@ namespace LastFrontier.Tests
             Eq(360.0, w.minutes, "missing double default");
             Eq("sun", w.weather, "missing string default");
             Check(w.stock != null && w.stock.Count == 0, "null list keeps the empty default");
-            Check(w.unlocks != null && w.stats != null && w.history != null && w.today != null, "collections present");
+            Check(w.stats != null && w.history != null && w.today != null, "collections present");
             Eq(1.0, w.plots[0].water, "nested missing water = 1");
             Eq(1.0, w.plots[0].fertility, "nested missing fertility = 1");
             Eq("", w.plots[0].lastFamily, "nested missing string");
@@ -1215,9 +1215,9 @@ namespace LastFrontier.Tests
             Check(f.kind == "sold" && f.who == "Ann" && f.a == "fish" && f.n == 10, "feed sold");
 
             coins = w.coins;
-            Eq(23, Restaurant.Paid(w, "Salad_Tomato", 5, "Ann"), "dish + tip");
-            Eq(26, Restaurant.Paid(w, "Soup_Mushroom_SO", -3, "Ann"), "_SO suffix and negative tip");
-            Eq(15, Restaurant.Paid(w, "Burger_Meat", 0, "Ann"), "unknown recipe 15");
+            Eq(23, Restaurant.Paid(w, "Salad_Tomato", 5, "Ann", "", 0), "dish + tip");
+            Eq(26, Restaurant.Paid(w, "Soup_Mushroom_SO", -3, "Ann", "", 0), "_SO suffix and negative tip");
+            Eq(15, Restaurant.Paid(w, "Burger_Meat", 0, "Ann", "", 0), "unknown recipe 15");
             // The names the game reported in Homestead (probe 2026-12-09); every hub recipe must be priced.
             foreach (string name in new[] { "Salad_Tomato", "Soup_Mushroom", "Pancake_Plain", "SteamedSpecial_Carrot", "SteamedSpecial_Fish" })
                 Check(Defs.DishByRecipe(name) != null, "dish for " + name);
@@ -1225,14 +1225,14 @@ namespace LastFrontier.Tests
             Eq(3, w.today.served, "served");
             Eq(106, w.reputation, "reputation +2 per served");
             Eq("tomato_salad", w.feed.Find(x => x.kind == "served").a, "served feed carries dish id");
-            Restaurant.Expired(w, "Salad_Tomato");
+            Restaurant.Expired(w, "Salad_Tomato", "");
             Eq(101, w.reputation, "expired -5");
             Eq(1, w.today.lost, "lost");
             w.reputation = 3;
-            Restaurant.Expired(w, "x");
+            Restaurant.Expired(w, "x", "");
             Eq(0, w.reputation, "reputation floors at 0");
             w.reputation = 999;
-            Restaurant.Paid(w, "Salad_Tomato", 0, "a");
+            Restaurant.Paid(w, "Salad_Tomato", 0, "a", "", 0);
             Eq(1000, w.reputation, "reputation caps at 1000");
 
             Check(!Sim.New("x", 1).restaurantOpen, "a new campaign starts closed");
@@ -1375,7 +1375,7 @@ namespace LastFrontier.Tests
                     if (p.crop == "") Farm.Plant(w, p.id, i % 2 == 0 ? "carrot" : "lettuce", null, "b");
                 }
                 if (i % 50 == 0 && Stocks.Withdraw(w, "pantry", "tomato", out l)) Market.Sell(w, "tomato", l, "c");
-                if (i % 70 == 0) Restaurant.Paid(w, "Salad_Tomato", i % 7, "c");
+                if (i % 70 == 0) Restaurant.Paid(w, "Salad_Tomato", i % 7, "c", "", 0);
             }
             return Json.Write(w);
         }

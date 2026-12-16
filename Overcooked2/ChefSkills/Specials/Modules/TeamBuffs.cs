@@ -134,8 +134,6 @@ namespace ChefSkills.Specials
         // Which of the buffs below each chef had last frame (this machine), to say when one starts or ends.
         private static readonly Dictionary<ChefState, int> LastFlags = new Dictionary<ChefState, int>();
         private const int FlagRally = 1, FlagAdrenaline = 2, FlagWind = 4, FlagCrash = 8, FlagCracked = 16, FlagSlow = 32, FlagRope = 64;
-        private static readonly Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> NoSlip =
-            new Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties>();
 
         private static ServerKitchenFlowControllerBase s_flow;
         private static float s_nextFlowSearch;
@@ -200,9 +198,6 @@ namespace ChefSkills.Specials
             BatteryNext.Clear();
             LastBlocked.Clear();
             LastFlags.Clear();
-            foreach (PlayerPhysicsSurfaceProperties copy in NoSlip.Values)
-                if (copy != null) Object.Destroy(copy);
-            NoSlip.Clear();
             s_flow = null;
             s_nextFlowSearch = 0f;
             s_nextSecondWind = 0f;
@@ -896,7 +891,7 @@ namespace ChefSkills.Specials
             {
                 ChefState chef = chefs[i];
                 if (!chef.Has(Special.SlowStarter)) continue;
-                if (ready) SpecialRuntime.BroadcastBuff(chef, SlowReadyBuff, 100000f, 1f, chef);
+                if (ready) SpecialRuntime.BroadcastBuff(chef, SlowReadyBuff, 60f, 1f, chef);   // re-sent every 5 s; buffs are capped at 60 s
                 else
                 {
                     float left = SlowStarterSeconds - s_roundElapsed;
@@ -1094,22 +1089,6 @@ namespace ChefSkills.Specials
             else if (key < 200) chef.SetStatus("Frenzy", Lang.F("{0} +2 ({1}s)", "{0} +2 ({1}s)", SpecialCatalog.NameOf(Special.Frenzy), key - 100), Special.Frenzy);
             else chef.SetStatus("Frenzy", Lang.F("CRASH -1 ({0}s)", "KIỆT SỨC -1 ({0}s)", key - 200), Special.Frenzy);
         }
-
-        /// <summary>A copy of a slippery surface without the slip (Bodyguard), made once per surface.</summary>
-        internal static PlayerPhysicsSurfaceProperties Unslipped(PlayerPhysicsSurfaceProperties surface)
-        {
-            PlayerPhysicsSurfaceProperties copy;
-            if (NoSlip.TryGetValue(surface, out copy) && copy != null) return copy;
-            copy = ScriptableObject.CreateInstance<PlayerPhysicsSurfaceProperties>();
-            copy.SpeedMultiplier = surface.SpeedMultiplier;
-            copy.Slippiness = 0f;
-            copy.Slidiness = surface.Slidiness;
-            copy.UseOverrideGravityNormal = surface.UseOverrideGravityNormal;
-            copy.OverrideGravityNormal = surface.OverrideGravityNormal;
-            copy.GravityMultiplier = surface.GravityMultiplier;
-            NoSlip[surface] = copy;
-            return copy;
-        }
     }
 
     /// <summary>
@@ -1188,7 +1167,7 @@ namespace ChefSkills.Specials
             {
                 if (ReferenceEquals(_surface, null) || _surface == null || _surface.Slippiness <= 0f) return;
                 if (__instance == null || !TeamBuffs.IsGuarded(__instance.gameObject)) return;
-                _surface = TeamBuffs.Unslipped(_surface);
+                _surface = MovementSpecials.Unslipped(_surface, true);
             }
             catch (Exception error)
             {

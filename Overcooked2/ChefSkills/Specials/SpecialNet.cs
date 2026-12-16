@@ -232,7 +232,8 @@ namespace ChefSkills
             byte route = ReceiveBuffer[2];
             SpecialMessage message = Decode(ReceiveBuffer, length);
             ulong origin = BitConverter.ToUInt64(ReceiveBuffer, Size - 8);
-            message.From = new CSteamID(origin != 0 ? origin : sender.m_SteamID);
+            // Only the host's relays carry someone else's origin; a client's packet is from whoever sent it.
+            message.From = route == RouteToAll && origin != 0 ? new CSteamID(origin) : sender;
 
             CSteamID lobby;
             bool host;
@@ -310,7 +311,7 @@ namespace ChefSkills
             }
         }
 
-        private static CSteamID Self()
+        internal static CSteamID Self()
         {
             try
             {

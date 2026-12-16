@@ -138,7 +138,8 @@ function Get-RemovedMods {
     return @(Get-Content -LiteralPath $list | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9]+$' } | Select-Object -Unique)
 }
 
-# Adds the keys to the list ($removed) or takes them off it.
+# Adds the keys to the list ($removed) or takes them off it. ModUpdater.ps1 has its own copy (it runs
+# before any installer is downloaded): keep the two in step.
 function Set-ModsRemoved($keys, [bool]$removed) {
     $keys = @($keys | Where-Object { $_ })
     if (-not $keys.Count) { return }
@@ -203,10 +204,11 @@ function Remove-RetiredMods {
     The new plugins folder replaces the old one instead of being copied over it. Copying over is what
     broke DIY levels: the level sets are folders named by version ("blni_v2.1(...)"), so an update leaves
     the old version beside the new one and every level loads twice, and a plugin DLL renamed between
-    packs loads twice the same way. Replacing has none of that. Kept across it: OC2DIYLevel's save files
-    and our own mods (our level sets are put back right after). Only plugins\ is replaced: BepInEx\config,
-    with every mod's settings and ChefSkills' saved skill sets (com.manhl.overcooked2.chefskills.sets.txt),
-    is never touched. What went in is recorded in a manifest so removing the third-party mods takes
+    packs loads twice the same way. Replacing has none of that. Only the old pack's entries and the names
+    the new zip brings are replaced; kept across it: OC2DIYLevel's save files, our own mods (our level sets
+    are put back right after) and plugins added by hand (OC2DIYChef, Arcade MOD). Only plugins\ is
+    changed: BepInEx\config, with every mod's settings and ChefSkills' saved skill sets
+    (com.manhl.overcooked2.chefskills.sets.txt), is never touched. What went in is recorded in a manifest so removing the third-party mods takes
     exactly those entries back out.
 #>
 $PackName = 'OC2DIYLevel'
@@ -334,8 +336,8 @@ function Remove-ReleaseDownload {
     $script:releaseDir = $null
 }
 
-# Mod Updater runs this from its own download, which has the files, and a repo checkout's build.cmd
-# stages them in ..\dist; otherwise they come from the release download.
+# Mod Updater runs this from its own download, which has the files, and a repo checkout can stage them
+# in ..\dist (each build.cmd with OC2_BUILD_OUT set to it); otherwise they come from the release download.
 function Find-Payload($name) {
     foreach ($dir in $here, (Join-Path $here '..\dist')) {
         $p = Join-Path $dir $name
@@ -622,9 +624,11 @@ function Install-ThirdParty {
         }
 
         $ours = @($Targets | Where-Object { $_.Kind -eq 'Mod' } | ForEach-Object Key)
-        Write-Note "Replacing the plugins folder ($($entries.Count) entries; our own mods, your settings and saved skill sets stay)."
+        # Only the old pack's entries and the names the new one brings: plugins added by hand (DIYChef, Arcade MOD) stay.
+        $replaced = @(@(Get-PackEntries) + @($entries | ForEach-Object Name) | Select-Object -Unique)
+        Write-Note "Replacing the pack's plugins ($($entries.Count) entries; our own mods, other plugins, your settings and saved skill sets stay)."
         if (Test-Path -LiteralPath $pluginRoot) {
-            Get-ChildItem -LiteralPath $pluginRoot -Force | Where-Object { $_.Name -notin $ours } |
+            Get-ChildItem -LiteralPath $pluginRoot -Force | Where-Object { $_.Name -notin $ours -and $_.Name -in $replaced } |
                 ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
         }
         New-Item -ItemType Directory -Force -Path $pluginRoot | Out-Null
@@ -675,6 +679,15 @@ function Remove-DiyPack {
         $go = ("$answer".Trim() -in @('y', 'Y', 'yes'))
     }
     if (-not $go) { Write-Note 'Left the third-party mods in place.'; return }
+
+    # The saves live inside the pack's folder: kept where Install-ThirdParty puts them back from.
+    $saves = Join-Path $pluginRoot "$PackName\savefiles"
+    $savesBackup = Join-Path $GameDir "BepInEx\$PackName-savefiles-backup"
+    if (Test-Path -LiteralPath $saves) {
+        New-Item -ItemType Directory -Force -Path $savesBackup | Out-Null
+        Get-ChildItem -LiteralPath $saves -Force | Copy-Item -Destination $savesBackup -Recurse -Force
+        Write-Note "Kept your $PackName save files in $savesBackup; installing the pack again brings them back."
+    }
 
     foreach ($name in $entries) {
         Remove-Item -LiteralPath (Join-Path $pluginRoot $name) -Recurse -Force
@@ -1080,7 +1093,7 @@ function Invoke-Install($selected) {
         } elseif ($dll) {
             $payloads += [pscustomobject]@{ Target = $target; Dll = $dll; Files = $files }
         } else {
-            Write-Warn "$($target.Key).dll is not in the release (or in ..\dist - run $($target.Key)\build.cmd first); skipping it."
+            Write-Warn "$($target.Key).dll is not in the release (or in ..\dist, where build.cmd stages it with OC2_BUILD_OUT set to that folder); skipping it."
         }
     }
     $loaderSelected = [bool]($selected | Where-Object { $_.Kind -eq 'Loader' })
@@ -1128,8 +1141,6 @@ function Invoke-Install($selected) {
     # install, since both may have been chosen in the same round.
     $payloads = @($payloads | Where-Object {
         if (Test-Requirement $_.Target) { return $true }
-        # Ours, chosen in this same round: installed just below.
-        if ($_.Target.Requires -and ($payloads.Target.Key -contains [IO.Path]::GetFileNameWithoutExtension($_.Target.Requires))) { return $true }
         Write-Warn "Skipped $($_.Target.Key): it needs $($_.Target.Requires), which is not installed."
         return $false
     })

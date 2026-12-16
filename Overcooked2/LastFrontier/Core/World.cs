@@ -17,7 +17,6 @@ namespace LastFrontier.Core
         public int chapter = 1;
         public bool restaurantOpen;   // a new campaign starts closed: the team opens it at the sign
         public int cargoCap = 12;
-        public List<string> unlocks = new List<string>();
         public List<string> discoveries = new List<string>();
         public List<Stock> stock = new List<Stock>();
         public List<Plot> plots = new List<Plot>();
@@ -126,7 +125,6 @@ namespace LastFrontier.Core
     {
         public string id = "";
         public string crop = "";
-        public double planted;
         public double growth;
         public double water = 1;
         public double fertility = 1;

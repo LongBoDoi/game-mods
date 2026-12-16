@@ -183,6 +183,13 @@ namespace LastFrontier.Game
             FrontierSync.Commit();
         }
 
+        /// <summary>Host: the customer of a live order, kept ("" if unknown).</summary>
+        internal static string CustomerOf(OrderID id)
+        {
+            string c;
+            return s_customers.TryGetValue(id.m_id, out c) ? c : "";
+        }
+
         /// <summary>Host: the customer of a live order, removed with it ("" if unknown).</summary>
         internal static string Leave(OrderID id)
         {
@@ -289,7 +296,10 @@ namespace LastFrontier.Game
             {
                 World w = Frontier.W;
                 if (!FrontierSync.IsHost || w == null || !Orders.Serving) return;
-                Restaurant.Expired(w, Orders.RecipeOf(__instance, _teamID, _orderID), Orders.Leave(_orderID));
+                // The ticket stays on the bar and its timer restarts; caterers and festival guests wait for it.
+                string who = Orders.CustomerOf(_orderID);
+                if (who != "caterer" && who != "guest") who = Orders.Leave(_orderID);
+                Restaurant.Expired(w, Orders.RecipeOf(__instance, _teamID, _orderID), who);
                 FrontierSync.Commit();
             }
             catch (Exception e)

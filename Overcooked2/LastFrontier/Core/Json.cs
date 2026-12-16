@@ -420,12 +420,11 @@ namespace LastFrontier.Core
             w.chapter = 3;
             w.restaurantOpen = false;
             w.cargoCap = 2147483647;
-            w.unlocks.Add("mill");
-            w.unlocks.Add("Tiếng Việt: đã mở khoá \"cối xay\" \\ / ✓");
             w.discoveries.Add("golden_morel");
+            w.discoveries.Add("Tiếng Việt: đã mở khoá \"cối xay\" \\ / ✓");
             w.discoveries.Add("中文 🍅 \u0001\b\f\n\r\t end");
             w.stock.Add(new Stock { loc = "cargo", good = "wood", lots = { new Lot { qty = 3, born = 0.1, quality = 3, rare = true } } });
-            w.plots.Add(new Plot { id = "homestead.p01", crop = "tomato", planted = 1.0 / 3, growth = 0.7, water = 0.25, fertility = 0.35, lastFamily = "root", yieldLeft = 2, quality = 2 });
+            w.plots.Add(new Plot { id = "homestead.p01", crop = "tomato", growth = 1.0 / 3, water = 0.25, fertility = 0.35, lastFamily = "root", yieldLeft = 2, quality = 2 });
             w.nodes.Add(new Node { id = "greenvale.mushroom.r1", kind = "forage", good = "mushroom", left = 1, regrowAt = 1e-300, rareNode = true });
             w.nodes.Add(new Node { id = "greenvale.fish.01", kind = "fish", good = "fish", biteUntil = 123456.789, nextBite = 1.7976931348623157e308, rareBite = true });
             FeedLog.Push(w, "sold", "Người chơi 1", "tomato", "", 8);

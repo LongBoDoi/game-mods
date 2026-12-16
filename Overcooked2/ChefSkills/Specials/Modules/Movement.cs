@@ -142,7 +142,10 @@ namespace ChefSkills.Specials
         private static bool s_anyGhost;
         private static float s_nextCache, s_nextSlipstream;
 
+        // Surface copies without the slip: Sure-Footed's (no slide either) and Bodyguard's (keeps the slide).
         private static readonly Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> s_unslipped =
+            new Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties>();
+        private static readonly Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> s_unslippedKeepSlide =
             new Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties>();
 
         // Glow(): when each chef+special was last marked (real time).
@@ -227,9 +230,12 @@ namespace ChefSkills.Specials
             s_clumsyDrops.Clear();
             s_glowAt.Clear();
             s_knockAt.Clear();
-            foreach (PlayerPhysicsSurfaceProperties copy in s_unslipped.Values)
-                if (copy != null) Object.Destroy(copy);
-            s_unslipped.Clear();
+            foreach (Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> cache in new[] { s_unslipped, s_unslippedKeepSlide })
+            {
+                foreach (PlayerPhysicsSurfaceProperties copy in cache.Values)
+                    if (copy != null) Object.Destroy(copy);
+                cache.Clear();
+            }
         }
 
         private static void RefreshCaches()
@@ -961,19 +967,23 @@ namespace ChefSkills.Specials
             return collider != null && collider.enabled && !collider.isTrigger && collider.gameObject.activeInHierarchy;
         }
 
-        /// <summary>Sure-Footed: the same surface without slipping or sliding (cached copy).</summary>
-        internal static PlayerPhysicsSurfaceProperties Unslipped(PlayerPhysicsSurfaceProperties surface)
+        /// <summary>
+        /// The same surface without slipping (cached copy): Sure-Footed also loses the sliding,
+        /// Bodyguard (<paramref name="keepSlide"/>) keeps it.
+        /// </summary>
+        internal static PlayerPhysicsSurfaceProperties Unslipped(PlayerPhysicsSurfaceProperties surface, bool keepSlide)
         {
+            Dictionary<PlayerPhysicsSurfaceProperties, PlayerPhysicsSurfaceProperties> cache = keepSlide ? s_unslippedKeepSlide : s_unslipped;
             PlayerPhysicsSurfaceProperties copy;
-            if (s_unslipped.TryGetValue(surface, out copy) && copy != null) return copy;
+            if (cache.TryGetValue(surface, out copy) && copy != null) return copy;
             copy = ScriptableObject.CreateInstance<PlayerPhysicsSurfaceProperties>();
             copy.SpeedMultiplier = surface.SpeedMultiplier;
             copy.Slippiness = 0f;
-            copy.Slidiness = 0f;
+            copy.Slidiness = keepSlide ? surface.Slidiness : 0f;
             copy.UseOverrideGravityNormal = surface.UseOverrideGravityNormal;
             copy.OverrideGravityNormal = surface.OverrideGravityNormal;
             copy.GravityMultiplier = surface.GravityMultiplier;
-            s_unslipped[surface] = copy;
+            cache[surface] = copy;
             return copy;
         }
 
@@ -1298,7 +1308,7 @@ namespace ChefSkills.Specials
                 if (ReferenceEquals(_surface, null) || _surface == null) return;
                 if (_surface.Slippiness <= 0f && _surface.Slidiness <= 0f) return;
                 if (__instance == null || !SpecialRuntime.Has(__instance.gameObject, Special.SureFooted)) return;
-                _surface = MovementSpecials.Unslipped(_surface);
+                _surface = MovementSpecials.Unslipped(_surface, false);
                 MovementSpecials.SureFootedHolding(__instance.gameObject);
             }
             catch (Exception error)

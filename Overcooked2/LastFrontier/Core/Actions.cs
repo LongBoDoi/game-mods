@@ -193,7 +193,6 @@ namespace LastFrontier.Core
             if (!CanPlant(w, plotId, good)) return false;
             var p = Get(w, plotId);
             p.crop = good;
-            p.planted = w.minutes;
             p.growth = 0;
             p.yieldLeft = 0;
             p.quality = 1;
@@ -224,7 +223,6 @@ namespace LastFrontier.Core
                     ? Defs.SameFamilyFertilityLoss : Defs.OtherFamilyFertilityLoss));
                 p.lastFamily = family;
                 p.crop = "";
-                p.planted = 0;
                 p.growth = 0;
                 p.yieldLeft = 0;
                 p.quality = 1;
@@ -391,11 +389,6 @@ namespace LastFrontier.Core
 
     public static class Restaurant
     {
-        public static int Paid(World w, string recipeName, int tip, string who)
-        {
-            return Paid(w, recipeName, tip, who, "", 0);
-        }
-
         /// <summary>A dish was served to a customer of this kind ("" = unknown) with this share of the wait left.</summary>
         public static int Paid(World w, string recipeName, int tip, string who, string customer, double left)
         {
@@ -425,11 +418,6 @@ namespace LastFrontier.Core
             if (c != null && c.id == "caterer" && d != null) Caterings.Served(w, d.id, who, total);
             if (c != null && c.id == "guest") Festival.Served(w);
             return total;
-        }
-
-        public static void Expired(World w, string recipeName)
-        {
-            Expired(w, recipeName, "");
         }
 
         public static void Expired(World w, string recipeName, string customer)
