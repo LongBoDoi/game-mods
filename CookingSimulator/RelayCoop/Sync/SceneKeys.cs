@@ -51,6 +51,9 @@ namespace RelayCoop
             return null;
         }
 
+        // Hash of the current path, without remembering it as this object's key.
+        internal static int PathHash(Component c) => Hash(Path(c));
+
         public static string Path(Component c)
         {
             var sb = new StringBuilder();

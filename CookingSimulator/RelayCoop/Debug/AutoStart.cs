@@ -11,11 +11,12 @@ namespace RelayCoop
     //   -relaycoop-host steamsocket         host over Steam without a lobby (nobody can join; checks the relay works)
     //   -relaycoop-join direct:<addr>|steam:<lobby id>   join once at the main menu (retries while the host starts)
     //   -relaycoop-sandbox                  (not with -join) then start a Sandbox in BaseKitchen
+    //   -relaycoop-load <save name>         (not with -join) then load this save, e.g. quicksave
     //   -relaycoop-tcpport <n>              TCP port for this copy only (not saved to the config)
     //   -relaycoop-windowed [WxH]           keep this copy in a window (default 960x540) so two copies fit on one screen
     public class AutoStart : Module
     {
-        private string host, join;
+        private string host, join, load;
         private bool sandbox, hosted, sandboxStarted, welcomed, panel;
         private int winW, winH;
         private int joinTries;
@@ -26,7 +27,8 @@ namespace RelayCoop
             var args = Environment.GetCommandLineArgs();
             host = Arg(args, "-relaycoop-host");
             join = Arg(args, "-relaycoop-join");
-            sandbox = Array.IndexOf(args, "-relaycoop-sandbox") >= 0 && join == null;
+            load = join == null ? Arg(args, "-relaycoop-load") : null;
+            sandbox = (load != null || Array.IndexOf(args, "-relaycoop-sandbox") >= 0) && join == null;
             var port = Arg(args, "-relaycoop-tcpport");
             if (port != null && int.TryParse(port, out int p) && p > 0 && p < 65536)
             {
@@ -102,6 +104,12 @@ namespace RelayCoop
             if (sandbox && !sandboxStarted && (host == null || Session.IsHost))
             {
                 sandboxStarted = true;
+                if (load != null)
+                {
+                    Log.Info($"AutoStart: loading the save {load}");
+                    Singleton<GameManager>.Me.LoadGame(System.IO.Path.Combine(Game.Saves.SavePath, load), false);
+                    return;
+                }
                 Log.Info("AutoStart: starting Sandbox in BaseKitchen");
                 Singleton<GameManager>.Me.StartBaseSandbox("BaseKitchen");
                 return;

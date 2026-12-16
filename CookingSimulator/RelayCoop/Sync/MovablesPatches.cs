@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
+using UnityEngine;
 
 namespace RelayCoop
 {
@@ -140,17 +141,152 @@ namespace RelayCoop
         }
     }
 
+    // Another player's stream is still moving it (their put-down or throw): a grab now would race their move.
+    // Only a plain click into the hand: game flows that wait for the pick's callback (cake stack, spatula) or Move an
+    // item elsewhere (onto a skewer) lock input first and would hang on a refusal.
+    [HarmonyPatch]
+    internal static class MovPickPatch
+    {
+        static MethodBase TargetMethod() => AccessTools.Method(typeof(ActionsManager), nameof(ActionsManager.Pick),
+            new[] { typeof(IMovable), typeof(OnMoveEndCallback), typeof(SpawnPoint), typeof(bool), typeof(bool) });
+
+        static bool Prefix(IMovable movable, OnMoveEndCallback onPickEnd, SpawnPoint customWhere, ref bool __result)
+        {
+            if (!Session.Active || onPickEnd != null || customWhere != null) return true;
+            try { if (Movables.IsRemoteDriven(movable)) { __result = false; return false; } }
+            catch (Exception e) { Guard.Report("Movables.Pick", e); }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(InfiniteProduct), nameof(InfiniteProduct.StartAdd))]
+    internal static class MovTiltPourPatch
+    {
+        static bool Prefix(InfiniteProduct __instance)
+        {
+            if (!Session.Active) return true;
+            try { return Movables.MayPour(__instance); }
+            catch (Exception e) { Guard.Report("Movables.TiltPour", e); return true; }
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.MovableDetached))]
+    internal static class MovDetachedPatch
+    {
+        static void Postfix(IMovable movable, bool __result)
+        {
+            if (!__result || !Session.Active) return;
+            try { Movables.OnDetached(movable); } catch (Exception e) { Guard.Report("Movables.Detached", e); }
+        }
+    }
+
+    // Runs in every kitchen load, in a session or not: hosting can start later in the same kitchen.
+    [HarmonyPatch(typeof(KitchenServices), nameof(KitchenServices.HandleKitchenSceneLoaded))]
+    internal static class MovSceneLoadedPatch
+    {
+        static void Postfix()
+        {
+            Guard.Run("Movables.SceneIds", Movables.RecordSceneIds);
+            Guard.Run("Movables.StaleMode", Movables.ClearStaleMode);
+        }
+    }
+
     // Hit effects (breakups, spills, breaking) run on the owner only; a driven copy would repeat them.
     [HarmonyPatch]
     internal static class MovCollisionPatch
     {
         static MethodBase TargetMethod() => AccessTools.Method(typeof(MovablePhysics), "OnCollisionEnter");
 
-        static bool Prefix(MovablePhysics __instance)
+        static bool Prefix(MovablePhysics __instance, Collision collision)
         {
             if (!Session.Active) return true;
-            try { return Movables.AllowBreak(__instance.Movable); }
+            try
+            {
+                Movables.OnContact(__instance.Movable, collision.gameObject);
+                return Movables.AllowBreak(__instance.Movable);
+            }
             catch (Exception e) { Guard.Report("Movables.Collision", e); return true; }
         }
     }
+
+    // A container put down here that was picked up elsewhere (another player carried it) never cloned its
+    // colliders here, and the game's drop clean-up throws on its first line, so its contents were never let go.
+    // That line only unhooks the trigger from the cloned colliders: hide the trigger for it and run the rest.
+    [HarmonyPatch(typeof(Container), nameof(Container.SetDefaultColliders))]
+    internal static class ContainerDropEndPatch
+    {
+        static void Prefix(Container __instance, GameObject ___clonedColliders, out ContainsTrigger __state)
+        {
+            __state = ___clonedColliders == null ? __instance.ContainsTrigger : null;
+            if (__state != null) __instance.ContainsTrigger = null;
+        }
+        static void Finalizer(Container __instance, ContainsTrigger __state) { if (__state != null) __instance.ContainsTrigger = __state; }
+    }
+
+    // Walking into an item pushes it (the game adds a push force there, on the same terms): that item is ours to take over.
+    // A dummy whose prefab lists its BurnPart first (asset 10 in the Skyscraper kitchen): the factory hands back the
+    // BurnPart, so the load gives the saved id to it and the dummy itself takes a new id, different in every game.
+    // Others then can't take it ("Lost 10(Clone)"). Hand back the saved movable, as the save meant.
+    [HarmonyPatch(typeof(DummySave), nameof(DummySave.AfterLoadMovable))]
+    internal static class DummyLoadPatch
+    {
+        static void Postfix(ref IMovable __result)
+        {
+            if (!(__result is Component c) || c == null || __result is ISaveable) return;
+            foreach (var m in c.GetComponents<IMovable>())
+                if (m is ISaveable) { __result = m; return; }
+        }
+    }
+
+    // A pack (eggs, buns) hides a random piece for each one taken: in a session every game hides the last one
+    // instead, so the same pieces are left everywhere (the list comes from the same prefab).
+    [HarmonyPatch(typeof(InfiniteSpawnProduct), "DestroySpawn")]
+    internal static class PackPiecePatch
+    {
+        static bool Prefix(InfiniteSpawnProduct __instance)
+        {
+            var list = __instance.objectsTodestroyWhenSpawned;
+            if (!Session.Active || list == null || list.Count == 0) return true;
+            var piece = list[list.Count - 1];
+            list.RemoveAt(list.Count - 1);
+            if (piece != null) UnityEngine.Object.Destroy(piece);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Player), "OnControllerColliderHit")]
+    internal static class MovPlayerHitPatch
+    {
+        static void Postfix(ControllerColliderHit hit, CollisionFlags ___m_CollisionFlags)
+        {
+            var rb = Session.Active && hit != null && hit.collider != null ? hit.collider.attachedRigidbody : null;
+            if (rb == null || rb.isKinematic || ___m_CollisionFlags == CollisionFlags.Below) return;
+            try { Movables.OnLocalPush(rb.gameObject); }
+            catch (Exception e) { Guard.Report("Movables.PlayerHit", e); }
+        }
+    }
+
+    // The Chaos Tool's shockwave and gravity shot push items without touching them.
+    [HarmonyPatch(typeof(CS.ChaosTool.ShockwaveChaosToolMode), "ProcessColliders")]
+    internal static class MovShockwavePatch
+    {
+        static void Prefix(HashSet<Collider> ___collidersToProcess)
+        {
+            if (!Session.Active || ___collidersToProcess == null) return;
+            try { foreach (var c in ___collidersToProcess) if (c != null) Movables.OnLocalPush(c.gameObject); }
+            catch (Exception e) { Guard.Report("Movables.Shockwave", e); }
+        }
+    }
+
+    [HarmonyPatch(typeof(CS.ChaosTool.ChaosToolGravityMode), nameof(CS.ChaosTool.ChaosToolGravityMode.HandleOnTargetReached))]
+    internal static class MovGravityShotPatch
+    {
+        static void Postfix(Clickable clickable)
+        {
+            if (!Session.Active || clickable == null) return;
+            try { Movables.OnLocalPush(clickable.gameObject); }
+            catch (Exception e) { Guard.Report("Movables.GravityShot", e); }
+        }
+    }
 }
+

@@ -21,7 +21,7 @@ namespace RelayCoop
     internal enum AK : byte
     {
         Switch = 1, Door, Drawer, Rotable, Timer, Frier, Microwave, Sprinkler, Fire, Lid, PizzaOven, Charcoal,
-        Extinguisher, KitchenTimer,
+        Extinguisher, KitchenTimer, DoorBreak,
     }
 
     // Private game members the module reads or calls. Kept apart so a renamed member only breaks the
@@ -384,6 +384,9 @@ namespace RelayCoop
                         });
                         break;
                     }
+                    case AK.DoorBreak:
+                        Apply<DoorDestruction>(key, d => d.Set(Destroyed: true));
+                        break;
                     default:
                         Log.Warn($"Appliances: unknown record {(byte)kind}; rest of the message dropped");
                         return;
@@ -466,6 +469,32 @@ namespace RelayCoop
         private static class DoorDoPatch
         {
             static void Postfix(Door __instance) { if (Live) DirtyDoors.Add(__instance); }
+        }
+
+        // A door knocked off its hinges (a thrown item, the Chaos Tool, leaning on it) breaks on every peer;
+        // whoever broke it owns the falling door. Without this the other copies keep a working door that the
+        // breaker no longer has, and that door's open/close records find nothing there.
+        [HarmonyPatch(typeof(DoorDestruction), nameof(DoorDestruction.Set))]
+        private static class DoorBreakPatch
+        {
+            static void Prefix(DoorDestruction __instance, bool Destroyed, bool ___broken)
+            {
+                if (!Live || !Destroyed || ___broken) return;
+                try { Movables.OnLocalPush(__instance.gameObject); Send(w => Rec(w, AK.DoorBreak, __instance)); }
+                catch (Exception e) { Guard.Report("Appliances.DoorBreak", e); }
+            }
+        }
+
+        // Each breakable door clones itself as an inactive spare for repairs. The spare would take a lazy id
+        // from this machine's own range, so its records (once repaired) would never match: id it by its place.
+        [HarmonyPatch(typeof(DoorDestruction), "CreateWorkingDoor")]
+        private static class DoorSparePatch
+        {
+            static void Postfix(DoorDestruction __instance)
+            {
+                var dm = Session.Active && __instance.workingCopy != null ? __instance.workingCopy.GetComponent<DummyMovable>() : null;
+                if (dm != null) dm.GlobalId = Movables.SceneId(dm);
+            }
         }
 
         [HarmonyPatch(typeof(Drawer), nameof(Drawer.Open))]

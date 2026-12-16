@@ -17,7 +17,7 @@ namespace RelayCoop
     // about once a second for each object whose state changed, so the scored result is the owner's.
     public sealed partial class Movables
     {
-        private const byte StateOther = 0, StatePart = 1, StateContainer = 2;
+        private const byte StateOther = 0, StatePart = 1, StateContainer = 2, StateInfinite = 3;
 
         private static int StateSig(IMovable m)
         {
@@ -57,11 +57,61 @@ namespace RelayCoop
                         Mix(c.FluidsTemperature, 1f);
                         MixList(c.virtualProductPartStats);
                     }
-                    else if (m.PhysicsController != null) Mix(m.PhysicsController.Temperature, 1f);
+                    else
+                    {
+                        if (m.PhysicsController != null) Mix(m.PhysicsController.Temperature, 1f);
+                        if (m is InfiniteProduct ip && ip.stats != null) Mix(ip.stats.quantity, 1f);
+                        Mix(Lid(m), 1f);
+                    }
                     return h;
                 }
             }
             catch (Exception) { return 0; }
+        }
+
+        // Temperatures in real time: the full state above goes out once a second, and each machine heats and cools
+        // its own copy in between, so what the thermometer shows would drift and jump. Ten times a second the owner
+        // sends the temperature of every item (and the liquid in every pot) that moved by 0.1 C.
+        private static bool tempTick;
+
+        private static float TempOf(IMovable m) => m.PhysicsController != null ? m.PhysicsController.Temperature : 0f;
+        private static float FluidTempOf(IMovable m) => m is Container c && c.IsAnyFluid ? c.FluidsTemperature : 0f;
+
+        private static void SendTemps()
+        {
+            Writer w = null;
+            int n = 0;
+            foreach (var t in byId.Values)
+            {
+                if (t.Owner != Local || t.LocalOnly || !Alive(t.M)) continue;
+                float a = TempOf(t.M), b = FluidTempOf(t.M);
+                if (Mathf.Abs(a - t.SentTemp) < 0.1f && Mathf.Abs(b - t.SentFluid) < 0.1f) continue;
+                t.SentTemp = a; t.SentFluid = b;
+                if (w == null) { w = Wire.Begin(MovMsg.Temps).Byte(0); n = 0; }
+                w.Int(t.Id).Float(a).Float(b);
+                if (++n == MaxPerPacket) { SendPoses(w, n); w = null; }
+            }
+            if (w != null && n > 0) SendPoses(w, n);
+        }
+
+        private static void OnTemps(Reader r)
+        {
+            int n = r.Byte();
+            for (int i = 0; i < n; i++)
+            {
+                int id = r.Int();
+                float a = r.Float(), b = r.Float();
+                // Unreliable and frequent: only objects we already track, never a rescan.
+                if (!byId.TryGetValue(id, out var t) || !Alive(t.M) || r.Origin != t.Owner || t.Owner == Local) continue;
+                applying++;
+                try
+                {
+                    SetTemperature(t.M.PhysicsController, a);
+                    if (t.M is Container c && c.IsAnyFluid && Mathf.Abs(c.FluidsTemperature - b) > 0.05f) c.SetFluidsTemperature(b);
+                }
+                catch (Exception e) { Guard.Report("Movables.Temps", e); }
+                finally { applying--; }
+            }
         }
 
         private static void SendStates()
@@ -124,7 +174,30 @@ namespace RelayCoop
             if (m is Container c)
                 return w.Byte(StateContainer).Float(c.PhysicsController != null ? c.PhysicsController.Temperature : 20f)
                     .Float(c.FluidsTemperature).Str(Json(c.virtualProductPartStats));
-            return w.Byte(StateOther).Float(m.PhysicsController != null ? m.PhysicsController.Temperature : 20f);
+            float temp = m.PhysicsController != null ? m.PhysicsController.Temperature : 20f;
+            if (m is InfiniteProduct ip && ip.stats != null) return w.Byte(StateInfinite).Float(temp).Float(ip.stats.quantity).Byte(Lid(m));
+            return w.Byte(StateOther).Float(temp).Byte(Lid(m));
+        }
+
+        // Opened and emptied only in the game of whoever holds it: a bottle's cap (bit 0), a can's lid and its food (bits 0, 1).
+        private static byte Lid(IMovable m)
+        {
+            if (m is CannedProduct cp) return (byte)((cp.IsOpened ? 1 : 0) | (cp.IsEmpty ? 2 : 0));
+            return (byte)(m is InfiniteProduct ip && ip.capGameObject != null && !ip.capGameObject.activeSelf ? 1 : 0);
+        }
+
+        private static void SetLid(IMovable m, byte lid)
+        {
+            bool open = (lid & 1) != 0;
+            if (m is CannedProduct cp)
+            {
+                if (cp.IsOpened != open || cp.IsEmpty != ((lid & 2) != 0))
+                    cp.ApplySave(new CannedProductSave { isOpened = open, isEmpty = (lid & 2) != 0 });
+            }
+            else if (m is InfiniteProduct ip && ip.capGameObject != null && ip.capGameObject.activeSelf == open)
+            {
+                if (open) ip.ForceOpen(); else ip.ForceClose();
+            }
         }
 
         private static void OnState(Reader r)
@@ -147,9 +220,17 @@ namespace RelayCoop
                     {
                         SetTemperature(c.PhysicsController, temp);
                         c.ApplySaveData(list, fluidsTemp);
+                        // ApplySaveData can only turn the liquid surface on; an emptied pot is turned off the way the game does.
+                        if (c.FluidsQuantity <= 0f && c.WaterSurface != null && c.WaterSurface.Active) c.WaterSurface.Active = false;
                     }
                 }
-                else SetTemperature(m.PhysicsController, r.Float());
+                else
+                {
+                    SetTemperature(m.PhysicsController, r.Float());
+                    if (kind == StateInfinite) { float q = r.Float(); if (m is InfiniteProduct ip) SetQuantity(ip, q); }
+                    byte lid = r.Byte();
+                    Guard.Run("Movables.Lid", () => SetLid(m, lid));
+                }
                 t.StateSig = StateSig(m);
             }
             finally { applying--; }
@@ -158,7 +239,29 @@ namespace RelayCoop
         // Only on a real change: the setter can explode or light things past a threshold.
         private static void SetTemperature(MovablePhysics pc, float v)
         {
-            if (pc != null && Mathf.Abs(pc.Temperature - v) > 0.25f) pc.Temperature = v;
+            if (pc != null && Mathf.Abs(pc.Temperature - v) > 0.05f) pc.Temperature = v;
+        }
+
+        // A bottle or box someone else pours drains only in their game (MayPour): ours takes its amount, and shows it.
+        private static void SetQuantity(InfiniteProduct ip, float q)
+        {
+            if (ip.stats == null || Mathf.Abs(ip.stats.quantity - q) < 0.01f) return;
+            ip.stats.quantity = q;
+            Guard.Run("Movables.Fill", () =>
+            {
+                if (ip is InfiniteFluidProductWithFill f) f.SetFillHeight();
+                else if (ip is InfiniteSpawnProduct sp)
+                {
+                    var tv = HarmonyLib.Traverse.Create(sp);
+                    float initial = tv.Field("initialProductQuantity").GetValue<float>();
+                    if (initial <= 0f) return;
+                    float ratio = sp.Quantity / initial;
+                    tv.Method("DestroyTillRatioMet", ratio).GetValue();
+                    tv.Method("UpdateFillGameObject", ratio).GetValue();
+                }
+                // A bottle emptied in someone else's hand hides its inside filling the game's way (LiquidProduct.EndAdd).
+                else if (ip is LiquidProduct && ip.Quantity <= 0 && !ip.AddingStart) ip.EndAdd();
+            });
         }
 
         private static void ApplyPartState(ProductPart pp, Reader r)

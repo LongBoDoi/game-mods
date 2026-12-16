@@ -64,11 +64,12 @@ is at that moment. From then on every change is sent to everyone:
 
 | | How |
 |---|---|
-| Items (ingredients, pans, plates, tools) | Whoever last picked up, threw or bumped an item moves it, and the others follow. An item in someone's hand can't be taken by anyone else. New items (taken from a crate, cut pieces) and removed ones (binned, served) appear and disappear for everyone. |
-| Cooking state | Every game heats food from the same stoves. Whoever moved an item last also sends its temperature, doneness, seasoning and liquids about once a second, so nobody drifts apart. |
-| Stoves, ovens, doors, drawers, timers, lights | Sent when anyone changes them. Timers that run on their own (microwave, oven timers, frier oil) are corrected by the host every 2 seconds. |
+| Items (ingredients, pans, plates, tools) | Whoever last picked up, threw or bumped an item moves it, and the others follow. If an item settles a little differently on someone's screen, it goes back to where the player moving it has it. An item in someone's hand can't be taken by anyone else, and neither can a tool they are using in its own mode (seasoning, cutting, pouring): it stays theirs until they finish. An item someone else is still moving (being put down or thrown) can be picked up once it lands. New items (taken from a crate, cut pieces) and removed ones (binned, served) appear and disappear for everyone. A fish moves as one piece, the way it moves for whoever carries it. The mop's head, handle and holder look the same for everyone, also for a mop a save left lying out. |
+| Cooking state | Every game heats food from the same stoves. Whoever moved an item last sends its temperature, and the temperature of the liquid in a pot, ten times a second, so every thermometer shows the same; its doneness, seasoning and liquids follow about once a second, so nobody drifts apart. Seasoning or pouring onto food takes that food over, so it is sent from the game of whoever seasoned it. A bottle or bag pours by tilting only in its holder's game; the others get what it poured and how much is left in it. Filling a ladle, pipette or pot from a bottle or pot takes that bottle or pot over the same way. |
+| Stoves, ovens, doors, drawers, timers, lights | Sent when anyone changes them. A door knocked off its hinges breaks for everyone. Timers that run on their own (microwave, oven timers, frier oil) are corrected by the host every 2 seconds. |
 | Fire | Only the host's game starts and spreads fire; everyone else sees the host's fires. Anyone can put them out. |
 | Orders, clock, money, fame, day end | Only the host's game makes orders, runs the clock and keeps the money. A dish served by a friend is scored on their game and paid on the host's. The day ends for everyone at once. |
+| Shop | What anyone buys appears for everyone, in the buyer's hand; a pack, can or bottle shows the same pieces left and the same lid on or off for everyone. A recipe bought or upgraded by anyone is bought for everyone, with its ingredients in everyone's shop and fridges. |
 | Pausing | Menus still open, but the kitchen keeps running while you're in a session. |
 
 **Saves:** only the host's game saves. A friend's game never writes saves while it is showing the
@@ -83,6 +84,7 @@ host's kitchen, and their own saves are left alone.
 - Machines that make things by themselves (kneading machine, dough machine) may not start for others.
 - If two players grab the same item at the same instant, the host decides who gets it. The other
   player's hand lets go of it.
+- Dirt and stains: each game keeps its own, so mopping cleans the floor only for the player mopping.
 
 ## Settings
 
@@ -137,10 +139,13 @@ copy, `-relaycoop-join direct:127.0.0.1` in the other). The game accepts these c
 | `-relaycoop-panel` | open the co-op menu at the main menu |
 | `-relaycoop-join direct:<address>` / `steam:<lobby id>` | join as soon as the main menu is up |
 | `-relaycoop-sandbox` | host: then open a Sandbox in the base kitchen |
+| `-relaycoop-load <save>` | host: then load this save instead, e.g. `quicksave` |
 | `-relaycoop-windowed [WxH]` | keep this copy in a window (default 960x540) |
 | `-relaycoop-tcpport <n>` | TCP port for this copy only |
 | `-relaycoop-players <n>` | open windows for local co-op at the main menu (with `-relaycoop-selftest`, they run it too) |
-| `-relaycoop-selftest` | once the kitchen is shared, each copy picks up, puts down, cuts, heats, throws and bins items and clicks a stove knob, and the other copy checks its own kitchen and logs `SelfTest PASS` or `SelfTest FAIL` for each check |
+| `-relaycoop-selftest` | once the kitchen is shared, each copy picks up, puts down, cuts, heats, throws, pushes and bins items, clicks a stove knob, breaks a door, unlocks a recipe and buys one of each kind of ingredient from the shop (opening a bottle, taking from a pack); then both compare every object in their kitchens (place, look, owner), and the other copy checks its own kitchen and logs `SelfTest PASS` or `SelfTest FAIL` for each check. The other copy also follows each pick-up and put-down on its screen and checks it moves the way it moves for the player doing it. The host also mops a little and hangs the mop up |
+| `-relaycoop-selftest-buy` | with `-relaycoop-selftest`: only buy a salmon each and pass it around (a quick check) |
+| `-relaycoop-selftest-buyall` | with `-relaycoop-selftest`: buy every product on sale and every fish or bird (unlocked for the test, not paid), the two players taking turns; each is carried, put down, picked up again and taken by the other player |
 
 Start `CookingSim.exe` directly for this, with a `steam_appid.txt` containing `641320` next to it,
 so Steam doesn't restart it.

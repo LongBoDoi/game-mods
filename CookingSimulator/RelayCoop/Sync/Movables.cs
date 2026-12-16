@@ -18,6 +18,8 @@ namespace RelayCoop
         public const Msg State = (Msg)47;     // owner -> all: cooking state correction
         public const Msg Sync = (Msg)48;      // host -> joining client: full owner/holder/placement table
         public const Msg Missing = (Msg)49;   // client -> host: send me Spawns for these ids
+        public const Msg Temps = (Msg)50;     // owner -> all, unreliable 10/s: temperatures that moved
+        public const Msg Mop = (Msg)51;       // the mop handle's owner -> all: where its head is, hung up or not (MovablesMop)
     }
 
     // Movable objects (ingredients, pans, plates, tools). Each object has an owner slot that simulates it and
@@ -39,17 +41,20 @@ namespace RelayCoop
             public bool Streaming;
             public int StillTicks;
             public int StateSig;
+            public float SentTemp, SentFluid;
             public Spot LastSpot = new Spot { Kind = 255 };
             public Vector3 LastPlacePos;
             // non-owner side
-            public bool Driven, Forced, SavedKinematic, SetMoving;
+            public bool Driven, Forced, SavedKinematic, SetMoving, Ghost, SavedDetect, WasOn;
             public CollisionDetectionMode SavedMode;
             public readonly List<Sample> Buf = new List<Sample>(12);
-            public float LastRecv;
+            public float LastRecv, FastUntil;
             public Vector3 AuthPos;
-            public float LastAutoClaim = -10f;
+            public Quaternion AuthRot = Quaternion.identity;
+            public float LastAutoClaim = -10f, LocalTouch = -10f;
             public float DeadSince = -1f;
             public bool LocalOnly;   // runtime object the others can't have (no save pack): never streamed or claimed
+            public List<Bone> Bones;   // a fish's bones we hold in place around it while someone else moves it
         }
 
         internal struct Sample { public float T; public Vector3 P; public Quaternion R; }
@@ -57,7 +62,7 @@ namespace RelayCoop
         internal struct Spot { public byte Kind; public int A; public short B; }
         private const byte SpotFree = 0, SpotScene = 1, SpotMovable = 2, SpotHand = 3;
 
-        private const float InterpDelay = 0.1f, ClaimWindow = 1f, DriveTimeout = 1.5f, MoveEps2 = 0.002f * 0.002f;
+        private const float InterpDelay = 0.1f, ClaimWindow = 1f, DriveTimeout = 1.5f, MoveEps2 = 0.002f * 0.002f, TouchWindow = 2f;
         private const int MaxPerPacket = 40;
 
         private static readonly Dictionary<int, Track> byId = new Dictionary<int, Track>();
@@ -74,7 +79,15 @@ namespace RelayCoop
         private static readonly List<Track> scratch = new List<Track>();
         private static readonly List<Track> dead = new List<Track>();
         private static readonly HashSet<int> missed = new HashSet<int>();
+        private static readonly List<IMovable> contextHeld = new List<IMovable>();
+        private static readonly Dictionary<MonoBehaviour, int> sceneIds = new Dictionary<MonoBehaviour, int>();
         private static int applying;
+        // New objects for their first 20 s: their spawn, places and stream go to the log, to see where a purchase goes wrong.
+        private static readonly Dictionary<int, float> fresh = new Dictionary<int, float>();
+        // Where a just-made object is flying (a purchase flies into the buyer's hand): its Spawn says so, or the others drop it.
+        private static readonly Dictionary<IMovable, SpawnPoint> flyingTo = new Dictionary<IMovable, SpawnPoint>();
+        private static bool Fresh(int id) => fresh.TryGetValue(id, out var at) && Now - at < 20f;
+        private static string SpotText(Spot s) => s.Kind == SpotFree ? "free" : s.Kind == SpotHand ? "hand P" + (s.A + 1) : s.Kind == SpotScene ? "spot " + s.A : $"in {s.A} #{s.B}";
         private static float graceUntil, rescanAt, stateTimer;
 
         // True while this module applies a remote change (its own hooks stay quiet).
@@ -89,7 +102,7 @@ namespace RelayCoop
         /// <summary>One line on how this machine tracks an object, for test failures.</summary>
         internal static string Describe(int id) =>
             byId.TryGetValue(id, out var t)
-                ? $"owner P{t.Owner + 1}, holder {(t.Holder < 0 ? "-" : "P" + (t.Holder + 1))}, local-only {t.LocalOnly}, driven {t.Driven}, state sig {t.StateSig}"
+                ? $"owner P{t.Owner + 1}, holder {(t.Holder < 0 ? "-" : "P" + (t.Holder + 1))}, local-only {t.LocalOnly}, driven {t.Driven}, streaming {t.Streaming}, last pose {Now - t.LastRecv:0.0} s ago, state sig {t.StateSig}"
                 : "not tracked";
 
         public static IMovable Find(int id)
@@ -107,10 +120,61 @@ namespace RelayCoop
 
         public static int OwnerOf(int id) => byId.TryGetValue(id, out var t) ? t.Owner : 0;
 
+        // Where an object sits, in words every machine agrees on (self-test world comparison).
+        internal static string WhereKey(IMovable m)
+        {
+            var t = TrackOf(m);
+            if (t != null && t.Holder >= 0) return "hand P" + (t.Holder + 1);
+            var s = SpotOf(m.OwnerSpawnPoint);
+            return s.Kind == SpotFree ? "free" : s.Kind == SpotHand ? "hand P" + (s.A + 1) : s.Kind == SpotScene ? "spot " + s.A : $"in {s.A} #{s.B}";
+        }
+
+        internal static bool IsLocalOnly(IMovable m) => TrackOf(m)?.LocalOnly ?? false;
+
         // Slot of the player holding it in hand, or -1.
         public static int HolderOf(IMovable m) => m != null && byObj.TryGetValue(m, out var t) ? t.Holder : -1;
+        internal static int AutoClaimCount;   // claims our physics made (self-test)
 
         public static bool IsRemoteHeld(IMovable m) { int h = HolderOf(m); return h >= 0 && h != Local; }
+
+        // Another player's stream is moving it fast right now (a put-down or throw still in flight). A copy that only
+        // creeps or bobs in its owner's game streams for as long as it does, and stays pickable.
+        internal static bool IsRemoteDriven(IMovable m) => Live && m != null && byObj.TryGetValue(m, out var t) && t.Driven && Now < t.FastUntil;
+
+        // Tilting pours on every machine whose copy tilts. A copy another player holds or moves tilts with their stream,
+        // so only their pour is real (its new parts and fills are sent). Liquids at rest (a keg's tap, a tipped bottle)
+        // still pour everywhere, as each game fills its own copy of the glass; things that spawn pieces never do.
+        internal static bool MayPour(IMovable m)
+        {
+            if (!Live) return true;
+            var t = TrackOf(m);
+            return t == null || t.Owner == Local
+                || (t.Holder < 0 && !t.Driven && m is InfiniteFluidProduct && !(m is Pizza.InfiniteLooseProductDispenser));
+        }
+
+        // A container another player holds is IsMoving here, and so is everything in it, nested containers' contents too
+        // (Container.IsMoving). What falls out keeps that and can't be picked, cut or put in anything; this clears it
+        // the way ContainsTrigger.Detach does.
+        internal static void OnDetached(IMovable m)
+        {
+            var am = AM;
+            if (Live && m.IsMoving && !IsRemoteHeld(m) && (am == null || !am.IsCurrentMovable(m))) m.IsMoving = false;
+        }
+
+        // The local player is in an item's own mode (seasoning, cutting, pouring...); set from its enter to its exit.
+        private static bool InOwnContext()
+        {
+            var c = WIUtils.Singleton<ContextStrategyController>.Me;
+            return c != null && c.CurrentContextRelation != null;
+        }
+
+        // A kitchen load ends any mode, but the controller outlives scenes and keeps the relation of a mode a load
+        // cut short (the host's world loading, a return to the menu): InOwnContext would stay true for good.
+        internal static void ClearStaleMode()
+        {
+            var c = WIUtils.Singleton<ContextStrategyController>.Me;
+            if (c != null && c.CurrentContextRelation != null) Traverse.Create(c).Property("CurrentContextRelation").SetValue(null);
+        }
 
         // ------------------------------------------------------------------ module
 
@@ -126,6 +190,8 @@ namespace RelayCoop
             Session.On(MovMsg.State, OnState);
             Session.On(MovMsg.Sync, OnSync);
             Session.On(MovMsg.Missing, OnMissing);
+            Session.On(MovMsg.Temps, OnTemps);
+            Session.On(MovMsg.Mop, OnMop);
             Session.WorldEntered += OnWorldEntered;
             Session.WorldExited += ResetAll;
             Session.Ended += _ => ResetAll();
@@ -138,12 +204,19 @@ namespace RelayCoop
         {
             if (!Live)
             {
-                if (born.Count > 0 || gone.Count > 0 || placedOrder.Count > 0) { born.Clear(); gone.Clear(); placedOrder.Clear(); placedAt.Clear(); }
+                if (born.Count > 0 || gone.Count > 0 || placedOrder.Count > 0) { born.Clear(); gone.Clear(); placedOrder.Clear(); placedAt.Clear(); flyingTo.Clear(); }
                 return;
             }
             FlushBorn();
             FlushGone();
+            // The mode is over: send where its tool really ended up (back in the hand, or left somewhere).
+            if (contextHeld.Count > 0 && !InOwnContext())
+            {
+                foreach (var m in contextHeld) MarkPlaced(m, null);
+                contextHeld.Clear();
+            }
             Drive();
+            MoveMops();
             ReconcileHand();
             FlushAttachLater();
             stateTimer += Time.unscaledDeltaTime;
@@ -173,14 +246,20 @@ namespace RelayCoop
         {
             if (byObj.TryGetValue(m, out var t)) return t;
             t = GetTrack(m.GlobalId);
-            if (Alive(t.M) && !ReferenceEquals(t.M, m)) Log.Warn($"Two objects share id {t.Id}: {t.M.gameObject.name} and {m.gameObject.name}");
+            if (Alive(t.M) && !ReferenceEquals(t.M, m))
+            {
+                Log.Warn($"Two objects share id {t.Id}: {t.M.gameObject.name} and {m.gameObject.name}");
+                Unforce(t);
+            }
             if (t.M != null) byObj.Remove(t.M);
             t.M = m;
+            t.Forced = t.Ghost = t.SetMoving = false; t.Bones = null;   // physics overrides belonged to the previous object
             byObj[m] = t;
-            var tr = m.gameObject.transform;
+            var tr = Body(m);
             t.SentPos = t.AuthPos = t.LastPlacePos = tr.position;
-            t.SentRot = tr.rotation;
+            t.SentRot = t.AuthRot = tr.rotation;
             t.StateSig = StateSig(m);
+            t.SentTemp = TempOf(m); t.SentFluid = FluidTempOf(m);
             t.DeadSince = -1f;
             t.LocalOnly = !(m is ISaveable) && m.gameObject.name.EndsWith("(Clone)");
             if (t.Holder >= 0 && t.Holder != Local) RemoteHold(t);
@@ -197,18 +276,34 @@ namespace RelayCoop
         // Movables placed in the kitchen scene itself are not in the save, so each machine would hand them a
         // lazy id from its own range. Give them an id from their place in the scene instead, the same everywhere.
         // Saved and spawned objects are always instantiated, so their names end in (Clone) and keep their ids.
+        // The place is the one the scene loaded with (RecordSceneIds): a kitchen someone already played in has
+        // items moved to other parents, and a player joining it hashes the scene as it loads.
         private static void AssignSceneIds()
         {
             int n = 0;
             foreach (var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (!(mb is IMovable m) || mb.gameObject.name.EndsWith("(Clone)") || !mb.gameObject.scene.IsValid()) continue;
-                int id = (SceneKeys.Id(mb) & 0x3FFFFFFF) | 0x40000000;   // bit 30: outside every slot's NetIds range
+                if (!IsSceneMovable(mb)) continue;
+                int id = sceneIds.TryGetValue(mb, out var loaded) ? loaded : SceneId(mb);
+                var m = (IMovable)mb;
                 if (m.GlobalId != id) m.GlobalId = id;
                 n++;
             }
             if (n > 0) Log.Info($"{n} movables placed in the scene got scene-based ids");
         }
+
+        // Right after a kitchen scene loads, before a save moves anything (KitchenServices.HandleKitchenSceneLoaded).
+        internal static void RecordSceneIds()
+        {
+            sceneIds.Clear();
+            foreach (var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (IsSceneMovable(mb)) sceneIds[mb] = SceneId(mb);
+        }
+
+        private static bool IsSceneMovable(MonoBehaviour mb) =>
+            mb is IMovable && !mb.gameObject.name.EndsWith("(Clone)") && mb.gameObject.scene.IsValid();
+
+        internal static int SceneId(MonoBehaviour mb) => (SceneKeys.PathHash(mb) & 0x3FFFFFFF) | 0x40000000;   // bit 30: outside every slot's NetIds range
 
         private static bool IsBornPending(IMovable m)
         {
@@ -221,16 +316,12 @@ namespace RelayCoop
             foreach (var t in byId.Values)
             {
                 if (!Alive(t.M)) continue;
-                try
-                {
-                    var rb = Rb(t.M);
-                    if (t.Forced && rb != null) { rb.isKinematic = t.SavedKinematic; rb.collisionDetectionMode = t.SavedMode; }
-                    if (t.SetMoving) t.M.IsMoving = false;
-                }
+                try { Unforce(t); }
                 catch (Exception e) { Guard.Report("Movables.ResetAll", e); }
             }
+            fresh.Clear(); flyingTo.Clear(); ResetMops();
             byId.Clear(); byObj.Clear(); active.Clear(); born.Clear(); applyBorn.Clear(); gone.Clear(); remoteGone.Clear(); missed.Clear();
-            placedAt.Clear(); placedOrder.Clear(); attachLater.Clear();
+            placedAt.Clear(); placedOrder.Clear(); attachLater.Clear(); contextHeld.Clear();
         }
 
         private static void OnWorldEntered()
@@ -278,6 +369,7 @@ namespace RelayCoop
         internal static void OnLocalMove(IMovable what, SpawnPoint where)
         {
             if (!Live || Applying || what == null) return;
+            if (TrackOf(what) == null && IsBornPending(what)) flyingTo[what] = where;
             LocalClaim(what, where is PlayerHandSpawnPoint);
         }
 
@@ -285,6 +377,7 @@ namespace RelayCoop
         {
             if (!Live || Applying || m == null || !m.IsThrow) return;
             LocalClaim(m, false);
+            MarkPushed(TrackOf(m));   // what it hits before our next pose tick is ours to push too
             MarkPlaced(m, null);
         }
 
@@ -308,9 +401,13 @@ namespace RelayCoop
         internal static void OnContentAdded(IMovable target)
         {
             var csc = WIUtils.Singleton<ContextStrategyController>.Me;
-            var cur = csc != null ? csc.CurrentContext : null;
+            // A strategy's first add can run inside its ExecuteContext, before the controller stores it as CurrentContext.
+            var cur = csc == null ? null : csc.CurrentContext != null ? csc.CurrentContext : InOwnContext() ? csc.CurrentStrategy?.Context : null;
             if (target == null || cur == null) return;
             if (Related(cur.SrcData, target) || Related(cur.DestData, target)) ContentClaim(target);
+            // Filling the held tool (pipette, ladle, held pot) drains the bottle or pot it is filled from, in our game
+            // only: take that too, so its new amount is sent.
+            if (Related(cur.SrcData, target) && cur.DestData != null) ContentClaim(cur.DestData.GetComponentInParent<IMovable>());
         }
 
         private static bool Related(Component d, IMovable m)
@@ -324,7 +421,7 @@ namespace RelayCoop
         {
             if (!Alive(m) || Player.Me == null) return false;
             var hand = LocalHand();
-            return ReferenceEquals(Player.Me.ActiveMovable, m) || (hand != null && ReferenceEquals(hand.spawn, m));
+            return ReferenceEquals(Player.Me.ActiveMovable, m) || (hand != null && ReferenceEquals(hand.spawn, m)) || contextHeld.Contains(m);
         }
 
         private static void ContentClaim(IMovable m)
@@ -351,7 +448,8 @@ namespace RelayCoop
                 bool h = hold && isRoot;
                 int holder = h ? Local : (isRoot && t.Holder == Local ? -1 : t.Holder);
                 if (t.Owner == Local && t.Holder == holder) continue;
-                t.ClaimBy = Local; t.ClaimTime = Now;
+                // Only a change of owner opens the contest window: putting down what we hold doesn't block the next grab.
+                if (t.Owner != Local) { t.ClaimBy = Local; t.ClaimTime = Now; }
                 ApplyOwner(t, Local, holder);
                 entries.Add(new KeyValuePair<Track, bool>(t, h));
             }
@@ -386,12 +484,13 @@ namespace RelayCoop
             if (owner == Local && old != Local)
             {
                 t.Driven = false; t.Buf.Clear(); t.Streaming = false;
-                if (alive) { var tr = t.M.gameObject.transform; t.SentPos = tr.position; t.SentRot = tr.rotation; t.StateSig = StateSig(t.M); }
+                // StateSig stays the last state everyone got: if ours drifted since, SendStates makes it everyone's.
+                if (alive) { var tr = Body(t.M); t.SentPos = tr.position; t.SentRot = tr.rotation; }
             }
             else if (owner != Local && old == Local)
             {
                 t.Streaming = false;
-                if (alive) t.AuthPos = t.M.gameObject.transform.position;
+                if (alive) { var tr = Body(t.M); t.AuthPos = tr.position; t.AuthRot = tr.rotation; }
             }
             SetHolder(t, holder);
             Touch(t);
@@ -442,6 +541,7 @@ namespace RelayCoop
                 if (wantKin)
                 {
                     if (!t.Forced) { t.Forced = true; t.SavedKinematic = rb.isKinematic; t.SavedMode = rb.collisionDetectionMode; }
+                    else if (!rb.isKinematic) t.SavedKinematic = false;   // the game let it go meanwhile (a mode's exit, off a spot): keep that
                     if (!rb.isKinematic) { rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative; rb.isKinematic = true; }
                 }
                 else if (t.Forced)
@@ -451,9 +551,108 @@ namespace RelayCoop
                     rb.collisionDetectionMode = t.SavedMode;
                     if (!rb.isKinematic) rb.WakeUp();
                 }
+                // Only the holder's game may push things with what it holds: there the game also lets a knife pass
+                // through the food it cuts (another layer), which our copy, teleported along the stream, would shove.
+                // Containers and tools carrying items keep colliding (things rest on them), and so does the extinguisher,
+                // whose spray trigger on the host's copy puts out the host's fires (Appliances).
+                bool ghost = remoteHeld && !(m is Extinguisher) && !Carries(m);
+                if (ghost != t.Ghost)
+                {
+                    t.Ghost = ghost;
+                    if (ghost) { t.SavedDetect = rb.detectCollisions; rb.detectCollisions = false; }
+                    else rb.detectCollisions = t.SavedDetect;
+                }
             }
+            // A fish someone else owns also stays where its owner's stream left it: loose, its bones would settle elsewhere here.
+            bool freeze = wantKin || (t.Owner != Local && m.gameObject.GetComponent<JointCorrections>() != null);
+            if (freeze != (t.Bones != null)) SetBones(t, freeze);
             if (remoteHeld != t.SetMoving) { t.SetMoving = remoteHeld; m.IsMoving = remoteHeld; }
             else if (remoteHeld && !m.IsMoving) m.IsMoving = true;   // ContainsTrigger.Detach clears it
+        }
+
+        // A fish is a chain of loose physics bones its mesh follows, and the item itself follows one of them
+        // (UpdateTransform). Moved from the stream, only the item would go and the bones would fall behind. While
+        // someone else moves or owns it, the bones are frozen and kept where they sat around the item when that began
+        // (the game re-parents them on its own, so they are placed every frame, not parented).
+        internal struct Bone { public Rigidbody Rb; public Vector3 Pos; public Quaternion Rot; }
+
+        private static void SetBones(Track t, bool freeze)
+        {
+            var go = t.M.gameObject;
+            var follow = go.GetComponent<UpdateTransform>();
+            if (freeze)
+            {
+                t.Bones = new List<Bone>();
+                var jc = go.GetComponent<JointCorrections>();
+                if (jc == null || jc.BonesRigidbodies == null) return;
+                var tr = go.transform;
+                var at = Body(t.M);   // the bones as they sit around the one the item follows, which is where the item is
+                var inv = Quaternion.Inverse(at.rotation);
+                foreach (var b in jc.BonesRigidbodies)
+                {
+                    if (b == null || b.transform == tr) continue;
+                    t.Bones.Add(new Bone { Rb = b, Pos = inv * (b.transform.position - at.position), Rot = inv * b.transform.rotation });
+                    b.isKinematic = true;
+                }
+                if (follow != null && t.Bones.Count > 0) follow.enabled = false;
+                return;
+            }
+            foreach (var b in t.Bones) if (b.Rb != null) { b.Rb.isKinematic = false; b.Rb.WakeUp(); }
+            if (follow != null && t.Bones.Count > 0) follow.enabled = true;
+            t.Bones = null;
+        }
+
+        // Where an object shows. A fish's mesh follows its bones and the item follows one of them (UpdateTransform),
+        // but not while the game flies it into a hand or onto a counter (IsMoving): then only the bones move.
+        private static Transform Body(IMovable m)
+        {
+            var follow = m.gameObject.GetComponent<UpdateTransform>();
+            return follow != null && follow.Source != null ? follow.Source : m.gameObject.transform;
+        }
+
+        // Puts an object somewhere, a fish with its loose bones (its mesh follows them, and the item follows one of them).
+        private static void Teleport(IMovable m, Vector3 pos, Quaternion rot)
+        {
+            var tr = m.gameObject.transform;
+            var jc = m.gameObject.GetComponent<JointCorrections>();
+            if (jc != null && jc.BonesRigidbodies != null)
+            {
+                var at = Body(m);
+                Vector3 from = at.position;
+                var turn = rot * Quaternion.Inverse(at.rotation);
+                foreach (var b in jc.BonesRigidbodies)
+                {
+                    if (b == null || b.transform == tr) continue;
+                    b.transform.SetPositionAndRotation(pos + turn * (b.transform.position - from), turn * b.transform.rotation);
+                    if (!b.isKinematic) { b.linearVelocity = Vector3.zero; b.angularVelocity = Vector3.zero; }
+                }
+            }
+            tr.SetPositionAndRotation(pos, rot);
+        }
+
+        private static void PoseBones(Track t)
+        {
+            if (t.Bones == null || t.Bones.Count == 0) return;
+            var tr = t.M.gameObject.transform;
+            foreach (var b in t.Bones)
+            {
+                if (b.Rb == null) continue;
+                if (!b.Rb.isKinematic) b.Rb.isKinematic = true;
+                b.Rb.transform.SetPositionAndRotation(tr.position + tr.rotation * b.Pos, tr.rotation * b.Rot);
+            }
+        }
+
+        private static bool Carries(IMovable m) => m is Container || (OwnList(m)?.Exists(sp => sp != null && sp.spawn != null) ?? false);
+
+        // Gives a live object back the physics state the game had for it.
+        private static void Unforce(Track t)
+        {
+            var rb = Rb(t.M);
+            if (t.Forced && rb != null) { rb.isKinematic = t.SavedKinematic; rb.collisionDetectionMode = t.SavedMode; }
+            if (t.Ghost && rb != null) rb.detectCollisions = t.SavedDetect;
+            if (t.SetMoving) t.M.IsMoving = false;
+            if (t.Bones != null) SetBones(t, false);
+            t.Forced = t.Ghost = t.SetMoving = false;
         }
 
         private static Rigidbody Rb(IMovable m)
@@ -512,7 +711,7 @@ namespace RelayCoop
                 bool busy = t.Holder >= 0 && t.Holder != s;
                 bool contested = t.Owner != s && t.ClaimBy >= 0 && t.ClaimBy != s && Now - t.ClaimTime < ClaimWindow;
                 if (busy || contested) { deny.Add(t); continue; }
-                t.ClaimBy = s; t.ClaimTime = Now;
+                if (t.Owner != s) { t.ClaimBy = s; t.ClaimTime = Now; }
                 ApplyOwner(t, s, hold ? s : (t.Holder == s ? -1 : t.Holder));
                 grant.Add(t);
             }
@@ -526,7 +725,7 @@ namespace RelayCoop
 
         private static Writer PlaceMsg(Track t)
         {
-            var tr = t.M.gameObject.transform;
+            var tr = Body(t.M);
             var w = Wire.Begin(MovMsg.Place).Int(t.Id);
             WriteSpot(w, t.Holder >= 0 ? new Spot { Kind = SpotHand, A = t.Holder } : SpotOf(t.M.OwnerSpawnPoint));
             return w.Vec3(tr.position).Quat(tr.rotation);
@@ -641,12 +840,21 @@ namespace RelayCoop
                     if (!Alive(sp)) sp = null;
                     if (sp is TrashSpawnPoint) continue;
                     var spot = SpotOf(sp);
-                    var tr = m.gameObject.transform;
+                    // A mode (seasoning, cutting, pouring...) takes the tool out of our hand and flies it itself, kinematic.
+                    // For the others it stays in our hand until the mode ends (then Update sends where it really is):
+                    // sent as free, it would fall on their screens, and they could pick it up or take it over meanwhile.
+                    if (spot.Kind == SpotFree && t.Holder == Local && InOwnContext())
+                    {
+                        if (!contextHeld.Contains(m)) contextHeld.Add(m);
+                        continue;
+                    }
+                    var tr = Body(m);
                     if (spot.Kind == SpotHand) t.Holder = Local;
                     else if (t.Holder == Local) t.Holder = -1;
                     if (SameSpot(spot, t.LastSpot) && (tr.position - t.LastPlacePos).sqrMagnitude < 1e-4f) continue;
                     t.LastSpot = spot; t.LastPlacePos = tr.position;
                     t.SentPos = tr.position; t.SentRot = tr.rotation;
+                    if (Fresh(t.Id)) Log.Info($"New {m.gameObject.name} {t.Id} placed: {SpotText(spot)}");
                     var w = Wire.Begin(MovMsg.Place).Int(t.Id);
                     WriteSpot(w, spot);
                     Session.SendAll(w.Vec3(tr.position).Quat(tr.rotation));
@@ -666,6 +874,7 @@ namespace RelayCoop
             if (Find(id) == null) return;
             var t = byId[id];
             bool denied = r.Origin == 0 && t.ClaimBy == Local && Now - t.ClaimTime < 5f;   // the host's fix after refusing our claim
+            if (Fresh(id)) Log.Info($"New {t.M.gameObject.name} {id}: {Session.NameOf(r.Origin)} placed it {SpotText(s)}{(t.Owner == Local || (r.Origin != t.Owner && !denied) ? $" (ignored: owner P{t.Owner + 1})" : "")}");
             if (t.Owner == Local || (r.Origin != t.Owner && !denied)) return;
             ApplyPlace(t, s, pos, rot, r.Origin);
         }
@@ -682,7 +891,7 @@ namespace RelayCoop
                 {
                     if (s.A != Local) SetHolder(t, s.A);
                     tr.SetPositionAndRotation(pos, rot);
-                    t.AuthPos = pos;
+                    t.AuthPos = pos; t.AuthRot = rot;
                     return;
                 }
                 if (t.Holder >= 0 && t.Holder != Local) SetHolder(t, -1);
@@ -698,15 +907,31 @@ namespace RelayCoop
                     if (m.OwnerSpawnPoint != null && m.OwnerSpawnPoint != sp) m.OwnerSpawnPoint.UnregisterMovable(m);
                 }
                 if (tr.parent != null && tr.parent.GetComponent<PlayerHandSpawnPoint>() != null) tr.SetParent(null, true);
-                tr.SetPositionAndRotation(pos, rot);
+                Teleport(m, pos, rot);
                 if (sp != null && !(sp is TrashSpawnPoint))
                 {
                     // Containers take contents by trigger overlap, not RegisterMovable (same as ActionsManager.OnMoveEnd).
                     if (handler == null) { if (m.OwnerSpawnPoint != sp) sp.RegisterMovable(m, copy: false, pay: false, playSound: true, fromSave: false); }
-                    else if (handler is Container c) attachLater.Add(new KeyValuePair<Container, float>(c, Now + 0.15f));
+                    else if (handler is Container c)
+                    {
+                        // A held container is IsMoving and takes nothing by overlap (bought ingredients land in one in the
+                        // buyer's hand): tie it in directly, as SpawningContainer does, and let it move with the container.
+                        var ct = c.ContainsTrigger;
+                        if (c.IsMoving && ct != null && m.PhysicsController != null && m.PhysicsController.MovableBackup != null)
+                        {
+                            bool below = ct.IgnoreIsBelow;
+                            ct.IgnoreIsBelow = true;
+                            try { ct.Attach(m.PhysicsController, m.PhysicsController.MovableBackup); }
+                            finally { ct.IgnoreIsBelow = below; }
+                            c.IsMoving = true;
+                        }
+                        else attachLater.Add(new KeyValuePair<Container, float>(c, Now + 0.15f));
+                    }
                 }
                 if (m is Container self) attachLater.Add(new KeyValuePair<Container, float>(self, Now + 0.15f));
-                t.AuthPos = pos;
+                if (s.Kind != SpotFree && (sp == null || (handler == null && !(sp is TrashSpawnPoint) && m.OwnerSpawnPoint != sp)))
+                    Log.Warn($"{m.gameObject.name} {t.Id}: {Session.NameOf(origin)} put it {SpotText(s)}, {(sp == null ? "a place missing here" : "which didn't keep it here: " + SceneKeys.Path(sp))}; left loose");
+                t.AuthPos = pos; t.AuthRot = rot;
             }
             catch (Exception e) { Guard.Report("Movables.ApplyPlace", e); }
             finally { applying--; }
@@ -730,16 +955,28 @@ namespace RelayCoop
             if (!Live || Local < 0) return;
             Writer w = null;
             int n = 0;
-            bool havePlayer = Player.Me != null;
-            var player = havePlayer ? Player.Me.transform.position : Vector3.zero;
             autoClaims.Clear();
             foreach (var t in byId.Values)
             {
                 var m = t.M;
                 if (!Alive(m) || t.LocalOnly) continue;
-                var tr = m.gameObject.transform;
+                var tr = Body(m);
                 var p = tr.position;
                 var q = tr.rotation;
+                // A disabled movable is a breakable door's (TV's, shelf's) piece waiting to break: the door is synced
+                // as an appliance, and its pose from here would fight the other machines' own door animation. One we
+                // just disabled (a repaired TV, back on its wall) still tells the others where it ended up.
+                if (m is Behaviour b && !b.enabled)
+                {
+                    if (t.WasOn && t.Owner == Local)
+                    {
+                        t.Streaming = false; t.SentPos = p; t.SentRot = q;
+                        Session.SendAll(Wire.Begin(MovMsg.Rest).Int(t.Id).Vec3(p).Quat(q));
+                    }
+                    t.WasOn = false;
+                    continue;
+                }
+                t.WasOn = true;
                 if (t.Owner == Local)
                 {
                     if ((p - t.SentPos).sqrMagnitude > MoveEps2 || Quaternion.Angle(q, t.SentRot) > 1f)
@@ -756,23 +993,56 @@ namespace RelayCoop
                         Session.SendAll(Wire.Begin(MovMsg.Rest).Int(t.Id).Vec3(p).Quat(q));
                     }
                 }
-                else if (havePlayer) MaybeAutoClaim(t, m, p, player);
+                else MaybeAutoClaim(t, m, p);
             }
             if (w != null && n > 0) SendPoses(w, n);
             foreach (var m in autoClaims) LocalClaim(m, false);
+            if (tempTick = !tempTick) SendTemps();
+            SendMops();
         }
 
-        // Our own physics pushed an object someone else owns (we bumped or knocked it): our simulation takes over.
-        private static void MaybeAutoClaim(Track t, IMovable m, Vector3 p, Vector3 player)
+        // Our physics moved an object someone else owns. If we pushed it (walked into it, or hit it with what we hold,
+        // throw or just pushed) our simulation takes over. Otherwise our copy only rests differently here: it goes back
+        // where its owner has it, as claiming it would make the owner's copy, resting differently there, claim it back.
+        private static void MaybeAutoClaim(Track t, IMovable m, Vector3 p)
         {
-            if (t.Driven || t.Holder >= 0 || Now - t.LastAutoClaim < 2f) return;
-            if ((p - t.AuthPos).sqrMagnitude < 0.05f * 0.05f || (p - player).sqrMagnitude > 9f) return;
+            if (t.Driven || t.Holder >= 0 || (p - t.AuthPos).sqrMagnitude < 0.05f * 0.05f) return;
             var rb = Rb(m);
             if (rb == null || rb.isKinematic || rb.IsSleeping()) return;
+            bool touched = Now - t.LocalTouch <= TouchWindow;
+            // What rides in a pan we push moves with it, without a contact of its own.
+            var a = m.AttachedMovable;
+            for (int i = 0; !touched && Alive(a) && i < 8; i++, a = a.AttachedMovable) touched = Pushed(TrackOf(a));
+            // Within 2 s of our last claim (or a refused one) it follows its owner too, or it could slide off and sleep there.
+            if (!touched || Now - t.LastAutoClaim < 2f)
+            {
+                Teleport(m, t.AuthPos, t.AuthRot);
+                rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+                rb.Sleep();
+                return;
+            }
             t.LastAutoClaim = Now;
+            AutoClaimCount++;
             autoClaims.Add(m);
         }
 
+        // Something our game moves: held, streamed by us, or touched by us just now. A copy another player's stream
+        // drives or holds hits things here on its own, so it never counts.
+        private static bool Pushed(Track o) => o != null && !o.Driven
+            && (o.Holder == Local || (o.Holder < 0 && ((o.Owner == Local && o.Streaming) || Now - o.LocalTouch < TouchWindow)));
+
+        // Hooks for MaybeAutoClaim: our player walked into it, threw it or blasted it, or it hit something we push.
+        internal static void OnLocalPush(GameObject go) => MarkPushed(Live && go != null ? TrackOf(MovableBackup.TryGetComponent<IMovable>(go)) : null);
+
+        private static void MarkPushed(Track t) { if (t != null && !t.Driven && t.Holder < 0) t.LocalTouch = Now; }
+
+        internal static void OnContact(IMovable self, GameObject other)
+        {
+            var t = Live && other != null ? TrackOf(self) : null;
+            if (t != null && Pushed(TrackOf(MovableBackup.TryGetComponent<IMovable>(other)))) MarkPushed(t);
+        }
+
+        // Sends a batch whose count byte follows the header (poses, temperatures).
         private static void SendPoses(Writer w, int n)
         {
             w.Buffer[Wire.HeaderSize] = (byte)n;
@@ -804,10 +1074,17 @@ namespace RelayCoop
                 if (Find(id) == null) continue;
                 var t = byId[id];
                 if (t.Owner != r.Origin || t.Owner == Local) continue;
+                // Fast: a new stream (a move just began), or faster than 30 cm/s since the last pose.
+                var last = t.Buf.Count > 0 ? t.Buf[t.Buf.Count - 1] : new Sample { T = -10f, P = p };
+                if (!t.Driven || (p - last.P).magnitude > 0.3f * Mathf.Max(0.05f, now - last.T)) t.FastUntil = now + 0.3f;
                 t.Buf.Add(new Sample { T = now, P = p, R = q });
                 if (t.Buf.Count > 12) t.Buf.RemoveAt(0);
                 t.LastRecv = now;
-                if (!t.Driven) { t.Driven = true; Touch(t); }
+                if (!t.Driven)
+                {
+                    t.Driven = true; Touch(t);
+                    if (Fresh(id)) Log.Info($"New {t.M.gameObject.name} {id}: following {Session.NameOf(r.Origin)}'s moves");
+                }
             }
         }
 
@@ -820,10 +1097,10 @@ namespace RelayCoop
             t.Driven = false;
             t.Buf.Clear();
             UpdatePhysics(t);
-            t.M.gameObject.transform.SetPositionAndRotation(p, q);
+            Teleport(t.M, p, q);
             var rb = Rb(t.M);
-            if (rb != null && !rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
-            t.AuthPos = p;
+            if (rb != null && !rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.Sleep(); }
+            t.AuthPos = p; t.AuthRot = q;
         }
 
         // Moves remote-driven objects ~100 ms behind the stream and keeps them kinematic / IsMoving.
@@ -858,11 +1135,12 @@ namespace RelayCoop
                         {
                             t.Driven = false;
                             b.Clear();
-                            t.AuthPos = t.M.gameObject.transform.position;
+                            var tr = Body(t.M); t.AuthPos = tr.position; t.AuthRot = tr.rotation;
                         }
                     }
                     UpdatePhysics(t);
-                    if (!t.Driven && !t.Forced && !t.SetMoving) active.Remove(t);
+                    PoseBones(t);
+                    if (!t.Driven && !t.Forced && !t.SetMoving && t.Bones == null) active.Remove(t);
                 }
                 catch (Exception e) { Guard.Report("Movables.Drive", e); }
             }
@@ -887,16 +1165,28 @@ namespace RelayCoop
                     t.ClaimBy = t.Owner; t.ClaimTime = Now;
                     var hand = LocalHand();
                     t.Holder = hand != null && ReferenceEquals(hand.spawn, m) ? Local : -1;
+                    Spot? to = null;
+                    if (flyingTo.TryGetValue(m, out var dest) && Alive(dest) && m.IsMoving)
+                    {
+                        to = SpotOf(dest);
+                        if (dest is PlayerHandSpawnPoint) t.Holder = Local;
+                    }
+                    flyingTo.Remove(m);
                     if (grace) continue;
-                    var w = BuildSpawn(m, t);
-                    if (w != null) Session.SendAll(w);
+                    var w = BuildSpawn(m, t, to);
+                    if (w != null)
+                    {
+                        Session.SendAll(w);
+                        fresh[t.Id] = Now;
+                        Log.Info($"New {m.gameObject.name} {t.Id} shared: {(to.HasValue ? "flying to " + SpotText(to.Value) : SpotText(SpotOf(m.OwnerSpawnPoint)))}, holder {t.Holder + 1}, moving {m.IsMoving}");
+                    }
                     else { t.LocalOnly = true; Log.Warn($"Can't share new {m.gameObject.name}: it has no save pack"); }
                 }
                 catch (Exception e) { Guard.Report("Movables.FlushBorn", e); }
             }
         }
 
-        private static Writer BuildSpawn(IMovable m, Track t)
+        private static Writer BuildSpawn(IMovable m, Track t, Spot? to = null)
         {
             if (!(m is ISaveable sv)) return null;
             var pack = sv.SaveYourself();
@@ -904,7 +1194,7 @@ namespace RelayCoop
             string json = JsonConvert.SerializeObject(pack, typeof(ISavePack), SaveUtility.JsonSerializerSettings);
             byte[] bin = pack.BinaryData(out _, out var data) && data != null ? data : new byte[0];
             var w = Wire.Begin(MovMsg.Spawn).Int(t.Id).Byte((byte)t.Owner);
-            WriteSpot(w, SpotOf(m.OwnerSpawnPoint));
+            WriteSpot(w, to ?? (t.Holder == Local ? new Spot { Kind = SpotHand, A = Local } : SpotOf(m.OwnerSpawnPoint)));
             return w.Str(json).Bytes(bin);
         }
 
@@ -941,11 +1231,17 @@ namespace RelayCoop
             IMovable m = null;
             foreach (var b in applyBorn) if (Alive(b) && b.GlobalId == id) m = b;
             applyBorn.Clear();
+            // Forks, tongs and a few other tools register for the save in Start, after this: find the one the pack made.
+            if (m == null)
+                foreach (var tool in UnityEngine.Object.FindObjectsByType<MovableTool>(FindObjectsSortMode.None))
+                    if (tool.GlobalId == id && !byObj.ContainsKey(tool)) { m = tool; break; }
             if (m == null) { Log.Warn($"Spawn {id} (asset {ms.assetId}) did not create an object"); return; }
             var t = Know(m);
             t.ClaimBy = owner; t.ClaimTime = Now;
             ApplyOwner(t, owner, -1);
             ApplyPlace(t, s, ms.position, ms.rotation, owner);
+            fresh[id] = Now;
+            Log.Info($"New {m.gameObject.name} {id} from {Session.NameOf(r.Origin)}: {SpotText(s)}, owner P{owner + 1}, kinematic {Rb(m)?.isKinematic}, bones frozen {t.Bones?.Count ?? 0}");
         }
 
         private static void FlushGone()
@@ -994,12 +1290,13 @@ namespace RelayCoop
             var w = Wire.Begin(MovMsg.Sync).Int(list.Count);
             foreach (var t in list)
             {
-                var tr = t.M.gameObject.transform;
+                var tr = Body(t.M);
                 w.Int(t.Id).Byte((byte)t.Owner).Byte((byte)(t.Holder + 1));
                 WriteSpot(w, SpotOf(t.M.OwnerSpawnPoint));
                 w.Vec3(tr.position).Quat(tr.rotation);
             }
             Session.SendTo(p.Slot, w);
+            SendMopsTo(p.Slot);
             Log.Info($"Sent {list.Count} objects' owners and places to {p}");
         }
 
@@ -1026,8 +1323,8 @@ namespace RelayCoop
                     ApplyOwner(t, owner, holder);
                     if (holder >= 0) { m.gameObject.transform.SetPositionAndRotation(pos, rot); continue; }
                     if (!SameSpot(SpotOf(m.OwnerSpawnPoint), s)) ApplyPlace(t, s, pos, rot, owner);
-                    else if ((m.gameObject.transform.position - pos).sqrMagnitude > 0.02f * 0.02f) m.gameObject.transform.SetPositionAndRotation(pos, rot);
-                    t.AuthPos = pos;
+                    else if ((Body(m).position - pos).sqrMagnitude > 0.02f * 0.02f) Teleport(m, pos, rot);
+                    t.AuthPos = pos; t.AuthRot = rot;
                 }
                 catch (Exception e) { Guard.Report("Movables.Sync", e); }
             }

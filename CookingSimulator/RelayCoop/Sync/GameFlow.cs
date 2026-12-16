@@ -24,6 +24,7 @@ namespace RelayCoop
         public const Msg SkipPhase = (Msg)116;      // client -> host, reliable: phase the client wants to skip
         public const Msg DaySummary = (Msg)117;     // host -> all, reliable: day totals
         public const Msg DayStart = (Msg)118;       // host -> all, reliable: a new day began
+        public const Msg Recipe = (Msg)119;         // any -> all, reliable: 0 unlocked / 1 upgraded, recipe id
     }
 
     // Shared restaurant flow. The host runs orders, the clock, money and the day cycle; clients only mirror them.
@@ -69,6 +70,7 @@ namespace RelayCoop
             Session.On(FlowMsg.SkipPhase, OnSkipPhase);
             Session.On(FlowMsg.DaySummary, OnDaySummary);
             Session.On(FlowMsg.DayStart, OnDayStart);
+            Session.On(FlowMsg.Recipe, OnRecipe);
             Session.NetTick += () => Guard.Run("GameFlow.Tick", Tick);
             Session.PlayerReady += _ => statsDirty = true;
             Session.WorldEntered += () => { pendingStarts.Clear(); statsDirty = true; tick = 0; };
@@ -221,6 +223,32 @@ namespace RelayCoop
         private static void Notify(NotificationType type, Recipe r)
         {
             if (GUIKitchen.Me != null && GUIKitchen.Me.notifications != null) GUIKitchen.Me.notifications.Notify(type, r);
+        }
+
+        // A recipe bought or upgraded in one game is bought everywhere, with the ingredients it unlocks in the shop and fridges.
+        // shortcut: ingredients unlocked without a recipe (Cooking School, DLC modes) are not sent; patch ProductsManager.UnlockProduct if co-op goes there.
+        internal static void LocalRecipe(byte kind, Recipe r)
+        {
+            if (Applying > 0 || !Live || r == null || Session.ApplyingRemote) return;
+#pragma warning disable CS0618 // GetRecipeTemplate matches on Id
+            Session.SendAll(Wire.Begin(FlowMsg.Recipe).Byte(kind).Int(r.Id));
+#pragma warning restore CS0618
+        }
+
+        private static void OnRecipe(Reader r)
+        {
+            byte kind = r.Byte();
+            int id = r.Int();
+            var rm = RM;
+            var rec = rm?.GetRecipeTemplate(id);
+            if (rec == null) { Log.Warn($"Recipe {id} to unlock is unknown here"); return; }
+            Applying++;
+            try
+            {
+                if (kind == 0) rm.UnlockRecipe(rec, payCP: false, notifyProducts: true);
+                else rm.UpgradeRecipe(rec, payCP: false, notifyProducts: true, notifyRecipe: false);
+            }
+            finally { Applying--; }
         }
 
         internal static void LocalOrderStarted(Recipe r)
@@ -536,6 +564,29 @@ namespace RelayCoop
             try { if (Session.WorldReady && !Session.ApplyingRemote) GameFlow.ForwardStat(__originalMethod.Name, __args); }
             catch (Exception e) { Guard.Report("Flow_ClientStats", e); }
             return false;
+        }
+    }
+
+    // ---------------------------------------------------------------------- patches: recipes
+
+    [HarmonyPatch(typeof(RecipesManager), nameof(RecipesManager.UnlockRecipe), new[] { typeof(Recipe), typeof(bool), typeof(bool), typeof(bool) })]
+    internal static class Flow_RecipeUnlocked
+    {
+        static void Postfix(Recipe r, bool __result)
+        {
+            if (__result) Guard.Run("Flow_RecipeUnlocked", () => GameFlow.LocalRecipe(0, r));
+        }
+    }
+
+    // An upgrade unlocks the new recipe itself: the others get one "upgraded" message, not that unlock.
+    [HarmonyPatch(typeof(RecipesManager), nameof(RecipesManager.UpgradeRecipe))]
+    internal static class Flow_RecipeUpgraded
+    {
+        static void Prefix(out bool __state) { __state = GameFlow.Applying == 0; GameFlow.Applying++; }
+        static void Finalizer(Recipe r, Recipe __result, bool __state)
+        {
+            GameFlow.Applying--;
+            if (__state && __result != null) Guard.Run("Flow_RecipeUpgraded", () => GameFlow.LocalRecipe(1, r));
         }
     }
 

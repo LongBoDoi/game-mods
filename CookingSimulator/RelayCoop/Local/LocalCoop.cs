@@ -313,7 +313,7 @@ namespace RelayCoop
             try
             {
                 Directory.CreateDirectory(LocalCoop.Dir);
-                GameMods.Shared.ScreenPrefsGuard.Arm(FilePath("restore-window-settings.ps1"), Log.Source);
+                GameMods.Shared.ScreenPrefsGuard.Arm(LocalCoop.FilePath("restore-window-settings.ps1"), Log.Source);
                 LocalCoop.Delete("quit-" + player);
                 guests[player] = Process.Start(psi);
                 Log.Info($"Local co-op: opened a window for Player {player} (process {guests[player].Id}) at {rect}.");
