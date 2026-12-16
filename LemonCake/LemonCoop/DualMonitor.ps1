@@ -47,7 +47,9 @@ if ($prim.Bounds.Left -lt $sec.Bounds.Left) { $leftMon = $prim; $rightMon = $sec
 $leftFrac = $leftMon.Bounds.Width / $w
 $rightFrac = 1 - $leftFrac
 if ($prim -eq $leftMon) { $p1 = @(0, $leftFrac); $p2 = @($leftFrac, $rightFrac) } else { $p1 = @($leftFrac, $rightFrac); $p2 = @(0, $leftFrac) }
-$line = "{0} {1} {2} {3} {4:F5} {5:F5} {6:F5} {7:F5}" -f $w, $hgt, $x, $y, $p1[0], $p1[1], $p2[0], $p2[1]
+# Invariant: "-f" would write 0,50000 on a comma-decimal Windows (vi-VN, de-DE) and the mod reads dots.
+$line = [string]::Format([Globalization.CultureInfo]::InvariantCulture, "{0} {1} {2} {3} {4:F5} {5:F5} {6:F5} {7:F5} {8} {9}",
+  $w, $hgt, $x, $y, $p1[0], $p1[1], $p2[0], $p2[1], $prim.Bounds.Width, $prim.Bounds.Height)
 Set-Content -Path $file -Value $line -Encoding ASCII
 "layout: window ${w}x${hgt} at ($x,$y); P1 slot origin/size $($p1 -join '/'); P2 slot $($p2 -join '/')"
 

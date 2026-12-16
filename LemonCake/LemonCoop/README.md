@@ -62,7 +62,7 @@ run `build.cmd install`. The installer does the following; do these by hand if y
   reach) yours; everything else keeps its current owner, so an oven or customer the other player is
   dealing with is not affected.
 - `Config` at the top of `Scripts/main.lua`: `AutoJoin`, `AutoJoinDelayTicks`, and `Debug` (test keys
-  F5 status dump, F6 cycle P2 through rooms, F7 interact as P2, F8 teleport to a spawner and
+  F5 status dump, F6 cycle P2 through rooms, F7 interact as P2, L teleport to a spawner and
   force-unlock it, F9 interact as P1, O teleport to an item — `Debug` cheats, leave it off).
 - Edit the Lua, then restart the game. Do not use UE4SS hot reload (Ctrl+R) with this mod.
 - Gamepad: left stick move · A interact · X / RT sprint · Start pause · D-pad + LB/RB recipes 1–6.
@@ -97,11 +97,11 @@ while money, level, day and recipes stay correct. It has happened on more than o
 exact Blueprint path has not been pinned down yet (removing player 2's duplicate HUD and its
 `WBP_Shop` did not stop it), so the mod also runs a guard:
 
-`SaveGuard.ps1` watches the save folder while the game runs and, when a save appears with *every*
-upgrade flag zeroed, restores them and logs to `%LOCALAPPDATA%\LemonCake\Saved\SaveGuard.log`.
-The version the game wrote is kept under `SaveGuard_wiped\<timestamp>\`. It only acts when all
-flags in a room are zero **and** `SV_Day >= 10`, so a genuinely new game is never touched.
-Run `SaveGuard.ps1 -Once` by hand to repair a save without the game running.
+`SaveGuard.ps1` watches the save folder while the game runs. It remembers each room's upgrade flags
+when it first sees a save; when the game later writes a room's flags as all zero, it puts back the
+flags that were set before and logs to `%LOCALAPPDATA%\LemonCake\Saved\SaveGuard.log`.
+The version the game wrote is kept under `SaveGuard_wiped\<timestamp>\`. It never sets a flag that
+was not set before, and only acts when `SV_Day >= 10`, so a genuinely new game is never touched.
 
 `gvas.js` and `fixsave.js` (Node) here read and repair saves:
 `node fixsave.js <in.sav> <out.sav>` restores all four upgrade arrays;

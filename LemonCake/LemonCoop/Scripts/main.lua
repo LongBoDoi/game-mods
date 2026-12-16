@@ -510,9 +510,10 @@ local function readDualLayout()
     local fh = io.open(ModDir .. "dualmonitor.txt", "r")
     if not fh then return nil end
     local line = fh:read("*l"); fh:close()
-    local w, h, x, y, p1o, p1s, p2o, p2s = line:match("(%d+) (%d+) (%-?%d+) (%-?%d+) ([%d%.]+) ([%d%.]+) ([%d%.]+) ([%d%.]+)")
+    local w, h, x, y, p1o, p1s, p2o, p2s, hw, hh = line:match("(%d+) (%d+) (%-?%d+) (%-?%d+) ([%d%.]+) ([%d%.]+) ([%d%.]+) ([%d%.]+) (%d+) (%d+)")
     if not w then return nil end
-    return { w = tonumber(w), h = tonumber(h), p1 = { tonumber(p1o), tonumber(p1s) }, p2 = { tonumber(p2o), tonumber(p2s) } }
+    return { w = tonumber(w), h = tonumber(h), p1 = { tonumber(p1o), tonumber(p1s) }, p2 = { tonumber(p2o), tonumber(p2s) },
+             home = { tonumber(hw), tonumber(hh) } }
 end
 
 local function dualMonitor(enable)
@@ -524,7 +525,7 @@ local function dualMonitor(enable)
     else
         setVerticalSlots({ 0, 0.5 }, { 0.5, 0.5 })
         setSplitLayout("Horizontal")
-        consoleCmd("r.SetRes 2560x1440wf")
+        if State.dualHome then consoleCmd(string.format("r.SetRes %dx%dwf", State.dualHome[1], State.dualHome[2])) end   -- the primary monitor
         os.execute('start "" /min powershell -NoProfile -ExecutionPolicy Bypass -File "' .. ModDir:gsub("/", "\\") .. 'DualMonitor.ps1" -restore')
         State.dualMonitor = false
         log("dual monitor: off")
@@ -768,7 +769,7 @@ local function p2ToNextSpawner()
         log("P2 -> spawner %d/%d %s spawns=%s at %s", spawnerIdx, #list, nameOf(a), tostring(a.ItemToSpawn), v3(l))
     end)
 end
-RegisterKeyBind(Key.F8, p2ToNextSpawner)
+RegisterKeyBind(Key.L, p2ToNextSpawner)   -- not F8: that is dual monitor
 local itemIdx = 0
 RegisterKeyBind(Key.O, function()
     local p2 = State.p2Pawn
@@ -911,6 +912,7 @@ LoopAsync(150, function()
                 setSplitLayout("Vertical")
                 consoleCmd(string.format("r.SetRes %dx%dw", lay.w, lay.h))
                 State.dualMonitor = true
+                State.dualHome = lay.home
                 log("dual monitor: on (%dx%d, P1 slot %.2f/%.2f, P2 slot %.2f/%.2f)", lay.w, lay.h, lay.p1[1], lay.p1[2], lay.p2[1], lay.p2[2])
             elseif State.dualPending <= 0 then
                 State.dualPending = nil

@@ -4,12 +4,12 @@
 # recipes stay correct — only the four "purchased" arrays are wiped). This watches the save folder
 # and restores those arrays right after such a write, so a co-op session cannot cost you upgrades.
 #
-# Safety: it only acts when ALL flags in a room are 0 AND the save is an advanced game
-# (SV_Day >= $MinDay). A genuinely new game is left alone.
+# Safety: it remembers each room's flags as it first sees them and only puts back flags that were
+# set before and are all 0 now, in an advanced game (SV_Day >= $MinDay). It never sets a flag that
+# was not set before, and a genuinely new game is left alone.
 #
-# Usage: SaveGuard.ps1            # watch until the game exits
-#        SaveGuard.ps1 -Once      # repair once and exit
-param([switch]$Once, [int]$MinDay = 10)
+# Usage: SaveGuard.ps1            # watch until the game exits (fixsave.js repairs a save by hand)
+param([int]$MinDay = 10)
 $ErrorActionPreference = "Stop"
 
 $saves = Join-Path $env:LOCALAPPDATA "LemonCake\Saved\SaveGames"
@@ -35,17 +35,9 @@ function Get-IntProp($bytes, $text, [string]$name) {
   return [BitConverter]::ToInt32($bytes, $p)
 }
 
-function Repair-Save([string]$path) {
-  $bytes = [System.IO.File]::ReadAllBytes($path)
-  if ($bytes.Length -lt 64) { return 0 }
-  if ([System.Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne "GVAS") { return 0 }
-  $text = $latin1.GetString($bytes)
-
-  $day = Get-IntProp $bytes $text "SV_Day"
-  if ($null -eq $day) { return 0 }
-  if ($day -lt $MinDay) { return 0 }        # new game: never touch
-
-  $fixed = @()
+# Each upgrade array in the save: name -> @{ At = offset of the first flag; Flags = the flag bytes }.
+function Get-Arrays($bytes, $text) {
+  $found = @{}
   foreach ($name in $arrays) {
     $i = $text.IndexOf($name)
     if ($i -lt 0) { continue }
@@ -57,37 +49,57 @@ function Repair-Save([string]$path) {
     $count = [BitConverter]::ToInt32($bytes, $p)
     $p += 4
     if ($count -lt 1 -or $count -gt 64 -or ($p + $count) -gt $bytes.Length) { continue }
-    $allZero = $true
-    for ($k = 0; $k -lt $count; $k++) { if ($bytes[$p + $k] -ne 0) { $allZero = $false; break } }
-    if (-not $allZero) { continue }
-    for ($k = 0; $k -lt $count; $k++) { $bytes[$p + $k] = 1 }
-    $fixed += "$name x$count"
+    $flags = New-Object byte[] $count
+    [Array]::Copy($bytes, $p, $flags, 0, $count)
+    $found[$name] = @{ At = $p; Flags = $flags }
   }
-  if ($fixed.Count -eq 0) { return 0 }
+  return $found
+}
+
+function Test-Any($flags) { foreach ($b in $flags) { if ($b -ne 0) { return $true } }; return $false }
+
+# Puts back the flags $before had when the game wrote them all as 0; returns the arrays now in the file.
+function Repair-Save([string]$path, $before) {
+  $file = Get-Item -LiteralPath $path
+  $stamp = "$($file.Length):$($file.LastWriteTimeUtc.Ticks)"
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  if ($bytes.Length -lt 64) { return $null }
+  if ([System.Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne "GVAS") { return $null }
+  $text = $latin1.GetString($bytes)
+  $now = Get-Arrays $bytes $text
+  if ($null -eq $before) { return $now }          # first sight: only remember
+
+  $day = Get-IntProp $bytes $text "SV_Day"
+  if ($null -eq $day -or $day -lt $MinDay) { return $now }   # new game: never touch
+
+  $fixed = @()
+  foreach ($name in @($now.Keys)) {
+    $old = $before[$name]
+    $new = $now[$name]
+    if ($null -eq $old -or $old.Flags.Length -ne $new.Flags.Length) { continue }
+    if ((Test-Any $new.Flags) -or -not (Test-Any $old.Flags)) { continue }
+    [Array]::Copy($old.Flags, 0, $bytes, $new.At, $old.Flags.Length)
+    $now[$name] = @{ At = $new.At; Flags = $old.Flags }
+    $fixed += "$name x$($old.Flags.Length)"
+  }
+  if ($fixed.Count -eq 0) { return $now }
+
+  # The game may have saved again since the read: never write an older copy over it.
+  $file = Get-Item -LiteralPath $path
+  if ("$($file.Length):$($file.LastWriteTimeUtc.Ticks)" -ne $stamp) { Write-Log "skipped $($file.Name): saved again meanwhile"; return $before }
 
   # keep a copy of what the game wrote, then write the repair
   $side = Join-Path $env:LOCALAPPDATA ("LemonCake\Saved\SaveGuard_wiped\" + (Get-Date -Format "yyyyMMdd_HHmmss"))
   New-Item -ItemType Directory -Path $side -Force | Out-Null
-  Copy-Item -Path $path -Destination $side -Force
+  Copy-Item -LiteralPath $path -Destination $side -Force
   [System.IO.File]::WriteAllBytes($path, $bytes)
   Write-Log ("repaired {0} (day {1}): {2}" -f (Split-Path $path -Leaf), $day, ($fixed -join ", "))
-  return $fixed.Count
+  return $now
 }
-
-function Scan {
-  $n = 0
-  Get-ChildItem -Path $saves -Filter "SaveSlot*.sav" -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notlike "*Global*" } |
-    ForEach-Object {
-      try { $n += Repair-Save $_.FullName } catch { Write-Log ("error on {0}: {1}" -f $_.Name, $_.Exception.Message) }
-    }
-  return $n
-}
-
-if ($Once) { $c = Scan; Write-Log "one-shot scan: $c array(s) repaired"; exit 0 }
 
 Write-Log "guard started (MinDay=$MinDay)"
 $stamps = @{}
+$seen = @{}
 while ($true) {
   $proc = Get-Process -Name "LemonCake-Win64-Shipping" -ErrorAction SilentlyContinue
   if (-not $proc) { Write-Log "game closed; guard exiting"; break }
@@ -97,10 +109,9 @@ while ($true) {
       $key = $_.FullName
       $sig = "$($_.Length):$($_.LastWriteTimeUtc.Ticks)"
       if ($stamps[$key] -ne $sig) {
-        Start-Sleep -Milliseconds 400          # let the game finish writing
-        try { Repair-Save $key | Out-Null } catch { Write-Log ("error: " + $_.Exception.Message) }
-        $f = Get-Item $key -ErrorAction SilentlyContinue
-        if ($f) { $stamps[$key] = "$($f.Length):$($f.LastWriteTimeUtc.Ticks)" }
+        if ($seen.ContainsKey($key)) { Start-Sleep -Milliseconds 400 }   # let the game finish writing
+        $stamps[$key] = $sig   # the stamp as listed: a save written meanwhile (or our repair) is looked at next tick
+        try { $seen[$key] = Repair-Save $key $seen[$key] } catch { Write-Log ("error: " + $_.Exception.Message) }
       }
     }
   Start-Sleep -Seconds 2
