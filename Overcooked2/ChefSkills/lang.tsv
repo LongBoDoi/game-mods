@@ -64,11 +64,14 @@ BAR POSITION	技能栏位置	技能列位置
 CHOOSE YOUR SKILLS	选择你的技能	選擇你的技能
 CHOOSE SKILLS	选择技能	選擇技能
 SETTINGS	设定	設定
+SAVED SETS	已存配置	已存配置
 READY!	准备就绪！	準備好了！
 LOCKED IN	已锁定	已鎖定
 PASSIVES {0}/{1}	被动技能 {0}/{1}	被動 {0}/{1}
 No special skills yet. SELECT to choose your actives, passives and quirk	还没有特殊技能。按选择键挑选主动技能、被动技能和怪癖	尚未選擇特殊技能。按選擇來挑選主動技能、被動技能與怪癖
 Skill key {0}, skill 2 key {3}, switch key {1}, info key {2}. SELECT to change	技能键 {0}，技能 2 键 {3}，切换键 {1}，信息键 {2}。按选择键更改	技能鍵 {0}，技能 2 鍵 {3}，切換鍵 {1}，資訊鍵 {2}。按選擇來變更
+Load one of your {0} saved sets, or save this build as a new one. SELECT to open	载入 {0} 个已存配置之一，或把当前配置另存为新配置。按选择键打开	載入 {0} 個已存配置之一，或把目前配置另存為新配置。按選擇來開啟
+Save this build as a set, to load it again later. SELECT to open	把当前配置存起来，以后可再次载入。按选择键打开	把目前配置存起來，以後可再次載入。按選擇來開啟
 Press any key now (Esc: cancel, Backspace: back to emote)	请按任意键（Esc：取消，Backspace：恢复为表情键）	請按任意鍵（Esc：取消，Backspace：改回表情鍵）
 Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)	请按任意按钮：肩键、扳机键、十字键……（Start：取消，Y：恢复为表情键）	請按任意按鈕：肩鍵、扳機、方向鍵……（Start：取消，Y：改回表情鍵）
 The key or button that uses the skill in your ACTIVE 1 slot. SELECT to change it	使用主动 1 槽位技能的按键。按 SELECT 更改	使用主動 1 槽位技能的按鍵。按 SELECT 更改
@@ -107,6 +110,27 @@ CHOOSE	选择	選擇
 CHOOSING...	选择中……	選擇中……
 LOADING...	加载中……	載入中……
 NO MOD	无模组	未裝模組
+SET {0}	配置 {0}	配置 {0}
+LOAD	载入	載入
+SAVE HERE	覆盖保存	覆蓋儲存
+RENAME	重命名	重新命名
+DELETE	删除	刪除
+LOADED {0}	已载入 {0}	已載入 {0}
+SAVED {0}	已保存 {0}	已儲存 {0}
+DELETED {0}	已删除 {0}	已刪除 {0}
+TYPE A NAME FIRST	请先输入名称	請先輸入名稱
+COULDN'T SAVE THE SETS (SEE LOG)	无法保存配置（见日志）	無法儲存配置（請看記錄檔）
+SAVED SETS {0}/{1}	已存配置 {0}/{1}	已存配置 {0}/{1}
++ NEW SET	+ 新配置	+ 新配置
+NAMING...	命名中...	命名中...
+SAVE	保存	儲存
+SURE?	确定？	確定？
+Type a name. Enter: keep it, Esc: cancel	输入名称。Enter：确定，Esc：取消	輸入名稱。Enter：確定，Esc：取消
+UP / DOWN: change the letter, RIGHT: add one, LEFT: remove one. SELECT: keep it, BACK: cancel	上 / 下：换字母，右：加一个，左：删一个。选择键：确定，后退键：取消	上 / 下：換字母，右：加一個，左：刪一個。選擇：確定，後退：取消
+Save your skills and special picks as a new set, for any player on this PC to load later	把当前技能和特殊技能存为新配置，这台电脑上的任何玩家以后都能载入	把目前技能和特殊技能存為新配置，這台電腦上的任何玩家以後都能載入
+SELECT again to delete this set, BACK to keep it	再按选择键删除此配置，按后退键保留	再按選擇刪除此配置，按後退保留
+No changes	无变化	無變化
+LEFT / RIGHT: load, save here, rename or delete	左 / 右：载入、覆盖保存、重命名或删除	左 / 右：載入、覆蓋儲存、重新命名或刪除
 COOKING	烹饪	烹飪
 SLOW BURN	防焦	耐燒
 CHOPPING	切菜	切菜

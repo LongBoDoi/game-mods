@@ -73,6 +73,17 @@ namespace ChefSkills
             /// <summary>Local cards: the SETTINGS panel is open over the card, with <see cref="Setting"/> highlighted.</summary>
             public bool SettingsOpen;
             public int Setting;
+            /// <summary>Local cards: how many sets are saved, for the SAVED SETS button's line.</summary>
+            public int SetCount;
+            /// <summary>Local cards: the panel shows the SAVED SETS (with <see cref="SettingsOpen"/>):
+            /// its title, the rows in view (<see cref="Setting"/> is the highlighted one among them),
+            /// whether LEFT / RIGHT step the highlighted row, a name being typed, and what SELECT does
+            /// and the line under the panel.</summary>
+            public bool SetsOpen;
+            public string SetsTitle;
+            public string[] SetNames, SetValues;
+            public bool SetStepped, SetNaming;
+            public string SetHint, SetAbout;
         }
 
         /// <summary>One of the setting rows in a card's SETTINGS panel: its name and value.</summary>
@@ -139,7 +150,7 @@ namespace ChefSkills
         /// </summary>
         internal static int RowCount
         {
-            get { return SkillStats.Count + 2; }
+            get { return SkillStats.Count + 3; }
         }
 
         /// <summary>The EDIT SKILLS button, which opens the special picker </summary>
@@ -152,6 +163,12 @@ namespace ChefSkills
         internal static int SettingsRow
         {
             get { return SkillStats.Count + 1; }
+        }
+
+        /// <summary>The SAVED SETS button, which opens the saved builds in the same panel </summary>
+        internal static int SetsRow
+        {
+            get { return SkillStats.Count + 2; }
         }
 
         /// <summary>The rows of the SETTINGS panel, in order: the keys in the order they are used
@@ -190,6 +207,7 @@ namespace ChefSkills
         {
             if (row >= 0 && row == EditRow) return IconsY - IconSize / 2f - ButtonGap - ButtonHeight / 2f;
             if (row >= 0 && row == SettingsRow) return RowCentre(EditRow) - ButtonHeight - SettingsGap;
+            if (row >= 0 && row == SetsRow) return RowCentre(SettingsRow) - ButtonHeight - SettingsGap;
             return RowY(row);
         }
 
@@ -198,7 +216,7 @@ namespace ChefSkills
         {
             get
             {
-                return RowCentre(SettingsRow) - ButtonHeight / 2f;
+                return RowCentre(SetsRow) - ButtonHeight / 2f;
             }
         }
 
@@ -237,7 +255,10 @@ namespace ChefSkills
             public GameObject[] KeyTags;
             public Text[] KeyTexts;
             public FocusBar Focus;
-            public CardButton EditButton, SettingsButton;
+            public CardButton EditButton, SettingsButton, SetsButton;
+            // The panel's title (SETTINGS, or SAVED SETS), and which of the two it shows now.
+            public Text PanelTitle;
+            public bool SetsShown;
             // The SETTINGS panel over the card (local cards): SKILL KEY, INFO KEY, DISPLAY, BAR
             // SIZE, BAR POSITION, and its own arrows for the rows that step.
             public RectTransform SettingsPanel;
@@ -524,6 +545,11 @@ namespace ChefSkills
                 if (card.SettingsButton != null && Contains(card.SettingsButton.Root, mouse))
                 {
                     row = SettingsRow;
+                    return true;
+                }
+                if (card.SetsButton != null && Contains(card.SetsButton.Root, mouse))
+                {
+                    row = SetsRow;
                     return true;
                 }
             }
@@ -914,6 +940,7 @@ namespace ChefSkills
             {
                 card.EditButton = BuildButton(rows, "Edit", RowCentre(EditRow), Lang.T("CHOOSE SKILLS", "CHỌN KỸ NĂNG"));
                 card.SettingsButton = BuildButton(rows, "Settings", RowCentre(SettingsRow), Lang.T("SETTINGS", "CÀI ĐẶT"));
+                card.SetsButton = BuildButton(rows, "Sets", RowCentre(SetsRow), Lang.T("SAVED SETS", "BỘ ĐÃ LƯU"));
             }
 
             // Only this machine's players get arrows: they're the ones who can change a level here.
@@ -1095,7 +1122,8 @@ namespace ChefSkills
             // Rows are placed in the card's own units, from the card's centre.
             float centre = (PanelTop + PanelBottom) / 2f;
             RectTransform title = Child("Title", panel, new Vector2(0f, PanelTitleY - centre), new Vector2(RowWidth, 40f));
-            AddShadow(AddText(title, _art.Header, 30, PointsColour, TextAnchor.MiddleCenter, Lang.T("SETTINGS", "CÀI ĐẶT"), true).gameObject);
+            card.PanelTitle = AddText(title, _art.Header, 30, PointsColour, TextAnchor.MiddleCenter, Lang.T("SETTINGS", "CÀI ĐẶT"), true);
+            AddShadow(card.PanelTitle.gameObject);
             AddImage(Child("Line", panel, new Vector2(0f, PanelTitleY - centre - 24f), new Vector2(RowWidth - 24f, 2f)), null,
                 WithAlpha(PointsColour, 0.4f));
 
@@ -1209,6 +1237,7 @@ namespace ChefSkills
         /// <summary>The line under the rows: what the highlighted skill, button or setting does.</summary>
         private static string DescriptionFor(Card card, int selected, CardInfo info)
         {
+            if (info.SetsOpen) return info.SetAbout;
             if (info.SettingsOpen) return SettingDescription(info);
             if (selected < 0) return "";
             if (selected < SkillStats.Count) return SkillStats.Descriptions[selected];
@@ -1243,6 +1272,12 @@ namespace ChefSkills
                 }
                 return card.SettingsText;
             }
+            if (selected == SetsRow)
+                return info.SetCount > 0
+                    ? Lang.F("Load one of your {0} saved sets, or save this build as a new one. SELECT to open",
+                        "Dùng một trong {0} bộ đã lưu, hoặc lưu lựa chọn này thành bộ mới. SELECT để mở", info.SetCount)
+                    : Lang.T("Save this build as a set, to load it again later. SELECT to open",
+                        "Lưu lựa chọn này thành một bộ để lần sau dùng lại. SELECT để mở");
             return "";
         }
 
@@ -1558,6 +1593,7 @@ namespace ChefSkills
                 ShowKeyTags(card, info);
                 ShowButton(card.EditButton, selected >= 0 && selected == EditRow, pulse);
                 ShowButton(card.SettingsButton, selected >= 0 && selected == SettingsRow, pulse);
+                ShowButton(card.SetsButton, selected >= 0 && selected == SetsRow, pulse);
                 card.RowsGroup.alpha = known ? 1f : 0.35f;
 
                 // What the highlighted row does (it changes as the pick under it changes), or for
@@ -1758,9 +1794,9 @@ namespace ChefSkills
                 y = (top + bottom) / 2f;
                 height = top - bottom;
             }
-            else if (selected >= 0 && selected == SettingsRow)
+            else if (selected >= 0 && (selected == SettingsRow || selected == SetsRow))
             {
-                y = RowCentre(SettingsRow);
+                y = RowCentre(selected);
                 width = ButtonWidth + 14f;
                 height = ButtonHeight + 10f;
             }
@@ -1881,12 +1917,33 @@ namespace ChefSkills
                 if (open) card.SettingFocus.Placed = false;
             }
             if (!open) return;
+            if (card.SetsShown != info.SetsOpen)
+            {
+                // The panel switches between SETTINGS and SAVED SETS: its title, names and value boxes.
+                card.SetsShown = info.SetsOpen;
+                card.PanelTitle.text = info.SetsOpen ? info.SetsTitle : Lang.T("SETTINGS", "CÀI ĐẶT");
+                string[] names = SettingNames;
+                for (int s = 0; s < card.Settings.Length; s++)
+                {
+                    SettingRow row = card.Settings[s];
+                    row.Root.gameObject.SetActive(true);
+                    row.Name.text = names[s];
+                    row.Pill.enabled = true;
+                    bool narrow = info.SetsOpen || s == BarSetting || s == SizeSetting;
+                    row.Value.rectTransform.sizeDelta = new Vector2(narrow ? SteppedValueWidth : SettingValueWidth - 12f, SettingPillHeight - 4f);
+                }
+            }
             float age = Mathf.Clamp01((now - card.SettingsOpenedAt) / 0.18f);
             float scale = Mathf.LerpUnclamped(0.92f, 1f, EaseOutBack(age));
             SetScale(card.SettingsPanel, new Vector3(scale, scale, 1f));
             bool onRow = info.Setting >= 0 && info.Setting < card.Settings.Length;
             card.SettingFocus.Glide(onRow, onRow ? card.Settings[info.Setting].Root.anchoredPosition.y : 0f, RowWidth, SettingStep - 6f,
                 age < 1f ? 0f : dt);
+            if (info.SetsOpen)
+            {
+                ShowSets(card, info, pulse, now);
+                return;
+            }
 
             bool capturingSkill = info.Capturing && !info.CapturingDetails && !info.CapturingSwitch && !info.CapturingSkill2;
             bool capturingSwitch = info.Capturing && info.CapturingSwitch;
@@ -1939,6 +1996,44 @@ namespace ChefSkills
             }
             float y = card.Settings[info.Setting].Root.anchoredPosition.y;
             PlaceArrows(card.SettingLeft, card.SettingRight, card.Tint, SettingArrowLeftX, SettingArrowRightX, y, canLower, canRaise, now);
+        }
+
+        /// <summary>
+        /// The SAVED SETS in the panel's rows: each set's name, and on the highlighted row what
+        /// SELECT does to it (between arrows when LEFT / RIGHT change that); rows past the list hide.
+        /// </summary>
+        private static void ShowSets(Card card, CardInfo info, float pulse, float now)
+        {
+            if (card.PanelTitle.text != info.SetsTitle) card.PanelTitle.text = info.SetsTitle;
+            int rows = info.SetNames != null ? info.SetNames.Length : 0;
+            for (int s = 0; s < card.Settings.Length; s++)
+            {
+                SettingRow row = card.Settings[s];
+                bool shown = s < rows;
+                if (row.Root.gameObject.activeSelf != shown) row.Root.gameObject.SetActive(shown);
+                if (!shown) continue;
+                bool here = s == info.Setting;
+                if (row.Name.text != info.SetNames[s]) row.Name.text = info.SetNames[s];
+                row.Name.color = here ? TitleColour : SettingNameColour;
+                row.Pill.enabled = here;
+                row.Pill.color = PillSelectedColour;
+                row.PillFrame.enabled = here;
+                if (here) row.PillFrame.color = Color.Lerp(PointsColour, Color.white, 0.35f * pulse);
+                string value = info.SetValues[s] ?? "";
+                if (row.Value.text != value)
+                {
+                    if (here && row.Value.text != "") row.PunchAt = now;
+                    row.Value.text = value;
+                }
+                row.Value.color = here && info.SetNaming ? WithAlpha(PointsColour, pulse) : TitleColour;
+                SetScale(row.Root, Punch(now - row.PunchAt, 0.06f));
+            }
+            bool stepped = info.SetStepped && info.Setting >= 0 && info.Setting < rows;
+            card.SettingLeft.enabled = stepped;
+            card.SettingRight.enabled = stepped;
+            if (stepped)
+                PlaceArrows(card.SettingLeft, card.SettingRight, card.Tint, SettingArrowLeftX, SettingArrowRightX,
+                    card.Settings[info.Setting].Root.anchoredPosition.y, true, true, now);
         }
 
         /// <summary>
@@ -2000,6 +2095,7 @@ namespace ChefSkills
         /// <summary>What SELECT does on the highlighted row, or null where it does nothing (skill rows).</summary>
         private static string PickHint(int selected, CardInfo info)
         {
+            if (info.SetsOpen) return string.IsNullOrEmpty(info.SetHint) ? null : info.SetHint;
             if (info.SettingsOpen)
             {
                 switch (info.Setting)
@@ -2017,7 +2113,7 @@ namespace ChefSkills
                 }
             }
             if (selected < SkillStats.Count) return null;
-            if (selected == SettingsRow) return Lang.T("OPEN", "MỞ");
+            if (selected == SettingsRow || selected == SetsRow) return Lang.T("OPEN", "MỞ");
             return Lang.T("CHOOSE", "CHỌN");
         }
 

@@ -101,6 +101,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
         Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
+    [pscustomobject]@{ Key = 'ChefMemory'; Kind = 'Mod'
+        Blurb = 'each player gets back the chef they last picked (needs OC2DIYChef)'
+        Id = 'com.manhl.overcooked2.chefmemory'; LegacyId = $null; Files = @(); Requires = 'DIYChefFastInit.dll' }
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
         Blurb = 'our own DIY levels (Orbit Galley) in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
@@ -201,8 +204,10 @@ function Remove-RetiredMods {
     broke DIY levels: the level sets are folders named by version ("blni_v2.1(...)"), so an update leaves
     the old version beside the new one and every level loads twice, and a plugin DLL renamed between
     packs loads twice the same way. Replacing has none of that. Kept across it: OC2DIYLevel's save files
-    and our own mods (our level sets are put back right after). What went in is recorded in a manifest
-    so removing the third-party mods takes exactly those entries back out.
+    and our own mods (our level sets are put back right after). Only plugins\ is replaced: BepInEx\config,
+    with every mod's settings and ChefSkills' saved skill sets (com.manhl.overcooked2.chefskills.sets.txt),
+    is never touched. What went in is recorded in a manifest so removing the third-party mods takes
+    exactly those entries back out.
 #>
 $PackName = 'OC2DIYLevel'
 $PackManifestName = 'com.manhl.overcooked2.diypack.manifest'
@@ -617,7 +622,7 @@ function Install-ThirdParty {
         }
 
         $ours = @($Targets | Where-Object { $_.Kind -eq 'Mod' } | ForEach-Object Key)
-        Write-Note "Replacing the plugins folder ($($entries.Count) entries; our own mods stay)."
+        Write-Note "Replacing the plugins folder ($($entries.Count) entries; our own mods, your settings and saved skill sets stay)."
         if (Test-Path -LiteralPath $pluginRoot) {
             Get-ChildItem -LiteralPath $pluginRoot -Force | Where-Object { $_.Name -notin $ours } |
                 ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }

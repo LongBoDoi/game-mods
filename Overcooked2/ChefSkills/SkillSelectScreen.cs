@@ -21,7 +21,7 @@ namespace ChefSkills
     /// The screen is not a BepInEx/IMGUI overlay: <see cref="SkillSelectView"/> builds it from the
     /// game's own UI art and fonts (see that class).
     /// </summary>
-    internal static class SkillSelectScreen
+    internal static partial class SkillSelectScreen
     {
         private const float ArtWaitSeconds = 5f;
         private const float ArtPollSeconds = 0.25f;
@@ -157,6 +157,15 @@ namespace ChefSkills
             public Vector2 PlaceSpot;
             public string Notice;
             public float NoticeAt = -10f;
+            // The SAVED SETS panel (SkillSets.cs): the highlighted row (0 = + NEW SET, then each
+            // set), what SELECT does to a set, the name being typed (null when not naming) and the set
+            // being renamed (null: naming a new one).
+            public bool SetsOpen;
+            public int SetFocus;
+            public int SetAction;
+            public bool DeleteArmed;
+            public string Naming;
+            public SkillSets.Set Renaming;
 
             public int FreePoints
             {
@@ -177,7 +186,7 @@ namespace ChefSkills
                 // a tap of it still only undoes a lock-in, as B does on a pad.
                 // Not while choosing in the picker or setting a key: their BACK (Esc) and buttons are
                 // theirs, and the press that closes them must be let go before it can skip.
-                if (slot.Picker != null || slot.Capture != null)
+                if (slot.Picker != null || slot.Capture != null || slot.Naming != null)
                 {
                     slot.SkipArmed = false;
                     slot.SkipHeld = 0f;
@@ -520,6 +529,12 @@ namespace ChefSkills
                     Capturing = slot.Capture != null, CapturingDetails = slot.Capture != null && slot.Capture.Details, Notice = slot.Notice, NoticeAt = slot.NoticeAt,
                     SettingsOpen = slot.SettingsOpen, Setting = slot.Setting
                 });
+            for (int i = 0; i < cards.Count; i++)
+            {
+                SkillSelectView.CardInfo info = cards[i];
+                FillSets(ref info, slots[i]);
+                cards[i] = info;
+            }
             if (remote != null)
                 foreach (SkillSync.RemoteCard card in remote)
                     cards.Add(new SkillSelectView.CardInfo
@@ -576,7 +591,7 @@ namespace ChefSkills
         private static bool HandleHide(List<Slot> slots)
         {
             bool capturing = false;
-            foreach (Slot slot in slots) capturing |= slot.Capture != null || slot.Picker != null || slot.Placing || slot.SettingsOpen;
+            foreach (Slot slot in slots) capturing |= slot.Capture != null || slot.Picker != null || slot.Placing || slot.SettingsOpen || slot.SetsOpen;
             if (capturing) return false;
             bool toggle = false;
             foreach (Slot slot in slots)
@@ -691,6 +706,11 @@ namespace ChefSkills
                 HandleSettings(slot);
                 return;
             }
+            if (slot.SetsOpen)
+            {
+                HandleSets(slot);
+                return;
+            }
             if (!slot.Ready && slot.Selected == SkillSelectView.EditRow && slot.Select.JustPressed())
             {
                 slot.Select.ClaimPressEvent();
@@ -701,6 +721,12 @@ namespace ChefSkills
             {
                 slot.Select.ClaimPressEvent();
                 OpenSettings(slot);
+                return;
+            }
+            if (!slot.Ready && slot.Selected == SkillSelectView.SetsRow && slot.Select.JustPressed())
+            {
+                slot.Select.ClaimPressEvent();
+                OpenSets(slot);
                 return;
             }
             // SELECT on a skill row does nothing: locking in has its own button.
@@ -756,7 +782,7 @@ namespace ChefSkills
 
             if (slot.Selected >= SkillStats.Count)
             {
-                // EDIT SKILLS and SETTINGS: SELECT opens them; Left/Right do nothing.
+                // EDIT SKILLS, SETTINGS and SAVED SETS: SELECT opens them; Left/Right do nothing.
                 Discard(slot.Left);
                 Discard(slot.Right);
                 return;
@@ -1073,18 +1099,24 @@ namespace ChefSkills
             if (!ChefCamViews.MouseOnMain(out mouse) || SkillPicker.AnyAt(mouse)) return;
             foreach (Slot slot in slots)
             {
-                if (!slot.SettingsOpen || slot.Capture != null || slot.Placing) continue;
+                if (!(slot.SettingsOpen || slot.SetsOpen) || slot.Capture != null || slot.Placing || slot.Naming != null) continue;
                 int setting;
                 if (_view.SettingAt(mouse, "L" + (int)slot.Player, out setting))
                 {
                     if (setting < 0) return;
+                    if (slot.SetsOpen)
+                    {
+                        ClickSet(slot, setting);
+                        return;
+                    }
                     slot.Setting = setting;
                     UseSetting(slot);
                     return;
                 }
                 if (slots.Count == 1)
                 {
-                    CloseSettings(slot);
+                    if (slot.SetsOpen) CloseSets(slot);
+                    else CloseSettings(slot);
                     return;
                 }
             }
@@ -1094,8 +1126,9 @@ namespace ChefSkills
             foreach (Slot slot in slots)
             {
                 if ("L" + (int)slot.Player != key || slot.Ready || slot.Picker != null || slot.Capture != null ||
-                    slot.SettingsOpen || slot.Placing) continue;
+                    slot.SettingsOpen || slot.SetsOpen || slot.Placing) continue;
                 if (row == SkillSelectView.SettingsRow) OpenSettings(slot);
+                else if (row == SkillSelectView.SetsRow) OpenSets(slot);
                 else OpenPicker(slot, (SpecialSlot)which, true);
                 return;
             }
