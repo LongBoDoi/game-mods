@@ -31,8 +31,9 @@ static void FindText()
         }
 }
 
-// "48 8B ? ? 05" style pattern -> address of first match + offset, or 0
-static uintptr_t Scan(const char* name, const char* pattern, int offset = 0)
+// "48 8B ? ? 05" style pattern -> address of first match + offset, or 0.
+// unique: a second match also gives 0, for patterns whose wrong match would be hooked (a game update can add a look-alike).
+static uintptr_t Scan(const char* name, const char* pattern, int offset = 0, bool unique = false)
 {
     std::vector<int> bytes;
     for (const char* p = pattern; *p;)
@@ -44,17 +45,26 @@ static uintptr_t Scan(const char* name, const char* pattern, int offset = 0)
 
     const size_t n = bytes.size();
     const int first = bytes[0];
+    uintptr_t addr = 0;
     for (size_t i = 0; i + n <= s_textSize; i++)
     {
         if (s_textBegin[i] != first) continue;
         size_t k = 1;
         while (k < n && (bytes[k] < 0 || s_textBegin[i + k] == bytes[k])) k++;
-        if (k == n)
+        if (k < n) continue;
+        if (addr)
         {
-            uintptr_t addr = (uintptr_t)(s_textBegin + i) + offset;
-            Log("  %-22s found at exe+0x%llX", name, (unsigned long long)(addr - (uintptr_t)GetModuleHandleW(nullptr)));
-            return addr;
+            Log("  %-22s matches more than once: NOT USED", name);
+            g_missingPatterns++;
+            return 0;
         }
+        addr = (uintptr_t)(s_textBegin + i) + offset;
+        if (!unique) break;
+    }
+    if (addr)
+    {
+        Log("  %-22s found at exe+0x%llX", name, (unsigned long long)(addr - (uintptr_t)GetModuleHandleW(nullptr)));
+        return addr;
     }
     Log("  %-22s NOT FOUND", name);
     g_missingPatterns++;
@@ -257,7 +267,7 @@ bool GameInit()
     FindText();
     Log("Scanning MK11.exe (.text %zu MB)", s_textSize >> 20);
 
-    uintptr_t dispatchCall = Scan("TickDispatchCall", "E8 ? ? ? ? 48 8B 1D ? ? ? ? 48 8D 54 24 40 48 8B CB E8 ? ? ? ?");
+    uintptr_t dispatchCall = Scan("TickDispatchCall", "E8 ? ? ? ? 48 8B 1D ? ? ? ? 48 8D 54 24 40 48 8B CB E8 ? ? ? ?", 0, true);
     pGetObj = (decltype(pGetObj))Scan("GetObj", "40 53 48 83 EC 20 0F B6 DA 45 33 C0 8B D1 48 8B 0D ? ? ? ?");
     uintptr_t giRef = Scan("GameInfoRef", "40 53 48 83 EC 20 0F B6 DA 45 33 C0 8B D1 48 8B 0D ? ? ? ?", 17);
     pGetInfo = (decltype(pGetInfo))Scan("GetInfo", "83 FA 03 77 0C 48 63 C2 48 8B 84 C1 78 07 00 00 C3");
