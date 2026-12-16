@@ -52,6 +52,7 @@ namespace ChefCam
         private static float s_distance;
         private static float s_mainFar;
         private static float s_floor;
+        private static Vector3 s_center;   // the floor point the kitchen camera looked at when the views began (not following)
         private static string s_key;
         private static float s_nextScan;
         private static bool s_broken;
@@ -189,6 +190,7 @@ namespace ChefCam
             Vector3 forward = main.transform.forward;
             s_floor = views[0].Chefs[0].transform.position.y;
             s_distance = forward.y < -0.1f ? (main.transform.position.y - s_floor) / -forward.y : 10f;
+            s_center = main.transform.position + forward * s_distance;
 
             var displays = new int[views.Count];
             var rects = new Rect[views.Count];
@@ -282,6 +284,7 @@ namespace ChefCam
         private static void Follow()
         {
             float dt = Time.unscaledDeltaTime;
+            bool follow = Plugin.Enabled.Value;
             Steadiness s = Steadiness.Of(Plugin.Follow.Value);
             foreach (View v in All)
             {
@@ -290,8 +293,14 @@ namespace ChefCam
                 Vector3 back = s_rotation * Vector3.forward * (s_distance * zoom);
                 float far = s_mainFar * Mathf.Max(1f, zoom);   // a farther camera still reaches the far side of the kitchen
                 if (v.World.farClipPlane != far) v.World.farClipPlane = far;
-                Transform chef = Target(v);
-                if (chef != null)
+                Transform chef = follow ? Target(v) : null;
+                if (!follow)
+                {
+                    // Not following: the kitchen camera's starting picture at this player's distance; through Aim so LastFrontier still pans it.
+                    v.Pos = Vector3.SmoothDamp(v.Pos, Aim(s_center) - back, ref v.Velocity, s.Smooth, s.MaxSpeed, dt);
+                    v.HasFocus = false;   // switched back on: cut straight to the chef
+                }
+                else if (chef != null)
                 {
                     // shortcut: the floor height is taken once per level, so a chef falling or jumping doesn't drag the
                     // camera down; a kitchen with floors at different heights would need the chef's height when grounded.
@@ -359,7 +368,10 @@ namespace ChefCam
         private static Transform Target(View v)
         {
             PlayerControls chef = null;
-            if (!v.OneChef && s_switching != null) chef = s_switching.SelectedAvatar(v.Player);
+            // The game's chef switching throws for a player whose chef is gone: then the view keeps to its own chefs.
+            if (!v.OneChef && s_switching != null)
+                try { chef = s_switching.SelectedAvatar(v.Player); }
+                catch (NullReferenceException) { }
             if (chef == null) chef = v.Chefs.FirstOrDefault(c => c != null);
             return chef != null ? chef.transform : null;
         }

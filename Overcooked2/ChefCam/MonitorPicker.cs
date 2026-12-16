@@ -236,7 +236,6 @@ namespace ChefCam
         private int[] assigned = new int[MonitorPicker.Players];
         private Vector2 boardSize;
         private bool closed;
-        private bool hintEnabled;
         private ScreenLayout hintMode;
         internal Tile Dragging;
         internal int DragOver = -1;
@@ -325,7 +324,6 @@ namespace ChefCam
 
         private string Hint()
         {
-            hintEnabled = Plugin.Enabled.Value;
             hintMode = Plugin.Mode.Value;
             var lines = new List<string>();
             if (displays < 2)
@@ -335,9 +333,7 @@ namespace ChefCam
             else
                 lines.Add(Lang.T("Drag a player onto a monitor, or press a player to move them to the next one.",
                     "Kéo người chơi thả vào một màn hình, hoặc bấm vào người chơi để chuyển sang màn hình tiếp theo."));
-            if (!Plugin.Enabled.Value)
-                lines.Add(Lang.T("Chef Cam is off.", "Chef Cam đang tắt."));
-            else if (Plugin.Mode.Value != ScreenLayout.Monitors)
+            if (Plugin.Mode.Value != ScreenLayout.Monitors)
                 lines.Add(Lang.T("Used when View is Monitors.", "Chỉ dùng khi Góc nhìn là Nhiều màn hình."));
             return string.Join("\n\n", lines.ToArray());
         }
@@ -347,8 +343,8 @@ namespace ChefCam
             if (board == null) return;
             Vector2 size = board.rect.size;
             if (size != boardSize) Arrange();
-            // The switch and View rows can change while this page is open.
-            if (hint != null && (Plugin.Enabled.Value != hintEnabled || Plugin.Mode.Value != hintMode)) hint.text = Hint();
+            // The View row can change while this page is open.
+            if (hint != null && Plugin.Mode.Value != hintMode) hint.text = Hint();
         }
 
         /// <summary>Fits the monitors into the board keeping their shape and places, then puts every

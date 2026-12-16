@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace ChefCam
 {
-    /// <summary>The views in use (<see cref="Plugin.Current"/>): Off when the Enabled switch is off.</summary>
+    /// <summary>The views in use (<see cref="Plugin.Current"/>): Off for split screen with the Enabled (follow) switch off.</summary>
     internal enum ViewMode { Off, SplitScreen, Monitors }
 
     /// <summary>The View setting. It used to have Off too; the Enabled switch took its place.</summary>
@@ -50,11 +50,12 @@ namespace ChefCam
             return entry != null ? Mathf.Clamp(entry.Value, MinDistance, MaxDistance) : 1f;
         }
 
-        /// <summary>The view in use: Off when the mod is switched off. LastFrontier reads
-        /// <see cref="Enabled"/> and <see cref="Mode"/> by name.</summary>
+        /// <summary>The view in use. <see cref="Enabled"/> is whether the cameras follow the chefs: off, Monitors still gives
+        /// each player their monitor, while split screen (its parts would all show the same picture) is the game's own camera.
+        /// LastFrontier reads <see cref="Enabled"/> and <see cref="Mode"/> by name: players split up only with Enabled on.</summary>
         internal static ViewMode Current
         {
-            get { return !Enabled.Value ? ViewMode.Off : Mode.Value == ScreenLayout.Monitors ? ViewMode.Monitors : ViewMode.SplitScreen; }
+            get { return Mode.Value == ScreenLayout.Monitors ? ViewMode.Monitors : Enabled.Value ? ViewMode.SplitScreen : ViewMode.Off; }
         }
 
         private void Awake()
@@ -63,9 +64,9 @@ namespace ChefCam
             string general = Lang.Key("General", "Chung");
             bool wasOff = SavedModeIsOff();
             Enabled = Config.Bind(general, "Enabled", true, new ConfigDescription(
-                Lang.T("On: in a kitchen, every player on this PC gets a camera of their own that keeps their chef in the middle. Off: the game's shared camera, exactly as without the mod.",
-                    "Bật: trong bếp, mỗi người chơi chung máy có camera riêng luôn giữ đầu bếp của mình ở giữa. Tắt: dùng camera chung của game, y như khi chưa cài mod."),
-                null, new ConfigurationManagerAttributes { DispName = Lang.T("Use Chef Cam", "Dùng Chef Cam"), Order = 4 }));
+                Lang.T("On: in a kitchen, each player's camera keeps their chef in the middle. Off: the cameras don't follow the chefs; with Monitors each player still gets their monitor, showing the kitchen as the game frames it at the start, and with Split screen it is the game's shared camera, exactly as without the mod.",
+                    "Bật: trong bếp, camera của mỗi người luôn giữ đầu bếp của mình ở giữa. Tắt: camera không bám theo đầu bếp; với Nhiều màn hình mỗi người vẫn có màn hình riêng, hiện bếp như khung hình ban đầu của game, còn với Chia màn hình thì dùng camera chung của game, y như khi chưa cài mod."),
+                null, new ConfigurationManagerAttributes { DispName = Lang.T("Follow chefs", "Bám theo đầu bếp"), Order = 4 }));
             Mode = Config.Bind(general, "Mode", ScreenLayout.SplitScreen, new ConfigDescription(
                 Lang.T("Split screen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is split screen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.",
                     "Chia màn hình: chia cửa sổ game ra, mỗi người chơi chung máy một phần. Nhiều màn hình: mỗi người một màn hình riêng (game mở toàn màn hình trên đó); người nhiều hơn màn hình thì ai chung màn hình sẽ chia nhau (chỉ có trên Windows; máy khác thì như Chia màn hình). Kiểu nào thì mỗi camera cũng giữ đầu bếp của mình ở giữa; máy này chỉ có một người (chơi online) thì cả màn hình bám theo đầu bếp đó."),

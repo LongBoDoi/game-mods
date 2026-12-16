@@ -9,11 +9,10 @@ Players shown: {0}	显示的玩家数：{0}	顯示的玩家數：{0}
 Only one monitor is connected, so every player shares it.	只连接了一台显示器，所有玩家共用它。	只連接了一台顯示器，所有玩家共用它。
 Monitors view works on Windows only; here every player shares the window.	多显示器视角仅限 Windows；在这里所有玩家共用窗口。	多顯示器視角僅限 Windows；在這裡所有玩家共用視窗。
 Drag a player onto a monitor, or press a player to move them to the next one.	把玩家拖到一台显示器上，或按下玩家让其换到下一台。	把玩家拖到一台顯示器上，或按下玩家讓其換到下一台。
-Chef Cam is off.	Chef Cam 已关闭。	Chef Cam 已關閉。
 Used when View is Monitors.	视角为多显示器时使用。	視角為多顯示器時使用。
 General	常规	一般
-On: in a kitchen, every player on this PC gets a camera of their own that keeps their chef in the middle. Off: the game's shared camera, exactly as without the mod.	开：在厨房里，本机每位玩家都有自己的镜头，让自己的厨师保持在中央。关：游戏共用的镜头，与没有此模组时完全相同。	開：在廚房裡，本機每位玩家都有自己的鏡頭，讓自己的廚師保持在中央。關：遊戲共用的鏡頭，與沒有此模組時完全相同。
-Use Chef Cam	使用 Chef Cam	使用 Chef Cam
+On: in a kitchen, each player's camera keeps their chef in the middle. Off: the cameras don't follow the chefs; with Monitors each player still gets their monitor, showing the kitchen as the game frames it at the start, and with Split screen it is the game's shared camera, exactly as without the mod.	开：在厨房里，每位玩家的镜头让自己的厨师保持在中央。关：镜头不跟随厨师；选择多显示器时每位玩家仍有自己的显示器，显示游戏一开始框定的厨房画面；选择分屏时则是游戏共用的镜头，与没有此模组时完全相同。	開：在廚房裡，每位玩家的鏡頭讓自己的廚師保持在中央。關：鏡頭不跟隨廚師；選擇多顯示器時每位玩家仍有自己的顯示器，顯示遊戲一開始框定的廚房畫面；選擇分割畫面時則是遊戲共用的鏡頭，與沒有此模組時完全相同。
+Follow chefs	跟随厨师	跟隨廚師
 Split screen: the window is split, one part per player on this PC. Monitors: each player on this PC gets a monitor of their own (a full-screen window on it); with more players than monitors, the players on one monitor split it (Windows only; elsewhere this is split screen). Either way each camera keeps its chef in the middle, and with one player on this PC (online) the whole screen follows that chef.	分屏：分割窗口，本机每位玩家一块。多显示器：本机每位玩家一台自己的显示器（其上一个全屏窗口）；玩家多于显示器时，同一显示器上的玩家分割它（仅限 Windows；其他系统同分屏）。无论哪种，每个镜头都让自己的厨师保持在中央；本机只有一位玩家时（联机），整个画面跟随该厨师。	分割畫面：分割視窗，本機每位玩家一塊。多顯示器：本機每位玩家一台自己的顯示器（其上一個全螢幕視窗）；玩家多於顯示器時，同一顯示器上的玩家分割它（僅限 Windows；其他系統同分割畫面）。無論哪種，每個鏡頭都讓自己的廚師保持在中央；本機只有一位玩家時（連線），整個畫面跟隨該廚師。
 View	视角	視角
 Monitors view: which monitor each player on this PC gets. Drag a player onto a monitor, or press a player to move them to the next one; players sharing a monitor split it. Monitor 1 is the main one. A monitor no player is on shows the desktop again.	多显示器视角：本机每位玩家使用哪台显示器。把玩家拖到一台显示器上，或按下玩家让其换到下一台；同一显示器上的玩家分割它。显示器 1 为主显示器。没有玩家使用的显示器会重新显示桌面。	多顯示器視角：本機每位玩家使用哪台顯示器。把玩家拖到一台顯示器上，或按下玩家讓其換到下一台；同一顯示器上的玩家分割它。顯示器 1 為主顯示器。沒有玩家使用的顯示器會重新顯示桌面。

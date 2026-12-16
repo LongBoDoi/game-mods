@@ -56,6 +56,7 @@ namespace ChefCam
         private static bool s_copies;                    // a view is on a display other than 0, so some canvas needs a copy
         private static readonly HashSet<Canvas> s_skip = new HashSet<Canvas>();
         private static readonly List<Canvas> s_letterboxes = new List<Canvas>();
+        private static readonly Dictionary<int, Camera> s_hudCameras = new Dictionary<int, Camera>();   // draws the HUD copies of a monitor other than 1
         private static bool s_on;
         private static int s_nextTick;   // scene scans allocate: every few frames is soon enough for new canvases
 
@@ -120,6 +121,9 @@ namespace ChefCam
             foreach (Hud hud in s_huds.Values)
                 foreach (Mirror copy in hud.Copies) copy.Destroy();
             s_huds.Clear();
+            foreach (Camera c in s_hudCameras.Values)
+                if (c != null) Object.Destroy(c.gameObject);
+            s_hudCameras.Clear();
             s_skip.Clear();
             s_nextTick = 0;
             Letterbox(false);
@@ -160,7 +164,7 @@ namespace ChefCam
                 }
                 hud = new Hud { Canvas = c, From = from };
                 foreach (int d in s_displays)
-                    if (d != from) hud.Copies.Add(new Mirror(c.transform, Root(c.name, c, c.GetComponent<CanvasScaler>(), null, d), c, null, false));
+                    if (d != from) hud.Copies.Add(new Mirror(c.transform, Root(c.name, c, c.GetComponent<CanvasScaler>(), null, d), c, null, false, d));
                 s_huds[c] = hud;
             }
         }
@@ -218,7 +222,7 @@ namespace ChefCam
             }
             t.SetParent(layer.Roots[0].transform, false);
             ForgetCanvas(go);
-            for (int i = 1; i < views.Count; i++) layer.Copies.Add(new Mirror(t, layer.Roots[i], null, views[i].World, i == 1));
+            for (int i = 1; i < views.Count; i++) layer.Copies.Add(new Mirror(t, layer.Roots[i], null, views[i].World, i == 1, views[i].Display));
             s_icons.Add(layer);
         }
 
@@ -235,11 +239,16 @@ namespace ChefCam
             go.layer = like != null ? like.gameObject.layer : 5;
             go.AddComponent<Copy>();
             Canvas root = go.AddComponent<Canvas>();
+            bool hud = ui == null;
+            // Unity draws an overlay on another monitor at the main monitor's size (shrunk into a corner when the
+            // sizes differ): a HUD copy there goes through a camera on that monitor instead.
+            if (hud && display > 0) ui = HudCamera(display);
             if (ui != null)
             {
                 root.renderMode = RenderMode.ScreenSpaceCamera;
                 root.worldCamera = ui;
                 root.planeDistance = 10f;
+                ui.cullingMask |= 1 << go.layer;
             }
             else
             {
@@ -253,9 +262,10 @@ namespace ChefCam
                 root.sortingLayerID = like.sortingLayerID;
                 root.sortingOrder = like.sortingOrder;
             }
-            if (ui == null && like != null && like.GetComponent<FixedAspectRatioRootCanvas>() == null)
+            if (hud && like != null && (display > 0 || like.GetComponent<FixedAspectRatioRootCanvas>() == null))
             {
-                // Not the game's HUD: laid out in main-window units, so Mirror.Sync scales it to fit this monitor.
+                // Not the game's HUD, or on another monitor: laid out in main-window units, so Mirror.Sync scales it to fit
+                // this monitor (for the game's HUD that is what its own scaler would give there).
                 CanvasScaler s = go.AddComponent<CanvasScaler>();
                 s.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
                 if (scaler != null)
@@ -282,10 +292,48 @@ namespace ChefCam
                 Vector2 screen = Size(display);
                 if (screen.y > 0 && scaler.GetComponent<FixedAspectRatioRootCanvas>() != null)
                     s.matchWidthOrHeight = screen.x * 9 > screen.y * 16 ? 1f : 0f;
+                // A camera canvas' scaler reads the main monitor's size whatever monitor its camera draws on: fix the scale to this one's.
+                if (display > 0 && screen.y > 0)
+                {
+                    s.scaleFactor = ScaleOn(s, screen);
+                    s.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                }
             }
             // CanvasScaler sizes a canvas by Canvas.targetDisplay: on another monitor that is its size, not the main one's.
             if (display > 0) root.targetDisplay = display;
             return root;
+        }
+
+        /// <summary>The scale <paramref name="s"/> gives a screen of <paramref name="screen"/> pixels.</summary>
+        private static float ScaleOn(CanvasScaler s, Vector2 screen)
+        {
+            if (s.uiScaleMode != CanvasScaler.ScaleMode.ScaleWithScreenSize) return s.scaleFactor;
+            Vector2 r = s.referenceResolution;
+            if (s.screenMatchMode == CanvasScaler.ScreenMatchMode.Expand) return Mathf.Min(screen.x / r.x, screen.y / r.y);
+            if (s.screenMatchMode == CanvasScaler.ScreenMatchMode.Shrink) return Mathf.Max(screen.x / r.x, screen.y / r.y);
+            return Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(screen.x / r.x, 2f), Mathf.Log(screen.y / r.y, 2f), s.matchWidthOrHeight));
+        }
+
+        /// <summary>The camera that draws the HUD copies on a monitor other than 1, over its views.</summary>
+        private static Camera HudCamera(int display)
+        {
+            Camera camera;
+            if (s_hudCameras.TryGetValue(display, out camera) && camera != null) return camera;
+            var go = new GameObject("ChefCam HUD " + (display + 1));
+            go.transform.position = new Vector3(0f, -5000f, 0f);   // far from the kitchen: a copied canvas may add the Default layer to its mask
+            camera = go.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.Depth;
+            camera.cullingMask = 1 << 5;
+            camera.depth = 100 + display;   // over the views' UI cameras, as an overlay is
+            camera.orthographic = true;
+            camera.nearClipPlane = 1f;
+            camera.farClipPlane = 20f;
+            camera.useOcclusionCulling = false;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+            camera.targetDisplay = display;
+            s_hudCameras[display] = camera;
+            return camera;
         }
 
         private static void Sync()
@@ -320,14 +368,16 @@ namespace ChefCam
             private readonly Canvas source;   // a HUD copy's original canvas; null for an icon layer
             private readonly Camera camera;   // the view an icon layer copy is for
             private readonly bool first;      // the first copy also refreshes the original icons, after the cameras moved
+            private readonly int display;     // a camera canvas' targetDisplay always reads 0
             private readonly Node top;
             private readonly CanvasScaler fit;   // a HUD copy that is not the game's HUD: scaled to fit its monitor
             private Rect aspect;                  // the game's 16:9 part of this copy's monitor (FixedAspectRatioCanvas)
             private readonly Dictionary<Transform, Node> nodes = new Dictionary<Transform, Node>();
             private readonly Dictionary<Material, Material> materials = new Dictionary<Material, Material>();
 
-            internal Mirror(Transform src, Canvas root, Canvas source, Camera camera, bool first)
+            internal Mirror(Transform src, Canvas root, Canvas source, Camera camera, bool first, int display)
             {
+                this.display = display;
                 this.root = root;
                 this.source = source;
                 this.camera = camera;
@@ -339,7 +389,7 @@ namespace ChefCam
                     nodes[src] = top;
                     fit = root.GetComponent<CanvasScaler>();
                     if (fit != null && fit.uiScaleMode != CanvasScaler.ScaleMode.ConstantPixelSize) fit = null;
-                    if (root.targetDisplay > 0) root.gameObject.AddComponent<Clicks>().Mirror = this;
+                    if (display > 0) root.gameObject.AddComponent<Clicks>().Mirror = this;
                 }
                 else top = Make(src, root.transform);
             }
@@ -364,7 +414,13 @@ namespace ChefCam
                 root.enabled = source.enabled;
                 root.sortingLayerID = source.sortingLayerID;
                 root.sortingOrder = source.sortingOrder;
-                Vector2 size = Size(root.targetDisplay);
+                if (root.renderMode == RenderMode.ScreenSpaceCamera)
+                {
+                    // Camera canvases of one order are drawn farthest first: nearer for a later original keeps the overlays' order.
+                    float plane = 15f - Mathf.Clamp(source.rootCanvas.renderOrder, 0, 4000) * 0.001f;
+                    if (root.planeDistance != plane) root.planeDistance = plane;
+                }
+                Vector2 size = Size(display);
                 aspect = FixedAspectRatio.ComputeAspectRatioRect(16f, 9f, size.x, size.y);
                 Rect from = source.pixelRect;   // the main window, or Views.Main's rect for a camera canvas
                 if (fit != null && from.width > 0 && from.height > 0)
@@ -607,8 +663,8 @@ namespace ChefCam
             /// </summary>
             internal void Hit(BaseRaycaster module, Vector2 position, List<RaycastResult> results)
             {
-                int display = root.targetDisplay;
                 if (display == 0 || source == null || !root.isActiveAndEnabled) return;
+                Camera eye = root.worldCamera;   // null for an overlay
                 Vector3 at = Display.RelativeMouseAt(position);
                 if (at == Vector3.zero || (int)at.z != display) return;
                 var p = new Vector2(at.x, at.y);
@@ -618,7 +674,7 @@ namespace ChefCam
                     Graphic g = n.SrcG;
                     if (n.DstG == null || g == null || !g.raycastTarget || g.depth == -1 || !g.isActiveAndEnabled || g.canvasRenderer.cull) continue;
                     // The copy's own groups and masks mirror the original's, so its graphic's Raycast filters like the original's.
-                    if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)n.Dst, p, null) || !n.DstG.Raycast(p, null)) continue;
+                    if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)n.Dst, p, eye) || !n.DstG.Raycast(p, eye)) continue;
                     Canvas c = g.canvas;
                     GraphicRaycaster caster = c != null ? c.GetComponent<GraphicRaycaster>() : null;
                     if (caster != null && caster.isActiveAndEnabled) s_hits.Add(g);   // else the original takes no mouse there either
