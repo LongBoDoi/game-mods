@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -195,7 +196,7 @@ final class Patch implements ClassFileTransformer {
      */
     private byte[] frameSetup(byte[] bytes) {
         final TreeSet<String> patched = new TreeSet<>();
-        final int[] redirects = new int[1];
+        final TreeMap<String, int[]> redirects = new TreeMap<>();   // per method: a half-patched game must not pass on the other's count
         ClassFile files = ClassFile.of();
         byte[] out = files.transformClass(files.parse(bytes), new ClassTransform() {
             @Override
@@ -203,8 +204,10 @@ final class Patch implements ClassFileTransformer {
                 if (element instanceof MethodModel method
                     && FRAME_METHODS.contains(method.methodName().stringValue())
                     && FRAME_SIGNATURE.equals(method.methodType().stringValue())) {
-                    patched.add(method.methodName().stringValue());
-                    builder.transformMethod(method, MethodTransform.transformingCode(frameCode(method, redirects)));
+                    String name = method.methodName().stringValue();
+                    patched.add(name);
+                    int[] count = redirects.computeIfAbsent(name, k -> new int[1]);
+                    builder.transformMethod(method, MethodTransform.transformingCode(frameCode(method, count)));
                     return;
                 }
                 builder.with(element);
@@ -219,12 +222,18 @@ final class Patch implements ClassFileTransformer {
         }
         // Each of them has a projection, a viewport and a clipping box to redirect, and the game's
         // own version has five of those calls between the branches for a player and no player.
-        if (redirects[0] < 3 * FRAME_METHODS.size()) {
+        StringBuilder found = new StringBuilder();
+        boolean tooFew = false;
+        for (var e : redirects.entrySet()) {
+            found.append(found.length() == 0 ? "" : ", ").append(e.getKey()).append(' ').append(e.getValue()[0]);
+            if (e.getValue()[0] < 3) tooFew = true;
+        }
+        if (tooFew) {
             turnOff("Core." + patched + " no longer set up the viewport the way the mod expects"
-                + " (found " + redirects[0] + " calls to redirect)");
+                + " (found " + found + " calls to redirect)");
             return null;
         }
-        done("Core: " + patched + ", " + redirects[0] + " calls (the player viewport)");
+        done("Core: " + found + " calls (the player viewport)");
         return out;
     }
 
