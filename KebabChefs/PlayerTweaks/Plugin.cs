@@ -325,4 +325,17 @@ public class Plugin : BasePlugin
 
         Log.LogInfo($"Player Tweaks loaded. Press {ToggleKey.Value} in game to open the overlay.");
     }
+
+    /// <summary>
+    /// A key from its config name, or false. Names only: Enum.TryParse alone also takes "1"
+    /// (= Space) and "A,B" (A|B), which would bind an action to a key nobody chose.
+    /// </summary>
+    internal static bool TryKey<T>(string name, out T key) where T : struct, System.Enum
+    {
+        key = default;
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0])) return false;
+        foreach (char c in name) if (!char.IsLetterOrDigit(c)) return false;
+        return System.Enum.TryParse(name, true, out key) && !key.Equals(default(T));
+    }
 }

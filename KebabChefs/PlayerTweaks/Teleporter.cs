@@ -569,8 +569,7 @@ public static class Teleporter
             var parts = record.Split(FieldSep);
             if (parts.Length != 2) continue;
 
-            if (Enum.TryParse<UnityEngine.InputSystem.Key>(parts[1], true, out var key)
-                && key != UnityEngine.InputSystem.Key.None)
+            if (Plugin.TryKey(parts[1], out UnityEngine.InputSystem.Key key))
             {
                 map[parts[0]] = key;
             }
@@ -613,8 +612,7 @@ public static class Teleporter
         var keys = new List<UnityEngine.InputSystem.Key>();
         foreach (var n in names)
         {
-            if (Enum.TryParse<UnityEngine.InputSystem.Key>(n, true, out var k)
-                && k != UnityEngine.InputSystem.Key.None)
+            if (Plugin.TryKey(n, out UnityEngine.InputSystem.Key k))
             {
                 keys.Add(k);
             }

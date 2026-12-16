@@ -380,7 +380,7 @@ public static class PlateStocks
 
     /// <summary>How many cabinets are excluded by whichever list is in force here.</summary>
     private static int ActiveCount()
-        => PlateStocksNet.FollowsHost ? PlateStocksNet.RemoteCount : Excluded.Count;
+        => NamedChannel.FollowsHost ? PlateStocksNet.RemoteCount : Excluded.Count;
 
     /// <summary>
     /// Whether waiters should pass this cabinet over.
@@ -391,7 +391,7 @@ public static class PlateStocks
     /// </summary>
     public static bool IsExcluded(DishStock stock)
     {
-        if (PlateStocksNet.FollowsHost) return PlateStocksNet.RemoteHas(stock);
+        if (NamedChannel.FollowsHost) return PlateStocksNet.RemoteHas(stock);
 
         SyncExcluded();
         if (Excluded.Count == 0) return false;
@@ -404,7 +404,7 @@ public static class PlateStocks
     {
         // A client cannot decide this for itself - it asks, and the answer arrives as the
         // host's next broadcast.
-        if (PlateStocksNet.FollowsHost)
+        if (NamedChannel.FollowsHost)
         {
             PlateStocksNet.RequestToggle(stock, exclude);
             return;
@@ -434,7 +434,7 @@ public static class PlateStocks
 
     public static void IncludeAll()
     {
-        if (PlateStocksNet.FollowsHost)
+        if (NamedChannel.FollowsHost)
         {
             PlateStocksNet.RequestClear();
             return;
@@ -492,7 +492,7 @@ public static class PlateStocks
     /// <summary>What the panel says, kept in step with whose list is in force.</summary>
     private static void UpdateStatus()
     {
-        bool client = PlateStocksNet.FollowsHost;
+        bool client = NamedChannel.FollowsHost;
         int count = client ? PlateStocksNet.RemoteCount : Excluded.Count;
 
         string core = count == 0 ? "chưa loại trừ tủ nào" : $"đang loại trừ {count} tủ";
@@ -509,7 +509,7 @@ public static class PlateStocks
 
     private static void RefreshStatus()
     {
-        bool client = PlateStocksNet.FollowsHost;
+        bool client = NamedChannel.FollowsHost;
         int count = client ? PlateStocksNet.RemoteCount : Excluded.Count;
 
         if (StatusKey(client, count, PlateStocksNet.StatusSuffix) != _statusKey) UpdateStatus();
@@ -629,9 +629,7 @@ public static class PlateStocks
             string name = Plugin.PlateStockToggleKey.Value;
             if (string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<UnityEngine.InputSystem.Key>(name, true, out var key) ||
-                key == UnityEngine.InputSystem.Key.None)
-                return false;
+            if (!Plugin.TryKey(name, out UnityEngine.InputSystem.Key key)) return false;
 
             return kb[key].wasPressedThisFrame;
         }

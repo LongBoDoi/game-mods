@@ -84,7 +84,7 @@ public static class CatVisits
     // --------------------------------------------------------------- read-out
 
     /// <summary>True when this machine is only watching, and the host decides.</summary>
-    public static bool FollowsHost => CatVisitsNet.FollowsHost;
+    public static bool FollowsHost => NamedChannel.FollowsHost;
 
     /// <summary>
     /// Whether the panel should show the host's schedule rather than this machine's own.
@@ -428,7 +428,7 @@ public static class CatVisits
     private static void ApplyHour(ThiefCatManager m)
     {
         float hour = Plugin.CatVisitHour.Value;
-        if (hour < 0f)
+        if (!(hour >= 0f))   // also NaN, which older versions could save from a peer's request
         {
             // Back to the game's own, in case a summon moved it earlier today.
             if (_captured) { try { m.thiefCatSpawnHour = _origHour; } catch { } }
@@ -715,9 +715,7 @@ public static class CatVisits
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null) return false;
 
-            if (!Enum.TryParse<UnityEngine.InputSystem.Key>(name, true, out var key) ||
-                key == UnityEngine.InputSystem.Key.None)
-                return false;
+            if (!Plugin.TryKey(name, out UnityEngine.InputSystem.Key key)) return false;
 
             return kb[key].wasPressedThisFrame;
         }

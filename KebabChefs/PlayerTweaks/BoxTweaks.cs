@@ -583,7 +583,7 @@ public static class BoxTweaks
             string name = Plugin.BoxDestroyKey.Value;
             if (string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<Key>(name, true, out var key) || key == Key.None)
+            if (!Plugin.TryKey(name, out Key key))
             {
                 // Only complain once per bad value, not every frame.
                 if (_holdKeyName != name)
@@ -1303,7 +1303,7 @@ public static class BoxTweaks
             var kb = Keyboard.current;
             if (kb == null || string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<Key>(name, true, out var key) || key == Key.None) return false;
+            if (!Plugin.TryKey(name, out Key key)) return false;
             return kb[key].isPressed;
         }
         catch { return false; }

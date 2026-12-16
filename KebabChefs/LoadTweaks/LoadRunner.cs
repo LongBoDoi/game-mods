@@ -46,7 +46,7 @@ public class LoadRunner : MonoBehaviour
             var name = Plugin.OverlayKey.Value;
             if (string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<Key>(name, true, out var key) || key == Key.None)
+            if (!Plugin.TryKey(name, out Key key))
             {
                 // Only complain once per bad value, not every frame.
                 if (_badKeyName != name)

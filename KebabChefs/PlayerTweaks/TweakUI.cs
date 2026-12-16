@@ -528,14 +528,14 @@ public class TweakUI : MonoBehaviour
         try
         {
             var kb = Keyboard.current;
-            if (kb != null && Enum.TryParse<Key>(name, true, out var key) && key != Key.None)
+            if (kb != null && Plugin.TryKey(name, out Key key))
                 return kb[key].wasPressedThisFrame;
         }
         catch { /* new input system unavailable, fall through */ }
 
         try
         {
-            if (Enum.TryParse<KeyCode>(name, true, out var legacy))
+            if (Plugin.TryKey(name, out KeyCode legacy))
                 return Input.GetKeyDown(legacy);
         }
         catch { /* legacy input disabled in this build */ }
@@ -2596,7 +2596,7 @@ public class TweakUI : MonoBehaviour
         // On a client the key press is a request to the host, and saying so is the difference
         // between "nothing happened" reading as a broken mod or as a message still in flight.
         string hint = $"Nhấn {Plugin.PlateStockToggleKey.Value} để đổi";
-        if (PlateStocksNet.FollowsHost)
+        if (NamedChannel.FollowsHost)
             hint = PlateStocksNet.RequestPending
                 ? "Đang gửi yêu cầu tới chủ phòng..."
                 : PlateStocksNet.RequestFailed

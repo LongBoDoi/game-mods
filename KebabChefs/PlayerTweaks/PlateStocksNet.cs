@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using static PlayerTweaks.NamedChannel;
 
 namespace PlayerTweaks;
 
@@ -36,11 +36,7 @@ namespace PlayerTweaks;
 /// within a quarter of a metre of the position the key describes: the key carries a place, so a
 /// near miss is recoverable rather than fatal.
 ///
-/// The wire is Netcode's own <c>CustomMessagingManager</c> named messages, which is the one
-/// channel a mod may use without adding RPCs to the game's NetworkBehaviours. Receiving is a
-/// prefix on <c>InvokeNamedMessage</c> rather than a registered handler: the handler table
-/// wants an IL2CPP delegate built around a by-value <c>FastBufferReader</c>, and a Harmony
-/// prefix gets the same arguments without that conversion.
+/// The wire is <see cref="NamedChannel"/>.
 /// </summary>
 internal static class PlateStocksNet
 {
@@ -61,13 +57,9 @@ internal static class PlateStocksNet
     private const float HelloSeconds = 1.5f;
     private const int HelloAttempts = 12;
 
-    private static readonly HashSet<string> Logged = new();
-
     // ------------------------------------------------------------------ state
 
     private static bool _installed;
-    private static bool _hashed;
-    private static ulong _hash32, _hash64;
 
     /// <summary>Cabinets the host says are excluded, by position key. Client-side only.</summary>
     private static readonly HashSet<string> Remote = new(StringComparer.Ordinal);
@@ -97,20 +89,6 @@ internal static class PlateStocksNet
     /// <summary>The host never answered the last request, so the menu should stop implying it did.</summary>
     internal static bool RequestFailed => _requestFailed;
 
-    /// <summary>True when this machine must defer to a host rather than decide for itself.</summary>
-    internal static bool FollowsHost
-    {
-        get
-        {
-            try
-            {
-                var nm = NetworkManager.Singleton;
-                return nm != null && nm.IsListening && !nm.IsServer;
-            }
-            catch { return false; }
-        }
-    }
-
     /// <summary>A short note about who is deciding, for the settings panel.</summary>
     internal static string StatusSuffix
     {
@@ -133,31 +111,7 @@ internal static class PlateStocksNet
     // ---------------------------------------------------------------- install
 
     internal static void Install(BepInEx.Logging.ManualLogSource log)
-    {
-        try
-        {
-            var target = HarmonyLib.AccessTools.Method(
-                typeof(CustomMessagingManager), nameof(CustomMessagingManager.InvokeNamedMessage));
-
-            if (target == null)
-            {
-                log.LogWarning("PlateStocksNet: InvokeNamedMessage not found; co-op sync off.");
-                return;
-            }
-
-            new HarmonyLib.Harmony(Plugin.Guid + ".platestocksnet").Patch(
-                target,
-                prefix: new HarmonyLib.HarmonyMethod(
-                    HarmonyLib.AccessTools.Method(typeof(PlateStocksNet), nameof(OnNamedMessage))));
-
-            _installed = true;
-            log.LogInfo("PlateStocksNet: patched InvokeNamedMessage; co-op sync on.");
-        }
-        catch (Exception e)
-        {
-            log.LogWarning($"PlateStocksNet: install failed, co-op sync off: {e.GetType().Name}: {e.Message}");
-        }
-    }
+        => _installed = NamedChannel.Register(MessageName, Handle, log);
 
     // ------------------------------------------------------------------- tick
 
@@ -198,8 +152,8 @@ internal static class PlateStocksNet
         if (!_pinged)
         {
             _pinged = true;
-            SelfTest();
-            Send("~W", true, 0UL);
+            NamedChannel.SelfTest(MessageName, "~L");
+            Send(MessageName, "~W", true, 0UL);
         }
 
         if (Time.unscaledTime < _nextBroadcast) return;
@@ -239,7 +193,7 @@ internal static class PlateStocksNet
         {
             _hellos++;
             _nextHello = now + HelloSeconds;
-            Send("?", false, ServerId());
+            Send(MessageName, "?", false, ServerId());
         }
 
         if (_pendingSince < 0f) return;
@@ -256,30 +210,6 @@ internal static class PlateStocksNet
         }
 
         if (now - _pendingSent >= RetrySeconds) SendPending();
-    }
-
-    private static bool SafeIsListening(NetworkManager nm)
-    {
-        try { return nm.IsListening; }
-        catch { return false; }
-    }
-
-    /// <summary>Whether anyone else is connected, so the host can stay quiet in a solo game.</summary>
-    private static bool Others()
-    {
-        try
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsListening) return false;
-
-            // The interop stub for IReadOnlyList exposes only the indexer, so the count has to
-            // come from the List it is really backed by.
-            var ids = nm.ConnectedClientsIds;
-            var list = ids?.TryCast<Il2CppSystem.Collections.Generic.List<ulong>>();
-
-            return list == null || list.Count > 1;
-        }
-        catch { return true; }   // if the count cannot be read, talking costs less than silence
     }
 
     // ------------------------------------------------------------- host reads
@@ -359,7 +289,7 @@ internal static class PlateStocksNet
         if (_pendingKey == null) return;
 
         _pendingSent = Time.unscaledTime;
-        Send("!" + _pendingKey + "=" + (_pendingExclude ? "1" : "0"), false, ServerId());
+        Send(MessageName, "!" + _pendingKey + "=" + (_pendingExclude ? "1" : "0"), false, ServerId());
     }
 
     /// <summary>Asks the host to clear every exclusion.</summary>
@@ -370,7 +300,7 @@ internal static class PlateStocksNet
         Remote.Clear();
         _pendingSince = -1f;
         _pendingKey = null;
-        Send("c", false, ServerId());
+        Send(MessageName, "c", false, ServerId());
     }
 
     // ------------------------------------------------------------- host write
@@ -395,7 +325,7 @@ internal static class PlateStocksNet
             first = false;
         }
 
-        Send(text.ToString(), true, 0UL);
+        Send(MessageName, text.ToString(), true, 0UL);
     }
 
     /// <summary>Sends the list now rather than waiting for the next repeat.</summary>
@@ -407,161 +337,7 @@ internal static class PlateStocksNet
         Broadcast();
     }
 
-    // --------------------------------------------------------------- the wire
-
-    private static bool _selfTestSeen;
-
-    /// <summary>
-    /// Hands a message to Netcode's own dispatcher locally and checks it comes back out of our
-    /// patch intact.
-    ///
-    /// The doubtful part of this whole design is a Harmony prefix taking a by-value IL2CPP
-    /// struct - if that marshalling is wrong the feature fails silently and only in co-op,
-    /// where it is hardest to see. This asks the question in a solo game instead, and writes
-    /// the answer to the log either way.
-    /// </summary>
-    private static void SelfTest()
-    {
-        const string payload = "~L";
-
-        try
-        {
-            var messaging = NetworkManager.Singleton?.CustomMessagingManager;
-            if (messaging == null) return;
-
-            int size = payload.Length + 8;
-            var writer = new FastBufferWriter(size, Allocator.Temp, size);
-
-            try
-            {
-                writer.WriteValueSafe(payload, true);
-
-                var reader = new FastBufferReader(writer, Allocator.Temp, -1, 0);
-                try
-                {
-                    _selfTestSeen = false;
-                    Ours(0UL);                       // force the hashes to be computed
-                    messaging.InvokeNamedMessage(_hash32 != 0UL ? _hash32 : _hash64, 0UL, reader, 0);
-                }
-                finally { reader.Dispose(); }
-            }
-            finally { writer.Dispose(); }
-
-            Plugin.Logger.LogInfo(_selfTestSeen
-                ? "PlateStocksNet: self-test passed - co-op sync should work."
-                : "PlateStocksNet: self-test FAILED - messages are not reaching the patch.");
-        }
-        catch (Exception e)
-        {
-            Plugin.Logger.LogWarning(
-                $"PlateStocksNet: self-test threw: {e.GetType().Name}: {e.Message}");
-        }
-    }
-
-    private static ulong ServerId()
-    {
-        try { return NetworkManager.ServerClientId; }
-        catch { return 0UL; }
-    }
-
-    private static void Send(string payload, bool toAll, ulong clientId)
-    {
-        if (!_installed || string.IsNullOrEmpty(payload)) return;
-
-        var messaging = Messaging();
-        if (messaging == null) return;
-
-        if (toAll) { TrySend(messaging, payload, true, 0UL, "to everyone"); return; }
-
-        if (TrySend(messaging, payload, false, clientId, "to the host")) return;
-
-        // Some Netcode versions treat the single-target send as the server's to make. On a
-        // client the broadcast form costs the same one packet - the host is the only thing on
-        // the other end of it - and it is the difference between a client being able to mark
-        // a cabinet and the key quietly doing nothing.
-        if (TrySend(messaging, payload, true, 0UL, "to the host as a broadcast"))
-            LogOnce("PlateStocksNet: direct sends are refused here; using the broadcast form.");
-    }
-
-    private static bool TrySend(CustomMessagingManager messaging, string payload, bool toAll,
-                                ulong clientId, string what)
-    {
-        // One byte per character: every payload here is ASCII letters, digits and punctuation.
-        int size = payload.Length + 8;
-        var writer = new FastBufferWriter(size, Allocator.Temp, size);
-
-        try
-        {
-            writer.WriteValueSafe(payload, true);
-
-            if (toAll)
-                messaging.SendNamedMessageToAll(MessageName, writer, NetworkDelivery.Reliable);
-            else
-                messaging.SendNamedMessage(MessageName, clientId, writer, NetworkDelivery.Reliable);
-
-            return true;
-        }
-        catch (Exception e)
-        {
-            LogOnce($"PlateStocksNet: send {what} failed: {e.GetType().Name}: {e.Message}");
-            return false;
-        }
-        finally { writer.Dispose(); }
-    }
-
-    private static CustomMessagingManager Messaging()
-    {
-        try
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsListening) return null;
-
-            return nm.CustomMessagingManager;
-        }
-        catch { return null; }
-    }
-
-    /// <summary>
-    /// Catches our own named message before Netcode looks for a handler it will not find.
-    ///
-    /// Netcode hashes the message name with either width depending on its config, so both are
-    /// compared; everything that is not ours is handed straight back to the original.
-    /// </summary>
-    private static bool OnNamedMessage(ulong hash, ulong sender, FastBufferReader reader)
-    {
-        try
-        {
-            if (!Ours(hash)) return true;
-
-            string payload = null;
-            try { reader.ReadValueSafe(out payload, true); }
-            catch (Exception e)
-            {
-                LogOnce($"PlateStocksNet: unreadable message: {e.GetType().Name}: {e.Message}");
-                return false;
-            }
-
-            Handle(sender, payload);
-        }
-        catch (Exception e)
-        {
-            LogOnce($"PlateStocksNet: receive failed: {e.GetType().Name}: {e.Message}");
-        }
-
-        return false;
-    }
-
-    private static bool Ours(ulong hash)
-    {
-        if (!_hashed)
-        {
-            _hashed = true;
-            try { _hash32 = XXHash.Hash32(MessageName); } catch { }
-            try { _hash64 = XXHash.Hash64(MessageName); } catch { }
-        }
-
-        return (_hash32 != 0UL && hash == _hash32) || (_hash64 != 0UL && hash == _hash64);
-    }
+    // --------------------------------------------------------------- receive
 
     private static void Handle(ulong sender, string payload)
     {
@@ -573,8 +349,7 @@ internal static class PlateStocksNet
         {
             case '~':
                 // Our own two probes. Neither carries state; they only prove a path works.
-                if (payload == "~L") _selfTestSeen = true;
-                else if (!_pingHeard)
+                if (payload != "~L" && !_pingHeard)
                 {
                     _pingHeard = true;
                     Plugin.Logger.LogInfo("PlateStocksNet: loopback over the wire confirmed.");
@@ -651,10 +426,5 @@ internal static class PlateStocksNet
             $"'{PlateStocks.Label(stock)}' [{key}].");
 
         PlateStocks.SetExcluded(stock, exclude);
-    }
-
-    private static void LogOnce(string message)
-    {
-        if (Logged.Add(message)) Plugin.Logger.LogInfo(message);
     }
 }

@@ -121,7 +121,7 @@ public static class CarryTweaks
                 }
             }
 
-            int want = Mathf.Max(1, Wanted());
+            int want = Mathf.Max(Mathf.Max(1, Wanted()), InUse(entry));
             if (queue.Length == want) return true;
 
             var array = new Il2CppReferenceArray<Transform>(want);
@@ -168,6 +168,14 @@ public static class CarryTweaks
         return entry.Added[extraIndex].transform;
     }
 
+    /// <summary>Holders up to the last one still carrying something: they stay until it is put down, or the item goes with them.</summary>
+    private static int InUse(Entry entry)
+    {
+        for (int i = entry.Added.Count - 1; i >= 0; i--)
+            if (entry.Added[i] != null && entry.Added[i].transform.childCount > 0) return entry.Original.Count + i + 1;
+        return 0;
+    }
+
     private static void TrimExtras(Entry entry, int want)
     {
         int needed = Mathf.Max(0, want - entry.Original.Count);
@@ -194,13 +202,15 @@ public static class CarryTweaks
                     if (interact == null) continue;
                     if (!Tracked.TryGetValue(interact.GetInstanceID(), out var entry)) continue;
 
-                    var array = new Il2CppReferenceArray<Transform>(entry.Original.Count);
-                    for (int i = 0; i < entry.Original.Count; i++) array[i] = entry.Original[i];
+                    int keep = Math.Max(entry.Original.Count, InUse(entry));
+                    var array = new Il2CppReferenceArray<Transform>(keep);
+                    for (int i = 0; i < keep; i++)
+                        array[i] = i < entry.Original.Count ? entry.Original[i] : entry.Added[i - entry.Original.Count].transform;
                     interact.itemHolderQueue = array;
                 }
             }
 
-            foreach (var entry in Tracked.Values) TrimExtras(entry, entry.Original.Count);
+            foreach (var entry in Tracked.Values) TrimExtras(entry, Math.Max(entry.Original.Count, InUse(entry)));
 
             _scanTimer = 2f;   // do not immediately re-apply on the next tick
             Status = "đã khôi phục mặc định của game";

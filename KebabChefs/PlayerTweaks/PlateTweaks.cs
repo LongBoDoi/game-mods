@@ -636,7 +636,7 @@ public static class PlateTweaks
             var kb = Keyboard.current;
             if (kb == null || string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<Key>(name, true, out var key) || key == Key.None) return false;
+            if (!Plugin.TryKey(name, out Key key)) return false;
             return kb[key].wasPressedThisFrame;
         }
         catch { return false; }
@@ -652,7 +652,7 @@ public static class PlateTweaks
             string name = Plugin.PlateAlignKey.Value;
             if (string.IsNullOrWhiteSpace(name)) return false;
 
-            if (!Enum.TryParse<Key>(name, true, out var key) || key == Key.None) return false;
+            if (!Plugin.TryKey(name, out Key key)) return false;
             return kb[key].isPressed;
         }
         catch { return false; }

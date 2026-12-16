@@ -1,9 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using static PlayerTweaks.NamedChannel;
 
 namespace PlayerTweaks;
 
@@ -17,11 +15,7 @@ namespace PlayerTweaks;
 /// it, and a client's panel is a request form - it shows the host's answer, never its own
 /// guess.
 ///
-/// Same wire as the plate cabinets: Netcode's <c>CustomMessagingManager</c> named messages,
-/// received through a Harmony prefix on <c>InvokeNamedMessage</c> rather than a registered
-/// handler, because the handler table wants an IL2CPP delegate built around a by-value
-/// <c>FastBufferReader</c>. Two prefixes on that method coexist: each returns false only for
-/// its own message name, and hands everything else back.
+/// Same wire as the plate cabinets: <see cref="NamedChannel"/>.
 ///
 /// One request is deliberately not retried. A schedule or a "not today" can be repeated
 /// safely - the host ends in the same state however many arrive - but a summon is not
@@ -44,13 +38,9 @@ internal static class CatVisitsNet
     private const float HelloSeconds = 1.5f;
     private const int HelloAttempts = 12;
 
-    private static readonly HashSet<string> Logged = new();
-
     // ------------------------------------------------------------------ state
 
     private static bool _installed;
-    private static bool _hashed;
-    private static ulong _hash32, _hash64;
 
     private static float _nextBroadcast;
     private static float _lastHeard = -1f;
@@ -86,20 +76,6 @@ internal static class CatVisitsNet
     private static bool _wantComingPending;
 
     // ------------------------------------------------------------------ read-out
-
-    /// <summary>True when this machine must defer to a host rather than decide for itself.</summary>
-    internal static bool FollowsHost
-    {
-        get
-        {
-            try
-            {
-                var nm = NetworkManager.Singleton;
-                return nm != null && nm.IsListening && !nm.IsServer;
-            }
-            catch { return false; }
-        }
-    }
 
     internal static bool HostKnown => _lastHeard >= 0f;
 
@@ -154,31 +130,7 @@ internal static class CatVisitsNet
     // ---------------------------------------------------------------- install
 
     internal static void Install(BepInEx.Logging.ManualLogSource log)
-    {
-        try
-        {
-            var target = HarmonyLib.AccessTools.Method(
-                typeof(CustomMessagingManager), nameof(CustomMessagingManager.InvokeNamedMessage));
-
-            if (target == null)
-            {
-                log.LogWarning("CatVisitsNet: InvokeNamedMessage not found; co-op sync off.");
-                return;
-            }
-
-            new HarmonyLib.Harmony(Plugin.Guid + ".catvisitsnet").Patch(
-                target,
-                prefix: new HarmonyLib.HarmonyMethod(
-                    HarmonyLib.AccessTools.Method(typeof(CatVisitsNet), nameof(OnNamedMessage))));
-
-            _installed = true;
-            log.LogInfo("CatVisitsNet: patched InvokeNamedMessage; co-op sync on.");
-        }
-        catch (Exception e)
-        {
-            log.LogWarning($"CatVisitsNet: install failed, co-op sync off: {e.GetType().Name}: {e.Message}");
-        }
-    }
+        => _installed = NamedChannel.Register(MessageName, Handle, log);
 
     // ------------------------------------------------------------------- tick
 
@@ -239,7 +191,7 @@ internal static class CatVisitsNet
         {
             _hellos++;
             _nextHello = now + HelloSeconds;
-            Send("?", false, ServerId());
+            Send(MessageName, "?", false, ServerId());
         }
 
         if (_pendingSince < 0f) return;
@@ -256,30 +208,6 @@ internal static class CatVisitsNet
         }
 
         if (now - _pendingSent >= RetrySeconds) SendPending();
-    }
-
-    private static bool SafeIsListening(NetworkManager nm)
-    {
-        try { return nm.IsListening; }
-        catch { return false; }
-    }
-
-    /// <summary>Whether anyone else is connected, so the host can stay quiet in a solo game.</summary>
-    private static bool Others()
-    {
-        try
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsListening) return false;
-
-            // The interop stub for IReadOnlyList exposes only the indexer, so the count has to
-            // come from the List it is really backed by.
-            var ids = nm.ConnectedClientsIds;
-            var list = ids?.TryCast<Il2CppSystem.Collections.Generic.List<ulong>>();
-
-            return list == null || list.Count > 1;
-        }
-        catch { return true; }   // if the count cannot be read, talking costs less than silence
     }
 
     // ---------------------------------------------------------- client writes
@@ -321,7 +249,7 @@ internal static class CatVisitsNet
         _nextHello = 0f;
 
         Plugin.Logger.LogInfo("CatVisitsNet: asking the host to summon the cat.");
-        Send("s", false, ServerId());
+        Send(MessageName, "s", false, ServerId());
     }
 
     private static void Begin(string payload, string what)
@@ -347,7 +275,7 @@ internal static class CatVisitsNet
         if (_pending == null) return;
 
         _pendingSent = Time.unscaledTime;
-        Send(_pending, false, ServerId());
+        Send(MessageName, _pending, false, ServerId());
     }
 
     // ------------------------------------------------------------- host write
@@ -369,7 +297,7 @@ internal static class CatVisitsNet
             day.ToString(CultureInfo.InvariantCulture) + "," +
             (CatVisits.Enabled ? "1" : "0");
 
-        Send(payload, true, 0UL);
+        Send(MessageName, payload, true, 0UL);
     }
 
     /// <summary>Sends the schedule now rather than waiting for the next repeat.</summary>
@@ -381,110 +309,7 @@ internal static class CatVisitsNet
         Broadcast();
     }
 
-    // --------------------------------------------------------------- the wire
-
-    private static ulong ServerId()
-    {
-        try { return NetworkManager.ServerClientId; }
-        catch { return 0UL; }
-    }
-
-    private static void Send(string payload, bool toAll, ulong clientId)
-    {
-        if (!_installed || string.IsNullOrEmpty(payload)) return;
-
-        var messaging = Messaging();
-        if (messaging == null) return;
-
-        if (toAll) { TrySend(messaging, payload, true, 0UL, "to everyone"); return; }
-
-        if (TrySend(messaging, payload, false, clientId, "to the host")) return;
-
-        // Some Netcode versions treat the single-target send as the server's to make. On a
-        // client the broadcast form costs the same one packet - the host is the only thing on
-        // the other end of it.
-        if (TrySend(messaging, payload, true, 0UL, "to the host as a broadcast"))
-            LogOnce("CatVisitsNet: direct sends are refused here; using the broadcast form.");
-    }
-
-    private static bool TrySend(CustomMessagingManager messaging, string payload, bool toAll,
-                                ulong clientId, string what)
-    {
-        // One byte per character: every payload here is ASCII digits and punctuation.
-        int size = payload.Length + 8;
-        var writer = new FastBufferWriter(size, Allocator.Temp, size);
-
-        try
-        {
-            writer.WriteValueSafe(payload, true);
-
-            if (toAll)
-                messaging.SendNamedMessageToAll(MessageName, writer, NetworkDelivery.Reliable);
-            else
-                messaging.SendNamedMessage(MessageName, clientId, writer, NetworkDelivery.Reliable);
-
-            return true;
-        }
-        catch (Exception e)
-        {
-            LogOnce($"CatVisitsNet: send {what} failed: {e.GetType().Name}: {e.Message}");
-            return false;
-        }
-        finally { writer.Dispose(); }
-    }
-
-    private static CustomMessagingManager Messaging()
-    {
-        try
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm == null || !nm.IsListening) return null;
-
-            return nm.CustomMessagingManager;
-        }
-        catch { return null; }
-    }
-
-    /// <summary>
-    /// Catches our own named message before Netcode looks for a handler it will not find.
-    /// Anything that is not ours is handed straight back to the original, which is what lets
-    /// this share the method with the plate-cabinet channel.
-    /// </summary>
-    private static bool OnNamedMessage(ulong hash, ulong sender, FastBufferReader reader)
-    {
-        try
-        {
-            if (!Ours(hash)) return true;
-
-            string payload = null;
-            try { reader.ReadValueSafe(out payload, true); }
-            catch (Exception e)
-            {
-                LogOnce($"CatVisitsNet: unreadable message: {e.GetType().Name}: {e.Message}");
-                return false;
-            }
-
-            Handle(sender, payload);
-        }
-        catch (Exception e)
-        {
-            LogOnce($"CatVisitsNet: receive failed: {e.GetType().Name}: {e.Message}");
-        }
-
-        return false;
-    }
-
-    private static bool Ours(ulong hash)
-    {
-        if (!_hashed)
-        {
-            _hashed = true;
-            try { _hash32 = XXHash.Hash32(MessageName); } catch { }
-            try { _hash64 = XXHash.Hash64(MessageName); } catch { }
-        }
-
-        return (_hash32 != 0UL && hash == _hash32) || (_hash64 != 0UL && hash == _hash64);
-    }
+    // --------------------------------------------------------------- receive
 
     private static void Handle(ulong sender, string payload)
     {
@@ -541,7 +366,7 @@ internal static class CatVisitsNet
 
         if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int mode)) return;
         if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int interval)) return;
-        if (!float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float hour)) return;
+        if (!float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float hour) || !float.IsFinite(hour)) return;
         if (!int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)) day = int.MinValue;
 
         _mode = mode switch
@@ -612,7 +437,7 @@ internal static class CatVisitsNet
 
         if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int mode)) return;
         if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int interval)) return;
-        if (!float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float hour)) return;
+        if (!float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float hour) || !float.IsFinite(hour)) return;
 
         var chosen = mode switch
         {
@@ -627,10 +452,5 @@ internal static class CatVisitsNet
 
         CatVisits.AdoptRemoteSchedule(chosen, interval, hour, sender);
         Broadcast();
-    }
-
-    private static void LogOnce(string message)
-    {
-        if (Logged.Add(message)) Plugin.Logger.LogInfo(message);
     }
 }
