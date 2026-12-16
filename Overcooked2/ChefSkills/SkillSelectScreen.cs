@@ -166,6 +166,10 @@ namespace ChefSkills
             public bool DeleteArmed;
             public string Naming;
             public SkillSets.Set Renaming;
+            // When this player started naming: the keyboard types for whoever started last.
+            public float NamingAt;
+            // When a held UP / DOWN next steps the letter being named.
+            public float RepeatAt;
 
             public int FreePoints
             {
@@ -186,7 +190,8 @@ namespace ChefSkills
                 // a tap of it still only undoes a lock-in, as B does on a pad.
                 // Not while choosing in the picker or setting a key: their BACK (Esc) and buttons are
                 // theirs, and the press that closes them must be let go before it can skip.
-                if (slot.Picker != null || slot.Capture != null || slot.Naming != null)
+                if (slot.Picker != null || slot.Capture != null || slot.Naming != null ||
+                    (SpecialInput.IsKeyboard(slot.Player) && SomeoneNaming()))
                 {
                     slot.SkipArmed = false;
                     slot.SkipHeld = 0f;
@@ -643,6 +648,12 @@ namespace ChefSkills
 
         private static void HandleInput(Slot slot, bool canUnlock, HashSet<Special> taken)
         {
+            if (slot.Naming == null && SpecialInput.IsKeyboard(slot.Player) && SomeoneNaming())
+            {
+                // Another player is typing a set's name on the keyboard: its keys are letters now.
+                ClaimAll(slot);
+                return;
+            }
             if (slot.Capture != null)
             {
                 // Setting a new skill or details key: every press goes to that until it's done.
@@ -769,22 +780,29 @@ namespace ChefSkills
             }
             if (slot.Ready) return;
 
-            int count = SkillSelectView.RowCount;
-            if (slot.Selected >= count) slot.Selected = count - 1;
+            // SETTINGS and SAVED SETS share the last line: UP / DOWN move by line (landing on
+            // SETTINGS), LEFT / RIGHT between the two.
+            int lines = SkillSelectView.RowCount - 1;
+            if (slot.Selected >= SkillSelectView.RowCount) slot.Selected = SkillSelectView.RowCount - 1;
+            int line = slot.Selected == SkillSelectView.SetsRow ? SkillSelectView.SettingsRow : slot.Selected;
             int move = 0;
             if (slot.Up.JustPressed()) { slot.Up.ClaimPressEvent(); move = -1; }
             if (slot.Down.JustPressed()) { slot.Down.ClaimPressEvent(); move = 1; }
             if (move != 0)
             {
-                slot.Selected = (slot.Selected + move + count) % count;
+                slot.Selected = (line + move + lines) % lines;
                 PlaySound(GameOneShotAudioTag.UIHighlight);
             }
 
             if (slot.Selected >= SkillStats.Count)
             {
-                // EDIT SKILLS, SETTINGS and SAVED SETS: SELECT opens them; Left/Right do nothing.
-                Discard(slot.Left);
-                Discard(slot.Right);
+                // EDIT SKILLS, SETTINGS and SAVED SETS: SELECT opens them.
+                bool side = slot.Left.JustPressed() | slot.Right.JustPressed();
+                if (side && slot.Selected != SkillSelectView.EditRow)
+                {
+                    slot.Selected = slot.Selected == SkillSelectView.SetsRow ? SkillSelectView.SettingsRow : SkillSelectView.SetsRow;
+                    PlaySound(GameOneShotAudioTag.UIHighlight);
+                }
                 return;
             }
 

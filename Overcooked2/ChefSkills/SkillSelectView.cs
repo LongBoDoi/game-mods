@@ -84,6 +84,13 @@ namespace ChefSkills
             public string[] SetNames, SetValues;
             public bool SetStepped, SetNaming;
             public string SetHint, SetAbout;
+            /// <summary>Per row in view: the set matches the card now. Delete is waiting for its second SELECT.</summary>
+            public bool[] SetInUse;
+            public bool SetDanger;
+            /// <summary>The highlighted row's build, drawn under the list, with a line about it (a warning, in red).</summary>
+            public int[] PreviewLevels, PreviewSpecials;
+            public string PreviewTitle;
+            public bool PreviewWarning;
         }
 
         /// <summary>One of the setting rows in a card's SETTINGS panel: its name and value.</summary>
@@ -112,10 +119,10 @@ namespace ChefSkills
         {
             public RectTransform Rect;
             public bool Placed;
-            public float Y, Width, Height;
+            public float X, Y, Width, Height;
 
             /// <summary>Eases towards the target; snaps there when it (re)appears.</summary>
-            public void Glide(bool show, float y, float width, float height, float dt)
+            public void Glide(bool show, float y, float width, float height, float dt, float x = 0f)
             {
                 if (Rect.gameObject.activeSelf != show) Rect.gameObject.SetActive(show);
                 if (!show)
@@ -125,6 +132,7 @@ namespace ChefSkills
                 }
                 if (!Placed)
                 {
+                    X = x;
                     Y = y;
                     Width = width;
                     Height = height;
@@ -133,11 +141,12 @@ namespace ChefSkills
                 else
                 {
                     float k = 1f - Mathf.Exp(-dt * FocusSpeed);
+                    X = Mathf.Lerp(X, x, k);
                     Y = Mathf.Lerp(Y, y, k);
                     Width = Mathf.Lerp(Width, width, k);
                     Height = Mathf.Lerp(Height, height, k);
                 }
-                var position = new Vector2(0f, Y);
+                var position = new Vector2(X, Y);
                 if (Rect.anchoredPosition != position) Rect.anchoredPosition = position;
                 var size = new Vector2(Width, Height);
                 if (Rect.sizeDelta != size) Rect.sizeDelta = size;
@@ -177,6 +186,9 @@ namespace ChefSkills
             BarSetting = 4, SizeSetting = 5, SpotSetting = 6;
         internal const int SettingCount = 7;
 
+        /// <summary>How many saved sets the SAVED SETS panel lists at once (its first rows; a preview of the highlighted one fills the rest).</summary>
+        internal const int SetRows = 5;
+
         private static string[] SettingNames
         {
             get
@@ -207,7 +219,8 @@ namespace ChefSkills
         {
             if (row >= 0 && row == EditRow) return IconsY - IconSize / 2f - ButtonGap - ButtonHeight / 2f;
             if (row >= 0 && row == SettingsRow) return RowCentre(EditRow) - ButtonHeight - SettingsGap;
-            if (row >= 0 && row == SetsRow) return RowCentre(SettingsRow) - ButtonHeight - SettingsGap;
+            // SAVED SETS sits beside SETTINGS, so the card's rows still fit without scrolling.
+            if (row >= 0 && row == SetsRow) return RowCentre(SettingsRow);
             return RowY(row);
         }
 
@@ -216,7 +229,7 @@ namespace ChefSkills
         {
             get
             {
-                return RowCentre(SetsRow) - ButtonHeight / 2f;
+                return RowCentre(SettingsRow) - ButtonHeight / 2f;
             }
         }
 
@@ -259,6 +272,11 @@ namespace ChefSkills
             // The panel's title (SETTINGS, or SAVED SETS), and which of the two it shows now.
             public Text PanelTitle;
             public bool SetsShown;
+            // The SAVED SETS preview under the list: its line, the picks' icons and a line per changed skill.
+            public RectTransform Preview;
+            public Text PreviewTitle;
+            public SlotIcon[] PreviewIcons;
+            public Text[] PreviewLines;
             // The SETTINGS panel over the card (local cards): SKILL KEY, INFO KEY, DISPLAY, BAR
             // SIZE, BAR POSITION, and its own arrows for the rows that step.
             public RectTransform SettingsPanel;
@@ -374,6 +392,9 @@ namespace ChefSkills
         private const float SettingsGap = 6f;
         private const float ButtonWidth = 230f;
         private const float ButtonHeight = 30f;
+        // SETTINGS and SAVED SETS share a line under CHOOSE SKILLS, each half of the row's width.
+        private const float HalfButtonWidth = (RowWidth - 8f) / 2f;
+        private const float HalfButtonX = HalfButtonWidth / 2f + 4f;
         // The SETTINGS panel covers the card from under its name down to the description.
         private const float PanelTop = 232f;
         private const float PanelBottom = -212f;
@@ -939,8 +960,8 @@ namespace ChefSkills
             if (info.IsLocal)
             {
                 card.EditButton = BuildButton(rows, "Edit", RowCentre(EditRow), Lang.T("CHOOSE SKILLS", "CHỌN KỸ NĂNG"));
-                card.SettingsButton = BuildButton(rows, "Settings", RowCentre(SettingsRow), Lang.T("SETTINGS", "CÀI ĐẶT"));
-                card.SetsButton = BuildButton(rows, "Sets", RowCentre(SetsRow), Lang.T("SAVED SETS", "BỘ ĐÃ LƯU"));
+                card.SettingsButton = BuildButton(rows, "Settings", -HalfButtonX, RowCentre(SettingsRow), HalfButtonWidth, Lang.T("SETTINGS", "CÀI ĐẶT"));
+                card.SetsButton = BuildButton(rows, "Sets", HalfButtonX, RowCentre(SetsRow), HalfButtonWidth, Lang.T("SAVED SETS", "BỘ ĐÃ LƯU"));
             }
 
             // Only this machine's players get arrows: they're the ones who can change a level here.
@@ -1088,8 +1109,13 @@ namespace ChefSkills
 
         private CardButton BuildButton(RectTransform parent, string name, float y, string label)
         {
+            return BuildButton(parent, name, 0f, y, ButtonWidth, label);
+        }
+
+        private CardButton BuildButton(RectTransform parent, string name, float x, float y, float width, string label)
+        {
             var button = new CardButton();
-            button.Root = Child(name, parent, new Vector2(0f, y), new Vector2(ButtonWidth, ButtonHeight));
+            button.Root = Child(name, parent, new Vector2(x, y), new Vector2(width, ButtonHeight));
             button.Back = AddImage(Stretch(Child("Back", button.Root)), SpecialFx.RoundBox, ButtonColour);
             button.Back.type = Image.Type.Sliced;
             RectTransform frame = Stretch(Child("Frame", button.Root));
@@ -1098,7 +1124,7 @@ namespace ChefSkills
             button.Frame = AddImage(frame, SpecialFx.RoundFrame, TitleColour);
             button.Frame.type = Image.Type.Sliced;
             button.Frame.enabled = false;
-            RectTransform text = Child("Label", button.Root, new Vector2(0f, 1f), new Vector2(ButtonWidth - 16f, ButtonHeight - 4f));
+            RectTransform text = Child("Label", button.Root, new Vector2(0f, 1f), new Vector2(width - 16f, ButtonHeight - 4f));
             button.Label = AddText(text, _art.Header, 22, TitleColour, TextAnchor.MiddleCenter, label, true);
             AddShadow(button.Label.gameObject);
             return button;
@@ -1156,10 +1182,50 @@ namespace ChefSkills
                 AddShadow(row.Value.gameObject);
                 card.Settings[i] = row;
             }
+            BuildSetPreview(card, panel, centre);
             card.SettingLeft = Arrow(panel, "L", arrowIndex, SettingArrowLeftX);
             card.SettingRight = Arrow(panel, "R", arrowIndex, SettingArrowRightX);
             card.SettingsPanel = panel;
             panel.gameObject.SetActive(false);
+        }
+
+        // The SAVED SETS preview, in the card's units: under the list's last row, down to the panel's bottom.
+        private const float PreviewTop = -30f;
+        private const float PreviewLineStep = 19f;
+        private const float PreviewIconScale = 0.8f;
+
+        /// <summary>The SAVED SETS panel's preview of the highlighted set: a line about it, its picks as the card's icons, and its skill changes in two columns.</summary>
+        private void BuildSetPreview(Card card, RectTransform panel, float centre)
+        {
+            RectTransform root = Child("SetPreview", panel, new Vector2(0f, -centre), new Vector2(RowWidth, 10f));
+            card.Preview = root;
+            AddImage(Child("Line", root, new Vector2(0f, PreviewTop), new Vector2(RowWidth - 24f, 2f)), null, WithAlpha(PointsColour, 0.4f));
+            card.PreviewTitle = AddText(Child("Title", root, new Vector2(0f, PreviewTop - 17f), new Vector2(RowWidth - 12f, 24f)),
+                _art.Header, 16, NeutralColour, TextAnchor.MiddleCenter, "", true);
+
+            int count = SpecialCatalog.SlotCount;
+            float size = IconSize * PreviewIconScale;
+            float total = (count - 1) * IconGap;
+            for (int i = 0; i < count; i++) total += size * SlotIcon.SizeOf(SpecialCatalog.SlotAtRow(i));
+            float x = -total / 2f - QuirkTagOverhang / 2f;
+            card.PreviewIcons = new SlotIcon[count];
+            for (int i = 0; i < count; i++)
+            {
+                SpecialSlot shows = SpecialCatalog.SlotAtRow(i);
+                float each = size * SlotIcon.SizeOf(shows);
+                var icon = new SlotIcon(root, shows, each, _art.Header);
+                icon.Root.anchoredPosition = new Vector2(x + each / 2f, PreviewTop - 56f);
+                x += each + IconGap;
+                card.PreviewIcons[i] = icon;
+            }
+
+            // Every skill, in the card's order: five on the left, four on the right.
+            card.PreviewLines = new Text[SkillStats.Count];
+            for (int i = 0; i < card.PreviewLines.Length; i++)
+                card.PreviewLines[i] = AddText(Child("Skill" + i, root,
+                    new Vector2((i < 5 ? -1f : 1f) * (RowWidth / 4f - 3f), PreviewTop - 92f - PreviewLineStep * (i % 5)),
+                    new Vector2(RowWidth / 2f - 14f, PreviewLineStep)), _art.Header, 16, TitleColour, TextAnchor.MiddleCenter, "", true);
+            root.gameObject.SetActive(false);
         }
 
         private Row BuildRow(RectTransform parent, int index)
@@ -1785,7 +1851,7 @@ namespace ChefSkills
         private static void GlideFocus(Card card, int selected, float dt)
         {
             if (card.Focus == null) return;
-            float y = 0f, width = RowWidth, height = RowStep - 3f;
+            float x = 0f, y = 0f, width = RowWidth, height = RowStep - 3f;
             if (selected >= 0 && selected < SkillStats.Count) y = RowY(selected);
             else if (selected >= 0 && selected == EditRow)
             {
@@ -1797,10 +1863,11 @@ namespace ChefSkills
             else if (selected >= 0 && (selected == SettingsRow || selected == SetsRow))
             {
                 y = RowCentre(selected);
-                width = ButtonWidth + 14f;
+                x = selected == SetsRow ? HalfButtonX : -HalfButtonX;
+                width = HalfButtonWidth + 10f;
                 height = ButtonHeight + 10f;
             }
-            card.Focus.Glide(selected >= 0, y, width, height, dt);
+            card.Focus.Glide(selected >= 0, y, width, height, dt, x);
         }
 
         /// <summary>The key under each active slot (local cards): SKILL under ACTIVE 1, SKILL 2 (when set) under ACTIVE 2.</summary>
@@ -1922,12 +1989,15 @@ namespace ChefSkills
                 // The panel switches between SETTINGS and SAVED SETS: its title, names and value boxes.
                 card.SetsShown = info.SetsOpen;
                 card.PanelTitle.text = info.SetsOpen ? info.SetsTitle : Lang.T("SETTINGS", "CÀI ĐẶT");
+                if (card.Preview != null) card.Preview.gameObject.SetActive(info.SetsOpen);
                 string[] names = SettingNames;
                 for (int s = 0; s < card.Settings.Length; s++)
                 {
                     SettingRow row = card.Settings[s];
                     row.Root.gameObject.SetActive(true);
                     row.Name.text = names[s];
+                    // Set names are what the players read most: a little bigger than the settings' names.
+                    row.Name.resizeTextMaxSize = info.SetsOpen ? 20 : 18;
                     row.Pill.enabled = true;
                     bool narrow = info.SetsOpen || s == BarSetting || s == SizeSetting;
                     row.Value.rectTransform.sizeDelta = new Vector2(narrow ? SteppedValueWidth : SettingValueWidth - 12f, SettingPillHeight - 4f);
@@ -2013,27 +2083,59 @@ namespace ChefSkills
                 if (row.Root.gameObject.activeSelf != shown) row.Root.gameObject.SetActive(shown);
                 if (!shown) continue;
                 bool here = s == info.Setting;
+                bool newRow = s == 0 && info.SetNames[s] == Lang.T("+ NEW SET", "+ BỘ MỚI");
+                bool inUse = info.SetInUse != null && s < info.SetInUse.Length && info.SetInUse[s];
+                bool danger = here && info.SetDanger;
                 if (row.Name.text != info.SetNames[s]) row.Name.text = info.SetNames[s];
-                row.Name.color = here ? TitleColour : SettingNameColour;
+                // The name being typed in gold; + NEW SET in green, apart from the sets; the set in use green too.
+                row.Name.color = here && info.SetNaming ? PointsColour : newRow ? BuffColour
+                    : here ? TitleColour : inUse ? Color.Lerp(SettingNameColour, BuffColour, 0.5f) : SettingNameColour;
                 row.Pill.enabled = here;
-                row.Pill.color = PillSelectedColour;
+                row.Pill.color = danger ? new Color(0.45f, 0.16f, 0.14f, 1f) : PillSelectedColour;
                 row.PillFrame.enabled = here;
-                if (here) row.PillFrame.color = Color.Lerp(PointsColour, Color.white, 0.35f * pulse);
+                if (here) row.PillFrame.color = Color.Lerp(danger ? NerfColour : PointsColour, Color.white, 0.35f * pulse);
                 string value = info.SetValues[s] ?? "";
                 if (row.Value.text != value)
                 {
                     if (here && row.Value.text != "") row.PunchAt = now;
                     row.Value.text = value;
                 }
-                row.Value.color = here && info.SetNaming ? WithAlpha(PointsColour, pulse) : TitleColour;
+                row.Value.color = danger ? NerfColour : here && info.SetNaming ? WithAlpha(PointsColour, 0.8f)
+                    : here ? TitleColour : WithAlpha(BuffColour, 0.8f);
                 SetScale(row.Root, Punch(now - row.PunchAt, 0.06f));
             }
+            ShowSetPreview(card, info, now);
             bool stepped = info.SetStepped && info.Setting >= 0 && info.Setting < rows;
             card.SettingLeft.enabled = stepped;
             card.SettingRight.enabled = stepped;
             if (stepped)
                 PlaceArrows(card.SettingLeft, card.SettingRight, card.Tint, SettingArrowLeftX, SettingArrowRightX,
                     card.Settings[info.Setting].Root.anchoredPosition.y, true, true, now);
+        }
+
+        /// <summary>The highlighted set's build under the list (see <see cref="BuildSetPreview"/>).</summary>
+        private static void ShowSetPreview(Card card, CardInfo info, float now)
+        {
+            if (card.Preview == null) return;
+            string title = info.PreviewTitle ?? "";
+            if (card.PreviewTitle.text != title) card.PreviewTitle.text = title;
+            card.PreviewTitle.color = info.PreviewWarning ? NerfColour : WithAlpha(NeutralColour, 0.8f);
+            for (int i = 0; i < card.PreviewIcons.Length; i++)
+            {
+                int shows = (int)SpecialCatalog.SlotAtRow(i);
+                int pick = info.PreviewSpecials != null && shows < info.PreviewSpecials.Length ? info.PreviewSpecials[shows] : 0;
+                card.PreviewIcons[i].Show((Special)pick);
+                card.PreviewIcons[i].Tick(now);
+            }
+            // All nine skills, as on the card: five on the left, four on the right; unchanged ones muted.
+            for (int k = 0; k < card.PreviewLines.Length; k++)
+            {
+                int level = info.PreviewLevels != null && k < info.PreviewLevels.Length ? info.PreviewLevels[k] : 0;
+                Text text = card.PreviewLines[k];
+                string value = SkillStats.Names[k] + " " + (level > 0 ? "+" : "") + level;
+                if (text.text != value) text.text = value;
+                text.color = level > 0 ? BuffColour : level < 0 ? NerfColour : WithAlpha(NeutralColour, 0.45f);
+            }
         }
 
         /// <summary>

@@ -130,6 +130,13 @@ namespace ChefSkills
         // Letters a controller steps through with UP / DOWN while naming a set.
         private const string NameLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -";
 
+        // A held UP / DOWN while naming steps on by itself after a moment.
+        private const float RepeatDelay = 0.4f, RepeatEvery = 0.07f;
+
+        // The set each player last loaded or saved (this session): the panel opens on it.
+        private static readonly Dictionary<PlayerInputLookup.Player, SkillSets.Set> s_lastSet =
+            new Dictionary<PlayerInputLookup.Player, SkillSets.Set>();
+
         private static string[] SetActionNames
         {
             get
@@ -142,10 +149,14 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>Opens the panel on the set this player last used, else the first set, else + NEW SET.</summary>
         private static void OpenSets(Slot slot)
         {
+            List<SkillSets.Set> sets = SkillSets.All;
+            SkillSets.Set last;
+            int at = s_lastSet.TryGetValue(slot.Player, out last) ? sets.IndexOf(last) : -1;
             slot.SetsOpen = true;
-            slot.SetFocus = 0;
+            slot.SetFocus = at >= 0 ? at + 1 : sets.Count > 0 ? 1 : 0;
             slot.SetAction = LoadSet;
             slot.DeleteArmed = false;
             slot.Selected = SkillSelectView.SetsRow;
@@ -223,15 +234,19 @@ namespace ChefSkills
                 case LoadSet:
                     // Under this level's rules: picks it doesn't offer are left out, and levels are
                     // kept inside their limits, as the last build is.
-                    slot.Specials = SpecialCatalog.Enforce(set.Specials);
-                    slot.Levels = SkillStats.Sanitise(set.Levels, slot.Specials);
+                    int[] specials, levels;
+                    AsLoaded(set, out specials, out levels);
+                    slot.Specials = specials;
+                    slot.Levels = levels;
                     slot.SetsOpen = false;
+                    s_lastSet[slot.Player] = set;
                     SetNotice(slot, Lang.F("LOADED {0}", "ĐÃ DÙNG {0}", set.Name));
                     PlaySound(GameOneShotAudioTag.UISelect);
                     break;
                 case SaveOverSet:
                     set.Levels = (int[])slot.Levels.Clone();
                     set.Specials = (int[])slot.Specials.Clone();
+                    s_lastSet[slot.Player] = set;
                     Saved(slot, Lang.F("SAVED {0}", "ĐÃ LƯU {0}", set.Name));
                     break;
                 case RenameSet:
@@ -253,25 +268,53 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>What loading the set gives on this level: its picks this level offers, and its levels kept inside their limits.</summary>
+        private static void AsLoaded(SkillSets.Set set, out int[] specials, out int[] levels)
+        {
+            specials = SpecialCatalog.Enforce(set.Specials);
+            levels = SkillStats.Sanitise(set.Levels, specials);
+        }
+
         private static void StartNaming(Slot slot, string name, SkillSets.Set renaming)
         {
             slot.Naming = name;
+            slot.NamingAt = Time.unscaledTime;
             slot.Renaming = renaming;
             PlaySound(GameOneShotAudioTag.UISelect);
         }
 
+        /// <summary>Is any player here typing a set's name?</summary>
+        private static bool SomeoneNaming()
+        {
+            if (_slots != null)
+                foreach (Slot slot in _slots)
+                    if (slot.Naming != null) return true;
+            return false;
+        }
+
         /// <summary>
-        /// Naming a set. Keyboard: type it, Backspace deletes, Enter keeps it, Esc cancels (the
-        /// player's own buttons are ignored, since they are letters too). Controller: UP / DOWN
-        /// change the last letter, RIGHT adds one, LEFT removes one, SELECT keeps it, BACK cancels.
+        /// The player the keyboard types for: the one who started naming last (several may be naming at once).
+        /// </summary>
+        private static bool TypesOnKeyboard(Slot slot)
+        {
+            if (_slots == null) return true;
+            foreach (Slot other in _slots)
+                if (other != slot && other.Naming != null && other.NamingAt > slot.NamingAt) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Naming a set. Everyone can type it on the keyboard: Backspace deletes, Enter keeps it, Esc
+        /// cancels (a keyboard player's own buttons are ignored meanwhile, since they are letters too).
+        /// On a controller, also: UP / DOWN change the last letter (held, they keep going), RIGHT adds
+        /// one, LEFT removes one, SELECT keeps it, BACK cancels.
         /// </summary>
         private static void HandleNaming(Slot slot)
         {
-            bool done, cancel;
+            bool done = false, cancel = false;
             string name = slot.Naming;
-            if (SpecialInput.IsKeyboard(slot.Player))
+            if (TypesOnKeyboard(slot))
             {
-                ClaimAll(slot);
                 done = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
                 cancel = Input.GetKeyDown(KeyCode.Escape);
                 foreach (char c in Input.inputString)
@@ -280,16 +323,24 @@ namespace ChefSkills
                     else if (!char.IsControl(c) && name.Length < SkillSets.MaxName) name += c;
                 }
             }
+            if (SpecialInput.IsKeyboard(slot.Player)) ClaimAll(slot);
             else
             {
                 bool up = slot.Up.JustPressed(), down = slot.Down.JustPressed();
                 bool left = slot.Left.JustPressed(), right = slot.Right.JustPressed();
-                done = slot.Select.JustPressed();
-                cancel = slot.Cancel.JustPressed();
+                done |= slot.Select.JustPressed();
+                cancel |= slot.Cancel.JustPressed();
                 ClaimAll(slot);
+                float now = Time.unscaledTime;
+                int turn = (up ? -1 : 0) + (down ? 1 : 0);
+                if (turn != 0) slot.RepeatAt = now + RepeatDelay;
+                else if ((slot.Up.IsDown() || slot.Down.IsDown()) && now >= slot.RepeatAt)
+                {
+                    turn = slot.Up.IsDown() ? -1 : 1;
+                    slot.RepeatAt = now + RepeatEvery;
+                }
                 if (right && name.Length < SkillSets.MaxName) name += "A";
                 if (left && name.Length > 0) name = name.Substring(0, name.Length - 1);
-                int turn = (up ? -1 : 0) + (down ? 1 : 0);
                 if (turn != 0)
                 {
                     if (name.Length == 0) name = "A";
@@ -297,7 +348,7 @@ namespace ChefSkills
                     at = at < 0 ? 0 : (at + turn + NameLetters.Length) % NameLetters.Length;
                     name = name.Substring(0, name.Length - 1) + NameLetters[at];
                 }
-                if (up || down || left || right) PlaySound(GameOneShotAudioTag.UIHighlight);
+                if (turn != 0 || left || right) PlaySound(GameOneShotAudioTag.UIHighlight);
             }
             slot.Naming = name;
             if (cancel)
@@ -306,8 +357,13 @@ namespace ChefSkills
                 PlaySound(GameOneShotAudioTag.UIBack);
                 return;
             }
-            if (!done) return;
-            string clean = SkillSets.CleanName(name);
+            if (done) KeepName(slot);
+        }
+
+        /// <summary>Keeps the name being typed: renames the set, or saves the card (all nine skill levels and the special picks) as a new one.</summary>
+        private static void KeepName(Slot slot)
+        {
+            string clean = SkillSets.CleanName(slot.Naming);
             if (clean.Length == 0)
             {
                 Deny(slot, Lang.T("TYPE A NAME FIRST", "HÃY ĐẶT TÊN TRƯỚC"));
@@ -318,7 +374,9 @@ namespace ChefSkills
             if (slot.Renaming != null) slot.Renaming.Name = clean;
             else
             {
-                sets.Add(new SkillSets.Set { Name = clean, Levels = (int[])slot.Levels.Clone(), Specials = (int[])slot.Specials.Clone() });
+                var set = new SkillSets.Set { Name = clean, Levels = (int[])slot.Levels.Clone(), Specials = (int[])slot.Specials.Clone() };
+                sets.Add(set);
+                s_lastSet[slot.Player] = set;
                 slot.SetFocus = sets.Count;
                 slot.SetAction = LoadSet;
             }
@@ -346,13 +404,14 @@ namespace ChefSkills
         /// <summary>The first saved set shown in the panel's rows: the highlighted one stays in view.</summary>
         private static int SetWindowStart(Slot slot)
         {
-            int rows = SkillSelectView.SettingCount, count = SkillSets.All.Count + 1;
+            int rows = SkillSelectView.SetRows, count = SkillSets.All.Count + 1;
             return Mathf.Clamp(slot.SetFocus - rows / 2, 0, Mathf.Max(0, count - rows));
         }
 
         /// <summary>A click on the panel's row <paramref name="row"/>: highlights it, or uses it when it already is.</summary>
         private static void ClickSet(Slot slot, int row)
         {
+            if (row >= SkillSelectView.SetRows) return;
             int index = SetWindowStart(slot) + row;
             if (index > SkillSets.All.Count) return;
             if (index == slot.SetFocus)
@@ -366,6 +425,32 @@ namespace ChefSkills
             PlaySound(GameOneShotAudioTag.UIHighlight);
         }
 
+        private static bool Same(int[] a, int[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        private static bool InUse(Slot slot, SkillSets.Set set)
+        {
+            if (Same(set.Specials, slot.Specials) && Same(set.Levels, slot.Levels)) return true;
+            SkillSets.Set last;
+            if (!s_lastSet.TryGetValue(slot.Player, out last) || last != set) return false;
+            int[] specials, levels;
+            AsLoaded(set, out specials, out levels);
+            return Same(specials, slot.Specials) && Same(levels, slot.Levels);
+        }
+
+        private static int Picks(int[] specials)
+        {
+            int count = 0;
+            for (int i = 0; specials != null && i < specials.Length; i++)
+                if (specials[i] != 0) count++;
+            return count;
+        }
+
         /// <summary>What the card shows for the SAVED SETS panel (it draws in the SETTINGS panel's place).</summary>
         private static void FillSets(ref SkillSelectView.CardInfo info, Slot slot)
         {
@@ -374,7 +459,7 @@ namespace ChefSkills
             if (!slot.SetsOpen) return;
             // Another player here may have deleted sets since.
             slot.SetFocus = Mathf.Clamp(slot.SetFocus, 0, sets.Count);
-            int start = SetWindowStart(slot), rows = Mathf.Min(SkillSelectView.SettingCount, sets.Count + 1 - start);
+            int start = SetWindowStart(slot), rows = Mathf.Min(SkillSelectView.SetRows, sets.Count + 1 - start);
             info.SettingsOpen = true;
             info.SetsOpen = true;
             info.Setting = slot.SetFocus - start;
@@ -383,6 +468,8 @@ namespace ChefSkills
                 : Lang.T("SAVED SETS", "BỘ ĐÃ LƯU");
             info.SetNames = new string[rows];
             info.SetValues = new string[rows];
+            info.SetInUse = new bool[rows];
+            string inUse = Lang.T("IN USE", "ĐANG DÙNG");
             for (int r = 0; r < rows; r++)
             {
                 int index = start + r;
@@ -391,52 +478,77 @@ namespace ChefSkills
                 string name = index == 0 ? Lang.T("+ NEW SET", "+ BỘ MỚI") : sets[index - 1].Name;
                 // The name being typed, with a blinking cursor; a new set's in the + NEW SET row.
                 info.SetNames[r] = naming ? slot.Naming + (Time.unscaledTime % 0.8f < 0.4f ? "_" : " ") : name;
-                info.SetValues[r] = !here ? ""
-                    : naming ? Lang.T("NAMING...", "ĐANG ĐẶT TÊN...")
+                // The set as saved matches the card; or it is the one loaded last and the card is still
+                // as it loaded (picks this level doesn't offer were left out). A set this level merely
+                // trims down to the card (an empty card, say) isn't the build in use.
+                if (index > 0) info.SetInUse[r] = InUse(slot, sets[index - 1]);
+                info.SetValues[r] = naming ? slot.Naming.Length + "/" + SkillSets.MaxName
+                    : !here ? (info.SetInUse[r] ? inUse : "")
                     : index == 0 ? Lang.T("SAVE", "LƯU")
-                    : slot.DeleteArmed ? Lang.T("SURE?", "CHẮC CHƯA?")
+                    : slot.DeleteArmed ? Lang.T("DELETE?", "XÓA?")
                     : SetActionNames[slot.SetAction];
             }
             info.SetNaming = slot.Naming != null;
+            info.SetDanger = slot.DeleteArmed;
             info.SetStepped = slot.SetFocus > 0 && slot.Naming == null;
             info.SetHint = slot.Naming != null ? Lang.T("DONE", "XONG") : slot.DeleteArmed ? SetActionNames[DeleteSet] : info.SetValues[info.Setting];
-            info.SetAbout = SetAbout(slot, sets);
+            info.SetAbout = SetAbout(slot);
+            SetPreview(ref info, slot, sets);
         }
 
-        /// <summary>The line under the panel: how to name, or what the highlighted set holds.</summary>
-        private static string SetAbout(Slot slot, List<SkillSets.Set> sets)
+        /// <summary>
+        /// The build the highlighted row stands for, drawn under the list: a set as it would load on
+        /// this level, or the card's own build for + NEW SET (what it would save).
+        /// </summary>
+        private static void SetPreview(ref SkillSelectView.CardInfo info, Slot slot, List<SkillSets.Set> sets)
+        {
+            SkillSets.Set set = slot.SetFocus > 0 && slot.SetFocus <= sets.Count ? sets[slot.SetFocus - 1] : null;
+            if (set == null || (slot.Naming != null && slot.Renaming == null))
+            {
+                info.PreviewLevels = slot.Levels;
+                info.PreviewSpecials = slot.Specials;
+                info.PreviewTitle = Lang.T("YOUR CARD NOW", "LỰA CHỌN HIỆN TẠI");
+                info.PreviewWarning = false;
+                return;
+            }
+            int[] specials, levels;
+            AsLoaded(set, out specials, out levels);
+            info.PreviewLevels = levels;
+            info.PreviewSpecials = specials;
+            int dropped = Picks(set.Specials) - Picks(specials);
+            int free = SkillStats.FreePoints(levels, specials);
+            info.PreviewWarning = dropped > 0 || free != 0;
+            info.PreviewTitle = dropped == 1 ? Lang.T("1 PICK ISN'T OFFERED ON THIS LEVEL", "1 KỸ NĂNG KHÔNG CÓ Ở MÀN NÀY")
+                : dropped > 1 ? Lang.F("{0} PICKS AREN'T OFFERED ON THIS LEVEL", "{0} KỸ NĂNG KHÔNG CÓ Ở MÀN NÀY", dropped)
+                : free > 0 ? Lang.F("NOT BALANCED: {0} TO SPEND", "CHƯA CÂN BẰNG: CÒN {0} ĐIỂM", free)
+                : free < 0 ? Lang.F("NOT BALANCED: {0} OVER", "CHƯA CÂN BẰNG: LỐ {0} ĐIỂM", -free)
+                : Lang.T("READY TO LOCK IN", "CHỐT ĐƯỢC NGAY");
+        }
+
+        /// <summary>The line under the panel: how to name, or what SELECT does on the highlighted row.</summary>
+        private static string SetAbout(Slot slot)
         {
             if (slot.Naming != null)
                 return SpecialInput.IsKeyboard(slot.Player)
                     ? Lang.T("Type a name. Enter: keep it, Esc: cancel", "Gõ tên. Enter: lưu, Esc: hủy")
-                    : Lang.T("UP / DOWN: change the letter, RIGHT: add one, LEFT: remove one. SELECT: keep it, BACK: cancel",
-                        "LÊN / XUỐNG: đổi chữ, PHẢI: thêm chữ, TRÁI: xóa chữ. SELECT: lưu, BACK: hủy");
+                    : Lang.T("Type it on the keyboard, or UP / DOWN: letter, RIGHT: add, LEFT: remove. SELECT: keep it, BACK: cancel",
+                        "Gõ bằng bàn phím, hoặc LÊN / XUỐNG: đổi chữ, PHẢI: thêm, TRÁI: xóa. SELECT: lưu, BACK: hủy");
             if (slot.SetFocus == 0)
-                return Lang.T("Save your skills and special picks as a new set, for any player on this PC to load later",
-                    "Lưu kỹ năng và kỹ năng đặc biệt đang chọn thành một bộ mới, mọi người chơi trên máy này đều dùng lại được");
+                return Lang.T("Save your card as a new set, for any player on this PC to load later",
+                    "Lưu lựa chọn trên thẻ thành một bộ mới, mọi người chơi trên máy này đều dùng lại được");
             if (slot.DeleteArmed) return Lang.T("SELECT again to delete this set, BACK to keep it", "SELECT lần nữa để xóa bộ này, BACK để giữ lại");
-            SkillSets.Set set = sets[Mathf.Clamp(slot.SetFocus - 1, 0, sets.Count - 1)];
-            string levels = SetLevels(set.Levels);
-            string picks = PickNames(set.Specials);
-            string holds = levels != null && picks != null ? levels + ". " + picks : levels ?? picks ?? Lang.T("No changes", "Không đổi gì");
-            return holds + ". " + Lang.T("LEFT / RIGHT: load, save here, rename or delete", "TRÁI / PHẢI: dùng, lưu đè, đổi tên hoặc xóa");
-        }
-
-        /// <summary>"COOKING +2, RUNNING -2", or null for no changes.</summary>
-        private static string SetLevels(int[] levels)
-        {
-            var parts = new List<string>();
-            for (int i = 0; i < SkillStats.Count && levels != null && i < levels.Length; i++)
-                if (levels[i] != 0) parts.Add(SkillStats.Names[i] + " " + (levels[i] > 0 ? "+" : "") + levels[i]);
-            return parts.Count > 0 ? string.Join(", ", parts.ToArray()) : null;
-        }
-
-        private static string PickNames(int[] specials)
-        {
-            var parts = new List<string>();
-            for (int i = 0; specials != null && i < specials.Length; i++)
-                if (specials[i] != 0) parts.Add(SpecialCatalog.NameOf((Special)specials[i]));
-            return parts.Count > 0 ? string.Join(", ", parts.ToArray()) : null;
+            switch (slot.SetAction)
+            {
+                case LoadSet:
+                    return Lang.T("SELECT puts this set on your card. LEFT / RIGHT: save here, rename or delete",
+                        "SELECT để dùng bộ này. TRÁI / PHẢI: lưu đè, đổi tên hoặc xóa");
+                case SaveOverSet:
+                    return Lang.T("SELECT replaces this set with your card", "SELECT để thay bộ này bằng lựa chọn trên thẻ");
+                case RenameSet:
+                    return Lang.T("SELECT to give this set a new name", "SELECT để đặt tên mới cho bộ này");
+                default:
+                    return Lang.T("SELECT to delete this set", "SELECT để xóa bộ này");
+            }
         }
     }
 }

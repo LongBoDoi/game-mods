@@ -95,6 +95,7 @@ WAITING FOR HOST	正在等待主机	等待主機
 READY {0}/{1}	就绪 {0}/{1}	準備 {0}/{1}
 PRESS A KEY...	请按键……	請按一個鍵……
 MOVING...	移动中……	移動中……
++ NEW SET	+ 新配置	+ 新配置
 BALANCED	已平衡	已平衡
 {0} POINT TO SPEND	剩余 {0} 点可分配	剩 {0} 點可用
 {0} POINTS TO SPEND	剩余 {0} 点可分配	剩 {0} 點可用
@@ -121,16 +122,23 @@ DELETED {0}	已删除 {0}	已刪除 {0}
 TYPE A NAME FIRST	请先输入名称	請先輸入名稱
 COULDN'T SAVE THE SETS (SEE LOG)	无法保存配置（见日志）	無法儲存配置（請看記錄檔）
 SAVED SETS {0}/{1}	已存配置 {0}/{1}	已存配置 {0}/{1}
-+ NEW SET	+ 新配置	+ 新配置
-NAMING...	命名中...	命名中...
+IN USE	使用中	使用中
 SAVE	保存	儲存
-SURE?	确定？	確定？
+DELETE?	删除？	刪除？
+YOUR CARD NOW	当前配置	目前配置
+1 PICK ISN'T OFFERED ON THIS LEVEL	1 个技能在本关不可用	1 個技能在本關不可用
+{0} PICKS AREN'T OFFERED ON THIS LEVEL	{0} 个技能在本关不可用	{0} 個技能在本關不可用
+NOT BALANCED: {0} TO SPEND	未平衡：还剩 {0} 点	未平衡：還剩 {0} 點
+NOT BALANCED: {0} OVER	未平衡：超出 {0} 点	未平衡：超出 {0} 點
+READY TO LOCK IN	可以直接锁定	可以直接鎖定
 Type a name. Enter: keep it, Esc: cancel	输入名称。Enter：确定，Esc：取消	輸入名稱。Enter：確定，Esc：取消
-UP / DOWN: change the letter, RIGHT: add one, LEFT: remove one. SELECT: keep it, BACK: cancel	上 / 下：换字母，右：加一个，左：删一个。选择键：确定，后退键：取消	上 / 下：換字母，右：加一個，左：刪一個。選擇：確定，後退：取消
-Save your skills and special picks as a new set, for any player on this PC to load later	把当前技能和特殊技能存为新配置，这台电脑上的任何玩家以后都能载入	把目前技能和特殊技能存為新配置，這台電腦上的任何玩家以後都能載入
+Type it on the keyboard, or UP / DOWN: letter, RIGHT: add, LEFT: remove. SELECT: keep it, BACK: cancel	用键盘输入，或 上 / 下：换字母，右：加，左：删。选择键：确定，后退键：取消	用鍵盤輸入，或 上 / 下：換字母，右：加，左：刪。選擇：確定，後退：取消
+Save your card as a new set, for any player on this PC to load later	把当前配置存为新配置，这台电脑上的任何玩家以后都能载入	把目前配置存為新配置，這台電腦上的任何玩家以後都能載入
 SELECT again to delete this set, BACK to keep it	再按选择键删除此配置，按后退键保留	再按選擇刪除此配置，按後退保留
-No changes	无变化	無變化
-LEFT / RIGHT: load, save here, rename or delete	左 / 右：载入、覆盖保存、重命名或删除	左 / 右：載入、覆蓋儲存、重新命名或刪除
+SELECT puts this set on your card. LEFT / RIGHT: save here, rename or delete	按选择键载入此配置。左 / 右：覆盖保存、重命名或删除	按選擇載入此配置。左 / 右：覆蓋儲存、重新命名或刪除
+SELECT replaces this set with your card	按选择键用当前配置覆盖此配置	按選擇用目前配置覆蓋此配置
+SELECT to give this set a new name	按选择键给此配置改名	按選擇為此配置改名
+SELECT to delete this set	按选择键删除此配置	按選擇刪除此配置
 COOKING	烹饪	烹飪
 SLOW BURN	防焦	耐燒
 CHOPPING	切菜	切菜
