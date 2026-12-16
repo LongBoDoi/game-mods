@@ -41,6 +41,14 @@
     <Reference Include="Unity.Netcode.Runtime"><HintPath>$(ManagedDir)\Unity.Netcode.Runtime.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
+  <!-- Shared with the other game's local co-op (one copy for both). -->
+  <PropertyGroup>
+    <SharedDir Condition="'$(SharedDir)' == ''">$(MSBuildProjectDirectory)\..\..\Shared</SharedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(SharedDir)\LocalCoop\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!--
     Drop the built plugin straight into the game so you can just relaunch.
     The game locks the DLL while it is running, so a failed copy is a warning, not an error.

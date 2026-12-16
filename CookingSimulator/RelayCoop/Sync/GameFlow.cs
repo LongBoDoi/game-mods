@@ -241,7 +241,7 @@ namespace RelayCoop
         private static void OnOrderStart(Reader r)
         {
             int id = r.Int();
-            var save = JsonConvert.DeserializeObject<RecipeSave>(r.Str(), SaveUtility.JsonSerializerSettings);
+            var save = JsonConvert.DeserializeObject<RecipeSave>(r.Str(), NetSaveBinder.JsonSettings);
             var rm = RM;
             if (rm == null || save == null || Find(save.globalId) != null) return;
             Applying++;
@@ -275,7 +275,7 @@ namespace RelayCoop
         // The host keeps the restaurant's history and runs the quests, so it records a dish a client served.
         private static void RecordClientServe(Recipe rec, string json)
         {
-            var h = JsonConvert.DeserializeObject<RecipeHistory>(json, SaveUtility.JsonSerializerSettings);
+            var h = JsonConvert.DeserializeObject<RecipeHistory>(json, NetSaveBinder.JsonSettings);
             if (h == null) return;
             PlayerStats.Me.recipesHistory.Add(h);
             var d = new RecipeScoreData(rec)

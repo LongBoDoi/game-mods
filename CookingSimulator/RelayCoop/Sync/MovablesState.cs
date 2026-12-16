@@ -7,6 +7,8 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
+using Recipes;            // RecipeSave / RecipeHistory (order JSON from clients)
+using Recipes.Scoring;
 using UnityEngine;
 
 namespace RelayCoop
@@ -217,7 +219,7 @@ namespace RelayCoop
             TypeNameHandling = SaveUtility.JsonSerializerSettings.TypeNameHandling,
             NullValueHandling = SaveUtility.JsonSerializerSettings.NullValueHandling,
             ReferenceLoopHandling = SaveUtility.JsonSerializerSettings.ReferenceLoopHandling,
-            SerializationBinder = json ?? (json = new NetSaveBinder(true, typeof(MovableSave), typeof(ProductPartStats))),
+            SerializationBinder = json ?? (json = new NetSaveBinder(true, typeof(MovableSave), typeof(ProductPartStats), typeof(RecipeSave), typeof(RecipeHistory))),
         });
 
         // Throws unless the bytes hold only binary save types; the game then deserializes them again itself.

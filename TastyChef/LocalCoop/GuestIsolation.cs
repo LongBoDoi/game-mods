@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using GameMods.Shared;
 using HarmonyLib;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
@@ -40,10 +41,15 @@ namespace LocalCoop
             harmony.Patch(AccessTools.PropertyGetter(typeof(Application), nameof(Application.persistentDataPath)),
                 postfix: new HarmonyMethod(typeof(GuestIsolation), nameof(DataPathPostfix)));
 
-            PrefsOverlay.Load(Path.Combine(s_guestDataPath, "LocalCoop.prefs"));
+            PrefsOverlay.Load(Path.Combine(s_guestDataPath, "LocalCoop.prefs"), Plugin.Log);
             PrefsOverlay.Install(harmony);
-            // Start windowed at the size Player 1 picked; GameSettings applies these at boot.
-            PrefsOverlay.SetDisplay(WindowLayout.LaunchWidth, WindowLayout.LaunchHeight);
+            // Start windowed at the size Player 1 picked; GameSettings.Bootstrap reads these keys at boot.
+            PrefsOverlay.SetOwnInt("tc_settings_fullscreen", (int)FullScreenMode.Windowed);
+            if (WindowLayout.LaunchWidth > 0 && WindowLayout.LaunchHeight > 0)
+            {
+                PrefsOverlay.SetOwnInt("tc_settings_resolution_width", WindowLayout.LaunchWidth);
+                PrefsOverlay.SetOwnInt("tc_settings_resolution_height", WindowLayout.LaunchHeight);
+            }
 
             harmony.Patch(AccessTools.Method(typeof(UnityServices), nameof(UnityServices.InitializeAsync), Type.EmptyTypes),
                 prefix: new HarmonyMethod(typeof(GuestIsolation), nameof(InitializeServicesPrefix)));
@@ -155,189 +161,5 @@ namespace LocalCoop
         {
             if (Coop.IsGuest) PrefsOverlay.SaveIfDirty(true);
         }
-    }
-
-    // PlayerPrefs for a guest: its own values first, Player 1's underneath, never written to.
-    internal static class PrefsOverlay
-    {
-        private enum Kind { Int, Float, String, Deleted }
-
-        private struct Entry
-        {
-            public Kind Kind;
-            public int I;
-            public float F;
-            public string S;
-        }
-
-        private static readonly Dictionary<string, Entry> s_values = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        private static bool s_deletedAll;
-        private static bool s_dirty;
-        private static float s_lastSave;
-        private static string s_path;
-
-        public static void Load(string path)
-        {
-            s_path = path;
-            if (!File.Exists(path)) return;
-            try
-            {
-                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
-                {
-                    string[] f = line.Split('\t');
-                    if (f.Length == 1 && f[0] == "*") { s_deletedAll = true; continue; }
-                    if (f.Length != 3) continue;
-                    string key = Decode(f[1]);
-                    switch (f[0])
-                    {
-                        case "i": s_values[key] = new Entry { Kind = Kind.Int, I = int.Parse(f[2], CultureInfo.InvariantCulture) }; break;
-                        case "f": s_values[key] = new Entry { Kind = Kind.Float, F = float.Parse(f[2], CultureInfo.InvariantCulture) }; break;
-                        case "s": s_values[key] = new Entry { Kind = Kind.String, S = Decode(f[2]) }; break;
-                        case "d": s_values[key] = new Entry { Kind = Kind.Deleted }; break;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Could not read " + path + ": " + e.Message);
-            }
-        }
-
-        public static void SaveIfDirty(bool force)
-        {
-            if (!s_dirty || s_path == null) return;
-            if (!force && Time.realtimeSinceStartup - s_lastSave < 2f) return;
-            s_dirty = false;
-            s_lastSave = Time.realtimeSinceStartup;
-            var sb = new StringBuilder();
-            if (s_deletedAll) sb.Append("*\n");
-            foreach (var kv in s_values)
-            {
-                string key = Encode(kv.Key);
-                switch (kv.Value.Kind)
-                {
-                    case Kind.Int: sb.Append("i\t").Append(key).Append('\t').Append(kv.Value.I.ToString(CultureInfo.InvariantCulture)).Append('\n'); break;
-                    case Kind.Float: sb.Append("f\t").Append(key).Append('\t').Append(kv.Value.F.ToString("R", CultureInfo.InvariantCulture)).Append('\n'); break;
-                    case Kind.String: sb.Append("s\t").Append(key).Append('\t').Append(Encode(kv.Value.S)).Append('\n'); break;
-                    case Kind.Deleted: sb.Append("d\t").Append(key).Append("\t-\n"); break;
-                }
-            }
-            try
-            {
-                string temp = s_path + ".tmp";
-                File.WriteAllText(temp, sb.ToString(), new UTF8Encoding(false));
-                if (File.Exists(s_path)) File.Replace(temp, s_path, null);
-                else File.Move(temp, s_path);
-            }
-            catch (Exception e)
-            {
-                s_dirty = true;
-                Plugin.Log.LogWarning("Could not save " + s_path + ": " + e.Message);
-            }
-        }
-
-        private static string Encode(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s ?? string.Empty));
-        private static string Decode(string s) => Encoding.UTF8.GetString(Convert.FromBase64String(s));
-
-        public static void SetDisplay(int width, int height)
-        {
-            // FullScreenMode.Windowed; keys are the ones GameSettings.Bootstrap reads.
-            Set("tc_settings_fullscreen", new Entry { Kind = Kind.Int, I = (int)FullScreenMode.Windowed });
-            if (width > 0 && height > 0)
-            {
-                Set("tc_settings_resolution_width", new Entry { Kind = Kind.Int, I = width });
-                Set("tc_settings_resolution_height", new Entry { Kind = Kind.Int, I = height });
-            }
-        }
-
-        private static void Set(string key, Entry entry)
-        {
-            if (key == null) return;
-            s_values[key] = entry;
-            s_dirty = true;
-        }
-
-        /// <summary>0: not in the overlay (ask Player 1's prefs); 1: found; -1: deleted here.</summary>
-        private static int Find(string key, out Entry entry)
-        {
-            entry = default;
-            if (key != null && s_values.TryGetValue(key, out entry)) return entry.Kind == Kind.Deleted ? -1 : 1;
-            return s_deletedAll ? -1 : 0;
-        }
-
-        public static void Install(Harmony harmony)
-        {
-            var t = typeof(PlayerPrefs);
-            void P(string name, Type[] args, string patch) =>
-                harmony.Patch(AccessTools.Method(t, name, args), prefix: new HarmonyMethod(typeof(PrefsOverlay), patch));
-
-            P(nameof(PlayerPrefs.SetInt), new[] { typeof(string), typeof(int) }, nameof(SetInt));
-            P(nameof(PlayerPrefs.SetFloat), new[] { typeof(string), typeof(float) }, nameof(SetFloat));
-            P(nameof(PlayerPrefs.SetString), new[] { typeof(string), typeof(string) }, nameof(SetString));
-            P(nameof(PlayerPrefs.GetInt), new[] { typeof(string), typeof(int) }, nameof(GetInt));
-            P(nameof(PlayerPrefs.GetInt), new[] { typeof(string) }, nameof(GetInt1));
-            P(nameof(PlayerPrefs.GetFloat), new[] { typeof(string), typeof(float) }, nameof(GetFloat));
-            P(nameof(PlayerPrefs.GetFloat), new[] { typeof(string) }, nameof(GetFloat1));
-            P(nameof(PlayerPrefs.GetString), new[] { typeof(string), typeof(string) }, nameof(GetString));
-            P(nameof(PlayerPrefs.GetString), new[] { typeof(string) }, nameof(GetString1));
-            P(nameof(PlayerPrefs.HasKey), new[] { typeof(string) }, nameof(HasKey));
-            P(nameof(PlayerPrefs.DeleteKey), new[] { typeof(string) }, nameof(DeleteKey));
-            P(nameof(PlayerPrefs.DeleteAll), Type.EmptyTypes, nameof(DeleteAll));
-            P(nameof(PlayerPrefs.Save), Type.EmptyTypes, nameof(Save));
-        }
-
-        private static bool SetInt(string key, int value) { Set(key, new Entry { Kind = Kind.Int, I = value }); return false; }
-        private static bool SetFloat(string key, float value) { Set(key, new Entry { Kind = Kind.Float, F = value }); return false; }
-        private static bool SetString(string key, string value) { Set(key, new Entry { Kind = Kind.String, S = value ?? string.Empty }); return false; }
-
-        private static bool GetInt(string key, int defaultValue, ref int __result)
-        {
-            int found = Find(key, out Entry e);
-            if (found == 0) return true;
-            __result = found < 0 ? defaultValue : e.Kind == Kind.Int ? e.I : e.Kind == Kind.Float ? (int)e.F : defaultValue;
-            return false;
-        }
-
-        private static bool GetInt1(string key, ref int __result) => GetInt(key, 0, ref __result);
-
-        private static bool GetFloat(string key, float defaultValue, ref float __result)
-        {
-            int found = Find(key, out Entry e);
-            if (found == 0) return true;
-            __result = found < 0 ? defaultValue : e.Kind == Kind.Float ? e.F : e.Kind == Kind.Int ? e.I : defaultValue;
-            return false;
-        }
-
-        private static bool GetFloat1(string key, ref float __result) => GetFloat(key, 0f, ref __result);
-
-        private static bool GetString(string key, string defaultValue, ref string __result)
-        {
-            int found = Find(key, out Entry e);
-            if (found == 0) return true;
-            __result = found < 0 ? defaultValue : e.Kind == Kind.String ? e.S : defaultValue;
-            return false;
-        }
-
-        private static bool GetString1(string key, ref string __result) => GetString(key, string.Empty, ref __result);
-
-        private static bool HasKey(string key, ref bool __result)
-        {
-            int found = Find(key, out _);
-            if (found == 0) return true;
-            __result = found > 0;
-            return false;
-        }
-
-        private static bool DeleteKey(string key) { Set(key, new Entry { Kind = Kind.Deleted }); return false; }
-
-        private static bool DeleteAll()
-        {
-            s_values.Clear();
-            s_deletedAll = true;
-            s_dirty = true;
-            return false;
-        }
-
-        private static bool Save() { SaveIfDirty(true); return false; }
     }
 }

@@ -37,6 +37,7 @@ namespace RelayCoop
     {
         public const int FirstWorldMsg = 20;
         public const int MaxMessage = 64 * 1024 * 1024;
+        private const int MaxPending = 50000;   // reliable world messages held for one loading client
 
         public static Role Role { get; private set; }
         public static bool Active => Role != Role.None;
@@ -249,6 +250,14 @@ namespace RelayCoop
                 if (p.State == PeerState.Loading)
                 {
                     if (!reliable) return;   // poses etc. are stale by the time it has loaded
+                    if (p.Pending.Count >= MaxPending)
+                    {
+                        // A client gives up loading after 120 s itself; one that never says WorldReady would grow this forever.
+                        Log.Warn($"{p} never finished loading; disconnecting it");
+                        p.State = PeerState.Connecting; p.Pending.Clear();
+                        Transport.Disconnect(p.Conn, "did not finish loading");   // Disconnected fires on the next poll, not inside this loop
+                        return;
+                    }
                     var copy = new byte[len]; Buffer.BlockCopy(buf, 0, copy, 0, len);
                     p.Pending.Enqueue(copy);
                     return;
@@ -362,16 +371,25 @@ namespace RelayCoop
 
         private static void HandleChunk(int conn, Peer from, Reader r)
         {
+            var whole = Reassemble(from, r);
+            if (whole != null) Receive(conn, whole, whole.Length);
+        }
+
+        /// <summary>Adds one chunk; returns the whole message once its last chunk is in, else null (SelfTest checks this).</summary>
+        internal static byte[] Reassemble(Peer from, Reader r)
+        {
             int total = r.Int(), off = r.Int();
             var bytes = r.Bytes();
-            if (total <= 0 || total > MaxMessage || off < 0 || off + bytes.Length > total) { Log.Warn("Bad chunk"); return; }
+            if (total <= 0 || total > MaxMessage || off < 0 || off + bytes.Length > total) { Log.Warn("Bad chunk"); return null; }
             if (off == 0) { from.BigIn = new MemoryStream(); from.BigTotal = total; }   // grows as chunks really arrive
-            if (from.BigIn == null || from.BigIn.Length != off || from.BigTotal != total) { Log.Warn("Chunk out of order; dropped"); from.BigIn = null; return; }
+            if (from.BigIn == null || from.BigIn.Length != off || from.BigTotal != total) { Log.Warn("Chunk out of order; dropped"); from.BigIn = null; return null; }
             from.BigIn.Write(bytes, 0, bytes.Length);
-            if (from.BigIn.Length < total) return;
+            if (from.BigIn.Length < total) return null;
             var whole = from.BigIn.ToArray();
             from.BigIn = null;
-            Receive(conn, whole, whole.Length);
+            // SendBytes never chunks a chunk; one nested inside another would recurse once per level and copy every time.
+            if (whole.Length > 1 && whole[1] == (byte)Msg.Chunk) { Log.Warn("Chunk inside a chunk; dropped"); return null; }
+            return whole;
         }
 
         // ------------------------------------------------------------------ session messages

@@ -33,7 +33,7 @@ namespace RelayCoop
     //   InputOwnership.cs   every copy drops the input of controllers that are someone else's
     //   WindowLayout.cs     every copy: its window at the rectangle Player 1 assigned
     //   FramePacing.cs      frame-rate cap so the windows share the graphics card fairly
-    //   ScreenPrefsGuard.cs Unity's window settings are put back once every copy has closed
+    //   ScreenPrefsGuard.cs (Shared\LocalCoop) Unity's window settings are put back once every copy has closed
     //   LocalOverlay.cs     on-screen prompts
     internal static class LocalCoop
     {
@@ -313,7 +313,7 @@ namespace RelayCoop
             try
             {
                 Directory.CreateDirectory(LocalCoop.Dir);
-                ScreenPrefsGuard.Arm();
+                GameMods.Shared.ScreenPrefsGuard.Arm(FilePath("restore-window-settings.ps1"), Log.Source);
                 LocalCoop.Delete("quit-" + player);
                 guests[player] = Process.Start(psi);
                 Log.Info($"Local co-op: opened a window for Player {player} (process {guests[player].Id}) at {rect}.");

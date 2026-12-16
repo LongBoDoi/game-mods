@@ -5,10 +5,11 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using BepInEx.Logging;
 using Microsoft.Win32;
 using UnityEngine;
 
-namespace LocalCoop
+namespace GameMods.Shared
 {
     // Unity keeps its window settings (monitor, position, size, fullscreen mode) in the registry,
     // shared by every copy of the game, and rewrites them whenever a window changes - so after a
@@ -17,11 +18,12 @@ namespace LocalCoop
     // When the first guest opens, Player 1 copies those values and starts a hidden watcher that
     // waits until every copy of the game has closed (in whatever order, crashes included) and
     // then writes the copy back.
+    // Shared by TastyChef LocalCoop and CookingSimulator RelayCoop (linked into both projects).
     internal static class ScreenPrefsGuard
     {
         private static bool s_armed;
 
-        public static void Arm()
+        public static void Arm(string script, ManualLogSource log)
         {
             if (s_armed) return;
             s_armed = true;
@@ -45,7 +47,7 @@ namespace LocalCoop
                 var ps = new StringBuilder();
                 ps.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
                 ps.AppendLine($"$exe = '{Quote(exe)}'");
-                ps.AppendLine("do { Start-Sleep -Seconds 2 } while (Get-Process -Name 'TastyChef' | Where-Object { $_.Path -eq $exe })");
+                ps.AppendLine("do { Start-Sleep -Seconds 2 } while (Get-Process -Name '" + Quote(Process.GetCurrentProcess().ProcessName) + "' | Where-Object { $_.Path -eq $exe })");
                 ps.AppendLine($"$k = 'HKCU:\\{Quote(keyPath)}'");
                 ps.AppendLine("$keep = @(" + string.Join(",", names.Select(n => "'" + Quote(n) + "'")) + ")");
                 ps.AppendLine("foreach ($n in (Get-Item -LiteralPath $k).GetValueNames()) {");
@@ -53,8 +55,7 @@ namespace LocalCoop
                 ps.AppendLine("}");
                 foreach (string line in keep) ps.AppendLine(line);
 
-                Directory.CreateDirectory(Coop.Dir);
-                string script = Coop.FilePath("restore-window-settings.ps1");
+                Directory.CreateDirectory(Path.GetDirectoryName(script));
                 File.WriteAllText(script, ps.ToString(), new UTF8Encoding(true));
                 var psi = new ProcessStartInfo("powershell.exe",
                     $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"")
@@ -63,11 +64,11 @@ namespace LocalCoop
                     CreateNoWindow = true,
                 };
                 Process.Start(psi)?.Dispose();
-                Plugin.Log.LogInfo($"Saved {names.Count} window settings; they come back once every window has closed.");
+                log.LogInfo($"Saved {names.Count} window settings; they come back once every window has closed.");
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Could not save the window settings (" + e.Message + "); the next start may open where a co-op window was.");
+                log.LogWarning("Could not save the window settings (" + e.Message + "); the next start may open where a co-op window was.");
             }
         }
 

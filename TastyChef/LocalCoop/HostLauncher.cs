@@ -142,7 +142,7 @@ namespace LocalCoop
             try
             {
                 Directory.CreateDirectory(Coop.Dir);
-                ScreenPrefsGuard.Arm();
+                GameMods.Shared.ScreenPrefsGuard.Arm(Coop.FilePath("restore-window-settings.ps1"), Plugin.Log);
                 Coop.Delete("quit-" + player);
                 s_guests[player] = Process.Start(psi);
                 Plugin.Log.LogInfo($"Opened a window for Player {player} (process {s_guests[player].Id}).");

@@ -27,6 +27,28 @@ namespace RelayCoop
             Session.PlayerReady += _ => { if (readyAt < 0f) readyAt = Time.unscaledTime + 8f; };
             Session.WorldExited += () => { readyAt = -1f; started = false; };
             Log.Info("SelfTest: armed");
+            CheckChunks();
+        }
+
+        // Chunk reassembly: a split message comes back whole; a chunk nested in a chunk is dropped.
+        private static void CheckChunks()
+        {
+            var payload = new byte[300];
+            for (int i = 0; i < payload.Length; i++) payload[i] = (byte)i;
+            var msg = Wire.Begin(Msg.WorldData).Bytes(payload).ToArray();
+            var peer = new Peer();
+            byte[] Piece(byte[] whole, int off, int n) => Wire.Begin(Msg.Chunk).Int(whole.Length).Int(off).Bytes(whole, off, n).ToArray();
+            Reader R(byte[] b) => new Reader(b, b.Length);
+
+            int half = msg.Length / 2;
+            byte[] first = Session.Reassemble(peer, R(Piece(msg, 0, half)));
+            byte[] whole = Session.Reassemble(peer, R(Piece(msg, half, msg.Length - half)));
+            bool split = first == null && whole != null && whole.SequenceEqual(msg);
+            if (split) Log.Info("SelfTest PASS: chunked message reassembled"); else Log.Warn("SelfTest FAIL: chunked message reassembled");
+
+            byte[] inner = Piece(msg, 0, msg.Length);
+            bool nested = Session.Reassemble(new Peer(), R(Piece(inner, 0, inner.Length))) == null;
+            if (nested) Log.Info("SelfTest PASS: nested chunk dropped"); else Log.Warn("SelfTest FAIL: nested chunk dropped");
         }
 
         public override void Update()
