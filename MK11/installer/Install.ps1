@@ -27,7 +27,7 @@ function Write-Note($msg) { Write-Host "    $msg" }
 function Fail($msg)       { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
 
 function Test-GameDir($dir) {
-    return $dir -and (Test-Path -LiteralPath (Join-Path $dir 'Binaries\Retail\MK11.exe'))
+    return $dir -and (Test-Path -LiteralPath $dir) -and (Test-Path -LiteralPath (Join-Path $dir 'Binaries\Retail\MK11.exe'))
 }
 
 function Find-GameDir {
@@ -51,6 +51,7 @@ function Find-GameDir {
         }
     }
     foreach ($lib in ($libraries | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $lib)) { continue }   # Join-Path throws for a drive that is not there (unplugged library)
         $candidates = @()
         $manifest = Join-Path $lib "steamapps\appmanifest_$AppId.acf"
         if (Test-Path -LiteralPath $manifest) {

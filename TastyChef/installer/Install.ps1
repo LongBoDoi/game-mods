@@ -32,7 +32,7 @@ function Write-Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Fail($msg)       { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
 
 function Test-GameDir($dir) {
-    return $dir -and (Test-Path -LiteralPath (Join-Path $dir $GameExeName))
+    return $dir -and (Test-Path -LiteralPath $dir) -and (Test-Path -LiteralPath (Join-Path $dir $GameExeName))
 }
 
 function Find-GameDir {
@@ -58,6 +58,7 @@ function Find-GameDir {
     }
 
     foreach ($lib in ($libraries | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $lib)) { continue }   # Join-Path throws for a drive that is not there (unplugged library)
         # Prefer the folder named in the app manifest, fall back to the default name.
         $candidates = @()
         $manifest = Join-Path $lib "steamapps\appmanifest_$AppId.acf"

@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-    Builds this game's mods and packages them with its installer; optionally publishes
-    the package as its own GitHub release.
+    Builds one game's mods and packages them with its installer; optionally publishes
+    the package as its own GitHub release. Every game's release.cmd runs this one script
+    (Overcooked2 has its own Release.ps1).
 
 .DESCRIPTION
     1. Clears <Game>\dist and runs every <Game>\<Mod>\build.cmd (each stages its output there).
@@ -11,17 +12,20 @@
        that is pushed, and uses the GitHub login saved in Git Credential Manager.
 
 .EXAMPLE
-    ProjectZomboid\release.cmd 1.0.1
+    MK11\release.cmd 1.0.1
 .EXAMPLE
-    ProjectZomboid\release.cmd 1.0.1 -Publish
+    MK11\release.cmd 1.0.1 -Publish
+.EXAMPLE
+    .\Release.ps1 1.0.1 -GameDir MK11
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)] [string] $Version,
-    [switch] $Publish
+    [switch] $Publish,
+    [Parameter(Mandatory = $true)] [string] $GameDir   # the game's folder (release.cmd passes its own)
 )
 
 $ErrorActionPreference = 'Stop'
-$gameDir = $PSScriptRoot                    # this script lives in the game's folder
+$gameDir = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $GameDir)).TrimEnd('\')   # "MK11\." -> ...\MK11
 $repo    = Split-Path $gameDir -Parent
 $Game    = Split-Path $gameDir -Leaf
 $tag     = "$Game-v$Version"

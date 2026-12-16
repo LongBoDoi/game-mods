@@ -34,7 +34,9 @@ The Overcooked! 2 installer instead stays open on a menu: it asks which mods you
   installer/       Install.cmd, Uninstall.cmd, Install.ps1
   dist/            build output staged for the release zip (not committed)
   release.cmd      build this game's mods, zip them with its installer, publish a GitHub release
-  Release.ps1      (the script release.cmd runs; each game has its own copy)
+  build-all.cmd    build every mod of this game
+Release.ps1        the script every game's release.cmd runs (Overcooked2 has its own)
+build-all.cmd      the script every game's build-all.cmd runs
 ```
 
 ## Building

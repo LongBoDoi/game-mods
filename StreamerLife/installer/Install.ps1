@@ -32,7 +32,7 @@ function Fail($msg)       { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 
 
 # The game's .exe sits in windows_content\ under its Steam folder; accept either folder.
 function Resolve-GameDir($dir) {
-    if (-not $dir) { return $null }
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return $null }
     foreach ($d in $dir, (Join-Path $dir 'windows_content')) {
         if (Test-Path -LiteralPath (Join-Path $d $GameExeName)) { return $d }
     }
@@ -62,6 +62,7 @@ function Find-GameDir {
     }
 
     foreach ($lib in ($libraries | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $lib)) { continue }   # Join-Path throws for a drive that is not there (unplugged library)
         # Prefer the folder named in the app manifest, fall back to the default name.
         $candidates = @()
         $manifest = Join-Path $lib "steamapps\appmanifest_$AppId.acf"

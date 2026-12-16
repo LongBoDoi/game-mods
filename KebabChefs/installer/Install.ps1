@@ -108,6 +108,7 @@ function Get-SteamLibraries {
 
 function Find-GameDir {
     foreach ($lib in Get-SteamLibraries) {
+        if (-not (Test-Path -LiteralPath $lib)) { continue }   # Join-Path throws for a drive that is not there (unplugged library)
         $manifest = Join-Path $lib "steamapps\appmanifest_$AppId.acf"
         if (-not (Test-Path $manifest)) { continue }
 
@@ -193,7 +194,7 @@ Write-Host '  -----------------------------------------------'
 # --------------------------------------------------------------- locate game
 
 if ($GameDir) {
-    if (-not (Test-Path (Join-Path $GameDir $GameExe))) {
+    if (-not (Test-Path -LiteralPath $GameDir) -or -not (Test-Path (Join-Path $GameDir $GameExe))) {
         Write-Err "No '$GameExe' in: $GameDir"
         exit 1
     }
