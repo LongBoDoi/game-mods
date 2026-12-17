@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     // Independent of Unity so exhaustion, cycle boundaries and repeated scene queries can be tested.
     internal sealed class RandomRotation

@@ -72,7 +72,7 @@ namespace ModUpdater
             return string.Join(" ", lines.ToArray());
         }
 
-        /// <summary>"ChefSkills,RandomLevel" as the mods' names, with what a mod still needs.</summary>
+        /// <summary>"ChefSkills,LevelBrowser" as the mods' names, with what a mod still needs.</summary>
         internal static string Names(string keys)
         {
             var names = new List<string>();

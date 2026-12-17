@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net35</TargetFramework>
-    <AssemblyName>RandomLevel</AssemblyName>
+    <AssemblyName>LevelBrowser</AssemblyName>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
-    <Version>1.1.15</Version>
+    <Version>1.2.0</Version>
     <ManagedDir>$(GameDir)\Overcooked2_Data\Managed</ManagedDir>
     <BepInExDir>$(GameDir)\BepInEx</BepInExDir>
     <DiyDir>$(BepInExDir)\plugins\OC2DIYLevel</DiyDir>
@@ -25,8 +25,10 @@
     <Reference Include="UnityEngine.UIModule"><HintPath>$(ManagedDir)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.InputModule"><HintPath>$(ManagedDir)\UnityEngine.InputModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(ManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(ManagedDir)\UnityEngine.AssetBundleModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
-    <EmbeddedResource Include="lang.tsv" LogicalName="RandomLevel.lang.tsv" Condition="Exists('lang.tsv')" />
+    <EmbeddedResource Include="lang.tsv" LogicalName="LevelBrowser.lang.tsv" Condition="Exists('lang.tsv')" />
   </ItemGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(DiyDir)\OC2DIYLevel.dll')" Text="Install OC2DIYLevel into the game first, or pass -p:GameDir=&quot;&lt;game folder&gt;&quot;." />

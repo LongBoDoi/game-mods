@@ -200,7 +200,7 @@ public class FrontierProbe : BaseUnityPlugin
         }
         else
         {
-            // Same teardown as a host-driven scene change (RandomLevel/SkipLevel.cs).
+            // Same teardown as a host-driven scene change (LevelBrowser/SkipLevel.cs).
             var multiplayer = GameUtils.RequireManager<MultiplayerController>();
             if (multiplayer != null) multiplayer.StopSynchronisation();
         }

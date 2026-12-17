@@ -98,9 +98,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'
         Blurb = 'sharper image, shadows, AO; set in Settings and pause'
         Id = 'com.manhl.overcooked2.graphicsplus'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'RandomLevel'; Kind = 'Mod'
-        Blurb = 'random DIY levels; F8 skips, Continue plays the next random level'
-        Id = 'com.manhl.overcooked2.randomlevel'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
+    [pscustomobject]@{ Key = 'LevelBrowser'; Kind = 'Mod'
+        Blurb = 'More Levels as a picture grid, and random DIY levels; F8 skips, Continue plays the next random level'
+        Id = 'com.manhl.overcooked2.levelbrowser'; LegacyId = 'com.manhl.overcooked2.randomlevel'; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ChefMemory'; Kind = 'Mod'
         Blurb = 'each player gets back the chef they last picked (needs OC2DIYChef)'
         Id = 'com.manhl.overcooked2.chefmemory'; LegacyId = $null; Files = @(); Requires = 'DIYChefFastInit.dll' }
@@ -135,7 +135,10 @@ $LegacyRemovedList = 'com.manhl.overcooked2.removed.txt'
 function Get-RemovedMods {
     $list = Join-Path $configDir $RemovedListName
     if (-not (Test-Path -LiteralPath $list)) { return @() }
-    return @(Get-Content -LiteralPath $list | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9]+$' } | Select-Object -Unique)
+    $keys = @(Get-Content -LiteralPath $list | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9]+$' } | Select-Object -Unique)
+    # A mod uninstalled under its old name stays out under the new one.
+    foreach ($new in $RenamedMods.Keys) { if (@($RenamedMods[$new] | Where-Object { $keys -contains $_ }).Count) { $keys += $new } }
+    return @($keys | Select-Object -Unique)
 }
 
 # Adds the keys to the list ($removed) or takes them off it. ModUpdater.ps1 has its own copy (it runs
@@ -157,8 +160,9 @@ function Set-ModsRemoved($keys, [bool]$removed) {
 
 # Mods that were renamed: installing or removing the new one also takes out the old plugin, so the
 # two never load side by side. (ChefRoles 1.0.0 became ChefSkills 2.0.0; its role settings don't
-# carry over to skills, so its config file is left where it is, unused.)
-$RenamedMods = @{ 'ChefSkills' = @('ChefRoles') }
+# carry over to skills, so its config file is left where it is, unused. RandomLevel 1.1.15 became
+# LevelBrowser 1.2.0; its LegacyId carries the config over.)
+$RenamedMods = @{ 'ChefSkills' = @('ChefRoles'); 'LevelBrowser' = @('RandomLevel') }
 
 function Remove-RenamedMod($key) {
     if (-not $RenamedMods.ContainsKey($key)) { return }
@@ -1204,9 +1208,10 @@ function Invoke-Install($selected) {
     if ($installedNames -contains 'LastFrontier') {
         Write-Note 'LastFrontier : Story -> LAST FRONTIER, then a save slot. The host''s PC keeps the campaign.'
     }
-    if ($installedNames -contains 'RandomLevel') {
-        Write-Note 'RandomLevel : More Levels -> Choi ngau nhien. F8 = skip round, Continue = next random level,'
-        Write-Note '              Restart = same level, F7 = main menu from the results. Host only.'
+    if ($installedNames -contains 'LevelBrowser') {
+        Write-Note 'LevelBrowser : More Levels -> a set shows its levels as pictures. Choi ngau nhien = random levels:'
+        Write-Note '               F8 = skip round, Continue = next random level, Restart = same level,'
+        Write-Note '               F7 = main menu from the results. Host only.'
     }
     if ($installedNames -contains 'GraphicsPlus') {
         Write-Note 'GraphicsPlus : Settings > Game Settings > Advanced Graphics, or Pause > Graphics in a level.'
@@ -1284,7 +1289,7 @@ try {
             # Every mod of the release, new ones included, except the ones the player took out (the
             # removed list); those only come back when named with -Add (Install on Mod Updater's page).
             # Mods already installed are always upgraded, and Mod Updater, which installs the update.
-            # Requirements (RandomLevel needs OC2DIYLevel) are checked by Invoke-Install, which skips
+            # Requirements (LevelBrowser needs OC2DIYLevel) are checked by Invoke-Install, which skips
             # a mod whose requirement is missing.
             $removedMods = @(Get-RemovedMods)
             $selected = @($Targets | Where-Object {

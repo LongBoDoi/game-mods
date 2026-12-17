@@ -13,7 +13,7 @@ namespace GraphicsPlus
     /// <summary>
     /// Every other mod set aside while the benchmark runs, so the demo kitchens play as the game
     /// ships them and every computer is measured on the same work: Chef Skills, Slot Picker,
-    /// Random Level, Clean Plates, Throw Any and any other plugin installed.
+    /// Level Browser, Clean Plates, Throw Any and any other plugin installed.
     ///
     /// For each plugin's DLL, while the run lasts:
     /// - its Harmony patches (prefixes, postfixes, transpilers, finalizers, IL manipulators) are

@@ -3,7 +3,7 @@ using OC2DIYLevel;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     internal static class SkipLevel
     {

@@ -1,7 +1,7 @@
 using HarmonyLib;
 using OC2DIYLevel;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     [HarmonyPatch(typeof(ServerCampaignFlowController), "GetNextScene")]
     internal static class NextRandomScene

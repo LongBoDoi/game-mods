@@ -5,7 +5,7 @@ rem   ChefSkills       trade skill levels each level, plus special skills
 rem   SlotPicker       pick your starting spot in each kitchen
 rem   ChefCam          a camera per player that follows their chef (split screen or monitors)
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
-rem   RandomLevel      random DIY levels (needs OC2DIYLevel)
+rem   LevelBrowser     More Levels picture grid, random DIY levels (needs OC2DIYLevel)
 rem   ChefMemory       each player gets back the chef they last picked (needs OC2DIYChef)
 rem   LastFrontier     co-op farm, restaurant and trips campaign (needs OC2DIYLevel)
 rem   ModUpdater       installs new releases while the game starts

@@ -8,22 +8,25 @@ using BepInEx.Logging;
 using HarmonyLib;
 using OC2DIYLevel;
 using OC2DIYLevel.Extension;
+using LevelEditorStub;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     // The name MOD Settings and Mod Updater show players, the same in both languages like the
     // other mods' names (it was Vietnamese only).
-    [BepInPlugin(Id, "Random Level", "1.1.15")]
+    [BepInPlugin(Id, "Level Browser", "1.2.0")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("dev.gua.overcooked.diylevel", "0.10.0")]
+    // Loads after the search tool so SearchBar can find its type.
+    [BepInDependency("dev.qingyu.overcooked.diylevelsearch", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("Overcooked2.exe")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Id = "com.manhl.overcooked2.randomlevel";
+        public const string Id = "com.manhl.overcooked2.levelbrowser";
         internal const string DiyId = "dev.gua.overcooked.diylevel";
         internal static ManualLogSource Log;
         internal static bool Enabled;
@@ -33,6 +36,7 @@ namespace RandomLevel
         private Harmony harmony;
         private ConfigEntry<KeyboardShortcut> exitKey;
         private ConfigEntry<KeyboardShortcut> skipKey;
+        internal static ConfigEntry<bool> LevelGrid;
         private GameObject resultsHintRoot;
         private Text resultsHint;
         private bool resultsHintFailed;
@@ -50,18 +54,25 @@ namespace RandomLevel
                 new ConfigDescription(Lang.T("Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.",
                     "Bỏ màn đang chơi, vào ngay một màn ngẫu nhiên khác. Chỉ chủ phòng dùng được; cần ít nhất 2 màn chơi được."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Skip level key", "Phím bỏ qua màn"), Order = 0 }));
+            LevelGrid = Config.Bind(Lang.Key("General", "Chung"), "LevelGrid", true,
+                new ConfigDescription(Lang.T("Show a More Levels set's levels as a grid of pictures. Off: the pack's plain list.",
+                    "Hiện các màn của một bộ màn More Levels dạng lưới có ảnh. Tắt: danh sách chữ của pack."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Level grid with pictures", "Lưới màn chơi có ảnh"), Order = 1 }));
+            Thumbnails.Host = this;
             harmony = new Harmony(Id);
             try
             {
                 if (SelectLevel == null) throw new MissingMethodException("DIYLevelEntryUI.OnLevelSelected(string)");
                 harmony.PatchAll(typeof(Plugin).Assembly);
+                try { SearchBar.Apply(harmony); }
+                catch (Exception error) { Log.LogWarning("Không chỉnh được thanh tìm kiếm của OC2DIYLevelSearchTool: " + error.Message); }
                 SceneManager.sceneLoaded += SceneLoaded;
-                Log.LogInfo("Đã tải RandomLevel. More Levels → Chơi ngẫu nhiên — tất cả màn. " + skipKey.Value + " bỏ qua màn; Continue chuyển màn; Restart chơi lại; " + exitKey.Value + " về menu chính ở bảng kết quả.");
+                Log.LogInfo("Đã tải Level Browser. More Levels → Chơi ngẫu nhiên — tất cả màn. " + skipKey.Value + " bỏ qua màn; Continue chuyển màn; Restart chơi lại; " + exitKey.Value + " về menu chính ở bảng kết quả.");
             }
             catch (Exception error)
             {
                 harmony.UnpatchSelf();
-                Log.LogError("Không thể bật RandomLevel: " + error);
+                Log.LogError("Không thể bật Level Browser: " + error);
             }
         }
 
@@ -90,13 +101,15 @@ namespace RandomLevel
         private static void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (mode != LoadSceneMode.Single) return;
+            Thumbnails.Abort();
             Results = null;
             ResultsInputReady = false;
             Rotation.ClearPending();
             if (scene.name == "StartScreen" || scene.name == "Lobbies") Reset();
         }
 
-        internal static void StartRandom()
+        /// <summary>Random play over every set, or over <paramref name="only"/> when given.</summary>
+        internal static void StartRandom(LevelSetInfoSO only)
         {
             if (!AnalyticsPublicizer.IsServer()) return;
             try
@@ -105,7 +118,7 @@ namespace RandomLevel
                 if (DIYLevelAssetBundleManager.levelSetInfos == null) return;
                 foreach (var set in DIYLevelAssetBundleManager.levelSetInfos)
                 {
-                    if (set.Value == null || set.Value.levelInfos == null) continue;
+                    if (set.Value == null || set.Value.levelInfos == null || only != null && set.Value != only) continue;
                     foreach (var level in set.Value.levelInfos)
                     {
                         if (level == null || string.IsNullOrEmpty(level.sceneName)) continue;
@@ -128,7 +141,7 @@ namespace RandomLevel
                 // Use the pack's own save-slot picker, preserving scores and local/online setup.
                 SelectLevel.Invoke(null, new object[] { next });
                 Enabled = true;
-                Log.LogInfo("Bắt đầu lượt ngẫu nhiên: " + Rotation.Count + " màn; màn đầu: " + next);
+                Log.LogInfo("Bắt đầu lượt ngẫu nhiên" + (only != null ? " trong bộ " + only.levelSetName : "") + ": " + Rotation.Count + " màn; màn đầu: " + next);
             }
             catch (Exception error)
             {
@@ -186,7 +199,7 @@ namespace RandomLevel
         /// <summary>Top right of a 1920x1080 layout, where the OnGUI hint used to be.</summary>
         private Text MakeResultsHint()
         {
-            resultsHintRoot = new GameObject("RandomLevel results hint");
+            resultsHintRoot = new GameObject("LevelBrowser results hint");
             DontDestroyOnLoad(resultsHintRoot);
             Canvas canvas = resultsHintRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -216,6 +229,7 @@ namespace RandomLevel
             SceneManager.sceneLoaded -= SceneLoaded;
             if (harmony != null) harmony.UnpatchSelf();
             if (resultsHintRoot != null) Destroy(resultsHintRoot);
+            Thumbnails.Abort();
             Reset();
         }
     }

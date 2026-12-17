@@ -10,3 +10,7 @@ Main menu key (results screen)	返回主菜单键（结算画面）	返回主選
 Skip the current level and load another random one at once. Host only; needs at least 2 valid levels.	跳过当前关卡，立刻加载另一个随机关卡。仅限主机；至少需要 2 个有效关卡。	跳過目前關卡並立即載入另一個隨機關卡。僅限主機；至少需要 2 個有效關卡。
 Skip level key	跳过关卡键	跳過關卡鍵
 {0} — Main menu	{0} — 主菜单	{0} — 主選單
+Play random — this set	随机游玩 — 本关卡集	隨機遊玩 — 本關卡集
+Show a More Levels set's levels as a grid of pictures. Off: the pack's plain list.	以带图片的网格显示 More Levels 关卡集里的关卡。关闭：使用原版的文字列表。	以帶圖片的網格顯示 More Levels 關卡集裡的關卡。關閉：使用原版的文字列表。
+Level grid with pictures	带图片的关卡网格	帶圖片的關卡網格
+{0} levels	{0} 个关卡	{0} 個關卡

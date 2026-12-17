@@ -1,6 +1,8 @@
-# RandomLevel
+# LevelBrowser
 
-Chơi liên tiếp các màn custom của **OC2DIYLevel** mà không phải quay về menu chọn màn sau mỗi ván.
+Duyệt màn custom của **OC2DIYLevel** dạng lưới có ảnh, và chơi liên tiếp các màn ngẫu nhiên mà không phải quay về menu chọn màn sau mỗi ván.
+
+Trước bản 1.2.0 mod tên là **RandomLevel**. Bộ cài gỡ RandomLevel cũ và giữ cấu hình của nó.
 
 1. Vào **More Levels / OVC2DIYLevel**, chọn **Chơi ngẫu nhiên — tất cả màn** ở đầu danh sách các bộ màn.
 2. Chọn ô lưu như khi chơi màn DIY thông thường.
@@ -12,6 +14,12 @@ Chơi liên tiếp các màn custom của **OC2DIYLevel** mà không phải quay
 
 Mod chọn đều giữa các màn hợp lệ trong tất cả bộ màn mà OC2DIYLevel đã nạp. Mỗi màn xuất hiện một lần trong một lượt xáo trộn; hết lượt sẽ xáo lại, tránh chọn ngay màn vừa chơi ở đầu lượt mới. Nếu chỉ có một màn hợp lệ, Continue sẽ chơi lại màn đó. Các mục trùng tên scene hoặc thiếu file màn sẽ bị bỏ qua.
 
+## Lưới màn chơi
+
+Danh sách bộ màn trong More Levels là lưới thẻ: mỗi bộ có ảnh bìa (ảnh màn đầu tiên có ảnh), tên, phiên bản, tác giả và số màn. Các nút như **Chơi ngẫu nhiên — tất cả màn** nằm thành một hàng ô phía trên. Mở một bộ màn sẽ thấy các màn dạng lưới thẻ có ảnh xem trước thay vì danh sách chữ. Thẻ đầu tiên **Chơi ngẫu nhiên — bộ này** chỉ xáo các màn của bộ đó (không hiện với bộ chỉ có màn Last Frontier). Di chuyển bằng phím mũi tên hoặc tay cầm: trái/phải đi lần lượt, lên/xuống đi theo cột. Ghim, huy hiệu và tìm kiếm của Experience Optimization / Search Tool vẫn dùng được. Thanh tìm kiếm của OC2DIYLevelSearchTool được thu nhỏ vào góc trên bên phải để không che lưới, và chỉ nhận chữ khi đã bấm chọn ô tìm kiếm (trước đây mọi phím bấm trong menu đều bị gõ vào).
+
+Ảnh lấy từ ảnh chụp màn trong file `info_*` của bộ màn, chỉ đọc từng ảnh rồi đóng file ngay. Ảnh thu nhỏ được lưu ở `BepInEx\cache\LevelBrowser\`; lần mở sau đọc từ đây. Khi đổi bộ màn, file cache cũ tự không dùng nữa; xóa thư mục này lúc nào cũng được. Màn không có ảnh chỉ hiện khung tối. Đặt `General.LevelGrid = false` để quay về danh sách của pack (danh sách bộ màn đổi khi mở lại game).
+
 Chọn một màn cụ thể trong menu DIY sẽ trở lại cách chơi thông thường. Chế độ ngẫu nhiên không được lưu qua lần mở game tiếp theo.
 
 ## Cài / gỡ
@@ -21,23 +29,23 @@ Cần Overcooked! 2 bản Steam Mono, BepInEx 5 x86 và **OC2DIYLevel 0.10.0** �
 Đóng game rồi chạy từ repo:
 
 ```bat
-Overcooked2\RandomLevel\build.cmd
-Overcooked2\installer\Install.cmd -Only RandomLevel
+Overcooked2\LevelBrowser\build.cmd
+Overcooked2\installer\Install.cmd -Only LevelBrowser
 ```
 
-Hoặc chọn **RandomLevel** trong menu bộ cài. DLL được cài vào `BepInEx\plugins\RandomLevel\RandomLevel.dll`.
+Hoặc chọn **LevelBrowser** trong menu bộ cài. DLL được cài vào `BepInEx\plugins\LevelBrowser\LevelBrowser.dll`.
 
-Với gói `Overcooked2-v*.zip` của bản phát hành, giải nén rồi chạy `Install.cmd` và chọn RandomLevel; `Uninstall.cmd -Only RandomLevel` gỡ riêng mod này. Game cần đóng khi cài hoặc gỡ.
+Với gói `Overcooked2-v*.zip` của bản phát hành, giải nén rồi chạy `Install.cmd` và chọn LevelBrowser; `Uninstall.cmd -Only LevelBrowser` gỡ riêng mod này. Game cần đóng khi cài hoặc gỡ.
 
-Gỡ bằng `Overcooked2\installer\Uninstall.cmd -Only RandomLevel`. Cấu hình nằm ở `BepInEx\config\com.manhl.overcooked2.randomlevel.cfg`: `General.ExitResultsKey` mặc định **F7**, `General.SkipKey` mặc định **F8**.
+Gỡ bằng `Overcooked2\installer\Uninstall.cmd -Only LevelBrowser`. Cấu hình nằm ở `BepInEx\config\com.manhl.overcooked2.levelbrowser.cfg`: `General.ExitResultsKey` mặc định **F7**, `General.SkipKey` mặc định **F8**, `General.LevelGrid` mặc định **true**.
 
-Chủ phòng cần cài RandomLevel; những người tham gia cần cùng bộ màn DIY như trước. Mod dùng chế độ **More Levels**, không điều khiển chế độ Custom Arcade riêng của pack.
+Chủ phòng cần cài LevelBrowser; những người tham gia cần cùng bộ màn DIY như trước. Mod dùng chế độ **More Levels**, không điều khiển chế độ Custom Arcade riêng của pack.
 
 ## Build và kiểm tra
 
 ```bat
-dotnet build Overcooked2\RandomLevel\RandomLevel.csproj -c Release
-powershell -NoProfile -File Overcooked2\tests\CheckRandomLevel.ps1
+dotnet build Overcooked2\LevelBrowser\LevelBrowser.csproj -c Release
+powershell -NoProfile -File Overcooked2\tests\CheckLevelBrowser.ps1
 ```
 
 Thêm `-p:GameDir="D:\Games\Overcooked! 2"` khi build nếu game ở nơi khác. Script kiểm tra DLL đối chiếu tham chiếu, điểm hook và các trường private với game và pack đã cài; các kiểm tra này không thay thế kiểm thử trong game.
@@ -45,16 +53,20 @@ Thêm `-p:GameDir="D:\Games\Overcooked! 2"` khi build nếu game ở nơi khác.
 Checklist trong game:
 
 - Menu More Levels có đúng một nút ngẫu nhiên, có thể chọn bằng bàn phím và tay cầm; hủy chọn ô lưu rồi chọn màn cụ thể vẫn hoạt động bình thường.
+- Danh sách bộ màn: thẻ có ảnh bìa, tên, phiên bản, tác giả, số màn; hàng nút ở trên; chữ không tràn khỏi thẻ.
+- Mở một bộ màn: lưới thẻ có ảnh, chọn bằng bàn phím, tay cầm và chuột; cuộn theo thẻ đang chọn. Chọn một thẻ rồi chọn ô lưu thì màn tải bình thường. Thẻ **Chơi ngẫu nhiên — bộ này** chỉ ra màn của bộ đó. Tắt `LevelGrid` thì trở lại danh sách chữ.
 - Chơi xong hai màn liên tiếp: Continue chuyển thẳng sang màn khác, điểm và sao vẫn lưu vào ô đã chọn.
 - Gợi ý **F7 — Về menu chính** tự hiện khi bảng kết quả xuất hiện; không có khung menu, nút bấm hay thông tin bổ sung. F7 chỉ có hiệu lực sau khi hoạt ảnh kết quả hoàn tất. Vào màn mới thì gợi ý ẩn.
 - Với Chef Cam ở chế độ nhiều màn hình, gợi ý F7 hiện ở góc trên bên phải của mọi màn hình có người chơi, không chỉ màn hình chính.
 - Restart tại bảng kết quả và Restart trong menu tạm dừng giữ nguyên màn; không tiêu thụ thêm màn trong lượt ngẫu nhiên.
-- Không có bảng điều khiển của RandomLevel trong lúc chơi; F8 vẫn chuyển thẳng sang màn khác, không hiện bảng kết quả hay ghi điểm cho ván dở. Thử cả khi đang tạm dừng.
+- Không có bảng điều khiển của LevelBrowser trong lúc chơi; F8 vẫn chuyển thẳng sang màn khác, không hiện bảng kết quả hay ghi điểm cho ván dở. Thử cả khi đang tạm dừng.
 - Bấm F8 nhiều lần hoặc Restart ngay sau F8 chỉ tải một lần; sau khi màn mới bắt đầu và hết thời gian chờ, có thể bỏ qua tiếp.
 - F7 ở bảng kết quả trở về menu; ván chơi thông thường tiếp theo hoạt động như trước.
-- Online: host bật ngẫu nhiên, client không cần RandomLevel; chờ mọi người Continue rồi cả phòng cùng vào một scene, giữ nguyên người chơi.
+- Online: host bật ngẫu nhiên, client không cần LevelBrowser; chờ mọi người Continue rồi cả phòng cùng vào một scene, giữ nguyên người chơi.
 
 ## Luồng chuyển màn
+
+Lưới gắn vào `DIYLevelEntryUI.AddUI`, `AddLevelSetButton`, `OnLevelSetSelected` và `AddLevelButton`, tắt layout dọc của menu và tự xếp các nút của pack thành thẻ. Nút vẫn là của pack, nên chọn màn vẫn qua `OnLevelSelected`. Ảnh tìm bằng cách đọc trực tiếp bảng asset của file `info_*` (`BundleIndex`), sau đó chỉ nạp đúng Sprite đó; mọi việc nạp ảnh dừng khi hộp chọn ô lưu mở hoặc khi chọn màn, để DIYLevel FastInit tải bộ màn mà không đụng file đang mở.
 
 Mod thêm nút vào `DIYLevelEntryUI.AddUI` và mở bộ chọn ô lưu sẵn có qua `OnLevelSelected`. Sau đó một postfix của `ServerCampaignFlowController.GetNextScene` trả về scene ngẫu nhiên cùng trạng thái `LoadKitchen → RunKitchen` mà pack dùng. Game giữ trách nhiệm chờ mọi người, dừng đồng bộ, gửi tiến độ và tải scene qua mạng; hook tải scene của OC2DIYLevel cập nhật cấu hình màn cho từng máy.
 

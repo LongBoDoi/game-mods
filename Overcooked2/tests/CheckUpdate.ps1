@@ -65,7 +65,8 @@ try {
     Check (Installed 'TiengViet') 'update installed TiengViet'
     Check (-not (Installed 'SlotPicker')) 'update left out SlotPicker, which is in the uninstalled list'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2Tweaks'))) 'retired OC2Tweaks removed with its folder'
-    Check ((Get-Content -LiteralPath (Join-Path $plugins 'RandomLevel\RandomLevel.dll') -Raw) -ne "old`r`n") 'RandomLevel upgraded with OC2DIYLevel there'
+    Check (Installed 'LevelBrowser') 'LevelBrowser replaced RandomLevel with OC2DIYLevel there'
+    Check (-not (Installed 'RandomLevel')) 'renamed RandomLevel removed'
     Check (Test-Path -LiteralPath (Join-Path $plugins 'RandomLevel\keep.txt')) 'other files in its folder kept'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\manhl_relay_kitchen'))) 'retired Relay Kitchen level removed'
     Check (Installed 'EmoteSync') 'update installed EmoteSync'
@@ -90,11 +91,11 @@ try {
 
     # --- a companion chosen by hand without its third-party plugin is skipped -----------------
     Remove-Item -LiteralPath (Join-Path $plugins 'OC2DIYLevel') -Recurse -Force
-    Check ((Invoke-Installer '-Uninstall', '-Only', 'RandomLevel', '-Yes') -eq 0) 'uninstall RandomLevel exited 0'
-    Invoke-Installer '-Only', 'RandomLevel', '-Yes' | Out-Null
-    Check (-not (Installed 'RandomLevel')) 'RandomLevel skipped without OC2DIYLevel'
-    Invoke-Installer '-Update', '-Add', 'RandomLevel' | Out-Null
-    Check (-not (Installed 'RandomLevel')) 'update -Add RandomLevel skipped without OC2DIYLevel'
+    Check ((Invoke-Installer '-Uninstall', '-Only', 'LevelBrowser', '-Yes') -eq 0) 'uninstall LevelBrowser exited 0'
+    Invoke-Installer '-Only', 'LevelBrowser', '-Yes' | Out-Null
+    Check (-not (Installed 'LevelBrowser')) 'LevelBrowser skipped without OC2DIYLevel'
+    Invoke-Installer '-Update', '-Add', 'LevelBrowser' | Out-Null
+    Check (-not (Installed 'LevelBrowser')) 'update -Add LevelBrowser skipped without OC2DIYLevel'
 
     # --- a third-party pack: hand-installed plugins and the pack's saves survive it ------------
     $other = Join-Path $plugins 'Other\x.dll'

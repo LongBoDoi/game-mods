@@ -2,7 +2,7 @@ using HarmonyLib;
 using OC2DIYLevel;
 using UnityEngine;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     [HarmonyPatch(typeof(DIYLevelEntryUI), "AddUI")]
     internal static class AddRandomButton
@@ -11,15 +11,19 @@ namespace RandomLevel
         {
             var menu = AccessTools.Field(typeof(DIYLevelEntryUI), "levelSetSelectionMenu").GetValue(null) as FrontendOptionsMenu;
             if (menu == null) return;
+            GridView.Attach(menu);
             const string path = "SettingsBody/ContentPC/Viewport/Content/RandomLevel_All";
             if (menu.transform.Find(path) != null) return;
             string label = Label();
-            var button = OC2DIYLevel.UIUtils.AddButton(menu, "RandomLevel_All", label, label, Plugin.StartRandom);
+            var button = OC2DIYLevel.UIUtils.AddButton(menu, "RandomLevel_All", label, label, () => Plugin.StartRandom(null));
             if (button == null) return;
             button.transform.SetAsFirstSibling();
             Transform title = button.transform.Find("Title");
             T17Text text = title != null ? title.GetComponent<T17Text>() : null;
-            if (text != null) button.gameObject.AddComponent<RandomButtonLabel>().Text = text;
+            if (text == null) return;
+            var words = button.gameObject.AddComponent<RandomButtonLabel>();
+            words.Text = text;
+            words.Words = Label;
         }
 
         internal static string Label()
@@ -28,11 +32,12 @@ namespace RandomLevel
         }
     }
 
-    /// <summary>The button stays for as long as the menu does, and the language can change while
-    /// the game runs: its words are picked again whenever it is shown.</summary>
+    /// <summary>A random button stays for as long as its menu does, and the language can change
+    /// while the game runs: its words are picked again whenever it is shown.</summary>
     internal sealed class RandomButtonLabel : MonoBehaviour
     {
         internal T17Text Text;
+        internal System.Func<string> Words;
         private string shown;
 
         private void OnEnable() { shown = null; Retitle(); }
@@ -41,8 +46,8 @@ namespace RandomLevel
 
         private void Retitle()
         {
-            if (Text == null) return;
-            string label = AddRandomButton.Label();
+            if (Text == null || Words == null) return;
+            string label = Words();
             if (label == shown) return;
             Text.SetNonLocalizedText(label);
             shown = label;
@@ -54,6 +59,8 @@ namespace RandomLevel
     {
         private static void Prefix()
         {
+            // FastInit loads the set's bundle next: the grid's picture loader must not hold it.
+            Thumbnails.Abort();
             if (!Plugin.SelectingRandom) Plugin.Reset();
         }
     }

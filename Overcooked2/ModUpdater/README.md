@@ -28,13 +28,13 @@ If **MOD Settings** (OC2ModSettings) is installed, **Mod Updater** has its own p
 | **Khởi động lại** (restart) button | when something waits to be installed or removed: offers to restart now. Greyed out when nothing is waiting, and away from the main menu |
 | **Cập nhật khi mở game** | on (default): updates each time the game starts. Off: only the **Kiểm tra** button looks for new versions, and nothing is updated by itself |
 
-**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, ChefCam, EmoteSync, RelayNet, GraphicsPlus, RandomLevel, Custom Levels, LastFrontier, TiengViet), with what the mod does as its description:
+**Mod**: one row per mod of this collection (ChefSkills, SlotPicker, ChefCam, EmoteSync, RelayNet, GraphicsPlus, LevelBrowser, Custom Levels, LastFrontier, TiengViet), with what the mod does as its description:
 
 | The row says | Its button |
 |---|---|
 | **Đã cài · 5.0.2** (installed, with its version) | **Gỡ cài đặt** (uninstall): removed when the game starts again |
 | **Chưa cài** (not installed) | **Cài đặt** (install): when the game starts again, downloaded from the release and installed |
-| **Cần OC2DIYLevel** (needs OC2DIYLevel) | **Cài đặt**, greyed out: RandomLevel and Custom Levels only install when the third-party mod they extend is there. Install that with `Install.cmd` (Third-party mods) |
+| **Cần OC2DIYLevel** (needs OC2DIYLevel) | **Cài đặt**, greyed out: LevelBrowser and Custom Levels only install when the third-party mod they extend is there. Install that with `Install.cmd` (Third-party mods) |
 | **Cài khi khởi động lại** / **Gỡ khi khởi động lại** (installs / removed on restart) | **Hủy** (cancel): takes the choice back |
 
 The page stays open, and each row shows straight away what will happen. Press **Khởi động lại** to apply the changes now, or they are applied the next time you start the game.

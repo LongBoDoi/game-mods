@@ -6,7 +6,7 @@ using System.Text;
 using Microsoft.Win32;
 using Steamworks;
 
-namespace RandomLevel
+namespace LevelBrowser
 {
     /// <summary>
     /// Which language this mod's own text is shown in, and its wording in that language: English,
