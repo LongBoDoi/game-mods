@@ -134,7 +134,8 @@ namespace ChefSkills
     /// <summary>The SAVED SETS panel on a player's card (see <see cref="SkillSets"/>).</summary>
     internal static partial class SkillSelectScreen
     {
-        // What SELECT does on a saved set; LEFT / RIGHT step through them.
+        // What SELECT does on a saved set: LOAD in the list; the rest are its action list, opened with
+        // RIGHT (SetAction != LoadSet means that list is open, one row per action from SaveOverSet).
         private const int LoadSet = 0, SaveOverSet = 1, RenameSet = 2, DeleteSet = 3, SetActions = 4;
 
         // Letters a controller steps through with UP / DOWN while naming a set.
@@ -182,7 +183,8 @@ namespace ChefSkills
 
         /// <summary>
         /// The SAVED SETS panel is open: row 0 saves the build as a new set, every other row is a
-        /// saved set. UP / DOWN pick a row, LEFT / RIGHT pick what SELECT does to the set, BACK closes.
+        /// saved set. UP / DOWN pick a row, SELECT loads the set, RIGHT opens its action list (save
+        /// over, rename, delete), LEFT / BACK closes that list, BACK closes the panel.
         /// </summary>
         private static void HandleSets(Slot slot)
         {
@@ -196,23 +198,35 @@ namespace ChefSkills
             bool left = slot.Left.JustPressed(), right = slot.Right.JustPressed();
             bool select = slot.Select.JustPressed();
             ClaimAll(slot);
-            if (back)
-            {
-                if (slot.DeleteArmed)
-                {
-                    slot.DeleteArmed = false;
-                    PlaySound(GameOneShotAudioTag.UIBack);
-                }
-                else CloseSets(slot);
-                return;
-            }
             int count = SkillSets.All.Count + 1;
             slot.SetFocus = Mathf.Clamp(slot.SetFocus, 0, count - 1);
+            // Another player here may have deleted the set whose actions are open.
+            if (slot.SetFocus == 0) slot.SetAction = LoadSet;
+            bool menu = slot.SetAction != LoadSet;
+            if (back && slot.DeleteArmed)
+            {
+                slot.DeleteArmed = false;
+                PlaySound(GameOneShotAudioTag.UIBack);
+                return;
+            }
+            if (menu && (back || left))
+            {
+                slot.SetAction = LoadSet;
+                slot.DeleteArmed = false;
+                PlaySound(GameOneShotAudioTag.UIBack);
+                return;
+            }
+            if (back)
+            {
+                CloseSets(slot);
+                return;
+            }
             int move = (down ? 1 : 0) - (up ? 1 : 0);
             if (move != 0)
             {
-                slot.SetFocus = (slot.SetFocus + move + count) % count;
-                slot.SetAction = LoadSet;
+                int actions = SetActions - SaveOverSet;
+                if (menu) slot.SetAction = SaveOverSet + (slot.SetAction - SaveOverSet + move + actions) % actions;
+                else slot.SetFocus = (slot.SetFocus + move + count) % count;
                 slot.DeleteArmed = false;
                 PlaySound(GameOneShotAudioTag.UIHighlight);
                 return;
@@ -222,11 +236,9 @@ namespace ChefSkills
                 UseSet(slot);
                 return;
             }
-            int step = (right ? 1 : 0) - (left ? 1 : 0);
-            if (step == 0 || slot.SetFocus == 0) return;
-            slot.SetAction = (slot.SetAction + step + SetActions) % SetActions;
-            slot.DeleteArmed = false;
-            PlaySound(GameOneShotAudioTag.UIHighlight);
+            if (menu || !right || slot.SetFocus == 0) return;
+            slot.SetAction = SaveOverSet;
+            PlaySound(GameOneShotAudioTag.UISelect);
         }
 
         /// <summary>What SELECT (or a click) does on the highlighted row of the SAVED SETS panel.</summary>
@@ -257,9 +269,12 @@ namespace ChefSkills
                     set.Levels = (int[])slot.Levels.Clone();
                     set.Specials = (int[])slot.Specials.Clone();
                     s_lastSet[slot.Player] = set;
+                    slot.SetAction = LoadSet;
                     Saved(slot, Lang.F("SAVED {0}", "ĐÃ LƯU {0}", set.Name));
                     break;
                 case RenameSet:
+                    // The new name is typed in the set's own row of the list.
+                    slot.SetAction = LoadSet;
                     StartNaming(slot, set.Name, set);
                     break;
                 default:
@@ -421,6 +436,20 @@ namespace ChefSkills
         /// <summary>A click on the panel's row <paramref name="row"/>: highlights it, or uses it when it already is.</summary>
         private static void ClickSet(Slot slot, int row)
         {
+            if (slot.SetAction != LoadSet)
+            {
+                int action = SaveOverSet + row;
+                if (action >= SetActions) return;
+                if (action == slot.SetAction)
+                {
+                    UseSet(slot);
+                    return;
+                }
+                slot.SetAction = action;
+                slot.DeleteArmed = false;
+                PlaySound(GameOneShotAudioTag.UIHighlight);
+                return;
+            }
             if (row >= SkillSelectView.SetRows) return;
             int index = SetWindowStart(slot) + row;
             if (index > SkillSets.All.Count) return;
@@ -469,9 +498,30 @@ namespace ChefSkills
             if (!slot.SetsOpen) return;
             // Another player here may have deleted sets since.
             slot.SetFocus = Mathf.Clamp(slot.SetFocus, 0, sets.Count);
-            int start = SetWindowStart(slot), rows = Mathf.Min(SkillSelectView.SetRows, sets.Count + 1 - start);
-            info.SettingsOpen = true;
+            if (slot.SetFocus == 0) slot.SetAction = LoadSet;
             info.SetsOpen = true;
+            info.SettingsOpen = true;
+            info.SetAbout = SetAbout(slot);
+            if (slot.SetAction != LoadSet && slot.Naming == null)
+            {
+                // The highlighted set's action list, in the rows' place, under the set's name.
+                int actions = SetActions - SaveOverSet;
+                info.Setting = slot.SetAction - SaveOverSet;
+                info.SetsTitle = sets[slot.SetFocus - 1].Name;
+                info.SetNames = new string[actions];
+                info.SetValues = new string[actions];
+                info.SetInUse = new bool[actions];
+                for (int r = 0; r < actions; r++)
+                {
+                    info.SetNames[r] = SetActionNames[SaveOverSet + r];
+                    info.SetValues[r] = r == info.Setting && slot.DeleteArmed ? Lang.T("DELETE?", "XÓA?") : "";
+                }
+                info.SetDanger = slot.DeleteArmed;
+                info.SetHint = SetActionNames[slot.SetAction];
+                SetPreview(ref info, slot, sets);
+                return;
+            }
+            int start = SetWindowStart(slot), rows = Mathf.Min(SkillSelectView.SetRows, sets.Count + 1 - start);
             info.Setting = slot.SetFocus - start;
             info.SetsTitle = sets.Count > 0
                 ? Lang.F("SAVED SETS {0}/{1}", "BỘ ĐÃ LƯU {0}/{1}", Mathf.Max(1, slot.SetFocus), sets.Count)
@@ -495,14 +545,12 @@ namespace ChefSkills
                 info.SetValues[r] = naming ? slot.Naming.Length + "/" + SkillSets.MaxName
                     : !here ? (info.SetInUse[r] ? inUse : "")
                     : index == 0 ? Lang.T("SAVE", "LƯU")
-                    : slot.DeleteArmed ? Lang.T("DELETE?", "XÓA?")
-                    : SetActionNames[slot.SetAction];
+                    : SetActionNames[LoadSet];
             }
             info.SetNaming = slot.Naming != null;
             info.SetDanger = slot.DeleteArmed;
             info.SetStepped = slot.SetFocus > 0 && slot.Naming == null;
-            info.SetHint = slot.Naming != null ? Lang.T("DONE", "XONG") : slot.DeleteArmed ? SetActionNames[DeleteSet] : info.SetValues[info.Setting];
-            info.SetAbout = SetAbout(slot);
+            info.SetHint = slot.Naming != null ? Lang.T("DONE", "XONG") : info.SetValues[info.Setting];
             SetPreview(ref info, slot, sets);
         }
 
@@ -550,14 +598,14 @@ namespace ChefSkills
             switch (slot.SetAction)
             {
                 case LoadSet:
-                    return Lang.T("SELECT puts this set on your card. LEFT / RIGHT: save here, rename or delete",
-                        "SELECT để dùng bộ này. TRÁI / PHẢI: lưu đè, đổi tên hoặc xóa");
+                    return Lang.T("SELECT puts this set on your card. RIGHT: save over, rename or delete it",
+                        "SELECT để dùng bộ này. PHẢI: lưu đè, đổi tên hoặc xóa");
                 case SaveOverSet:
-                    return Lang.T("SELECT replaces this set with your card", "SELECT để thay bộ này bằng lựa chọn trên thẻ");
+                    return Lang.T("SELECT replaces this set with your card. LEFT: back", "SELECT để thay bộ này bằng lựa chọn trên thẻ. TRÁI: quay lại");
                 case RenameSet:
-                    return Lang.T("SELECT to give this set a new name", "SELECT để đặt tên mới cho bộ này");
+                    return Lang.T("SELECT to give this set a new name. LEFT: back", "SELECT để đặt tên mới cho bộ này. TRÁI: quay lại");
                 default:
-                    return Lang.T("SELECT to delete this set", "SELECT để xóa bộ này");
+                    return Lang.T("SELECT to delete this set. LEFT: back", "SELECT để xóa bộ này. TRÁI: quay lại");
             }
         }
     }

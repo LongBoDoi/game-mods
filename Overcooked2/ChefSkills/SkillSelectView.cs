@@ -2070,7 +2070,8 @@ namespace ChefSkills
 
         /// <summary>
         /// The SAVED SETS in the panel's rows: each set's name, and on the highlighted row what
-        /// SELECT does to it (between arrows when LEFT / RIGHT change that); rows past the list hide.
+        /// SELECT does to it (an arrow after it: RIGHT opens its actions), or one set's action list;
+        /// rows past the list hide.
         /// </summary>
         private static void ShowSets(Card card, CardInfo info, float pulse, float now)
         {
@@ -2090,10 +2091,12 @@ namespace ChefSkills
                 // The name being typed in gold; + NEW SET in green, apart from the sets; the set in use green too.
                 row.Name.color = here && info.SetNaming ? PointsColour : newRow ? BuffColour
                     : here ? TitleColour : inUse ? Color.Lerp(SettingNameColour, BuffColour, 0.5f) : SettingNameColour;
-                row.Pill.enabled = here;
+                // A set's action list has no values: just the highlight, unless DELETE? is asked.
+                bool pill = here && !string.IsNullOrEmpty(info.SetValues[s]);
+                row.Pill.enabled = pill;
                 row.Pill.color = danger ? new Color(0.45f, 0.16f, 0.14f, 1f) : PillSelectedColour;
-                row.PillFrame.enabled = here;
-                if (here) row.PillFrame.color = Color.Lerp(danger ? NerfColour : PointsColour, Color.white, 0.35f * pulse);
+                row.PillFrame.enabled = pill;
+                if (pill) row.PillFrame.color = Color.Lerp(danger ? NerfColour : PointsColour, Color.white, 0.35f * pulse);
                 string value = info.SetValues[s] ?? "";
                 if (row.Value.text != value)
                 {
@@ -2105,8 +2108,9 @@ namespace ChefSkills
                 SetScale(row.Root, Punch(now - row.PunchAt, 0.06f));
             }
             ShowSetPreview(card, info, now);
+            // On a set, an arrow to its right: RIGHT opens its action list.
             bool stepped = info.SetStepped && info.Setting >= 0 && info.Setting < rows;
-            card.SettingLeft.enabled = stepped;
+            card.SettingLeft.enabled = false;
             card.SettingRight.enabled = stepped;
             if (stepped)
                 PlaceArrows(card.SettingLeft, card.SettingRight, card.Tint, SettingArrowLeftX, SettingArrowRightX,

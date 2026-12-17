@@ -135,10 +135,10 @@ Type a name. Enter: keep it, Esc: cancel	输入名称。Enter：确定，Esc：�
 Type it on the keyboard, or UP / DOWN: letter, RIGHT: add, LEFT: remove. SELECT: keep it, BACK: cancel	用键盘输入，或 上 / 下：换字母，右：加，左：删。选择键：确定，后退键：取消	用鍵盤輸入，或 上 / 下：換字母，右：加，左：刪。選擇：確定，後退：取消
 Save your card as a new set, for any player on this PC to load later	把当前配置存为新配置，这台电脑上的任何玩家以后都能载入	把目前配置存為新配置，這台電腦上的任何玩家以後都能載入
 SELECT again to delete this set, BACK to keep it	再按选择键删除此配置，按后退键保留	再按選擇刪除此配置，按後退保留
-SELECT puts this set on your card. LEFT / RIGHT: save here, rename or delete	按选择键载入此配置。左 / 右：覆盖保存、重命名或删除	按選擇載入此配置。左 / 右：覆蓋儲存、重新命名或刪除
-SELECT replaces this set with your card	按选择键用当前配置覆盖此配置	按選擇用目前配置覆蓋此配置
-SELECT to give this set a new name	按选择键给此配置改名	按選擇為此配置改名
-SELECT to delete this set	按选择键删除此配置	按選擇刪除此配置
+SELECT puts this set on your card. RIGHT: save over, rename or delete it	按选择键载入此配置。右：覆盖保存、重命名或删除	按選擇載入此配置。右：覆蓋儲存、重新命名或刪除
+SELECT replaces this set with your card. LEFT: back	按选择键用当前配置覆盖此配置。左：返回	按選擇用目前配置覆蓋此配置。左：返回
+SELECT to give this set a new name. LEFT: back	按选择键给此配置改名。左：返回	按選擇為此配置改名。左：返回
+SELECT to delete this set. LEFT: back	按选择键删除此配置。左：返回	按選擇刪除此配置。左：返回
 COOKING	烹饪	烹飪
 SLOW BURN	防焦	耐燒
 CHOPPING	切菜	切菜
