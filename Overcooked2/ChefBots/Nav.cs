@@ -1,0 +1,500 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ChefBots
+{
+    /// <summary>
+    /// Where a chef can walk: a grid of 0.4 m cells (a third of a station tile, so a tile's centre is a cell's centre)
+    /// over the kitchen, each cell probed with the chef's own size against the scene's colliders: floor under it, nothing
+    /// solid in it, no kill volume (water, void, cars). Cells are probed again a slice at a time while the level runs,
+    /// so doors, tides and moving counters show up without per-level code. Routes are Dijkstra fields from a bot.
+    /// </summary>
+    internal sealed class Nav
+    {
+        internal const byte Walk = 1, Deadly = 2, Slip = 4, Fire = 8, Portal = 16, Belt = 32, Ramp = 64;
+
+        internal readonly GridManager Grid;
+        internal readonly int W, H;
+        internal readonly float Cell;
+        internal readonly byte[] Flags;
+        internal readonly float[] Cost;     // < 0: can't enter; else the price of entering, >= 1
+        internal readonly Vector2[] Drift;  // a walkway's push there (world x, z, m/s)
+        private readonly Vector2[] stepDir = new Vector2[8];
+        private readonly float[] floorY;
+        private readonly Vector3 origin, ax, az;
+        private readonly int minTX, minTZ;
+        private readonly float[] levels;   // floor heights the chefs start on, lowest first
+        private int cursor;
+        private readonly Dictionary<int, KeyValuePair<Travelator, Vector3>> belts = new Dictionary<int, KeyValuePair<Travelator, Vector3>>();
+
+        private int floorMask, blockMask, chefLayer;
+        private float radius = 0.35f, height = 1.4f;
+        private static readonly Collider[] Hits = new Collider[48];
+
+        private Nav(GridManager grid, int minX, int minZ, int maxX, int maxZ, float[] floors, PlayerControls chef)
+        {
+            Grid = grid;
+            origin = grid.GetPosFromGridLocation(new GridIndex(0, 0, 0));
+            ax = grid.GetPosFromGridLocation(new GridIndex(1, 0, 0)) - origin;
+            az = grid.GetPosFromGridLocation(new GridIndex(0, 0, 1)) - origin;
+            Cell = ax.magnitude / 3f;
+            levels = floors;
+            minTX = minX;
+            minTZ = minZ;
+            W = 3 * (maxX - minX + 1);
+            H = 3 * (maxZ - minZ + 1);
+            Flags = new byte[W * H];
+            Cost = new float[W * H];
+            floorY = new float[W * H];
+            Drift = new Vector2[W * H];
+            for (int d = 0; d < 8; d++)
+            {
+                Vector3 w = ax * DX[d] + az * DZ[d];
+                stepDir[d] = new Vector2(w.x, w.z).normalized;
+            }
+            Masks(chef);
+            for (int i = 0; i < Flags.Length; i++) Probe(i);
+            for (int i = 0; i < Flags.Length; i++) Price(i);
+        }
+
+        /// <summary>The grid of the kitchen's main station grid (the one most stations are on), or null.</summary>
+        internal static Nav Build(PlayerControls anyChef)
+        {
+            var count = new Dictionary<GridManager, int>();
+            StaticGridLocation[] all = Object.FindObjectsOfType<StaticGridLocation>();
+            GridManager best = null;
+            int bestCount = 0;
+            foreach (StaticGridLocation s in all)
+            {
+                GridManager g = s.AccessGridManager;
+                if (g == null) continue;
+                int n;
+                count.TryGetValue(g, out n);
+                count[g] = ++n;
+                if (n > bestCount) { bestCount = n; best = g; }
+            }
+            if (best == null) return null;
+            int minX = int.MaxValue, minZ = int.MaxValue, maxX = int.MinValue, maxZ = int.MinValue;
+            foreach (StaticGridLocation s in all)   // stations on the other grids too (a kitchen on two floors has one each)
+            {
+                if (s.AccessGridManager == null) continue;
+                GridIndex g = s.AccessGridManager == best ? s.GridIndex : best.GetUnclampedGridLocationFromPos(s.transform.position);
+                minX = Mathf.Min(minX, g.X); maxX = Mathf.Max(maxX, g.X);
+                minZ = Mathf.Min(minZ, g.Z); maxZ = Mathf.Max(maxZ, g.Z);
+            }
+            const int Margin = 3, Limit = 20;
+            minX = Mathf.Max(minX - Margin, -Limit); maxX = Mathf.Min(maxX + Margin, Limit);
+            minZ = Mathf.Max(minZ - Margin, -Limit); maxZ = Mathf.Min(maxZ + Margin, Limit);
+            // shortcut: a floor no chef starts on is missed (its cells read as drops or walls); from station grids' heights if such a kitchen shows up
+            var ys = new List<float>();
+            foreach (PlayerControls c in Object.FindObjectsOfType<PlayerControls>()) if (!c.m_bRespawning) ys.Add(c.transform.position.y);
+            if (ys.Count == 0) ys.Add(anyChef.transform.position.y);
+            ys.Sort();
+            var floors = new List<float>();
+            foreach (float y in ys) if (floors.Count == 0 || y - floors[floors.Count - 1] > 1.2f) floors.Add(y);   // closer is one floor (a step, a platform)
+            return new Nav(best, minX, minZ, maxX, maxZ, floors.ToArray(), anyChef);
+        }
+
+        private void Masks(PlayerControls chef)
+        {
+            chefLayer = chef.gameObject.layer;
+            int solid = 0;
+            for (int l = 0; l < 32; l++)
+                if (!Physics.GetIgnoreLayerCollision(chefLayer, l)) solid |= 1 << l;
+            solid &= ~(Bit("Players") | Bit("PlayersRespawn") | Bit("Ignore Raycast") | Bit("PlayerTriggerZone") | Bit("UI")
+                     | Bit("Attachments") | Bit("HeldAttachments") | Bit("AttachedBackpack") | Bit("PushedObjectBounds"));
+            floorMask = solid;
+            blockMask = solid & ~(Bit("Ground") | Bit("SlopedGround") | Bit("KillPlane"));
+            CapsuleCollider cap = chef.GetComponent<CapsuleCollider>();
+            if (cap == null) return;
+            Vector3 s = chef.transform.lossyScale;
+            radius = cap.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
+            height = Mathf.Max(cap.height * Mathf.Abs(s.y), 2f * radius);
+        }
+
+        private static int Bit(string layer)
+        {
+            int l = LayerMask.NameToLayer(layer);
+            return l < 0 ? 0 : 1 << l;
+        }
+
+        // --- cells --------------------------------------------------------------------------------------------
+
+        internal Vector3 Pos(int idx)
+        {
+            float u = minTX + (idx % W - 1) / 3f, v = minTZ + (idx / W - 1) / 3f;
+            Vector3 p = origin + u * ax + v * az;
+            p.y = floorY[idx];
+            return p;
+        }
+
+        /// <summary>The cell a point is in, or -1 off the grid.</summary>
+        internal int Index(Vector3 p)
+        {
+            Vector3 d = p - origin;
+            float u = Vector3.Dot(d, ax) / ax.sqrMagnitude, v = Vector3.Dot(d, az) / az.sqrMagnitude;
+            int i = Mathf.RoundToInt((u - minTX) * 3f) + 1, j = Mathf.RoundToInt((v - minTZ) * 3f) + 1;
+            return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i;
+        }
+
+        internal bool Open(int idx) { return idx >= 0 && idx < Cost.Length && Cost[idx] >= 0f; }
+
+        /// <summary>Open cells whose centre is within <paramref name="reach"/> of <paramref name="p"/> (XZ).</summary>
+        internal void Near(Vector3 p, float minReach, float reach, List<int> into)
+        {
+            int c = Index(p);
+            if (c < 0) return;
+            int cx = c % W, cz = c / W, r = Mathf.CeilToInt(reach / Cell) + 1;
+            for (int z = Mathf.Max(0, cz - r); z <= Mathf.Min(H - 1, cz + r); z++)
+                for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
+                {
+                    int i = z * W + x;
+                    if (!Open(i)) continue;
+                    Vector3 q = Pos(i);
+                    float d = new Vector2(q.x - p.x, q.z - p.z).magnitude;
+                    if (d <= reach && d >= minReach) into.Add(i);
+                }
+        }
+
+        /// <summary>Open cells beside a box, at most <paramref name="reach"/> from its side; none past its corners,
+        /// where a chef would face the next station.</summary>
+        internal void Beside(Bounds b, float reach, List<int> into)
+        {
+            for (int i = 0; i < Cost.Length; i++)
+            {
+                if (!Open(i)) continue;
+                Vector3 q = Pos(i);
+                float dx = Mathf.Max(b.min.x - q.x, q.x - b.max.x), dz = Mathf.Max(b.min.z - q.z, q.z - b.max.z);
+                if (dx > 0f && dz > 0f) continue;
+                float d = Mathf.Max(dx, dz);
+                if (d > 0.1f && d <= reach) into.Add(i);
+            }
+        }
+
+        // --- probing --------------------------------------------------------------------------------------------
+
+        /// <summary>Reads every walkway's push again: some turn round or stop while a level plays.</summary>
+        internal void Belts()
+        {
+            foreach (KeyValuePair<int, KeyValuePair<Travelator, Vector3>> b in belts)
+            {
+                Travelator t = b.Value.Key;
+                Vector3 v = t != null ? t.CalculateVelocityAtPoint(b.Value.Value, null) : Vector3.zero;
+                Drift[b.Key] = new Vector2(v.x, v.z);
+            }
+        }
+
+        /// <summary>Probes the next <paramref name="n"/> cells again (moving floors, doors, tides).</summary>
+        internal void Roll(int n)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                int i = cursor;
+                cursor = (cursor + 1) % Flags.Length;
+                byte before = Flags[i];
+                Probe(i);
+                if (Flags[i] != before)
+                {
+                    int x = i % W, z = i / W;
+                    for (int dz = -1; dz <= 1; dz++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = x + dx, nz = z + dz;
+                            if (nx >= 0 && nz >= 0 && nx < W && nz < H) Price(nz * W + nx);
+                        }
+                }
+            }
+        }
+
+        private void Probe(int idx)
+        {
+            Vector3 at = PosAt(idx);
+            byte f = 0;
+            RaycastHit hit = default(RaycastHit);
+            Drift[idx] = Vector2.zero;
+            belts.Remove(idx);
+            // from the top floor down: a surface well below a floor is the next floor's (or a drop, under the lowest)
+            int k = levels.Length - 1;
+            bool any = false;
+            for (; k >= 0; k--)
+            {
+                any = Physics.Raycast(new Vector3(at.x, levels[k] + 1f, at.z), Vector3.down, out hit, 2.5f, floorMask, QueryTriggerInteraction.Ignore);
+                if (any && (hit.point.y >= levels[k] - 0.65f || k == 0)) break;
+            }
+            if (k < 0) k = 0;
+            float level = levels[k];
+            floorY[idx] = level;
+            if (!any || hit.collider.GetComponent<RespawnCollider>() != null || hit.point.y < level - 0.65f)
+            {
+                Flags[idx] = Deadly;
+                return;
+            }
+            // above the floor: a counter, or ground climbing to the next floor up (stairs, a ramp)
+            bool climb = k + 1 < levels.Length && hit.point.y < levels[k + 1] + 0.65f && (blockMask & (1 << hit.collider.gameObject.layer)) == 0;
+            if (hit.normal.y < 0.53f || (hit.point.y > level + 0.65f && !climb)) { Flags[idx] = 0; return; }
+            floorY[idx] = hit.point.y;
+            Vector3 foot = hit.point;
+            int n = Physics.OverlapCapsuleNonAlloc(foot + Vector3.up * (radius + 0.1f), foot + Vector3.up * Mathf.Max(height - radius, radius + 0.1f),
+                radius * 0.9f, Hits, blockMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Rigidbody rb = Hits[i].attachedRigidbody;
+                if (rb != null && !rb.isKinematic) continue;                       // loose items
+                if (Hits[i].GetComponentInParent<PlayerControls>() != null) continue; // chefs and what they hold
+                Flags[idx] = 0;
+                return;
+            }
+            f = Walk;
+            if (hit.collider.gameObject.layer == LayerMask.NameToLayer("SlopedGround")) f |= Ramp;
+            n = Physics.OverlapCapsuleNonAlloc(foot + Vector3.up * 0.3f, foot + Vector3.up * 1.2f, 0.25f, Hits, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                GameObject go = Hits[i].gameObject;
+                RespawnCollider rc = go.GetComponent<RespawnCollider>();
+                if (rc != null && rc.enabled && (rc.m_respawnFilter.value & (1 << chefLayer)) != 0) f |= Deadly;
+                if (go.GetComponent<SlipCollider>() != null) f |= Slip;
+                if (go.GetComponent<FireHazard>() != null) f |= Fire;
+                if (go.GetComponent<Teleportal>() != null) f |= Portal;
+            }
+            Travelator belt = hit.collider.GetComponentInParent<Travelator>();
+            if (belt != null && belt.enabled)
+            {
+                f |= Belt;
+                Vector3 v = belt.CalculateVelocityAtPoint(hit.point, null);
+                Drift[idx] = new Vector2(v.x, v.z);
+                belts[idx] = new KeyValuePair<Travelator, Vector3>(belt, hit.point);
+            }
+            Flags[idx] = f;
+        }
+
+        private Vector3 PosAt(int idx)
+        {
+            float u = minTX + (idx % W - 1) / 3f, v = minTZ + (idx / W - 1) / 3f;
+            return origin + u * ax + v * az;
+        }
+
+        // Price of entering a cell: blocked, deadly and portal cells can't be entered; edges of drops cost more.
+        private void Price(int idx)
+        {
+            byte f = Flags[idx];
+            if ((f & Walk) == 0 || (f & (Deadly | Portal)) != 0) { Cost[idx] = -1f; return; }
+            float c = 1f;
+            if ((f & Slip) != 0) c += 6f;
+            if ((f & Fire) != 0) c += 20f;
+            if ((f & Belt) != 0) c += 0.3f;   // the push sideways; along or against it is priced per step
+            int x = idx % W, z = idx / W;
+            bool fast = (f & Belt) != 0 && Drift[idx].sqrMagnitude > 9f;
+            int r = fast ? 2 : 1;   // a fast walkway pushes a chef that close to an edge over it
+            for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int nx = x + dx, nz = z + dz;
+                    if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+                    if ((Flags[nz * W + nx] & Deadly) != 0) { c += fast ? 8f : 3f; dz = r + 1; break; }
+                }
+            Cost[idx] = c;
+        }
+
+        // a chef walks from one cell to the next: no ledge between them (steep stairs rise ~0.5 a cell)
+        private bool Step(int a, int b)
+        {
+            return Mathf.Abs(floorY[a] - floorY[b]) <= (((Flags[a] | Flags[b]) & Ramp) != 0 ? 0.6f : 0.45f);
+        }
+
+        /// <summary>A straight walk from a to b crosses only open cells, and no ledge.</summary>
+        internal bool Clear(Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a;
+            d.y = 0f;
+            float len = d.magnitude;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(len / (Cell * 0.5f)));
+            int was = -1;
+            for (int s = 0; s <= steps; s++)
+            {
+                Vector3 p = a + d * (s / (float)steps);
+                int i = Index(p);
+                if (!Open(i) || (was >= 0 && !Step(was, i))) return false;
+                was = i;
+                // the chef is wider than a line: check both sides too
+                Vector3 side = new Vector3(-d.z, 0f, d.x);
+                if (len > 1e-3f) side *= radius * 0.8f / len;
+                if (!Open(Index(p + side)) || !Open(Index(p - side))) return false;
+            }
+            return true;
+        }
+
+        // --- routes ---------------------------------------------------------------------------------------------
+
+        internal sealed class Field
+        {
+            internal readonly float[] Dist;
+            internal readonly int[] Parent;
+            internal readonly float[] Extra;
+            internal readonly List<int> Stamped = new List<int>();
+            internal int Start = -1;
+            private readonly int[] heap;
+            private readonly float[] key;
+            private int count;
+
+            internal Field(int n)
+            {
+                Dist = new float[n];
+                Parent = new int[n];
+                Extra = new float[n];
+                heap = new int[n * 8 + 8];
+                key = new float[heap.Length];
+            }
+
+            internal void Push(int cell, float k)
+            {
+                if (count >= heap.Length) return;
+                int i = count++;
+                while (i > 0)
+                {
+                    int p = (i - 1) / 2;
+                    if (key[p] <= k) break;
+                    heap[i] = heap[p]; key[i] = key[p]; i = p;
+                }
+                heap[i] = cell; key[i] = k;
+            }
+
+            internal int Pop(out float k)
+            {
+                int top = heap[0];
+                k = key[0];
+                int lastCell = heap[--count];
+                float lastKey = key[count];
+                int i = 0;
+                while (true)
+                {
+                    int c = 2 * i + 1;
+                    if (c >= count) break;
+                    if (c + 1 < count && key[c + 1] < key[c]) c++;
+                    if (key[c] >= lastKey) break;
+                    heap[i] = heap[c]; key[i] = key[c]; i = c;
+                }
+                heap[i] = lastCell; key[i] = lastKey;
+                return top;
+            }
+
+            internal bool Empty { get { return count == 0; } }
+            internal void Clear() { count = 0; }
+        }
+
+        internal Field NewField() { return new Field(W * H); }
+
+        /// <summary>Adds a soft price around a point (other chefs): never walls anyone in.</summary>
+        internal void Stamp(Field f, Vector3 at, float reach, float price)
+        {
+            int c = Index(at);
+            if (c < 0) return;
+            int cx = c % W, cz = c / W, r = Mathf.CeilToInt(reach / Cell);
+            for (int z = Mathf.Max(0, cz - r); z <= Mathf.Min(H - 1, cz + r); z++)
+                for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
+                {
+                    float d = Mathf.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)) * Cell;
+                    if (d >= reach) continue;
+                    int i = z * W + x;
+                    if (f.Extra[i] == 0f) f.Stamped.Add(i);
+                    f.Extra[i] += price * (1f - d / reach);
+                }
+        }
+
+        internal void ClearStamps(Field f)
+        {
+            for (int i = 0; i < f.Stamped.Count; i++) f.Extra[f.Stamped[i]] = 0f;
+            f.Stamped.Clear();
+        }
+
+        private static readonly int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 };
+        private static readonly int[] DZ = { 0, 0, 1, -1, 1, -1, 1, -1 };
+
+        /// <summary>Walking cost from <paramref name="from"/> to every cell (no corner cutting, max step height).
+        /// A start inside a blocked cell (brushing a counter) still spreads out.</summary>
+        internal void Fill(Field f, Vector3 from)
+        {
+            int start = Index(from);
+            if (!Open(start)) start = NearestOpen(from);   // a chef pressed into a counter's edge
+            for (int i = 0; i < f.Dist.Length; i++) { f.Dist[i] = float.MaxValue; f.Parent[i] = -1; }
+            f.Start = start;
+            if (start < 0) return;
+            f.Clear();
+            f.Dist[start] = 0f;
+            f.Push(start, 0f);
+            while (!f.Empty)
+            {
+                float k;
+                int cur = f.Pop(out k);
+                if (k > f.Dist[cur]) continue;
+                int x0 = cur % W, z0 = cur / W;
+                for (int d = 0; d < 8; d++)
+                {
+                    int nx = x0 + DX[d], nz = z0 + DZ[d];
+                    if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+                    int n = nz * W + nx;
+                    if (Cost[n] < 0f) continue;
+                    if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f)) continue;
+                    if (!Step(cur, n)) continue;
+                    float nd = k + (d < 4 ? 1f : 1.4142f) * (Cost[n] * Along(n, d) + f.Extra[n]);
+                    if (nd < f.Dist[n]) { f.Dist[n] = nd; f.Parent[n] = cur; f.Push(n, nd); }
+                }
+            }
+        }
+
+        // a walkway carries a chef along (chefs run at about 6 m/s): quicker with it, slower against it
+        private float Along(int n, int d)
+        {
+            Vector2 v = Drift[n];
+            if (v.x == 0f && v.y == 0f) return 1f;
+            float b = Vector2.Dot(v, stepDir[d]);
+            float speed = b + Mathf.Sqrt(Mathf.Max(0f, b * b - v.sqrMagnitude + 36f));   // what 6 m/s makes that way on it
+            float slow = speed < 1f ? 30f : 6f / Mathf.Max(1.5f, speed);
+            return v.sqrMagnitude > 9f ? Mathf.Max(1f, slow) * 1.5f : slow;   // a fast one throws chefs off its end: ride it only when needed
+        }
+
+        /// <summary>The walkway push where a chef stands (zero off walkways).</summary>
+        internal Vector3 DriftAt(Vector3 p)
+        {
+            int i = Index(p);
+            return i < 0 ? Vector3.zero : new Vector3(Drift[i].x, 0f, Drift[i].y);
+        }
+
+        internal int NearestOpen(Vector3 p)
+        {
+            int c = Index(p);
+            int cx, cz;
+            if (c < 0)
+            {
+                Vector3 d = p - origin;
+                cx = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, ax) / ax.sqrMagnitude - minTX) * 3f) + 1, 0, W - 1);
+                cz = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, az) / az.sqrMagnitude - minTZ) * 3f) + 1, 0, H - 1);
+            }
+            else { cx = c % W; cz = c / W; }
+            for (int r = 0; r <= 4; r++)
+            {
+                int best = -1;
+                float bestD = float.MaxValue;
+                for (int z = cz - r; z <= cz + r; z++)
+                    for (int x = cx - r; x <= cx + r; x++)
+                    {
+                        if (x < 0 || z < 0 || x >= W || z >= H) continue;
+                        int i = z * W + x;
+                        if (!Open(i)) continue;
+                        float d = (PosAt(i) - p).sqrMagnitude;
+                        if (d < bestD) { bestD = d; best = i; }
+                    }
+                if (best >= 0) return best;
+            }
+            return -1;
+        }
+
+        /// <summary>The cells from the field's start to <paramref name="goal"/>, start excluded.</summary>
+        internal void Path(Field f, int goal, List<int> into)
+        {
+            into.Clear();
+            if (goal < 0 || f.Dist[goal] == float.MaxValue) return;
+            for (int c = goal; c != -1 && c != f.Start; c = f.Parent[c]) into.Add(c);
+            into.Reverse();
+        }
+    }
+}

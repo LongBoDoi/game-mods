@@ -142,6 +142,7 @@ namespace ChefCam
             foreach (PlayerIDProvider provider in Object.FindObjectsOfType<PlayerIDProvider>().OrderBy(p => (int)p.GetID()).ThenBy(p => p.GetInstanceID()))
             {
                 if (!provider.IsLocallyControlled()) continue;
+                if (provider.GetID() >= PlayerInputLookup.Player.Five) continue;   // Chef Bots' computer chefs: nobody watches them
                 PlayerControls chef = provider.GetComponent<PlayerControls>();
                 if (chef == null) continue;
                 View view = everyChef ? null : views.FirstOrDefault(v => v.Player == provider.GetID());

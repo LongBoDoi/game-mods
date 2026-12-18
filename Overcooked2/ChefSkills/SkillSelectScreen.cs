@@ -1250,6 +1250,7 @@ namespace ChefSkills
             {
                 if (!provider.IsLocallyControlled()) continue;
                 if (provider.GetComponent<PlayerControls>() == null) continue;
+                if (provider.GetID() >= PlayerInputLookup.Player.Five) continue;   // Chef Bots' computer chefs: no player to pick skills
                 PlayerInputLookup.Player id = provider.GetID();
                 List<uint> chefs;
                 if (!players.TryGetValue(id, out chefs))

@@ -104,6 +104,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'ChefMemory'; Kind = 'Mod'
         Blurb = 'each player gets back the chef they last picked (needs OC2DIYChef)'
         Id = 'com.manhl.overcooked2.chefmemory'; LegacyId = $null; Files = @(); Requires = 'DIYChefFastInit.dll' }
+    [pscustomobject]@{ Key = 'ChefBots'; Kind = 'Mod'
+        Blurb = 'computer chefs cook with you when friends can''t join (offline co-op, up to 3)'
+        Id = 'com.manhl.overcooked2.chefbots'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
         Blurb = 'our own DIY levels (Orbit Galley) in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }

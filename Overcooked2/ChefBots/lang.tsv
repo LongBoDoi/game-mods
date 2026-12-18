@@ -1,0 +1,8 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+General	常规	一般
+How many computer chefs join you in a kitchen when you play alone or with fewer than four players on this PC (offline, co-op). 0 turns them off. A level with bots plays by the rules for that many players (order pace, star scores, chopping). Takes effect from the next level.	你在本机单人游玩或本机玩家少于四人时（离线、合作），有多少名电脑厨师和你一起进厨房。0 为关闭。有电脑厨师的关卡按相应人数的规则进行（订单节奏、星级分数、切菜）。从下一关开始生效。	你在本機單人遊玩或本機玩家少於四人時（離線、合作），有多少名電腦廚師和你一起進廚房。0 為關閉。有電腦廚師的關卡按相應人數的規則進行（訂單節奏、星級分數、切菜）。從下一關開始生效。
+Bot chefs	电脑厨师	電腦廚師

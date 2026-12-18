@@ -52,7 +52,10 @@ namespace LevelBrowser
         private EventSystem[] systems = new EventSystem[0];
         private static SelectSaveDialog[] dialogs = new SelectSaveDialog[0];
         private GameObject lastSelected;
-        private float followUntil;
+        private T17ScrollView scrollView;
+        private bool scrollerFollows;
+        private float goal = -1f;
+        private const float Glide = 14f;
 
         internal static void Attach(FrontendOptionsMenu menu)
         {
@@ -73,6 +76,8 @@ namespace LevelBrowser
             content = (RectTransform)transform;
             layout = GetComponent<LayoutGroup>();
             fitter = GetComponent<ContentSizeFitter>();
+            scrollView = GetComponentInParent<T17ScrollView>();
+            scrollerFollows = scrollView != null && scrollView.m_bScrollToSelectedElement;
         }
 
         private void OnEnable()
@@ -81,6 +86,7 @@ namespace LevelBrowser
             systems = Resources.FindObjectsOfTypeAll<EventSystem>();
             dialogs = Resources.FindObjectsOfTypeAll<SelectSaveDialog>();
             lastSelected = null;
+            goal = -1f;
         }
 
         private void OnDisable()
@@ -100,11 +106,14 @@ namespace LevelBrowser
             return false;
         }
 
-        /// <summary>The menu's own list layout, off while the grid places the buttons.</summary>
+        /// <summary>The menu's own list layout and its follow-the-selection scrolling, off while the
+        /// grid places the buttons: the scroller steps one list row per index, so a move to the next
+        /// card in the same grid row slid the view by a row.</summary>
         private void SetLayoutOwners(bool on)
         {
             if (layout != null) layout.enabled = on;
             if (fitter != null) fitter.enabled = on;
+            if (scrollView != null) scrollView.m_bScrollToSelectedElement = on && scrollerFollows;
         }
 
         private void LateUpdate()
@@ -197,24 +206,34 @@ namespace LevelBrowser
             return null;
         }
 
-        /// <summary>The menu's scroller knows list rows, not grid rows: keep a newly selected card
-        /// in view, and the list within its bounds.</summary>
+        /// <summary>Glides the view to a newly selected item that is out of sight (to the very top or
+        /// bottom when that already shows it) and keeps the list within its bounds. Between moves the
+        /// wheel and the scrollbar scroll freely.</summary>
         private void Scroll(float height, GameObject selected)
         {
             var viewport = transform.parent as RectTransform;
             if (viewport == null) return;
-            float view = viewport.rect.height, scroll = content.anchoredPosition.y;
-            // The menu's scroller moves to the selection a frame or two later by its list sums: hold ours a moment.
-            if (selected != lastSelected) followUntil = Time.unscaledTime + 0.5f;
-            if (selected != null && Time.unscaledTime < followUntil)
+            float view = viewport.rect.height, scroll = content.anchoredPosition.y, end = Mathf.Max(0f, height - view);
+            if (selected != null && selected != lastSelected)
             {
+                goal = -1f;
                 var rect = (RectTransform)selected.transform;
-                float top = -rect.anchoredPosition.y - rect.rect.height / 2f - Pad, bottom = top + rect.rect.height + 2f * Pad;
-                if (top < scroll) scroll = top;
-                else if (bottom > scroll + view) scroll = bottom - view;
+                float top = -rect.anchoredPosition.y - rect.rect.height / 2f - Gap, bottom = top + rect.rect.height + 2f * Gap;
+                if (bottom <= view) goal = 0f;
+                else if (top >= end) goal = end;
+                else if (top < scroll) goal = top;
+                else if (bottom > scroll + view) goal = bottom - view;
+                // Just opened, or back from outside the grid: no glide from wherever the view was.
+                if (lastSelected == null && goal >= 0f) scroll = goal;
             }
             lastSelected = selected;
-            scroll = Mathf.Clamp(scroll, 0f, Mathf.Max(0f, height - view));
+            if (goal >= 0f)
+            {
+                goal = Mathf.Min(goal, end);
+                scroll = Mathf.Lerp(scroll, goal, 1f - Mathf.Exp(-Glide * Time.unscaledDeltaTime));
+                if (Mathf.Abs(scroll - goal) < 0.5f) { scroll = goal; goal = -1f; }
+            }
+            scroll = Mathf.Clamp(scroll, 0f, end);
             if (!Mathf.Approximately(scroll, content.anchoredPosition.y)) content.anchoredPosition = new Vector2(content.anchoredPosition.x, scroll);
         }
 
