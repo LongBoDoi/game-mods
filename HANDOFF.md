@@ -139,10 +139,41 @@ The core loop is sound. s_sushi_1_1 reaches 3 stars with no failures. The remain
 2. **Wizard.** When a job's route is ∞ because the stairs are gone, park the job and do same-floor work until `Nav` re-probes and finds the stairs back. Don't let it loop.
 3. **Idle time.** Idle bots could prepare ahead for likely next orders: chop or fetch the parts the current tickets' recipes share. The README lists this as not in this version, so it would be a feature, not a fix.
 
+## Review of the Late Fixes
+
+The review is workflow `wf_bb8cce9f-15e`, started at 15:40. Its state at 17:05:
+
+- The planner reviewer had returned the two findings below.
+- Its adversarial verifier was still running.
+- The nav reviewer (Nav.cs: fix_levels, fix_ramp, fix_belt3) had not returned.
+
+Both findings are **unverified**.
+
+1. **Brain.cs:426 (fix_cake), medium. A finished cake can be binned.**
+   - **Cause:**
+     - On s_balloon_6_4 the plain cake's parts (flour, egg, honey) are a subset of the carrot and chocolate cakes' parts.
+     - `Kitchen.CanMake` checks only that a tin's contents fit, so an older carrot or chocolate ticket can claim a plain cake that is baking or baked.
+     - `Maker` picks again every tick and scores a tin a bot holds higher (`Count * 10 + Rank`, held = 2).
+     - The claiming ticket sees a missing part with `Progress > 0` and adds "carry to bin". That bins a finished plain cake that another ticket wanted.
+   - **Reverse ticket order:** a baking tin goes off and on the oven over and over.
+   - **The reviewer's suggested fix:** `CanMake` rejects a tin that has started to bake unless its contents already complete the part. First check what would then keep an unclaimed, half-filled tin from burning in the oven.
+2. **Brain.cs:433 (fix_cake with fix_dash), medium. A mixed tin goes back and forth.**
+   - **Setup:**
+     - Tickets: [carrot (0), plain (1)].
+     - Two mixed flour+egg+honey tins sit on counters.
+     - No carrot has been chopped.
+   - **What happens:**
+     - Ticket 1 sends its tin to the oven, and a bot lifts it.
+     - Ticket 0's `Maker` then takes the held tin (score 32 against 31). Its carrot is missing, so `mixing` stays true, and `Mixed >= 1` sends the tin to a counter.
+     - The claims go back to how they were, and the bot lifts it again, until the plain ticket expires.
+   - **Before the fixes**, both tickets sent a mixed tin to the oven, so a claim switch changed nothing.
+
+**Both have one cause:** `Maker` re-picks tins every tick across tickets whose recipes nest, and a held tin outranks the others. A likely shared fix is to keep each ticket's tin from the last tick while it still fits (sticky claims). Probe s_balloon_6_4 against its baseline after any change.
+
 ## Next Steps
 
-1. If the review result is not added below this document, re-run it in the new session:
-   - Call `Workflow({scriptPath: "/Users/dev/Source Code/game-mods/.tools/chefbots-work/review/late-fixes-review.js"})`. Resuming from `wf_bb8cce9f-15e` works only in the old session.
+1. Act on the review:
+   - If the section above still says the verifier was running, re-run the review in the new session with `Workflow({scriptPath: "/Users/dev/Source Code/game-mods/.tools/chefbots-work/review/late-fixes-review.js"})`. Resuming from `wf_bb8cce9f-15e` works only in the old session.
    - Apply only the CONFIRMED findings.
 2. Build with `bash Overcooked2/ChefBots/build.sh /tmp/cb.dll`. CS0649 on `ObjToStr` is the only expected warning.
 3. Run the regression probe from `Overcooked2/ChefBots/probe`:
