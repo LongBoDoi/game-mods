@@ -1,7 +1,8 @@
 # Handoff
 
 > Generated: 2026-12-18 17:00 (+07)
-> Project: /Users/dev/Source Code/game-mods, folder Overcooked2/ChefBots
+> Project: the game-mods repo, folder Overcooked2/ChefBots. All paths below are relative to the repo root unless they say "original Mac".
+> Machine: written on the user's Mac. The next session runs on another machine, so nothing outside git came along. That includes `.tools/`, Claude's auto-memory, and the old transcript.
 > Session summary: Built ChefBots (1 to 3 computer chefs for Overcooked! 2 offline co-op), tested it in the real game with a probe harness on 7 kitchens, and fixed what the probes showed. A review of the last fixes was still running at 5 pm, so the work was committed and pushed as it stood.
 
 ## Goal
@@ -60,7 +61,7 @@ The end state:
   - a real human moving around the bots
   - deep fryer kitchens (s_rapids_2_1, s_mine_5_3)
   - the Windows `build.cmd`. Only `build.sh` on the Mac was run.
-- **Review not finished.** The review of the late fixes (workflow `wf_bb8cce9f-15e`: fix_cake, fix_dash, fix_hazard, fix_levels, fix_ramp, fix_edge, fix_belt3, fix_belt4) had no verdicts at 5 pm. See Next Steps.
+- **Review not finished.** The review of the late fixes was stopped at 17:10 with two unverified findings. See "Review of the Late Fixes".
 
 ## Files in Play
 
@@ -81,8 +82,6 @@ The end state:
 | `Overcooked2/installer/Install.ps1`, `Install.cmd` | Install ChefBots (CRLF) |
 | `Overcooked2/ModUpdater/Catalog.cs`, `lang.tsv`, `README.md` | The Mod Updater lists ChefBots |
 | `README.md`, `Overcooked2/README.md`, `Overcooked2/TiengViet/README.md` | List ChefBots |
-| `.tools/chefbots-work/review/` (gitignored) | Every `fix_*.py` from the last session, each showing its exact old and new text; `Nav.before-levels.cs` (Nav.cs before the floor-levels change); `late-fixes-review.js`, the review workflow with paths already pointing here |
-| `.tools/chefbots-work/probe-out/` | The last probe's `LogOutput.log` and `summary.txt` (s_mine_4_3, 3 delivered) |
 
 ## What Has Been Tried (and Why It Failed)
 
@@ -141,13 +140,41 @@ The core loop is sound. s_sushi_1_1 reaches 3 stars with no failures. The remain
 
 ## Review of the Late Fixes
 
-The review is workflow `wf_bb8cce9f-15e`, started at 15:40. Its state at 17:05:
+The review ran as a workflow in the old session from 15:40. It was stopped at 17:10 when the work moved to another machine:
 
-- The planner reviewer had returned the two findings below.
-- Its adversarial verifier was still running.
-- The nav reviewer (Nav.cs: fix_levels, fix_ramp, fix_belt3) had not returned.
+- Only the planner reviewer returned, with the two findings below.
+- Its verifier never finished.
+- The nav reviewer never returned.
 
 Both findings are **unverified**.
+
+**What the late fixes changed.** Review these. The code from before them is not in git, because the mod was first committed after them.
+
+- **Nav.cs, fix_levels:**
+  - The grid's bounds cover stations on every GridManager, converted with `GetUnclampedGridLocationFromPos`.
+  - The grid has several floor levels instead of one reference height. Levels come from the chefs' start heights, merged when within 1.2 m.
+  - `Probe(idx)` casts down from each level, top first, and may accept Ground-layer surfaces between levels as stairs ("climb").
+- **Nav.cs, fix_ramp:** cells on the SlopedGround layer get the `Ramp` flag. `Step(a, b)` allows 0.6 m between neighbours when either cell is a ramp, else 0.45 m. Both `Fill` and `Clear` use it.
+- **Nav.cs, fix_belt3:** belt cells cache their Travelator and hit point, and `Belts()` re-reads every belt's push each frame.
+- **Brain.cs, fix_cake** (the maker branch of `Provide`):
+  - A bowl that bakes (`Mix` and `Cook` both set) and still misses parts goes from a cooker back to a mixer, or to the bin once it has started to bake.
+  - `mixing` stays true for a SelfMix bowl while parts are missing.
+- **fix_dash:**
+  - Bot.cs `Dash`: the bot dashes only if `Nav.Clear(pos, pos + forward * 4)` holds and the floor there is within 0.3 m of its height.
+  - Brain.cs: a held or loose bowl with `Mixed >= 1` waits on a counter instead of going back to the mixer.
+- **Bot.cs, fix_edge:** `Walk` stops steering when the cell just ahead has turned `Deadly` since the route was made (not on walkways), and sets `fresh` to re-route.
+- **Kitchen.cs, fix_hazard:** fires on FireHazard objects with `m_lifetime > 0` are left out of `Kitchen.Fires`.
+- **Bot.cs, fix_belt4:** on a fast walkway going the bot's way, the walkway carries the bot (`Steer` zero). The look-ahead target is 3 cells ahead on fast walkways.
+
+**Where to look hardest:**
+
+- Single-floor kitchens must behave exactly as before, and counters must never become walkable.
+- The k-loop in `Nav.Probe`: index bounds, the `hit` reused across iterations, the `k == 0` case.
+- `Roll()` re-probes, `Step` called with index -1, and the belts dictionary changing while it is iterated.
+- Jobs that undo each other.
+- A bot that freezes: `fresh = true` without re-sensing, or the edge stop repeating.
+- Pancake bowls, which only mix, against cake bowls, which mix and then bake.
+- Fires that need fighting being ignored.
 
 1. **Brain.cs:426 (fix_cake), medium. A finished cake can be binned.**
    - **Cause:**
@@ -172,11 +199,14 @@ Both findings are **unverified**.
 
 ## Next Steps
 
-1. Act on the review:
-   - If the section above still says the verifier was running, re-run the review in the new session with `Workflow({scriptPath: "/Users/dev/Source Code/game-mods/.tools/chefbots-work/review/late-fixes-review.js"})`. Resuming from `wf_bb8cce9f-15e` works only in the old session.
-   - Apply only the CONFIRMED findings.
-2. Build with `bash Overcooked2/ChefBots/build.sh /tmp/cb.dll`. CS0649 on `ObjToStr` is the only expected warning.
-3. Run the regression probe from `Overcooked2/ChefBots/probe`:
+1. Finish the review:
+   - Verify the two cake-tin findings against the code and the decompiled game rules.
+   - Review the late fixes listed in "Review of the Late Fixes": one reviewer for Nav.cs, one for Brain.cs, Bot.cs and Kitchen.cs, then an adversarial check of what they find.
+   - Apply only the confirmed findings.
+2. Build. CS0649 on `ObjToStr` is the only expected warning.
+   - On a Mac: `bash Overcooked2/ChefBots/build.sh /tmp/cb.dll`. It never installs.
+   - On Windows: `Overcooked2\ChefBots\build.cmd`. It finds the game through Steam, or through `GAME_DIR` if set, and copies the DLL straight into `<game>\BepInEx\plugins\ChefBots`. Close the game first.
+3. Run the regression probe. The harness works only on a Mac with the Steam game, BepInEx and Mono's `mcs`, because run.sh uses the Mac game path and `defaults`. On Windows, test by hand or port run.sh first. On a Mac, from `Overcooked2/ChefBots/probe`:
    - `SCENE=s_sushi_1_1 BOTS=3 SECONDS=150 caffeinate -dimsu ./run.sh 600`
    - Expect about 34 delivered and 3 stars.
    - Then probe the scene the change touches with `SECONDS=200`.
@@ -190,9 +220,9 @@ Both findings are **unverified**.
 ## Key Constraints
 
 - **Game and build:**
-  - Overcooked! 2 is the Steam Mono build: Unity 2017.4, .NET 3.5, BepInEx 5.4.23.2, at `~/Library/Application Support/Steam/steamapps/common/Overcooked! 2/` on the Mac.
+  - Overcooked! 2 is the Steam Mono build: Unity 2017.4, .NET 3.5, BepInEx 5.4.23.2. On the original Mac it is at `~/Library/Application Support/Steam/steamapps/common/Overcooked! 2/`. On Windows, `build.cmd` finds it through Steam.
   - C# 5 only (`mcs -langversion:5`): no `?.`, `$""`, `nameof`, expression-bodied members, `out var`, tuples or pattern matching.
-  - The decompiled game code is in `Overcooked2/_decompiled/Assembly-CSharp/` (gitignored). Grep it to confirm game rules.
+  - The decompiled game code was in `Overcooked2/_decompiled/Assembly-CSharp/` on the original Mac. It is gitignored, so decompile `Assembly-CSharp.dll` again (with ILSpy or dnSpy) to check game rules on a new machine.
 - **Text and files:**
   - Log text is in Vietnamese and code comments are in English.
   - UI text goes through `Lang.T(en, vi)`, with Chinese in `lang.tsv`. Check it with `python3 -I tools/langtable.py check ChefBots`, run from `Overcooked2/`.
@@ -210,11 +240,18 @@ Both findings are **unverified**.
   - The user's game has PlatePartialPlating, so plates take parts in any order.
   - A kitchen loaded from the start screen plays the 1-player variant, so the probe loads twice.
   - Options: `MAP=t1,t2` dumps the grid (x marks cells bot 0 can't reach), `RAYS=x1,z1,x2,z2` dumps every surface along a line, `FIRE=t` lights a counter, `LIST=1` lists kitchens.
-  - The auto-memory note `chefbots-probe-gotchas.md` holds the rest.
+  - The probe swaps in the repo's ChefCam and turns following off.
+  - Other scenes:
+    - s_sushi_1_2: rice.
+    - s_rapids_2_1 and s_mine_5_3: deep fryer, never probed.
+    - s_mine_2_4 (burritos) and s_wizard_3_1 (pizza): these need prep bases, which the bots don't support.
+  - `.tools/` is gitignored, so the old session's fix scripts, probe logs and review script stayed on the original Mac.
 - **How the user works:** this session ran with `/ponytail:ponytail ultra` (the smallest complete change, pushing back on extras, and ending each reply with what was skipped and the risks) and with Ultracode on (workflows with adversarial verification for substantive work).
 
 ## Memory Pointers
 
-- The auto-memory `chefbots-probe-gotchas.md`, listed in MEMORY.md, loads by itself. It covers fps, killing by PID, the two loads, what each scene has, and the baselines.
-- claude-mem search returned HTTP 503 ("Service initializing") at handoff time, so there are no observation IDs here. Searches worth running: `ChefBots wizard stairs vanish`, `ChefBots cake bowl oven mixed`, `ChefBots burger pans burn`.
-- The full transcript of the build session is at `/Users/dev/.claude-accounts/tvgp/projects/-Users-dev-Source-Code-game-mods/b7c255ef-4f9f-4008-9f11-803321e71755.jsonl`.
+None of these exist on the new machine. Everything the next session needs is in this file.
+
+- **Auto-memory:** on the original Mac, the note `chefbots-probe-gotchas.md` held the probe notes. Its content is in "What Has Been Tried" and "Key Constraints" above.
+- **claude-mem:** search returned HTTP 503 ("Service initializing") at handoff time, so no observation IDs are listed.
+- **Transcript:** the old session's transcript stayed on the original Mac.
