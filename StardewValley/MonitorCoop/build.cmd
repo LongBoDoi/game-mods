@@ -2,7 +2,10 @@
 rem Builds MonitorCoop.dll and stages it with its manifest in ..\dist\MonitorCoop\ for Release.ps1.
 rem   build.cmd -p:DeployToGame=true                     also installs it into the game's Mods folder
 rem   build.cmd -p:GameDir="D:\Games\Stardew Valley"     game somewhere else
-dotnet build "%~dp0MonitorCoop.csproj" -c Release -nologo %*
+rem Uses the repo's private .NET SDK in .tools\dotnet (git-ignored), else a dotnet on PATH.
+set "DOTNET=%~dp0..\..\.tools\dotnet\dotnet.exe"
+if not exist "%DOTNET%" set "DOTNET=dotnet"
+"%DOTNET%" build "%~dp0MonitorCoop.csproj" -c Release -nologo %*
 if errorlevel 1 (
     echo.
     echo Build FAILED.
