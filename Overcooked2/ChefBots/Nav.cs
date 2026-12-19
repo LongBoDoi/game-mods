@@ -139,12 +139,23 @@ namespace ChefBots
 
         internal bool Open(int idx) { return idx >= 0 && idx < Cost.Length && Cost[idx] >= 0f; }
 
-        /// <summary>Open cells whose centre is within <paramref name="reach"/> of <paramref name="p"/> (XZ).</summary>
+        // the floor a height is on: what sits on a counter, and the lower half of stairs, count to the floor below
+        internal int LevelOf(float y)
+        {
+            int k = levels.Length - 1;
+            while (k > 0 && y < levels[k] - 0.65f) k--;
+            return k;
+        }
+
+        // a drop from one cell to the next: a floor's edge over the floor below
+        private bool Drop(int from, int to) { return floorY[from] - floorY[to] > 0.65f; }
+
+        /// <summary>Open cells on <paramref name="p"/>'s floor whose centre is within <paramref name="reach"/> of it (XZ).</summary>
         internal void Near(Vector3 p, float minReach, float reach, List<int> into)
         {
             int c = Index(p);
             if (c < 0) return;
-            int cx = c % W, cz = c / W, r = Mathf.CeilToInt(reach / Cell) + 1;
+            int cx = c % W, cz = c / W, r = Mathf.CeilToInt(reach / Cell) + 1, lv = LevelOf(p.y);
             for (int z = Mathf.Max(0, cz - r); z <= Mathf.Min(H - 1, cz + r); z++)
                 for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
                 {
@@ -152,18 +163,20 @@ namespace ChefBots
                     if (!Open(i)) continue;
                     Vector3 q = Pos(i);
                     float d = new Vector2(q.x - p.x, q.z - p.z).magnitude;
-                    if (d <= reach && d >= minReach) into.Add(i);
+                    if (d <= reach && d >= minReach && LevelOf(q.y) == lv) into.Add(i);   // a station 1.8 m up or down is out of reach
                 }
         }
 
-        /// <summary>Open cells beside a box, at most <paramref name="reach"/> from its side; none past its corners,
-        /// where a chef would face the next station.</summary>
+        /// <summary>Open cells on its floor beside a box, at most <paramref name="reach"/> from its side; none past its
+        /// corners, where a chef would face the next station.</summary>
         internal void Beside(Bounds b, float reach, List<int> into)
         {
+            int lv = LevelOf(b.min.y);
             for (int i = 0; i < Cost.Length; i++)
             {
                 if (!Open(i)) continue;
                 Vector3 q = Pos(i);
+                if (LevelOf(q.y) != lv) continue;
                 float dx = Mathf.Max(b.min.x - q.x, q.x - b.max.x), dz = Mathf.Max(b.min.z - q.z, q.z - b.max.z);
                 if (dx > 0f && dz > 0f) continue;
                 float d = Mathf.Max(dx, dz);
@@ -192,12 +205,13 @@ namespace ChefBots
                 int i = cursor;
                 cursor = (cursor + 1) % Flags.Length;
                 byte before = Flags[i];
+                float was = floorY[i];   // Price reads heights too (ledges): stairs that rise or sink change them, not the flags
                 Probe(i);
-                if (Flags[i] != before)
+                if (Flags[i] != before || floorY[i] != was)
                 {
                     int x = i % W, z = i / W;
-                    for (int dz = -1; dz <= 1; dz++)
-                        for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -2; dz <= 2; dz++)   // as far as Price looks (a fast walkway's edge)
+                        for (int dx = -2; dx <= 2; dx++)
                         {
                             int nx = x + dx, nz = z + dz;
                             if (nx >= 0 && nz >= 0 && nx < W && nz < H) Price(nz * W + nx);
@@ -218,7 +232,12 @@ namespace ChefBots
             bool any = false;
             for (; k >= 0; k--)
             {
-                any = Physics.Raycast(new Vector3(at.x, levels[k] + 1f, at.z), Vector3.down, out hit, 2.5f, floorMask, QueryTriggerInteraction.Ignore);
+                // each floor's look starts where the one above stops looking: no height between them goes unseen (stairs)
+                float top = k + 1 < levels.Length ? Mathf.Max(levels[k] + 1f, levels[k + 1] - 0.6f) : levels[k] + 1f;
+                any = Physics.Raycast(new Vector3(at.x, top, at.z), Vector3.down, out hit, top - levels[k] + 1.5f, floorMask, QueryTriggerInteraction.Ignore);
+                // the top of something tall standing on the floor below (a counter's chef-blocking box, a wall) is not this floor
+                if (any && k > 0 && (blockMask & (1 << hit.collider.gameObject.layer)) != 0 && hit.collider.bounds.min.y < levels[k] - 0.65f
+                    && !Physics.Raycast(hit.point, Vector3.down, hit.point.y - levels[k] + 0.65f, floorMask & ~blockMask, QueryTriggerInteraction.Ignore)) continue;
                 if (any && (hit.point.y >= levels[k] - 0.65f || k == 0)) break;
             }
             if (k < 0) k = 0;
@@ -290,7 +309,8 @@ namespace ChefBots
                 {
                     int nx = x + dx, nz = z + dz;
                     if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
-                    if ((Flags[nz * W + nx] & Deadly) != 0) { c += fast ? 8f : 3f; dz = r + 1; break; }
+                    int nb = nz * W + nx;
+                    if ((Flags[nb] & Deadly) != 0 || ((Flags[nb] & Walk) != 0 && Drop(idx, nb))) { c += fast ? 8f : 3f; dz = r + 1; break; }
                 }
             Cost[idx] = c;
         }
@@ -301,8 +321,9 @@ namespace ChefBots
             return Mathf.Abs(floorY[a] - floorY[b]) <= (((Flags[a] | Flags[b]) & Ramp) != 0 ? 0.6f : 0.45f);
         }
 
-        /// <summary>A straight walk from a to b crosses only open cells, and no ledge.</summary>
-        internal bool Clear(Vector3 a, Vector3 b)
+        /// <summary>A straight walk from a to b crosses only open cells, and no ledge. <paramref name="wide"/>: a
+        /// chef's width of open cells on both sides too (a dash can't stop or turn).</summary>
+        internal bool Clear(Vector3 a, Vector3 b, bool wide = false)
         {
             Vector3 d = b - a;
             d.y = 0f;
@@ -315,10 +336,12 @@ namespace ChefBots
                 int i = Index(p);
                 if (!Open(i) || (was >= 0 && !Step(was, i))) return false;
                 was = i;
-                // the chef is wider than a line: check both sides too
+                // keep the line inside open cells, off their edges: an open cell already holds the chef's whole width
+                // (its probe is the chef's capsule), so sides at that width again fail down every one-tile aisle
                 Vector3 side = new Vector3(-d.z, 0f, d.x);
-                if (len > 1e-3f) side *= radius * 0.8f / len;
-                if (!Open(Index(p + side)) || !Open(Index(p - side))) return false;
+                if (len > 1e-3f) side *= (wide ? radius * 0.8f : Cell * 0.45f) / len;
+                int l = Index(p + side), r = Index(p - side);
+                if (!Open(l) || !Open(r) || Drop(i, l) || Drop(i, r)) return false;
             }
             return true;
         }
@@ -414,7 +437,8 @@ namespace ChefBots
         internal void Fill(Field f, Vector3 from)
         {
             int start = Index(from);
-            if (!Open(start)) start = NearestOpen(from);   // a chef pressed into a counter's edge
+            // a chef pressed into a counter's edge, or at a floor's edge (by height, not level: on stairs the two straddle a level's line)
+            if (!Open(start) || Mathf.Abs(floorY[start] - from.y) > 0.65f) start = NearestOpen(from);
             for (int i = 0; i < f.Dist.Length; i++) { f.Dist[i] = float.MaxValue; f.Parent[i] = -1; }
             f.Start = start;
             if (start < 0) return;
@@ -433,7 +457,7 @@ namespace ChefBots
                     if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
                     int n = nz * W + nx;
                     if (Cost[n] < 0f) continue;
-                    if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f)) continue;
+                    if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f || Drop(cur, z0 * W + nx) || Drop(cur, nz * W + x0))) continue;
                     if (!Step(cur, n)) continue;
                     float nd = k + (d < 4 ? 1f : 1.4142f) * (Cost[n] * Along(n, d) + f.Extra[n]);
                     if (nd < f.Dist[n]) { f.Dist[n] = nd; f.Parent[n] = cur; f.Push(n, nd); }
@@ -470,21 +494,22 @@ namespace ChefBots
                 cz = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, az) / az.sqrMagnitude - minTZ) * 3f) + 1, 0, H - 1);
             }
             else { cx = c % W; cz = c / W; }
-            for (int r = 0; r <= 4; r++)
-            {
-                int best = -1;
-                float bestD = float.MaxValue;
-                for (int z = cz - r; z <= cz + r; z++)
-                    for (int x = cx - r; x <= cx + r; x++)
-                    {
-                        if (x < 0 || z < 0 || x >= W || z >= H) continue;
-                        int i = z * W + x;
-                        if (!Open(i)) continue;
-                        float d = (PosAt(i) - p).sqrMagnitude;
-                        if (d < bestD) { bestD = d; best = i; }
-                    }
-                if (best >= 0) return best;
-            }
+            for (int pass = 0; pass < 2; pass++)   // a cell at the chef's own height (not the floor under a ledge), else any
+                for (int r = 0; r <= 4; r++)
+                {
+                    int best = -1;
+                    float bestD = float.MaxValue;
+                    for (int z = cz - r; z <= cz + r; z++)
+                        for (int x = cx - r; x <= cx + r; x++)
+                        {
+                            if (x < 0 || z < 0 || x >= W || z >= H) continue;
+                            int i = z * W + x;
+                            if (!Open(i) || (pass == 0 && Mathf.Abs(floorY[i] - p.y) > 0.65f)) continue;
+                            float d = (PosAt(i) - p).sqrMagnitude;
+                            if (d < bestD) { bestD = d; best = i; }
+                        }
+                    if (best >= 0) return best;
+                }
             return -1;
         }
 

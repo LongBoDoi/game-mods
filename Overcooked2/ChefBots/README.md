@@ -40,7 +40,8 @@ wash up and put out fires with the chefs' own controls, like a player with a pad
 Not in this version: throwing and catching, levels that need prep stations for a base (pizza, burritos),
 teleporters, cannons, moving platforms, kitchens whose food only comes along belts that buttons switch, and
 preparing ahead for orders not yet on a ticket. Where floors come and go (stairs that vanish), a bot stops at
-an edge that opens ahead of it but falls if the floor goes from under it.
+an edge that opens ahead of it and leaves work on the far side until the way is back (a pot on the heat or a
+bowl on a mixer still comes off), but falls if the floor goes from under it.
 
 ## Settings
 
@@ -103,6 +104,11 @@ logged if not). `FIRE=60` sets a counter alight 60 seconds in and logs how long 
 `MAP=2,90` logs the bots' walking grid at those seconds, and `RAYS=x1,z1,x2,z2` every surface straight down
 along that line. A chef that falls off the kitchen logs where it went in its last two seconds; walkways that
 turn round, and each fire with what it started on, are logged too. `CHEFBOTS_TRACE=1` logs every job a
-bot takes and, every five seconds, why parts get no job. The game runs without vsync and App Nap, so a locked
-screen doesn't slow it down. The saves, preferences, configs and the installed ChefCam are always put back
-afterwards.
+bot takes and, every five seconds, why parts get no job. The result line also gives how much the bots turn
+and weave per metre walked. The game runs without vsync and App Nap, so a locked screen doesn't slow it down.
+The saves, preferences, configs and the installed ChefCam are always put back afterwards.
+
+`probe/run.ps1 [limitSeconds]` does the same on Windows (Steam running; the game is found through Steam's
+library folders, or `GAME_DIR`), with the log in `.tools\chefbots-work\probe-out\`. Its backup stays in
+`.tools\chefbots-work\probe-backup\`, and if a run was killed, or could not put everything back, the next one
+refuses to start until that backup is dealt with.

@@ -81,6 +81,60 @@ public class BotProbe : BaseUnityPlugin
         if (changed > 0) Logger.LogInfo("PROBE belts changed t=" + t.ToString("F1") + ": " + changed + sample);
     }
 
+    // how smoothly each chef walks, from its physics position every fixed step while it runs: the heading's
+    // turn per metre, and wiggles (a turn of over 4° one way, then within 0.5 s one of over 4° the other way)
+    private sealed class Gait { public Vector3 last; public bool has; public float head = float.NaN, face = float.NaN, sigTurn, sigAt, faceTurn, faceAt, dist, turn; public int wiggles, faceWiggles; }
+    private readonly Dictionary<PlayerControls, Gait> gaits = new Dictionary<PlayerControls, Gait>();
+    private bool playing;
+
+    private void FixedUpdate()
+    {
+        if (!playing) return;
+        float now = Time.time;
+        foreach (PlayerControls c in FindObjectsOfType<PlayerControls>())
+        {
+            Gait g;
+            if (!gaits.TryGetValue(c, out g)) gaits[c] = g = new Gait();
+            Rigidbody rb = c.GetComponent<Rigidbody>();
+            Vector3 p = rb != null ? rb.position : c.transform.position;
+            Vector3 d = p - g.last;
+            d.y = 0f;
+            bool had = g.has;
+            g.last = p;
+            g.has = true;
+            float speed = d.magnitude / Time.fixedDeltaTime;
+            if (!had || c.m_bRespawning || speed < 2f || speed > 25f) { g.head = g.face = float.NaN; continue; }
+            float head = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, face = Mathf.Atan2(c.transform.forward.x, c.transform.forward.z) * Mathf.Rad2Deg;
+            if (!float.IsNaN(g.head))
+            {
+                float turn = Mathf.DeltaAngle(g.head, head), fturn = Mathf.DeltaAngle(g.face, face);
+                g.turn += Mathf.Abs(turn);
+                g.dist += d.magnitude;
+                if (Mathf.Abs(turn) > 4f)
+                {
+                    if (now - g.sigAt < 0.5f && Mathf.Sign(turn) != Mathf.Sign(g.sigTurn)) g.wiggles++;
+                    g.sigTurn = turn; g.sigAt = now;
+                }
+                if (Mathf.Abs(fturn) > 4f)
+                {
+                    if (now - g.faceAt < 0.5f && Mathf.Sign(fturn) != Mathf.Sign(g.faceTurn)) g.faceWiggles++;
+                    g.faceTurn = fturn; g.faceAt = now;
+                }
+            }
+            g.head = head;
+            g.face = face;
+        }
+    }
+
+    private string GaitLine(IEnumerable<Gait> list)
+    {
+        float dist = 0f, turn = 0f;
+        int w = 0, fw = 0;
+        foreach (Gait g in list) { dist += g.dist; turn += g.turn; w += g.wiggles; fw += g.faceWiggles; }
+        float per = Mathf.Max(dist, 0.01f);
+        return "walked=" + dist.ToString("F0") + "m turn/m=" + (turn / per).ToString("F1") + " wiggles/10m=" + (w * 10f / per).ToString("F2") + " facewiggles/10m=" + (fw * 10f / per).ToString("F2");
+    }
+
     // the bots' walking grid, one character a cell: # blocked, . floor, <>^v walkway (world -x +x +z -z), ~ slip, * fire, blank a drop,
     // x open but out of the first bot's reach
     private void Map()
@@ -153,6 +207,7 @@ public class BotProbe : BaseUnityPlugin
 
     private void Awake()
     {
+        if (Env("CHEFBOTS_PROBE", "") != "1") return;   // only run.sh and run.ps1 set it: a probe a killed run left installed never takes over another launch
         s_log = Logger;
         dir = Path.Combine(Paths.BepInExRootPath, "probe");
         Directory.CreateDirectory(dir);
@@ -169,6 +224,7 @@ public class BotProbe : BaseUnityPlugin
         h.Patch(AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "OnOrderExpired"), postfix: new HarmonyMethod(typeof(BotProbe), "Expired"));
         QualitySettings.vSyncCount = 0;   // a locked Mac screen would pace a vsynced game at ~4 fps
         Application.targetFrameRate = 60;
+        Application.runInBackground = true;   // Windows: keeps playing while another window has the focus
         StartCoroutine(Run());
     }
 
@@ -258,6 +314,7 @@ public class BotProbe : BaseUnityPlugin
                         + " of " + string.Join(",", e.SceneVarients.Select(v => v.PlayerCount.ToString()).ToArray()));
                 }
             }
+        playing = true;
         float start = Time.realtimeSinceStartup, next = 0f;
         float[] shots = { 8f, 30f, 60f, 100f, 140f };
         int shot = 0;
@@ -299,6 +356,7 @@ public class BotProbe : BaseUnityPlugin
             TeamMonitor.TeamScoreStats s = flow.GetMonitorForTeam(TeamID.One).Score;
             Logger.LogInfo("RESULT score=" + s.GetTotalScore() + " delivered=" + s.TotalSuccessfulDeliveries + " failed=" + s_failed + " expired=" + s_expired
                 + " stars=" + (variant != null ? variant.GetStarForPoints(s.GetTotalScore(), false) : -1) + " secs=" + Mathf.RoundToInt(Time.realtimeSinceStartup - start));
+            Logger.LogInfo("RESULT gait " + GaitLine(gaits.Where(e => e.Key != null && (int)e.Key.PlayerIDProvider.GetID() != 0).Select(e => e.Value)));
         }
         Done();
     }
@@ -315,8 +373,10 @@ public class BotProbe : BaseUnityPlugin
                 var d = (OrderController.ServerOrderData)o;
                 tickets += " " + d.RecipeListEntry.m_order.name + "(" + Mathf.RoundToInt(d.Remaining) + "s)";
             }
+        T17InGameFlow game = T17InGameFlow.Instance;   // the bots' pads are dead while a dialog or menu is open: such a run is no measure
+        object menu = game != null && game.m_Rootmenu != null ? game.m_Rootmenu.GetCurrentOpenMenu() : null;
         Logger.LogInfo("STATE t=" + Mathf.RoundToInt(t) + " score=" + s.GetTotalScore() + " delivered=" + s.TotalSuccessfulDeliveries + " x" + s.TotalMultiplier
-            + " failed=" + s_failed + " expired=" + s_expired + " tickets:" + tickets);
+            + " failed=" + s_failed + " expired=" + s_expired + (T17DialogBoxManager.HasAnyOpenDialogs() ? " DIALOG-OPEN" : "") + (menu != null ? " MENU-OPEN=" + menu : "") + " tickets:" + tickets);
         Type team = AccessTools.TypeByName("ChefBots.Team");
         IList bots = team != null ? team.GetField("Bots", All).GetValue(null) as IList : null;
         foreach (PlayerControls c in FindObjectsOfType<PlayerControls>().OrderBy(p => (int)p.PlayerIDProvider.GetID()))
@@ -331,8 +391,9 @@ public class BotProbe : BaseUnityPlugin
                         object j = b.GetType().GetField("Job", All).GetValue(b);
                         job = " job=" + (j != null ? j.ToString() : "none");
                     }
+            Gait g;
             Logger.LogInfo("  CHEF " + c.PlayerIDProvider.GetID() + " at " + c.transform.position.ToString("F1") + " holds=" + (held != null ? held.name : "-")
-                + (c.m_bRespawning ? " RESPAWNING" : "") + job);
+                + (c.m_bRespawning ? " RESPAWNING" : "") + job + (gaits.TryGetValue(c, out g) ? " " + GaitLine(new[] { g }) : ""));
         }
     }
 

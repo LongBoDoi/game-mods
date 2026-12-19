@@ -102,7 +102,10 @@ namespace ChefBots
             }
             if (holding) return Reach(j.To);
             secs = PickupCost(j);
-            if (secs == float.MaxValue || j.To == null) return float.MaxValue;
+            // no way on to where it goes (stairs that vanish): not now, or the bot fetches it and puts it down again.
+            // A pot on the heat or a bowl on a mixer still comes off before it burns or over-mixes: Tidy puts it down on this side
+            if (secs == float.MaxValue || j.To == null
+                || (Reach(j.To) == float.MaxValue && (j.Item == null || j.Item.On == null || (j.Item.On.Kind != Spot.Cooker && j.Item.On.Kind != Spot.Mixer)))) return float.MaxValue;
             Vector3 from = j.From != null ? j.From.Pos : j.Item.Pos;
             return secs + 0.5f + Flat(from, j.To.Pos) * 1.3f / Speed;
         }
@@ -118,7 +121,7 @@ namespace ChefBots
             return Secs(s_cells);
         }
 
-        private float Reach(Station s)
+        internal float Reach(Station s)
         {
             return s == null ? float.MaxValue : Secs(s.Stand);
         }
@@ -140,12 +143,13 @@ namespace ChefBots
         // kitchen chefs run at 6 m/s; ChefSkills can change it
         private float Speed { get { return Mathf.Max(1f, Chef.Movement.RunSpeed); } }
 
-        // another chef stands there (a player's spot is never taken; bots just wait their turn)
+        // another chef stands there (a player's spot is never taken; bots just wait their turn). A player gets the
+        // berth bots give each other: a wider one takes every spot at a crate from a player who stands off a cell's middle
         private bool Crowded(int cell)
         {
             Vector3 p = Nav.Pos(cell);
             foreach (PlayerControls h in Kitchen.Humans)
-                if (Flat(h.transform.position, p) < 0.75f) return true;
+                if (Flat(h.transform.position, p) < 0.6f) return true;
             foreach (Bot b in Team.Bots)
                 if (b != this && b.Chef != null && Flat(b.Chef.transform.position, p) < 0.6f) return true;
             return false;
@@ -164,7 +168,8 @@ namespace ChefBots
                 return;
             }
             GameObject held = Kitchen.Held(Chef);
-            bool same = Job != null && Job.Act == j.Act && Job.To == j.To
+            // on its way to pick something up, a new place to take it is no new walk
+            bool same = Job != null && Job.Act == j.Act && (Job.To == j.To || (j.Act == Act.Carry && held == null && Job.From == j.From))
                 && (Job.Item == null || j.Item == null || Job.Item.Go == j.Item.Go || (j.Item.Go == held && held != null));
             if (!same && Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": " + j);
             Job = j;
@@ -193,6 +198,7 @@ namespace ChefBots
             bestLeft = float.MaxValue;
             stuckFor = 0f;
             waitSince = -1f;
+            riding = false;
         }
 
         private void Done()
@@ -451,8 +457,7 @@ namespace ChefBots
                     foreach (int c in s_cells)
                         if (!Brain.StandAll.Contains(c) && !Crowded(c) && Nav.Drift[c] == Vector2.zero && (!shooed || Flat(Nav.Pos(c), shooFrom) > 1.2f)) goals.Add(c);
                 }
-                goalsFor = this;
-                goalCell = -1;
+                goalsFor = this;   // the spot it heads for stays while it is still one of these (Walk)
             }
             if (goals.Count == 0 || goals.Contains(here)) { goals.Clear(); Pad.Steer(-Nav.DriftAt(pos)); return; }   // on a walkway: lean against it
             Walk();
@@ -480,7 +485,8 @@ namespace ChefBots
                 phase = Phase.Face;
                 phaseAt = Time.time;
             }
-            if (!inGoal && (goalCell < 0 || Flat(Nav.Pos(goalCell), Chef.transform.position) > 0.6f)) { phase = Phase.Walk; return false; }
+            // pressed against the counter a chef is 0.6 m from a stand cell a row further back: still there
+            if (!inGoal && (goalCell < 0 || Flat(Nav.Pos(goalCell), Chef.transform.position) > 0.75f)) { phase = Phase.Walk; return false; }
             Vector3 d = face - Chef.transform.position;
             d.y = 0f;
             bool facing = Vector3.Angle(Chef.transform.forward, d) < 60f;
@@ -508,11 +514,12 @@ namespace ChefBots
                 goals.Clear();
                 Nav.Near(at, 0.3f, 0.9f, goals);
                 goalsFor = item;
-                goalCell = -1;
             }
             int here = Nav.Index(Chef.transform.position);
             float bad;
-            if (!goals.Contains(here) || (badStand.TryGetValue(here, out bad) && bad > Time.time)) { phase = Phase.Walk; Walk(); return false; }
+            // turning to the item runs the chef at it too: in a cell inside the ring (the item keeps the chef's body
+            // out of it, not its cell) it finishes turning instead of walking back out
+            if ((badStand.TryGetValue(here, out bad) && bad > Time.time) || (!goals.Contains(here) && (here < 0 || Flat(at, Nav.Pos(here)) >= 0.3f))) { phase = Phase.Walk; Walk(); return false; }
             Vector3 d = at - Chef.transform.position;
             d.y = 0f;
             if (Vector3.Angle(Chef.transform.forward, d) < 25f)
@@ -536,15 +543,14 @@ namespace ChefBots
                 int before = goalCell;
                 goalCell = -1;
                 float best = float.MaxValue;
-                float now = Time.time;
                 foreach (int c in goals)
                 {
-                    float bad;
-                    if (badStand.TryGetValue(c, out bad) && bad > now) continue;
-                    if (Crowded(c)) continue;
+                    if (!Free(c)) continue;
                     float d = Field.Dist[c];
                     if (d < best) { best = d; goalCell = c; }
                 }
+                // the spot it heads for stays unless another is clearly nearer: near-equal spots swap as the chef moves
+                if (goalCell >= 0 && before >= 0 && before != goalCell && goals.Contains(before) && Free(before) && Field.Dist[before] < best + 2f) goalCell = before;
                 waiting = false;
                 if (goalCell < 0)   // every spot taken: go close and wait for one
                 {
@@ -584,28 +590,71 @@ namespace ChefBots
                     if (d < nd) { nd = d; nearest = i; }
                 }
                 pathAt = nearest;
-                int far = pathAt, look = Nav.DriftAt(pos).sqrMagnitude > 9f ? 3 : 10;   // a fast walkway's turn: follow the path close
-                for (int i = pathAt; i < Mathf.Min(path.Count, pathAt + look); i++)
-                    if (Nav.Clear(pos, Nav.Pos(path[i]))) far = i;
+                // at least the next cell: the nearest is often beside or behind the chef, and aiming there swings it to and fro
+                int far = Mathf.Min(pathAt + 1, path.Count - 1), look = Nav.DriftAt(pos).sqrMagnitude > 9f ? 3 : 10;   // a fast walkway's turn: follow the path close
+                for (int i = far + 1; i < Mathf.Min(path.Count, pathAt + look); i++)
+                    if (Nav.Clear(pos, Nav.Pos(path[i])) && !ChefOnLine(pos, Nav.Pos(path[i]))) far = i;
                 carrot = Nav.Pos(path[far]);
             }
             Vector3 dir = carrot - pos;
             dir.y = 0f;
             if (dir.magnitude < 0.05f) dir = Nav.Pos(goalCell) - pos;
-            int next = Nav.Index(pos + dir.normalized * Mathf.Min(0.7f, dir.magnitude));   // no further than the route's own next cell
+            Vector3 drift = Nav.DriftAt(pos);
+            // a fast walkway going this way carries the chef, round its turns too: running on it overshoots them
+            // (once riding it rides a little further off the line, or near one angle it flips between riding and running)
+            // (never against a face it is pressed to: the zero stick would hold it there)
+            riding = drift.sqrMagnitude > 9f && Vector3.Angle(dir, drift) < (riding ? 45f : 30f) && Nav.Open(Nav.Index(pos + drift.normalized * Nav.Cell));
+            Vector3 run = riding ? dir.normalized : Ease(dir);
+            int next = Nav.Index(pos + run * Mathf.Min(0.7f, dir.magnitude));   // no further than the route's own next cell, the way the chef really goes
             if (next >= 0 && (Nav.Flags[next] & Nav.Deadly) != 0 && (Nav.Flags[Mathf.Max(0, Nav.Index(pos))] & Nav.Deadly) == 0
-                && Nav.DriftAt(pos) == Vector3.zero)   // never stand still on a walkway
+                && drift == Vector3.zero)   // never stand still on a walkway
             {
                 Pad.Steer(Vector3.zero);   // the floor ahead went away since the route was made (stairs that vanish, a platform that left)
                 fresh = true;
                 return;
             }
-            Vector3 drift = Nav.DriftAt(pos);
-            // a fast walkway going this way carries the chef, round its turns too: running on it overshoots them
-            if (drift.sqrMagnitude > 9f && Vector3.Angle(dir, drift) < 30f) Pad.Steer(Vector3.zero);
-            else Pad.Steer(Crab(dir, drift));   // on a walkway, aim upstream of the target so the push and the run add up to the way there
+            Pad.Steer(riding ? Vector3.zero : Crab(run, drift));   // on a walkway, aim upstream of the target so the push and the run add up to the way there
             Stuck(pos, dir);
             Dash(pos, dir);
+        }
+
+        // another chef in the way of a straight walk from a to b: the route bends round it, a straight line would bump it
+        private bool ChefOnLine(Vector3 a, Vector3 b)
+        {
+            foreach (PlayerControls h in Kitchen.Humans)
+                if (OnLine(h.transform.position, a, b)) return true;
+            foreach (Bot o in Team.Bots)
+                if (o != this && o.Chef != null && OnLine(o.Chef.transform.position, a, b)) return true;
+            return false;
+        }
+
+        private static bool OnLine(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector2 ab = new Vector2(b.x - a.x, b.z - a.z), ap = new Vector2(p.x - a.x, p.z - a.z);
+            float t = Mathf.Clamp01(Vector2.Dot(ap, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+            return (ap - ab * t).magnitude < 0.8f;   // two chefs' bodies
+        }
+
+        private bool Free(int cell)
+        {
+            float bad;
+            return !(badStand.TryGetValue(cell, out bad) && bad > Time.time) && !Crowded(cell);
+        }
+
+        // The game turns a chef's run to the stick at once, so any flicker in the aim (a new route, the next cell
+        // coming into sight) shows as a shake. Small changes ease in over a few frames; sharp ones (a reversal) don't.
+        private Vector3 walkDir;
+        private int walkFrame = -10;
+        private bool riding;
+        private Vector3 Ease(Vector3 dir)
+        {
+            dir.y = 0f;
+            dir.Normalize();
+            if (Time.frameCount - walkFrame <= 2 && Vector3.Angle(walkDir, dir) < 100f)
+                dir = Vector3.Slerp(walkDir, dir, 1f - Mathf.Exp(-Time.deltaTime / 0.06f));
+            walkDir = dir;
+            walkFrame = Time.frameCount;
+            return dir;
         }
 
         private void Stuck(Vector3 pos, Vector3 dir)
@@ -640,7 +689,7 @@ namespace ChefBots
             Vector3 ahead = pos + dir.normalized * 3f;
             if (Nav.DriftAt(pos) != Vector3.zero || Nav.DriftAt(ahead) != Vector3.zero) return;   // with a walkway's push a dash overshoots
             Vector3 land = pos + Chef.transform.forward * 4f;   // about where a dash ends
-            if (!Nav.Clear(pos, land) || Mathf.Abs(Nav.Pos(Nav.Index(land)).y - Nav.Pos(Nav.Index(pos)).y) > 0.3f) return;   // over a drop or down stairs it flies off
+            if (!Nav.Clear(pos, land, true) || Mathf.Abs(Nav.Pos(Nav.Index(land)).y - Nav.Pos(Nav.Index(pos)).y) > 0.3f) return;   // over a drop or down stairs it flies off
             foreach (PlayerControls h in Kitchen.Humans)
                 if (Flat(h.transform.position, ahead) < 2.5f || Flat(h.transform.position, pos) < 2f) return;
             foreach (Bot b in Team.Bots)

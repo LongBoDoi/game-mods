@@ -35,7 +35,7 @@ mkdir -p "$G/BepInEx/plugins/BotProbe" "$G/BepInEx/plugins/ChefBots" "$G/BepInEx
 cp "$WORK/BotProbe.dll" "$G/BepInEx/plugins/BotProbe/"; cp "$WORK/ChefBots.dll" "$G/BepInEx/plugins/ChefBots/"
 cp "$WORK/ChefCam.dll" "$G/BepInEx/plugins/ChefCam/ChefCam.dll"
 cd "$G"; : > BepInEx/LogOutput.log
-(CHEFBOTS_TRACE=1 ./run_bepinex.sh -NSAppSleepDisabled YES > /dev/null 2>&1 &)   # no App Nap while the screen is locked
+(CHEFBOTS_PROBE=1 CHEFBOTS_TRACE=1 ./run_bepinex.sh -NSAppSleepDisabled YES > /dev/null 2>&1 &)   # no App Nap while the screen is locked
 limit=${1:-420}
 for i in $(seq 1 $((limit / 3))); do
   sleep 3; grep -q "PROBE DONE" BepInEx/LogOutput.log && break
