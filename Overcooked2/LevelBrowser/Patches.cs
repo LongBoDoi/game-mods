@@ -106,4 +106,21 @@ namespace LevelBrowser
         }
     }
 
+    // OC2DIYLevel leaves a recipe out of the level's recipe list when its contents match an earlier one (pear's
+    // Evening Glow Party: 红酒 = 热葡萄, 2 grapes cooked). The host still orders it, but a client can't turn its uID
+    // back into a recipe: the order never shows, expires unseen and keeps breaking the combo. Look in the round's recipes.
+    [HarmonyPatch(typeof(GameUtils), "GetOrderDefinitionNode")]
+    internal static class UnlistedRecipe
+    {
+        private static void Postfix(int ID, ref OrderDefinitionNode __result)
+        {
+            if (__result != null) return;
+            var config = GameUtils.GetLevelConfig() as KitchenLevelConfigBase;
+            RoundData round = config != null ? config.GetRoundData() : null;
+            if (round == null || round.m_recipes == null || round.m_recipes.m_recipes == null) return;
+            foreach (RecipeList.Entry entry in round.m_recipes.m_recipes)
+                if (entry.m_order != null && entry.m_order.m_uID == ID) { __result = entry.m_order; return; }
+        }
+    }
+
 }
