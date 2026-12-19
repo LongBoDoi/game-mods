@@ -17,7 +17,7 @@ namespace LoadTweaks;
 /// The measurement is not an extra; it is how you can tell whether the rest did anything,
 /// and it is what any further work should be based on.
 /// </summary>
-[BepInPlugin(Guid, "Load Tweaks", "1.0.0")]
+[BepInPlugin(Guid, "Load Tweaks", "1.0.1")]
 public class Plugin : BasePlugin
 {
     public const string Guid = "com.manhl.kebabchefs.loadtweaks";

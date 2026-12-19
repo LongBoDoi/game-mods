@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace PlayerTweaks;
 
-[BepInPlugin(Guid, "Player Tweaks", "1.0.0")]
+[BepInPlugin(Guid, "Player Tweaks", "1.0.1")]
 public class Plugin : BasePlugin
 {
     public const string Guid = "com.manhl.kebabchefs.playertweaks";

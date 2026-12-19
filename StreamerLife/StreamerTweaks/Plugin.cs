@@ -16,7 +16,7 @@ namespace StreamerTweaks
     // - Easy bots: every Countar Strika bot is the Low level.
     // Every other timer in the game (PC boot, loading screens...) is left alone.
     // C# 5 only: build.cmd compiles with the csc.exe that ships with Windows.
-    [BepInPlugin(Guid, "Streamer Life Tweaks", "1.0.0")]
+    [BepInPlugin(Guid, "Streamer Life Tweaks", "1.0.1")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "manhl.streamerlife.tweaks";

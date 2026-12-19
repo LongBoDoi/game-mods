@@ -13,7 +13,7 @@ namespace BonesTweaks
     //   - Cafe size (CafeSize.cs): pick any of the six restaurant layouts at any rating.
     // All start OFF; the panel (TweakUI.cs) turns them on. Once any has been on, leaderboard
     // uploads are skipped for the rest of the session (LeaderboardGuard.cs).
-    [BepInPlugin(Guid, "Bone's Cafe Tweaks", "1.2.0")]
+    [BepInPlugin(Guid, "Bone's Cafe Tweaks", "1.2.1")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "manhl.bonescafe.tweaks";
