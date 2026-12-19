@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using HarmonyLib;
@@ -258,62 +259,121 @@ namespace RelayCoop
 
         // --- Player 1: decide everyone's rectangle ------------------------------------------
 
+        /// <summary>Each player gets a monitor (Local.PlayerMonitors, or all on Player 1's with SplitScreen);
+        /// players on one monitor split it in Local.PlayerOrder order.</summary>
         public static List<KeyValuePair<int, Rect>> Plan(IList<int> players)
         {
             var result = new List<KeyValuePair<int, Rect>>();
             List<Monitor> monitors = Monitors();
             if (monitors.Count == 0) return result;
-
-            // Player 1's monitor first, then the others left to right.
-            Monitor home = monitors[0];
-            IntPtr hwnd = Hwnd();
-            if (hwnd != IntPtr.Zero)
+            int home = Home(monitors);
+            foreach (var group in players.OrderBy(Rank).GroupBy(p => MonitorOf(p, monitors, home)))
             {
-                IntPtr hm = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
-                home = monitors.Find(m => m.Handle == hm) ?? home;
-            }
-            var order = new List<Monitor> { home };
-            foreach (Monitor m in monitors)
-                if (m != home) order.Add(m);
-
-            if (LocalCoop.Layout.Value == Mode.Auto && order.Count >= players.Count)
-            {
-                for (int i = 0; i < players.Count; i++) result.Add(new KeyValuePair<int, Rect>(players[i], order[i].Bounds));
-                return result;
-            }
-
-            Rect b = home.Bounds;
-            if (players.Count == 1)
-            {
-                result.Add(new KeyValuePair<int, Rect>(players[0], b));
-            }
-            else if (players.Count == 2)
-            {
-                bool stacked = LocalCoop.SplitDirection.Value == Split.Stacked;
-                for (int i = 0; i < 2; i++)
-                {
-                    Rect r = stacked
-                        ? new Rect { X = b.X, Y = b.Y + i * (b.H / 2), W = b.W, H = i == 0 ? b.H / 2 : b.H - b.H / 2 }
-                        : new Rect { X = b.X + i * (b.W / 2), Y = b.Y, W = i == 0 ? b.W / 2 : b.W - b.W / 2, H = b.H };
-                    result.Add(new KeyValuePair<int, Rect>(players[i], r));
-                }
-            }
-            else
-            {
-                int halfW = b.W / 2, halfH = b.H / 2;
-                for (int i = 0; i < players.Count && i < 4; i++)
-                {
-                    int col = i % 2, row = i / 2;
-                    result.Add(new KeyValuePair<int, Rect>(players[i], new Rect
-                    {
-                        X = b.X + col * halfW,
-                        Y = b.Y + row * halfH,
-                        W = col == 0 ? halfW : b.W - halfW,
-                        H = row == 0 ? halfH : b.H - halfH,
-                    }));
-                }
+                var list = group.ToList();
+                for (int i = 0; i < list.Count && i < 4; i++)
+                    result.Add(new KeyValuePair<int, Rect>(list[i], Part(monitors[group.Key].Bounds, list.Count, i)));
             }
             return result;
+        }
+
+        // --- Settings > Co-op ---------------------------------------------------------------
+
+        /// <summary>True when each player picks a monitor; otherwise everybody shares one and picks a part of it.</summary>
+        public static bool UsesMonitors => LocalCoop.Layout.Value != Mode.SplitScreen && Monitors().Count > 1;
+
+        public static int MonitorCount() => Monitors().Count;
+
+        /// <summary>"Monitor 1 (main)", "Monitor 2 (right)", ... in the numbering of Local.PlayerMonitors.</summary>
+        public static string[] MonitorNames()
+        {
+            List<Monitor> monitors = Monitors();
+            Rect main = monitors.Count > 0 ? monitors[0].Bounds : default;
+            return monitors.Select((m, i) => $"Monitor {i + 1} (" + (i == 0 ? "main"
+                : m.Bounds.X >= main.X + main.W ? "right" : m.Bounds.X + m.Bounds.W <= main.X ? "left"
+                : m.Bounds.Y < main.Y ? "above" : "below") + ")").ToArray();
+        }
+
+        public static int MonitorOf(int player)
+        {
+            List<Monitor> monitors = Monitors();
+            return monitors.Count == 0 ? 0 : MonitorOf(player, monitors, Home(monitors));
+        }
+
+        /// <summary>Saves every player's monitor, so it no longer depends on where Player 1's window is.</summary>
+        public static void SetMonitor(int player, int monitor)
+        {
+            List<Monitor> monitors = Monitors();
+            if (monitors.Count == 0) return;
+            int home = Home(monitors);
+            int[] set = Enumerable.Range(1, 4).Select(p => MonitorOf(p, monitors, home) + 1).ToArray();
+            set[player - 1] = monitor + 1;
+            LocalCoop.PlayerMonitors.Value = string.Join(",", set.Select(m => m.ToString(CultureInfo.InvariantCulture)).ToArray());
+        }
+
+        /// <summary>Where <paramref name="player"/> is among <paramref name="players"/> sharing a monitor (0 = left or top).</summary>
+        public static int PositionOf(int player, IList<int> players) => players.OrderBy(Rank).ToList().IndexOf(player);
+
+        /// <summary>Puts <paramref name="player"/> at <paramref name="position"/>; whoever was there takes their old place.</summary>
+        public static void SetPosition(int player, int position, IList<int> players)
+        {
+            List<int> order = players.OrderBy(Rank).ToList();
+            int i = order.IndexOf(player);
+            if (i < 0 || position < 0 || position >= order.Count || i == position) return;
+            order[i] = order[position];
+            order[position] = player;
+            order.AddRange(Enumerable.Range(1, 4).Where(p => !order.Contains(p)).OrderBy(Rank).ToList());
+            LocalCoop.PlayerOrder.Value = string.Join(",", order.Select(p => p.ToString(CultureInfo.InvariantCulture)).ToArray());
+        }
+
+        /// <summary>The parts of a monitor <paramref name="n"/> players share, in <see cref="Part"/> order.</summary>
+        public static string[] PositionNames(int n) =>
+            n == 2 ? (LocalCoop.SplitDirection.Value == Split.Stacked ? new[] { "Top", "Bottom" } : new[] { "Left", "Right" })
+                   : new[] { "Top left", "Top right", "Bottom left", "Bottom right" }.Take(n).ToArray();
+
+        private static int Home(List<Monitor> monitors)
+        {
+            IntPtr hwnd = Hwnd();
+            if (hwnd == IntPtr.Zero) return 0;
+            IntPtr hm = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+            return Math.Max(0, monitors.FindIndex(m => m.Handle == hm));
+        }
+
+        private static int MonitorOf(int player, List<Monitor> monitors, int home)
+        {
+            if (LocalCoop.Layout.Value == Mode.SplitScreen || monitors.Count < 2) return home;
+            int[] set = Numbers(LocalCoop.PlayerMonitors.Value);
+            if (player - 1 < set.Length && set[player - 1] >= 1 && set[player - 1] <= monitors.Count) return set[player - 1] - 1;
+            // Not set: Player 1's monitor, then the others in order; more players than monitors share them.
+            var order = new List<int> { home };
+            order.AddRange(Enumerable.Range(0, monitors.Count).Where(i => i != home));
+            return order[(player - 1) % order.Count];
+        }
+
+        private static int Rank(int player)
+        {
+            int i = Array.IndexOf(Numbers(LocalCoop.PlayerOrder.Value), player);
+            return i >= 0 ? i : 10 + player;
+        }
+
+        private static int[] Numbers(string text) =>
+            (text ?? "").Split(',').Select(s => int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0).ToArray();
+
+        /// <summary>Part <paramref name="i"/> of monitor area <paramref name="b"/> shared by <paramref name="n"/> players: halves for two, quarters for more.</summary>
+        private static Rect Part(Rect b, int n, int i)
+        {
+            if (n == 1) return b;
+            if (n == 2)
+                return LocalCoop.SplitDirection.Value == Split.Stacked
+                    ? new Rect { X = b.X, Y = b.Y + i * (b.H / 2), W = b.W, H = i == 0 ? b.H / 2 : b.H - b.H / 2 }
+                    : new Rect { X = b.X + i * (b.W / 2), Y = b.Y, W = i == 0 ? b.W / 2 : b.W - b.W / 2, H = b.H };
+            int halfW = b.W / 2, halfH = b.H / 2, col = i % 2, row = i / 2;
+            return new Rect
+            {
+                X = b.X + col * halfW,
+                Y = b.Y + row * halfH,
+                W = col == 0 ? halfW : b.W - halfW,
+                H = row == 0 ? halfH : b.H - halfH,
+            };
         }
 
         private sealed class Monitor

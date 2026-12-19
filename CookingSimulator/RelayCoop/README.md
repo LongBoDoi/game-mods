@@ -38,7 +38,17 @@ everything in the next section applies to them too, and online friends can join 
 | Players | Enough monitors | One monitor |
 |---|---|---|
 | 2 | a monitor each | left and right halves (or top and bottom) |
-| 3–4 | a monitor each while there are enough, otherwise quarters of Player 1's monitor | quarters |
+| 3–4 | a monitor each while there are enough, otherwise players on one monitor share it | quarters |
+
+**Settings → Co-op** (a tab in the game's own Settings window, from the main menu or the pause menu)
+chooses this. Changes apply at once; open windows move straight away:
+
+- **Co-op screens** (with two or more monitors): *A monitor each* or *Split screen* (everybody on
+  Player 1's monitor).
+- **Two on a screen**: *Side by side* or *Top / bottom*.
+- **Player 1 … 4**: which monitor each player gets, or with split screen which part of the screen
+  (picking a part someone else has swaps the two of them). Before anyone else has joined, Players 1
+  and 2 are shown so you can set this up ahead of time.
 
 - **Player 1** keeps the keyboard, the mouse, and every controller nobody else has taken.
 - **Every other player** needs a controller (tested with Xbox-style XInput controllers). Their window
@@ -98,8 +108,10 @@ host's kitchen, and their own saves are left alone.
 | `Display.ShowStats` | `true` | Show the overlay while in a session |
 | `Testing.TcpPort` | `27641` | Port for the direct connection used for testing (below) |
 | `Local.AddPlayerKey` | `F7` | Opens a window for another player on this PC; with Shift, closes the last one |
-| `Local.Layout` | `Auto` | `Auto`: a monitor each when there are enough; `SplitScreen`: always share Player 1's monitor |
+| `Local.Layout` | `Auto` | `Auto`: each player on their monitor (`PlayerMonitors`); `SplitScreen`: always share Player 1's monitor |
 | `Local.TwoPlayerSplit` | `SideBySide` | Two players on one monitor: `SideBySide` or `Stacked` |
+| `Local.PlayerMonitors` | empty | Monitor of Player 1, 2, 3, 4, e.g. `2,1` (monitor 1 = the main one); empty = Player 1's monitor first |
+| `Local.PlayerOrder` | empty | Order in which players split a shared monitor, e.g. `2,1` puts Player 2 left (or on top) |
 | `Local.FrameRateCap` | `0` | Highest frame rate per window while playing together; `0` = the monitor's refresh rate |
 | `Local.GuestSound` | `false` | Sound in the other players' windows too |
 | `Local.AutoHost` | `true` | Host for the other windows when Player 1 is not in a session |

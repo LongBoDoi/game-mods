@@ -57,6 +57,7 @@ namespace RelayCoop
         internal static ConfigEntry<string> AddPlayerKey;
         internal static ConfigEntry<WindowLayout.Mode> Layout;
         internal static ConfigEntry<WindowLayout.Split> SplitDirection;
+        internal static ConfigEntry<string> PlayerMonitors, PlayerOrder;
         internal static ConfigEntry<int> FrameRateCap;
         internal static ConfigEntry<bool> GuestSound;
         internal static ConfigEntry<bool> AutoHost;
@@ -82,10 +83,16 @@ namespace RelayCoop
             AddPlayerKey = cfg.Bind("Local", "AddPlayerKey", "F7",
                 "Player 1: opens a window for one more player on this PC. With Shift held: closes the most recently opened one.");
             Layout = cfg.Bind("Local", "Layout", WindowLayout.Mode.Auto,
-                "Auto: a monitor each while there are enough monitors, otherwise Player 1's monitor is shared.\n" +
-                "SplitScreen: always share Player 1's monitor.");
+                "Auto: each player on the monitor PlayerMonitors gives them (by default a monitor each; with more players than monitors, " +
+                "players on one monitor share it). SplitScreen: everybody shares Player 1's monitor. Also in Settings > Co-op.");
             SplitDirection = cfg.Bind("Local", "TwoPlayerSplit", WindowLayout.Split.SideBySide,
                 "How two players share one monitor: SideBySide (left / right) or Stacked (top / bottom). Three or four get a quarter each.");
+            PlayerMonitors = cfg.Bind("Local", "PlayerMonitors", "",
+                "Auto layout: the monitor of Player 1, 2, 3, 4, e.g. \"2,1\" puts Player 1 on monitor 2 and Player 2 on monitor 1. " +
+                "Monitor 1 is the main one, then left to right. Empty = Player 1's monitor first, then the others. Set in Settings > Co-op.");
+            PlayerOrder = cfg.Bind("Local", "PlayerOrder", "",
+                "Players sharing a monitor split it in this order (left to right, or top to bottom, then the lower quarters), " +
+                "e.g. \"2,1\" puts Player 2 on the left. Empty = 1,2,3,4. Set in Settings > Co-op.");
             FrameRateCap = cfg.Bind("Local", "FrameRateCap", 0,
                 new ConfigDescription("While other windows are open, no window draws faster than this (fps). 0 = each window's own monitor " +
                     "refresh rate, or the game's FPS setting when lower. The windows share one graphics card.", new AcceptableValueRange<int>(0, 500)));
@@ -214,6 +221,7 @@ namespace RelayCoop
 
         public static bool HasGuests => guests.Count > 0;
         public static int GuestCount => guests.Count;
+        public static List<int> Players => new List<int> { 1 }.Concat(guests.Keys).ToList();
 
         public static void Init()
         {
@@ -338,7 +346,8 @@ namespace RelayCoop
             Overlay.Toast($"Closing Player {player}'s window...");
         }
 
-        private static void WriteLayout()
+        /// <summary>Tells every window where to sit; also after the co-op menu changed the layout settings.</summary>
+        internal static void WriteLayout()
         {
             var players = new List<int>();
             if (guests.Count > 0)

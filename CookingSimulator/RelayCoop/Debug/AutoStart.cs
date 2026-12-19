@@ -8,6 +8,7 @@ namespace RelayCoop
     // Command-line automation for testing two copies on one PC:
     //   -relaycoop-host direct|steam        host as soon as the main menu is up
     //   -relaycoop-panel                    open the co-op menu once the main menu is up
+    //   -relaycoop-settings                 open Settings > Co-op once the main menu is up
     //   -relaycoop-host steamsocket         host over Steam without a lobby (nobody can join; checks the relay works)
     //   -relaycoop-join direct:<addr>|steam:<lobby id>   join once at the main menu (retries while the host starts)
     //   -relaycoop-sandbox                  (not with -join) then start a Sandbox in BaseKitchen
@@ -17,7 +18,7 @@ namespace RelayCoop
     public class AutoStart : Module
     {
         private string host, join, load;
-        private bool sandbox, hosted, sandboxStarted, welcomed, panel;
+        private bool sandbox, hosted, sandboxStarted, welcomed, panel, settings;
         private int winW, winH;
         private int joinTries;
         private float menuSince = -1f, nextTry;
@@ -38,6 +39,7 @@ namespace RelayCoop
                 Log.Info($"AutoStart: TCP port {p} for this copy (config saving off for this run)");
             }
             panel = Array.IndexOf(args, "-relaycoop-panel") >= 0;
+            settings = Array.IndexOf(args, "-relaycoop-settings") >= 0;
             var win = Arg(args, "-relaycoop-windowed");
             if (win != null)
             {
@@ -66,6 +68,15 @@ namespace RelayCoop
             }
         }
 
+        private static System.Collections.IEnumerator ShowSettings()
+        {
+            GUIMenu.Me.OpenSettings();
+            yield return new WaitForSecondsRealtime(1f);
+            var tab = Array.Find(UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Button>(), b => b.name == "Co-op");
+            Log.Info("AutoStart: Settings > Co-op tab " + (tab != null ? "found" : "MISSING"));
+            tab?.onClick.Invoke();
+        }
+
         internal static bool MenuUp()
         {
             var gm = Singleton<GameManager>.Me;
@@ -79,13 +90,14 @@ namespace RelayCoop
             // The game applies its own video settings at startup and on scene loads; keep re-applying the test window.
             if (winW > 0 && !WindowLayout.HasTarget && (Screen.fullScreenMode != FullScreenMode.Windowed || Screen.width != winW))
                 Screen.SetResolution(winW, winH, FullScreenMode.Windowed);
-            if (host == null && join == null && !sandbox && !panel) return;
+            if (host == null && join == null && !sandbox && !panel && !settings) return;
             if (Session.IsClient && Session.LocalSlot >= 0) welcomed = true;
             if (!MenuUp()) { menuSince = -1f; return; }
             if (menuSince < 0f) menuSince = Time.unscaledTime;
             if (Time.unscaledTime - menuSince < 1f) return;   // let the menu settle (music, Steam setup, next-frame callbacks)
 
             if (panel) { panel = false; if (!CoopMenu.IsOpen) CoopMenu.Toggle(); }
+            if (settings) { settings = false; Plugin.Instance.StartCoroutine(ShowSettings()); }
 
             if (host != null && !hosted)
             {
