@@ -1914,8 +1914,8 @@ namespace ChefSkills.Specials
                 {
                     float roll = GamblerRolls[Random.Range(0, GamblerRolls.Length)];
                     tipFactor *= roll;
-                    string shown = roll.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-                    if (hasTip) PassText(at, ref line, roll <= 0f ? Lang.BothF("{0}: TIP LOST", "{0}: MẤT BOA", SpecialFx.NamePart(Special.Gambler)) : Lang.BothF("{0} TIP x{1}", "{0}: BOA x{1}", SpecialFx.NamePart(Special.Gambler), shown), Special.Gambler);
+                    // The roll gets its own big show over the pass (GamblerFx), above the other bonus words.
+                    if (hasTip) SpecialFx.GambleAll(at + Vector3.up * 2.4f, Mathf.RoundToInt(roll));
                     if (hasTip && first == Special.None) first = Special.Gambler;
                 }
                 // A Close Enough hand-in was never the right dish: no Clutch or Bounty on top.
@@ -2331,7 +2331,7 @@ namespace ChefSkills.Specials
 
     /// <summary>
     /// Every hand-in at the pass: remembers who handed it in (LevelState.CurrentPlacer, set while
-    /// the host handles a placement; null for conveyors) and the plate's cooking time, then gives
+    /// the host handles a placement; for a thrown or conveyed dish, who last let go of it) and the plate's cooking time, then gives
     /// the chef's buffs.
     /// </summary>
     [HarmonyPatch(typeof(ServerKitchenFlowControllerBase), "OnFoodDelivered")]

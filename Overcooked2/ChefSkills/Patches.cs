@@ -25,13 +25,19 @@ namespace ChefSkills
         internal static int RawStrokes;
 
         // The chef whose placement is being handled right now on the server (null otherwise).
+        // A dish reaching the pass with no chef placing it (thrown, on a conveyor...) sets it to
+        // the chef who last let go of that plate, for the length of the hand-in (ServeAnyWayPatch).
         internal static GameObject CurrentPlacer;
+
+        // Plate (GameObject instance ID) -> the chef whose hands it last left (put down, thrown, tossed).
+        internal static readonly Dictionary<int, GameObject> PlateReleasedBy = new Dictionary<int, GameObject>();
 
         internal static void Reset()
         {
             ContainerOwners.Clear();
             ChopCredit.Clear();
             ClientChopCredit.Clear();
+            PlateReleasedBy.Clear();
             RawStrokes = 0;
             CurrentPlacer = null;
             StationFx.Reset();
@@ -390,10 +396,47 @@ namespace ChefSkills
         }
     }
 
+    /// <summary>Host: remembers the chef whose hands a plate last left, however it left them.</summary>
+    [HarmonyPatch(typeof(ServerPlayerAttachmentCarrier), "TakeItem", new Type[] { typeof(PlayerAttachTarget) })]
+    internal static class PlateReleasePatch
+    {
+        private static void Postfix(ServerPlayerAttachmentCarrier __instance, GameObject __result)
+        {
+            if (__result != null && __result.GetComponent<ServerPlate>() != null)
+                LevelState.PlateReleasedBy[__result.GetInstanceID()] = __instance.gameObject;
+        }
+    }
+
     /// <summary>
-    /// SERVING: when a chef hands a dish in at the pass (or a Strong Arm toss lands on it), the
-    /// dirty plate for that delivery comes back sooner or later. Conveyor-delivered dishes use
-    /// the normal time.
+    /// Host: the pass hands a dish in as soon as its attach station takes the plate, whatever put
+    /// it there. With no chef placing it (thrown onto the pass, brought by a conveyor or a
+    /// portal...), the chef who last let go of the plate served it, so SERVING and every special
+    /// that cares who handed a dish in apply as for a hand-in.
+    /// </summary>
+    [HarmonyPatch(typeof(ServerPlateStation), "OnItemAdded")]
+    internal static class ServeAnyWayPatch
+    {
+        private static void Prefix(IAttachment _iHoldable, out bool __state)
+        {
+            __state = false;
+            if (LevelState.CurrentPlacer != null || _iHoldable == null) return;
+            GameObject plate = _iHoldable.AccessGameObject();
+            GameObject chef;
+            if (plate == null || !LevelState.PlateReleasedBy.TryGetValue(plate.GetInstanceID(), out chef) || chef == null) return;
+            LevelState.CurrentPlacer = chef;
+            __state = true;
+        }
+
+        [HarmonyFinalizer]
+        private static void Finalizer(bool __state)
+        {
+            if (__state) LevelState.CurrentPlacer = null;
+        }
+    }
+
+    /// <summary>
+    /// SERVING: when a dish is handed in at the pass (put, thrown or tossed onto it, or brought
+    /// there: see ServeAnyWayPatch), the dirty plate for that delivery comes back sooner or later.
     /// </summary>
     [HarmonyPatch(typeof(PlateReturnController), "FoodDelivered")]
     internal static class ServePatch

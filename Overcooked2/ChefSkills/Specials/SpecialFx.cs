@@ -32,7 +32,7 @@ namespace ChefSkills
     internal static class SpecialFx
     {
         // Charge is drawn here only: on the wire a charge is a Burst (area) or a Mark (target) with E = ChargeFlag.
-        private enum Kind { Burst = 1, Mark = 2, Text = 3, Beam = 4, Charge = 5 }
+        private enum Kind { Burst = 1, Mark = 2, Text = 3, Beam = 4, Charge = 5, Gamble = 6 }
 
         // In a Burst or Mark message's E (unused before): a warning that fills up over G seconds.
         // An older build ignores E and shows a plain burst or mark instead.
@@ -419,7 +419,7 @@ namespace ChefSkills
         }
 
         /// <summary>A sprite from the alpha at each point (x and y from -1 to 1 across it).</summary>
-        private static Sprite MakeShape(int size, Func<float, float, float> alpha)
+        internal static Sprite MakeShape(int size, Func<float, float, float> alpha)
         {
             var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -834,6 +834,12 @@ namespace ChefSkills
             Send(Kind.Text, 0, position, Vector3.zero, 0f, special, text);
         }
 
+        /// <summary>GAMBLER's roll (0 to 3) as its big show and sound at <paramref name="at"/>, on every machine (<see cref="GamblerFx"/>).</summary>
+        internal static void GambleAll(Vector3 at, int roll)
+        {
+            Send(Kind.Gamble, 0, at, new Vector3(roll, 0f, 0f), 0f, Special.Gambler, null);
+        }
+
         /// <summary><see cref="Beam"/> on every machine.</summary>
         internal static void BeamAll(Vector3 from, Vector3 to, Special special, float seconds)
         {
@@ -1005,6 +1011,9 @@ namespace ChefSkills
                     break;
                 case Kind.Beam:
                     Beam(message.Vector1, message.Vector2, colour, message.G);
+                    break;
+                case Kind.Gamble:
+                    GamblerFx.Play(message.Vector1, Mathf.RoundToInt(message.D));
                     break;
             }
         }
@@ -1209,6 +1218,7 @@ namespace ChefSkills
             if (s_waiting.Count > 0) RetryWaiting();
             bool hide = SpecialHud.GameMenuOpen();
             UpdateEffects(hide);
+            GamblerFx.Update(hide);
             // After the rings, which keep their labels' time. The words are drawn over the screen,
             // so they also give way to whatever the game puts over its kitchen icons.
             FxLabels.Update(hide || SpecialHud.KitchenUiHidden() || SkillSelectScreen.IsOpen);
@@ -1402,6 +1412,7 @@ namespace ChefSkills
             s_sent.Clear();
             s_waiting.Clear();
             FxLabels.Clear();
+            GamblerFx.Clear();
         }
     }
 }
