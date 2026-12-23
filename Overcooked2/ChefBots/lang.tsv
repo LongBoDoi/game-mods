@@ -4,7 +4,12 @@
 # are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
 en	zh-CN	zh-TW
 ADD BOT CHEF	添加电脑厨师	新增電腦廚師
-Bot chef {0}	电脑厨师 {0}	電腦廚師 {0}
 General	常规	一般
+A player alone in a kitchen gets one chef instead of the game's two (no switching between chefs) and chops as fast as a team. From the next level loaded.	独自在厨房的玩家只有一个厨师，而不是游戏默认的两个（不能在厨师之间切换），切菜速度与多人时相同。从下一次载入的关卡起生效。	獨自在廚房的玩家只有一位廚師，而不是遊戲預設的兩位（不能在廚師之間切換），切菜速度與多人時相同。從下一次載入的關卡起生效。
 One chef when playing alone	单人游戏只用一个厨师	單人遊戲只用一位廚師
-A player alone in a kitchen gets one chef instead of the game's two (no switching between chefs). From the next level loaded.	独自在厨房的玩家只有一个厨师，而不是游戏默认的两个（不能在厨师之间切换）。从下一次载入的关卡起生效。	獨自在廚房的玩家只有一位廚師，而不是遊戲預設的兩位（不能在廚師之間切換）。從下一次載入的關卡起生效。
+BOT	电脑	電腦
+Press any key to play	按任意键继续自己玩	按任意鍵繼續自己玩
+LET A BOT PLAY FOR ME	让电脑替我玩	讓電腦替我玩
+LET A BOT PLAY FOR PLAYER {0}	让电脑替玩家 {0} 玩	讓電腦替玩家 {0} 玩
+Press confirm to let a bot play for you	按确认键让电脑替你玩	按確定鍵讓電腦替你玩
+Bot chef {0}	电脑厨师 {0}	電腦廚師 {0}

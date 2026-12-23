@@ -52,10 +52,14 @@ namespace ChefBots
         /// nothing while the chef is held (respawn, cutscene, dialogue) or a dialog or menu is open.</summary>
         internal bool Live()
         {
-            if (Chef == null || !Chef.GetDirectlyUnderPlayerControl()) return false;
-            if (T17DialogBoxManager.HasAnyOpenDialogs()) return false;
+            return Chef != null && Chef.GetDirectlyUnderPlayerControl() && !MenuOpen();
+        }
+
+        internal static bool MenuOpen()
+        {
+            if (T17DialogBoxManager.HasAnyOpenDialogs()) return true;
             T17InGameFlow flow = T17InGameFlow.Instance;
-            return flow == null || flow.m_Rootmenu == null || flow.m_Rootmenu.GetCurrentOpenMenu() == null;
+            return flow != null && flow.m_Rootmenu != null && flow.m_Rootmenu.GetCurrentOpenMenu() != null;
         }
 
         /// <summary>Walk along a world direction (y ignored); zero stops. The game turns the stick into a world

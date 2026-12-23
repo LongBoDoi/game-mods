@@ -6,9 +6,20 @@
 # LocalLow\Team17\OC2BotProbe, OC2BotProb2..., settings under the same name in HKCU\Software\Team17). It runs as
 # Overcooked! 2 for Steam (the exe's Steam DRM allows no other app id).
 # Logs and screenshots go to .tools\chefbots-work\probe-out\. Steam must be running. Usage: powershell -File run.ps1 [limitSeconds]
-param([int]$Limit = 420)
+# With -Set <level set> [-Steps <file>] it tries that set of CustomLevels instead, as CustomLevels/probe/run.sh does on a Mac:
+# LevelProbe carries out the steps, results go to CustomLevels\shots\ and CustomLevels\last-log.txt.
+param([int]$Limit = 420, [string]$Set, [string]$Steps)
 $ErrorActionPreference = 'Stop'
 $P = $PSScriptRoot; $Mod = Split-Path $P; $Repo = Split-Path (Split-Path $Mod); $Work = Join-Path $Repo '.tools\chefbots-work'
+$Tester = 'BotProbe'; $Source = Join-Path $P 'BotProbe.cs'
+if ($Set) {
+    $Levels = Join-Path (Split-Path $Mod) 'CustomLevels'; $SetDir = Join-Path $Levels $Set
+    [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'   # the copying, the compiler and the game inherit it
+    $Work = Join-Path (Split-Path $Mod) '.tools\levelprobe'; $Tester = 'LevelProbe'; $Source = Join-Path $Levels 'probe\Probe.cs'
+    if (-not $Steps) { $Steps = Join-Path $Levels 'probe\steps.txt' }
+    if (-not (Test-Path (Join-Path $SetDir "info_$Set"))) { throw "no built set in $SetDir" }
+    $Steps = (Resolve-Path -LiteralPath $Steps).ProviderPath
+}
 $Main = $env:GAME_DIR   # the player's install: only read
 if (-not $Main) {
     $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath -replace '/', '\'
@@ -26,18 +37,18 @@ if (-not (Get-Process steam -ErrorAction SilentlyContinue)) { throw 'start Steam
 New-Item -ItemType Directory -Force $Work | Out-Null
 $env:TEMP = $env:TMP = Join-Path $Work 'tmp'   # build.cmd compiles in %TEMP%: a run from another checkout must not swap DLLs with this one
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-foreach ($build in @(@{ Dir = $Mod; Out = 'out' }, @{ Dir = (Join-Path (Split-Path $Mod) 'ChefCam'); Out = 'chefcam-out' })) {   # ChefCam with its bot filter
+if (-not $Set) { foreach ($build in @(@{ Dir = $Mod; Out = 'out' }, @{ Dir = (Join-Path (Split-Path $Mod) 'ChefCam'); Out = 'chefcam-out' })) {   # ChefCam with its bot filter
     $env:OC2_BUILD_OUT = Join-Path $Work $build.Out
     cmd /c "`"$(Join-Path $build.Dir 'build.cmd')`"" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "build failed: $($build.Dir)" }
-}
-Remove-Item Env:OC2_BUILD_OUT
+} }
+Remove-Item Env:OC2_BUILD_OUT -ErrorAction SilentlyContinue
 $M = Join-Path $Main 'Overcooked2_Data\Managed'; $C = Join-Path $Main 'BepInEx\core'
 $refs = Get-ChildItem $M -Filter *.dll | Where-Object { $_.Name -notin 'Mono.Security.dll', 'GalaxyCSharp.dll' } | ForEach-Object { "/r:$($_.FullName)" }
-$probeDll = Join-Path $Work 'BotProbe.dll'
+$probeDll = Join-Path $Work "$Tester.dll"
 Remove-Item $probeDll -ErrorAction SilentlyContinue
-& "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib+ /target:library /langversion:5 "/out:$probeDll" @refs "/r:$C\BepInEx.dll" "/r:$C\0Harmony.dll" (Join-Path $P 'BotProbe.cs') | Select-String 'error' | Select-Object -First 20
-if (-not (Test-Path $probeDll)) { throw 'BotProbe build failed' }
+& "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib+ /target:library /langversion:5 "/out:$probeDll" @refs "/r:$C\BepInEx.dll" "/r:$C\0Harmony.dll" $Source | Select-String 'error' | Select-Object -First 20
+if (-not (Test-Path $probeDll)) { throw "$Tester build failed" }
 
 $Lock = $null
 for ($i = 0; ; $i++) {   # built first, then wait: whichever waiting run sees a copy free first takes it at once
@@ -58,8 +69,8 @@ $Save = Join-Path $env:USERPROFILE "AppData\LocalLow\Team17\$Name"; $Prefs = "HK
 $game = $null
 try {
     # the player's install minus what costs or reaches out (GraphicsPlus, OptiScaler, Mod Updater); the copy's own files stay
-    robocopy $Main $G /MIR /MT:16 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP `
-        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins 'BotProbe') `
+    robocopy $Main $G /MIR "/MT:$(if ($Set) { 2 } else { 16 })" /R:1 /W:1 /NFL /NDL /NJH /NJS /NP `
+        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins $Tester) `
         /XF dxgi.dll OptiScaler.ini Remove_OptiScaler.bat setup_windows.bat steam_appid.txt LogOutput.log .probe-lock globalgamemanagers globalgamemanagers.orig | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "could not refresh the probe copy from $Main (robocopy $LASTEXITCODE)" }
     $ggm = Join-Path $G 'Overcooked2_Data\globalgamemanagers'; $orig = "$ggm.orig"; $src = Join-Path $Main 'Overcooked2_Data\globalgamemanagers'
@@ -97,14 +108,24 @@ try {
     cmd /c "reg import `"$reg`" >nul 2>&1"
     if ($LASTEXITCODE -ne 0) { throw "could not reset the probe's settings in $Prefs" }
 
-    foreach ($d in 'BotProbe', 'ChefBots') { New-Item -ItemType Directory -Force (Join-Path $Plugins $d) | Out-Null }
+    New-Item -ItemType Directory -Force (Join-Path $Plugins $Tester) | Out-Null
     if (Test-Path $Probe) { Remove-Item -Recurse -Force $Probe }   # the last run's screenshots
     New-Item -ItemType Directory -Force $Probe | Out-Null
-    Copy-Item $probeDll (Join-Path $Plugins 'BotProbe') -Force; Copy-Item (Join-Path $Work 'out\ChefBots.dll') (Join-Path $Plugins 'ChefBots') -Force
-    if (Test-Path (Join-Path $Plugins 'ChefCam')) { Copy-Item (Join-Path $Work 'chefcam-out\ChefCam.dll') (Join-Path $Plugins 'ChefCam\ChefCam.dll') -Force }
+    Copy-Item $probeDll (Join-Path $Plugins $Tester) -Force
+    if ($Set) {
+        if (-not (Test-Path (Join-Path $Plugins 'OC2DIYLevel\levels'))) { throw 'the game has no OC2DIYLevel pack' }
+        robocopy $SetDir (Join-Path $Plugins "OC2DIYLevel\levels\$Set") /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "could not copy $Set into the probe copy" }
+        Copy-Item -LiteralPath $Steps (Join-Path $Probe 'steps.txt')
+    }
+    else {
+        New-Item -ItemType Directory -Force (Join-Path $Plugins 'ChefBots') | Out-Null
+        Copy-Item (Join-Path $Work 'out\ChefBots.dll') (Join-Path $Plugins 'ChefBots') -Force
+        if (Test-Path (Join-Path $Plugins 'ChefCam')) { Copy-Item (Join-Path $Work 'chefcam-out\ChefCam.dll') (Join-Path $Plugins 'ChefCam\ChefCam.dll') -Force }
+        $env:CHEFBOTS_TRACE = '1'; $env:CHEFBOTS_PROBE = '1'
+    }
     $log = Join-Path $G 'BepInEx\LogOutput.log'
     Remove-Item $log -ErrorAction SilentlyContinue
-    $env:CHEFBOTS_TRACE = '1'; $env:CHEFBOTS_PROBE = '1'
     Add-Type -TypeDefinition @'
 using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
 public static class ProbeDesktop   // starts the game on a desktop of its own: never shown, never in front of the player's windows
@@ -156,6 +177,15 @@ public static class ProbeDesktop   // starts the game on a desktop of its own: n
         if ($i -gt 10 -and $game.HasExited) { Copy-Item (Join-Path $Save 'output_log.txt') $Work -ErrorAction SilentlyContinue; Write-Host "the game quit (see $Work\output_log.txt)"; break }
     }
     Start-Sleep 4
+    if ($Set) {
+        $Out = Join-Path $Levels 'shots'
+        New-Item -ItemType Directory -Force $Out | Out-Null
+        Remove-Item (Join-Path $Out '*.png')
+        Copy-Item (Join-Path $Probe '*.png') $Out
+        Copy-Item $log (Join-Path $Levels 'last-log.txt')
+        Write-Host "run done: $Out and last-log.txt"
+        return
+    }
     $Out = Join-Path $Work 'probe-out'
     if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
     New-Item -ItemType Directory $Out | Out-Null

@@ -8,33 +8,38 @@ General	常规	一般
 Shows the spot screen before each level.	每关开始前显示选择站位界面。	每關開始前顯示選擇站位畫面。
 HOLD: LOBBY SPOTS FOR ALL	按住：全员回到大厅站位	按住：全員回到大廳站位
 HOLD: LOBBY SPOTS	按住：回到大厅站位	按住：回到大廳站位
+BOT	电脑	電腦
 WAITING FOR HOST...	正在等待主机……	等待主機……
 {0}/{1} READY	{0}/{1} 就绪	{0}/{1} 準備好了
 CHOOSE YOUR SPOT	选择站位	選擇站位
 CONFIRM	确认	確定
 UNDO	撤销	復原
 SWITCH CHEF	切换厨师	切換廚師
+ADD THE BOT HERE	把电脑厨师放这里	把電腦廚師放這裡
+CANCEL	取消	取消
+ADD / REMOVE BOT ({0} LEFT)	添加 / 移除电脑厨师（还剩 {0}）	新增 / 移除電腦廚師（還剩 {0}）
+ADD BOT ({0} LEFT)	添加电脑厨师（还剩 {0}）	新增電腦廚師（還剩 {0}）
+REMOVE BOT	移除电脑厨师	移除電腦廚師
+BOT PLAYS FOR ME	电脑替我玩	電腦替我玩
+NO ROOM FOR BOTS	电脑厨师已满	電腦廚師已滿
+LET A BOT PLAY FOR ME	让电脑替我玩	讓電腦替我玩
+REMOVE THIS BOT	移除这个电脑厨师	移除這個電腦廚師
+A BOT PLAYS FOR YOU UNTIL YOU PRESS ANY KEY	电脑会替你玩，直到你按任意键	電腦會替你玩，直到你按任意鍵
++ BOT SPOT: ADD A BOT.  YOUR OWN SPOT: A BOT PLAYS FOR YOU	“+ 电脑”位置：添加电脑厨师。你自己的位置：电脑替你玩	「+ 電腦」位置：新增電腦廚師。你自己的位置：電腦替你玩
+ADDING A BOT CHEF: MOVE TO A + BOT SPOT AND CONFIRM	添加电脑厨师：移到一个“+ 电脑”位置后确认	新增電腦廚師：移到一個「+ 電腦」位置後確定
+REMOVING A BOT CHEF: MOVE TO IT AND CONFIRM	移除电脑厨师：移到它那里后确认	移除電腦廚師：移到它那裡後確定
+CONFIRM ON A + BOT SPOT TO ADD A BOT, ON A BOT TO REMOVE IT	在“+ 电脑”位置确认即添加，在电脑厨师上确认即移除	在「+ 電腦」位置確定即新增，在電腦廚師上確定即移除
+REMOVE BOT?	移除电脑厨师？	移除電腦廚師？
+BOT HERE?	电脑厨师放这里？	電腦廚師放這裡？
+BOT PLAYS FOR ME?	电脑替我玩？	電腦替我玩？
++ BOT	+ 电脑	+ 電腦
 FREE	空位	空位
+CONFIRM TO REMOVE	确认移除	確定移除
+CONFIRM TO ADD	确认添加	確定新增
 CHOOSING...	选择中……	選擇中……
 READY!	准备就绪！	準備好了！
 WAITING FOR THE OTHERS...	正在等待其他人……	等待其他人……
 LOADING...	加载中……	載入中……
 NO MOD	无模组	未裝模組
-ADD BOT	添加电脑厨师	新增電腦廚師
-BOT HERE?	电脑厨师放这里？	電腦廚師放這裡？
-BOT	电脑	電腦
-ADD BOT ({0} LEFT)	添加电脑厨师（还剩 {0}）	新增電腦廚師（還剩 {0}）
-NO ROOM FOR BOTS	电脑厨师已满	電腦廚師已滿
-ADD THE BOT HERE	把电脑厨师放这里	把電腦廚師放這裡
-CANCEL	取消	取消
-ADDING A BOT CHEF: MOVE TO A + BOT SPOT AND CONFIRM	添加电脑厨师：移到一个“+ 电脑”位置后确认	新增電腦廚師：移到一個「+ 電腦」位置後確定
-+ BOT	+ 电脑	+ 電腦
-CONFIRM TO ADD	确认添加	確定新增
+BOT - ANY KEY TO PLAY	电脑 - 按任意键自己玩	電腦 - 按任意鍵自己玩
 BOT CHEF	电脑厨师	電腦廚師
-ADD / REMOVE BOT ({0} LEFT)	添加 / 移除电脑厨师（还剩 {0}）	新增 / 移除電腦廚師（還剩 {0}）
-REMOVE BOT	移除电脑厨师	移除電腦廚師
-REMOVE THIS BOT	移除这个电脑厨师	移除這個電腦廚師
-REMOVING A BOT CHEF: MOVE TO IT AND CONFIRM	移除电脑厨师：移到它那里后确认	移除電腦廚師：移到它那裡後確定
-CONFIRM ON A + BOT SPOT TO ADD A BOT, ON A BOT TO REMOVE IT	在“+ 电脑”位置确认即添加，在电脑厨师上确认即移除	在「+ 電腦」位置確定即新增，在電腦廚師上確定即移除
-REMOVE BOT?	移除电脑厨师？	移除電腦廚師？
-CONFIRM TO REMOVE	确认移除	確定移除

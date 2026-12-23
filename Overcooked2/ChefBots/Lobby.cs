@@ -46,7 +46,7 @@ namespace ChefBots
             Transform parent = Model(lobby) != null ? Model(lobby).transform.parent : null;
             Transform mine = parent != null ? parent.Find(ButtonName) : null;
             if (mine != null) mine.gameObject.SetActive(false);
-            Scale(lobby, 1f);
+            Scale(Options(lobby), 1f);
         }
 
         /// <summary>The chalkboard has room for three rows of buttons; with another mod's row as well (Host Utilities'
@@ -66,13 +66,17 @@ namespace ChefBots
                 rows++;
             }
             if (layout != null && rows > 1) need += layout.spacing * (rows - 1) + layout.padding.vertical;
-            Scale(lobby, need > options.rect.height ? options.rect.height / need : 1f);
+            Scale(options, need > options.rect.height ? options.rect.height / need : 1f);
         }
 
-        /// <summary>Scales the button list, keeping its top edge where it is.</summary>
-        private static void Scale(FrontendPlayerLobby lobby, float scale)
+        private static RectTransform Options(FrontendPlayerLobby lobby)
         {
-            RectTransform options = lobby.m_OptionsParent != null ? lobby.m_OptionsParent.transform as RectTransform : null;
+            return lobby.m_OptionsParent != null ? lobby.m_OptionsParent.transform as RectTransform : null;
+        }
+
+        /// <summary>Scales a button list, keeping its top edge where it is.</summary>
+        internal static void Scale(RectTransform options, float scale)
+        {
             if (options == null || Mathf.Approximately(options.localScale.y, scale)) return;
             float above = options.rect.height * (1f - options.pivot.y);   // pivot to top edge, unscaled
             Vector2 position = options.anchoredPosition;

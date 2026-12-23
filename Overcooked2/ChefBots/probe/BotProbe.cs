@@ -219,7 +219,12 @@ public class BotProbe : BaseUnityPlugin
         Directory.CreateDirectory(dir);
         SceneManager.sceneLoaded += (s, m) => Logger.LogInfo("SCENE " + s.name);
         var h = new Harmony("zz.probe.chefbots");
-        foreach (string screen in new[] { "ChefSkills.SkillSelectScreen", "SlotPicker.SlotScreen" })
+        if (Away)
+        {
+            h.Patch(AccessTools.Method(AccessTools.TypeByName("SlotPicker.SlotScreen"), "HandleInput"), prefix: new HarmonyMethod(typeof(BotProbe), "AwayScreen"));
+            h.Patch(AccessTools.Method(AccessTools.TypeByName("ChefBots.Takeover"), "Listening"), prefix: new HarmonyMethod(typeof(BotProbe), "FakeKey"));
+        }
+        else foreach (string screen in new[] { "ChefSkills.SkillSelectScreen", "SlotPicker.SlotScreen" })
         {
             Type t = AccessTools.TypeByName(screen);
             MethodInfo wrap = t != null ? AccessTools.Method(t, "Wrap") : null;
@@ -285,7 +290,7 @@ public class BotProbe : BaseUnityPlugin
         }
         else if (s_driveStep == 1 && t > 4f)
         {
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "placing.png"));
+            Shot(Path.Combine(dir, "placing.png"));
             s_driveStep = 2;
         }
         else if (s_driveStep == 2 && t > 5f)
@@ -296,7 +301,7 @@ public class BotProbe : BaseUnityPlugin
             s_log.LogInfo("PROBE screen AddBot on " + spot + " added=" + added);
             s_driveStep = 3;
         }
-        else if (s_driveStep == 3 && t > 7f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "added.png")); s_driveStep = 4; }
+        else if (s_driveStep == 3 && t > 7f) { Shot(Path.Combine(dir, "added.png")); s_driveStep = 4; }
         else if (s_driveStep == 4 && t > 8f)
         {
             s_botSpot = (int)AccessTools.Method(screen, "NearestFree").Invoke(null, new object[] { seats, ((IList)c.Field("Seats").GetValue())[0] });
@@ -304,7 +309,7 @@ public class BotProbe : BaseUnityPlugin
             s_log.LogInfo("PROBE picking " + s_botSpot + " held=" + (AccessTools.Method(screen, "HolderOf").Invoke(null, new object[] { seats, s_botSpot }) != null));
             s_driveStep = 5;
         }
-        else if (s_driveStep == 5 && t > 10f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "removing.png")); s_driveStep = 6; }
+        else if (s_driveStep == 5 && t > 10f) { Shot(Path.Combine(dir, "removing.png")); s_driveStep = 6; }
         else if (s_driveStep == 6 && t > 11f)
         {
             object bot = null;
@@ -315,7 +320,7 @@ public class BotProbe : BaseUnityPlugin
             s_log.LogInfo("PROBE screen RemoveBot removed=" + removed + " cards=" + ((IList)cards).Count + " free=" + AccessTools.Property(AccessTools.TypeByName("SlotPicker.Spares"), "Free").GetValue(null, null));
             s_driveStep = 7;
         }
-        else if (s_driveStep == 7 && t > 13f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "removed.png")); s_driveStep = 8; }
+        else if (s_driveStep == 7 && t > 13f) { Shot(Path.Combine(dir, "removed.png")); s_driveStep = 8; }
         else if (s_driveStep == 8 && t > 14f)
         {
             int spot = (int)AccessTools.Method(screen, "NearestFree").Invoke(null, new object[] { seats, ((IList)c.Field("Seats").GetValue())[0] });
@@ -347,7 +352,109 @@ public class BotProbe : BaseUnityPlugin
         yield return original.Current;
         while (original.MoveNext()) yield return original.Current;
     }
-    private static bool NoPause() { return false; }
+    private static bool s_pause;
+    private static bool NoPause() { return s_pause; }
+
+    // AWAY=1: a bot plays for the probe's player. Chosen on the real spot screen with pretend presses, it must last into
+    // the second load (whose spot and skill screens then pass on their own); 30 s into the round a pretend key takes the
+    // chef back, and the pause menu's own button hands it over again.
+    private static readonly bool Away = Env("AWAY", "0") == "1";
+    private static bool s_key;
+    private static bool FakeKey(ref bool __result, ref bool down) { down = s_key; __result = true; return false; }
+
+    private sealed class FakeButton : LogicalButtonBase
+    {
+        internal int Until;
+        public override bool IsDown() { return Time.frameCount < Until; }
+        protected override bool CanProcessInput() { return true; }
+        public override void GetLogicTreeData(out AcyclicGraph<ILogicalElement, LogicalLinkInfo> t, out AcyclicGraph<ILogicalElement, LogicalLinkInfo>.Node n)
+        {
+            t = new AcyclicGraph<ILogicalElement, LogicalLinkInfo>(this);
+            n = t.GetNode(this);
+        }
+    }
+
+    private static readonly FakeButton s_bots = new FakeButton(), s_select = new FakeButton();
+    private static void AwayScreen(object[] __args)
+    {
+        Traverse c = Traverse.Create(__args[0]);
+        if (c.Field("Bots").GetValue() != (object)s_bots)
+        {
+            c.Field("Bots").SetValue(s_bots);
+            c.Field("Select").SetValue(s_select);
+            s_driveAt = Time.unscaledTime;
+            s_driveStep = 0;
+            s_log.LogInfo("PROBE spot screen: away=" + c.Field("Away").GetValue());
+        }
+        float t = Time.unscaledTime - s_driveAt;
+        if (s_driveStep == 0 && t > 1.5f) { s_bots.Until = Time.frameCount + 2; s_driveStep = 1; }
+        else if (s_driveStep == 1 && t > 2.5f)
+        {
+            s_log.LogInfo("PROBE bot button picked " + c.Field("Placing").GetValue());
+            Shot(Path.Combine(Path.Combine(Paths.BepInExRootPath, "probe"), "away-free.png"));
+            c.Field("Placing").SetValue(Traverse.Create(((IList)c.Field("Seats").GetValue())[0]).Field("Spot").GetValue());
+            s_driveStep = 2;
+        }
+        else if (s_driveStep == 2 && t > 3.5f)
+        {
+            Shot(Path.Combine(Path.Combine(Paths.BepInExRootPath, "probe"), "away-self.png"));
+            s_select.Until = Time.frameCount + 2;
+            s_driveStep = 3;
+        }
+    }
+
+    private int awayStep;
+    private void AwayStep(float t)
+    {
+        if (awayStep == 0 && t > 30f) { Whose("before the key"); s_key = true; awayStep = 1; }
+        else if (awayStep == 1 && t > 31f) { s_key = false; Whose("after the key"); Shot(Path.Combine(dir, "away-back.png")); awayStep = 2; }
+        else if (awayStep == 2 && t > 33f) { s_pause = true; T17InGameFlow.Instance.OpenPauseMenu(false, PlayerInputLookup.Player.One); s_pause = false; awayStep = 3; }
+        else if (awayStep == 3 && t > 35f)
+        {
+            Shot(Path.Combine(dir, "away-pause.png"));
+            GameObject row = GameObject.Find("ChefBots_Leave0");
+            Logger.LogInfo("PROBE pause row=" + (row != null));
+            if (row != null) row.GetComponent<T17Button>().onClick.Invoke();
+            awayStep = 4;
+        }
+        else if (awayStep == 4 && t > 37f) { Whose("after the pause menu"); Shot(Path.Combine(dir, "away-tag.png")); awayStep = 5; }
+    }
+
+    private void Whose(string when)
+    {
+        IList bots = (IList)AccessTools.TypeByName("ChefBots.Team").GetField("Bots", All).GetValue(null);
+        foreach (PlayerControls c in FindObjectsOfType<PlayerControls>())
+            Logger.LogInfo("PROBE " + when + ": chef " + c.PlayerIDProvider.GetID() + " pickup=" + c.ControlScheme.m_pickupButton.GetType().Name + " under=" + c.GetDirectlyUnderPlayerControl()
+                + " bots=" + bots.Count + " menu=" + (T17InGameFlow.Instance.m_Rootmenu.GetCurrentOpenMenu() != null));
+    }
+
+    // run.sh starts the game without a window (-batchmode), where a screenshot has nothing to capture: draw the
+    // cameras into a texture instead, then the HUD through a camera of its own, far from the scene.
+    private static void Shot(string file)
+    {
+        var rt = new RenderTexture(1280, 720, 24);
+        foreach (Camera c in Camera.allCameras.Where(x => x.targetTexture == null).OrderBy(x => x.depth)) { c.targetTexture = rt; c.Render(); c.targetTexture = null; }
+        var ui = new GameObject("probe ui").AddComponent<Camera>();
+        ui.enabled = false; ui.clearFlags = CameraClearFlags.Depth; ui.farClipPlane = 50f;
+        ui.transform.position = new Vector3(0f, 5000f, 0f);
+        Canvas[] hud = FindObjectsOfType<Canvas>().Where(c => c.isRootCanvas && c.enabled && c.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
+        ui.targetTexture = rt;
+        float[] scales = hud.Select(c => c.scaleFactor).ToArray();
+        foreach (Canvas c in hud) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = ui; c.planeDistance = 10f; c.scaleFactor = rt.width / 1920f; }
+        Canvas.ForceUpdateCanvases();
+        ui.Render();
+        for (int i = 0; i < hud.Length; i++) { hud[i].renderMode = RenderMode.ScreenSpaceOverlay; hud[i].worldCamera = null; hud[i].scaleFactor = scales[i]; }
+        ui.targetTexture = null;
+        Destroy(ui.gameObject);
+        RenderTexture old = RenderTexture.active;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        RenderTexture.active = old;
+        File.WriteAllBytes(file, tex.EncodeToPNG());
+        Destroy(tex);
+        rt.Release();
+    }
 
     // every community level OC2DIYLevel loaded, by scene name; logged as "PROBE diy <pack>: <scene>" when asked
     private static List<string> DiyScenes(Type diy, bool log)
@@ -418,12 +525,12 @@ public class BotProbe : BaseUnityPlugin
             typeof(FrontendPlayerLobby).GetMethod("OpenOptionsMenuForPlayerslot", All).Invoke(lobby, new object[] { 1 });
             yield return new WaitForSecondsRealtime(1.5f);
             Logger.LogInfo("PROBE lobby remove button active=" + (lobby.m_RemoveButton != null && lobby.m_RemoveButton.activeInHierarchy));
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby-bot.png"));
+            Shot(Path.Combine(dir, "lobby-bot.png"));
             yield return new WaitForSecondsRealtime(1f);
             lobby.OnRemovePlayer();
             yield return new WaitForSecondsRealtime(2f);
             Logger.LogInfo("PROBE lobby removed: server=" + Team17.Online.ServerUserSystem.m_Users.Count + " client=" + Team17.Online.ClientUserSystem.m_Users.Count);
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby-removed.png"));
+            Shot(Path.Combine(dir, "lobby-removed.png"));
             yield return new WaitForSecondsRealtime(2f);
             Done();
             yield break;
@@ -439,7 +546,7 @@ public class BotProbe : BaseUnityPlugin
             var sb = new System.Text.StringBuilder();
             UiDump(top, "", sb);
             Logger.LogInfo("PROBE lobby ui\n" + sb);
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby.png"));
+            Shot(Path.Combine(dir, "lobby.png"));
             yield return new WaitForSecondsRealtime(2f);
             Done();
             yield break;
@@ -479,6 +586,7 @@ public class BotProbe : BaseUnityPlugin
             }
             if (flow == null || !flow.InRound) { Logger.LogError("PROBE no round"); Done(); yield break; }
         }
+        Logger.LogInfo("PROBE players=" + Team17.Online.ServerUserSystem.m_Users.Count + " chopsPerSlice=" + GameUtils.GetWorkableChopsPerSlice());   // 1 alone too, with OneChefAlone
         if (levelBots)   // as SlotPicker's ADD BOT does: a bot on a chef nobody plays (SlotPicker kept it), no reload
         {
             Type spares = AccessTools.TypeByName("SlotPicker.Spares");
@@ -492,6 +600,9 @@ public class BotProbe : BaseUnityPlugin
                 + " clientPlayers=" + Team17.Online.ClientUserSystem.m_Users.Count + " providers=" + PlayerIDProvider.s_AllProviders.Count
                 + " chefs=" + FindObjectsOfType<PlayerControls>().Length + " shown=" + (go != null && go.GetComponentsInChildren<Renderer>().Any(r => r.enabled))
                 + " id=" + (go != null ? go.GetComponent<PlayerIDProvider>().GetID().ToString() : "-") + " tag=" + (go != null ? go.tag : "-"));
+            object results = FindObjectOfType<ClientCampaignFlowController>();   // Stars.cs: the bot counts for the stars
+            if (results != null) Logger.LogInfo("PROBE stars with the bot: " + string.Join(" ", new[] { 1000, 3000, 7000, 9000, 12000 }.Select(
+                p => p + "=" + typeof(ClientCampaignFlowController).GetMethod("GetStarRating", All).Invoke(results, new object[] { p })).ToArray()));
         }
         GameSession session = GameUtils.GetGameSession();
         var variant = session != null ? session.LevelSettings.SceneDirectoryVarientEntry : null;
@@ -545,9 +656,10 @@ public class BotProbe : BaseUnityPlugin
             }
             if (shot < shots.Length && t >= shots[shot])
             {
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "shot" + shot + "_" + Mathf.RoundToInt(t) + "s.png"));
+                Shot(Path.Combine(dir, "shot" + shot + "_" + Mathf.RoundToInt(t) + "s.png"));
                 shot++;
             }
+            if (Away) AwayStep(t);
             if (t > 3f && !rayed) { rayed = true; Rays(); }
             Fires(t);
             Falls(t);
@@ -569,7 +681,7 @@ public class BotProbe : BaseUnityPlugin
             if (flow != null && !flow.InRound)
             {
                 yield return new WaitForSecondsRealtime(15f);
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "outro.png"));
+                Shot(Path.Combine(dir, "outro.png"));
                 yield return new WaitForSecondsRealtime(1f);
             }
             AccessTools.Method(team, "SceneChanged").Invoke(null, new object[] { "probe_elsewhere" });

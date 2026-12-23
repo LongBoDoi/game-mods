@@ -12,9 +12,18 @@ fires with the chefs' own controls, like a player with a pad.
   or as the host of an online game; a guest's lobby shows the host's bots but can't add or remove them.
 - **Just for one level** (with SlotPicker 1.1.4 or later): on the CHOOSE YOUR SPOT screen, the host (or an
   offline player) presses the emote button (**ADD BOT**): free spots light up as **+ BOT**, the picked one shows the bot chef standing there, and confirming adds it: a bot cooks there for
-  this level, with no reload (the level keeps the variant it loaded in). Again for another bot. To take one
+  this level, with no reload (the level keeps the variant it loaded in; where its kitchen and order pace are the
+  same for every number of players, as in Floating Market, the stars at the end are those for everybody, bots counted). Again for another bot. To take one
   out before the level starts, press the button again, move onto that bot (**REMOVE BOT?**) and confirm. The bots leave
   when the level does, a restart included.
+- **A bot plays for you**: when you are busy, open the pause menu in a level and pick **LET A BOT PLAY FOR ME**
+  (players who don't see the menu's buttons press confirm there), or, with SlotPicker 1.2.0 or later, press the
+  emote button on the CHOOSE YOUR SPOT screen, move onto your own spot and confirm. A bot takes over your chef where
+  it stands, with what it holds, and a **BOT** tag shows over it. **Press any key or button to play again**: that
+  press only takes your chef back. Until then the bot plays on from level to level, and the spot and skill screens
+  don't wait for you. Alt, Cmd, the Windows key and Tab don't count, so you can switch to another window, and nor
+  do presses while a menu is open. The results screen and the map still need the host to press Continue. As
+  a guest online you can do the same when both you and the host have Chef Bots 1.2.0 or later. Not in Versus or Last Frontier.
 - **Online**: to the game a bot is one of the host's players, so guests see it in the lobby and in the
   kitchen and don't need Chef Bots. It uses a place in the room: with three bots a room is full, so remove
   one to let a friend in. Joining someone else's game takes your bots out.
@@ -23,7 +32,7 @@ fires with the chefs' own controls, like a player with a pad.
   its theme as soon as anyone picks.
 - **Rules**: a bot is a player, so a kitchen with bots plays by the game's own rules for that many chefs:
   the level's variant for that many players (order pace, star scores) and team chopping speed (a player
-  alone chops each slice five times; with bots it is once, as in any team).
+  alone with the game's two chefs chops each slice five times; with bots, or with one chef, it is once).
 - **Chefs**: each bot gets a chef look nobody else wears. Bots run, dash, pick up and put down at the same
   speed as players, through the game's own controls; they never teleport themselves or make items appear.
 - **Cooking**: the oldest ticket first, then the next; one not yet started that can no longer be made before it
@@ -152,7 +161,8 @@ Bots are added and removed in the lobby. (The **Bot chefs** count of 1.0 is gone
 
 - **One chef when playing alone** (`OneChefAlone`, on by default): a player alone in a co-op kitchen gets
   one chef instead of the game's two, so there is no chef switching; the second chef is left out (with
-  SlotPicker, it stays free for an **ADD BOT** on the spot screen). With bots or other players nothing
+  SlotPicker, it stays free for an **ADD BOT** on the spot screen). That chef chops as fast as in a team: the
+  game's five chops a slice for a lone player, which make up for the second chef, are gone. With bots or other players nothing
   changes. Takes effect from the next level loaded. Levels built for a lone player's two chefs on separate
   sides can't be finished with one: turn it off for those.
 
@@ -164,6 +174,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
 
 ## With the other mods
 
+- **A bot playing for you** needs SlotPicker 1.2.0 and the ChefSkills of the same release for their screens not to
+  wait for you: you keep your spot, and the last skills you picked.
 - **ChefSkills** shows no card for bots on its skill screen, and **ChefCam** gives them no camera (both from
   the releases that come with Chef Bots; older ones wait for a bot's card, or split the screen for bots).
 - **SlotPicker** shows a bot's spot with its name, ready from the start: a bot doesn't pick, but a player
@@ -182,6 +194,13 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   whole team, and sends it to online guests. When the kitchen hands out chefs, the host numbers each bot's
   chef Five to Seven (outside every chef-switching set, with no pad behind it) and plugs in the bot
   controller.
+- **Playing for someone** (`Takeover.cs`): the player keeps their place and their chef; only the chef's controller is
+  swapped for a bot's, and swapped back on a press. A chef at a platform's controls or in a cannon is let out first, and
+  one that fell is waited for.
+- **For a guest** (`Handover.cs`): every bot is planned on the host's machine, so the guest's chef is lent to it. The
+  guest asks the host over the game's own connection; once the host says it has the chef, the guest's machine stops
+  moving it and follows the host, as it does every other player's chef. On the way back the guest gets the host's exact
+  position first.
 - **Controller** (`Pad.cs`): each bot chef gets a control scheme of virtual buttons and sticks, read by the
   game's own player controls exactly as a pad would be; the bot never moves a chef any other way. A release
   of Use the game sees would throw what the chef holds, so the bot claims that release, except when it means
@@ -255,8 +274,10 @@ logged if not). `FIRE=60` sets a counter alight 60 seconds in and logs how long 
 along that line. A chef that falls off the kitchen logs where it went in its last two seconds; walkways that
 turn round, and each fire with what it started on, are logged too. `CHEFBOTS_TRACE=1` logs every job a
 bot takes and, every five seconds, why parts get no job. The result line also gives how much the bots turn
-and weave per metre walked. The game runs without vsync and App Nap, so a locked screen doesn't slow it down.
-The saves, preferences, configs and the installed ChefCam are always put back afterwards.
+and weave per metre walked. `AWAY=1` has a bot play for
+the probe's player: chosen on the spot screen, taken back with a key, handed over again from the pause menu.
+The game runs in the background without a window or sound, vsync or App Nap, so a locked screen doesn't slow it down.
+The saves, preferences, configs and installed mods are always put back afterwards.
 
 `probe/run.ps1 [limitSeconds]` does the same on Windows (Steam running; the game is found through Steam's
 library folders, or `GAME_DIR`), but in a copy of the game of its own: `.tools\oc2-probe-game` in the main
@@ -264,6 +285,7 @@ checkout (`-2` and `-3` when runs overlap), refreshed from the installed game ea
 desktop, muted, in a small window, under its own name so its saves and settings are its own. The installed
 game, its saves and settings are only read, so you can play while a probe runs (start the game from its folder
 then: Steam counts it as running). The log goes to `.tools\chefbots-work\probe-out\`.
+With `-Set <level set> [-Steps <file>]` it tries one of our CustomLevels sets in that copy instead of the bots.
 
 `SCENE` also takes a community level's scene (with OC2DIYLevel installed); `LIST=1` logs every kitchen and
 community level there is.

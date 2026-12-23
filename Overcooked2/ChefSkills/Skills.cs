@@ -357,6 +357,13 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>A player on this machine plays the chef. Chef Bots numbers its own chefs from Five, a guest's that a bot
+        /// plays for them included: that one keeps the build its player picked, which came from their machine.</summary>
+        private static bool OwnPlayer(PlayerIDProvider provider)
+        {
+            return provider.IsLocallyControlled() && provider.GetID() < PlayerInputLookup.Player.Five;
+        }
+
         /// <summary>The level of a skill for the chef that owns this GameObject (0 if it isn't a chef).</summary>
         public int LevelOf(GameObject chef, Skill skill)
         {
@@ -364,7 +371,7 @@ namespace ChefSkills
             PlayerIDProvider provider = chef.GetComponent<PlayerIDProvider>();
             if (provider == null) return 0;
             int level;
-            if (provider.IsLocallyControlled())
+            if (OwnPlayer(provider))
             {
                 int[] levels;
                 level = _levels.TryGetValue(provider.GetID(), out levels) ? levels[(int)skill] : 0;
@@ -383,7 +390,7 @@ namespace ChefSkills
             if (chef == null || !Plugin.Enabled.Value) return null;
             PlayerIDProvider provider = chef.GetComponent<PlayerIDProvider>();
             if (provider == null) return null;
-            if (provider.IsLocallyControlled())
+            if (OwnPlayer(provider))
             {
                 int[] specials;
                 return _specials.TryGetValue(provider.GetID(), out specials) ? specials : null;

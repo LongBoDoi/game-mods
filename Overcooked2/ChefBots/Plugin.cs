@@ -6,8 +6,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine.SceneManagement;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 namespace ChefBots
 {
@@ -22,7 +22,7 @@ namespace ChefBots
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.chefbots";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> OneChefAlone;
@@ -32,13 +32,14 @@ namespace ChefBots
         {
             Log = Logger;
             OneChefAlone = Config.Bind(Lang.Key("General", "Chung"), "OneChefAlone", true,
-                new ConfigDescription(Lang.T("A player alone in a kitchen gets one chef instead of the game's two (no switching between chefs). From the next level loaded.",
-                    "Người chơi một mình trong bếp chỉ có một đầu bếp thay vì hai như trong game (không đổi qua lại giữa hai đầu bếp). Áp dụng từ màn tải tiếp theo."), null,
+                new ConfigDescription(Lang.T("A player alone in a kitchen gets one chef instead of the game's two (no switching between chefs) and chops as fast as a team. From the next level loaded.",
+                    "Người chơi một mình trong bếp chỉ có một đầu bếp thay vì hai như trong game (không đổi qua lại giữa hai đầu bếp) và thái nhanh như khi chơi theo đội. Áp dụng từ màn tải tiếp theo."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("One chef when playing alone", "Một đầu bếp khi chơi một mình"), Order = 0 }));
             new Harmony(Id).PatchAll();
             SceneManager.activeSceneChanged += (from, to) =>
             {
                 Team.Clear();
+                Takeover.SceneChanged();
                 try { Team.SceneChanged(to.name); }
                 catch (Exception error) { Fail("SceneChanged", error); }
             };
@@ -47,7 +48,13 @@ namespace ChefBots
 
         private void Update()
         {
+            Takeover.Update();
             Brain.Update();
+        }
+
+        private void LateUpdate()
+        {
+            Takeover.LateUpdate();
         }
 
         /// <summary>Logs a failure once per place, so a broken level doesn't flood the log.</summary>

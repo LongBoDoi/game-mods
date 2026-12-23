@@ -43,8 +43,13 @@ namespace ChefBots
         /// <summary>Bots can be added here: offline, or hosting, with a free place.</summary>
         internal static bool CanAdd()
         {
-            return ServerUserSystem.m_Users.Count < 4 && (!Status("IsInSession") || Status("IsHost"));
+            return ServerUserSystem.m_Users.Count < 4 && Hosting();
         }
+
+        internal static bool Online() { return Status("IsInSession"); }
+
+        /// <summary>This machine runs the kitchen, and so the bots: offline, or as the host.</summary>
+        internal static bool Hosting() { return !Online() || Status("IsHost"); }
 
         // ConnectionStatus is internal to the game's assembly.
         private static readonly Dictionary<string, Func<bool>> s_status = new Dictionary<string, Func<bool>>();
@@ -129,8 +134,7 @@ namespace ChefBots
             s_levelScene = SceneManager.GetActiveScene().name;
             // As a bot chef is set up while a level loads (BotChefNumberPatch, the game's input setup, TakeChefs),
             // on a number no bot has (one taken out again leaves a gap).
-            int index = 0;
-            while (Bots.Exists(delegate(Bot b) { return b.Index == index; })) index++;
+            int index = FreeIndex();
             controls.PlayerIDProvider.OverridePlayerId((PlayerInputLookup.Player)((int)FirstBot + index));
             ClientInputTransmitter input = controls.GetComponent<ClientInputTransmitter>();
             if (input != null) input.Setup();
@@ -214,6 +218,14 @@ namespace ChefBots
             return null;
         }
 
+        /// <summary>A number no bot in this level has.</summary>
+        internal static int FreeIndex()
+        {
+            int index = 0;
+            while (Bots.Exists(delegate(Bot b) { return b.Index == index; })) index++;
+            return index;
+        }
+
         internal static void Clear()
         {
             Bots.Clear();
@@ -286,6 +298,24 @@ namespace ChefBots
         private static void Postfix(FastList<User> users)
         {
             if (Plugin.OneChefAlone.Value && users.Count == 1) users._items[0].Entity2ID = 0u;
+        }
+    }
+
+    /// <summary>With one chef, a player alone chops as fast as a team. The game has a lone player chop each slice five
+    /// times, to make up for the second chef. (It asks in two places; both give 1 for two players or more.)</summary>
+    [HarmonyPatch]
+    internal static class OneChefChopsPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(WorkableItem), "GetChopTimeMultiplier");
+            yield return AccessTools.Method(typeof(GameUtils), "GetWorkableChopsPerSlice");
+        }
+
+        private static void Postfix(ref int __result)
+        {
+            FastList<User> users = ServerUserSystem.m_Users;
+            if (__result > 1 && Plugin.OneChefAlone.Value && users.Count == 1 && users._items[0].Entity2ID == 0u) __result = 1;
         }
     }
 

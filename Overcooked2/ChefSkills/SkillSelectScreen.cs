@@ -130,6 +130,8 @@ namespace ChefSkills
             public int[] Specials;
             public int Selected;
             public bool Ready;
+            // Chef Bots: a bot plays for this player until they press any key. Locked in with their last build.
+            public bool Away;
             public float DeniedAt = -10f;
             public string DeniedReason;
             public ILogicalButton Up;
@@ -298,6 +300,7 @@ namespace ChefSkills
                 slot.Select.ClaimPressEvent();
                 slot.Cancel.ClaimPressEvent();
                 slot.LockIn.ClaimPressEvent();
+                slot.Away = slot.Ready = Away(player);
                 slots.Add(slot);
             }
             _slots = slots;
@@ -328,6 +331,13 @@ namespace ChefSkills
 
                 // Once the host's level has started, a locked build here can't be unlocked again.
                 bool canUnlock = _sync == null || !_sync.HostStarted;
+                foreach (Slot slot in slots)
+                {
+                    if (!slot.Away || Away(slot.Player)) continue;
+                    slot.Away = false;
+                    slot.Ready = !canUnlock;
+                    ClaimAll(slot);   // the press that brought them back does nothing else
+                }
                 if (HandleHide(slots))
                 {
                     // Hidden to look at the kitchen: nothing on the cards changes meanwhile.
@@ -360,8 +370,9 @@ namespace ChefSkills
                         bool dropped = quirk != 0 && LevelQuirks.Off((Special)quirk);
                         if (dropped) slot.Specials[(int)SpecialSlot.Quirk] = 0;
                         if (!dropped && (!slot.Ready || slot.FreePoints == 0)) continue;
-                        slot.Ready = false;
                         slot.Levels = SkillStats.Sanitise(slot.Levels, slot.Specials);
+                        if (slot.Away) continue;   // nobody there to lock it in again; a point left over does no harm
+                        slot.Ready = false;
                         everyoneReady = false;
                     }
                     if (_sync.MissingMod)
@@ -423,6 +434,21 @@ namespace ChefSkills
                     Levels = (int[])slot.Levels.Clone(), Chefs = slot.Chefs, Specials = (int[])slot.Specials.Clone()
                 });
             return entries;
+        }
+
+        private static bool s_awayLooked;
+        private static System.Reflection.MethodInfo s_away;
+
+        /// <summary>A Chef Bots bot plays for this player (found by name; false without it).</summary>
+        private static bool Away(PlayerInputLookup.Player player)
+        {
+            if (!s_awayLooked)
+            {
+                s_awayLooked = true;
+                System.Type takeover = HarmonyLib.AccessTools.TypeByName("ChefBots.Takeover");
+                s_away = takeover != null ? HarmonyLib.AccessTools.Method(takeover, "IsAway") : null;
+            }
+            return s_away != null && (bool)s_away.Invoke(null, new object[] { player });
         }
 
         /// <summary>No skill changes and no specials (skipped, or someone lacks the mod).</summary>
@@ -648,6 +674,7 @@ namespace ChefSkills
 
         private static void HandleInput(Slot slot, bool canUnlock, HashSet<Special> taken)
         {
+            if (slot.Away) return;
             if (slot.Naming == null && SpecialInput.IsKeyboard(slot.Player) && SomeoneNaming())
             {
                 // Another player is typing a set's name on the keyboard: its keys are letters now.

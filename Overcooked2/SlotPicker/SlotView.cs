@@ -23,7 +23,7 @@ namespace SlotPicker
     /// </summary>
     internal sealed class SlotView
     {
-        internal enum Status { None, Choosing, Ready, Waiting, Loading, NoMod, Bot }
+        internal enum Status { None, Choosing, Ready, Waiting, Loading, NoMod, Bot, Away }
 
         /// <summary>What one spot's marker shows.</summary>
         internal struct MarkerInfo
@@ -43,6 +43,8 @@ namespace SlotPicker
             /// <summary>The bot button: a free spot a bot could go on (a faint "+ BOT"), or, with arrows, the spot picked
             /// (free: add one there; a bot's: take it out).</summary>
             public bool BotSpot;
+            /// <summary>The spot picked is the player's own: a bot plays for them.</summary>
+            public bool BotSelf;
         }
 
         private sealed class MarkerView
@@ -265,21 +267,25 @@ namespace SlotPicker
         /// <summary>
         /// The bot legend: how many more bots fit and how many added here can be taken out (none of either greys it
         /// out), and whether someone is picking a spot for the button now (the legend then shows what confirming does
-        /// there, <paramref name="onBot"/>: take that bot out, and the hint line shows under the plate).
+        /// there, <paramref name="onBot"/>: take that bot out, <paramref name="onSelf"/>: a bot plays for them, and the
+        /// hint line shows under the plate). <paramref name="self"/>: a player here can have a bot play for them.
         /// </summary>
-        internal void ShowBots(int left, int removable, bool placing, bool onBot)
+        internal void ShowBots(int left, int removable, bool placing, bool onBot, bool onSelf, bool self)
         {
             if (!IsAlive || _botsLabel == null) return;
             string label = left > 0 && removable > 0 ? Lang.F("ADD / REMOVE BOT ({0} LEFT)", "THÊM / BỎ ĐẦU BẾP MÁY (CÒN {0})", left)
                 : left > 0 ? Lang.F("ADD BOT ({0} LEFT)", "THÊM ĐẦU BẾP MÁY (CÒN {0})", left)
                 : removable > 0 ? Lang.T("REMOVE BOT", "BỎ ĐẦU BẾP MÁY")
+                : self ? Lang.T("BOT PLAYS FOR ME", "MÁY CHƠI THAY")
                 : Lang.T("NO ROOM FOR BOTS", "HẾT CHỖ CHO ĐẦU BẾP MÁY");
             if (_botsLabel.text != label) _botsLabel.text = label;
-            _botsLabel.color = left > 0 || removable > 0 ? BotColour : FreeColour;
-            string select = onBot ? Lang.T("REMOVE THIS BOT", "BỎ ĐẦU BẾP MÁY NÀY") : Lang.T("ADD THE BOT HERE", "THÊM ĐẦU BẾP MÁY Ở ĐÂY");
+            _botsLabel.color = left > 0 || removable > 0 || self ? BotColour : FreeColour;
+            string select = onSelf ? Lang.T("LET A BOT PLAY FOR ME", "ĐỂ MÁY CHƠI THAY") : onBot ? Lang.T("REMOVE THIS BOT", "BỎ ĐẦU BẾP MÁY NÀY") : Lang.T("ADD THE BOT HERE", "THÊM ĐẦU BẾP MÁY Ở ĐÂY");
             if (_botSelect.text != select) _botSelect.text = select;
             _botSelect.color = onBot ? DeniedColour : BotColour;
-            string hint = removable == 0 ? Lang.T("ADDING A BOT CHEF: MOVE TO A + BOT SPOT AND CONFIRM", "THÊM ĐẦU BẾP MÁY: CHỌN MỘT CHỖ + MÁY RỒI CHỐT")
+            string hint = onSelf ? Lang.T("A BOT PLAYS FOR YOU UNTIL YOU PRESS ANY KEY", "MÁY CHƠI THAY BẠN CHO ĐẾN KHI BẠN BẤM PHÍM BẤT KỲ")
+                : self && left > 0 ? Lang.T("+ BOT SPOT: ADD A BOT.  YOUR OWN SPOT: A BOT PLAYS FOR YOU", "CHỖ + MÁY: THÊM MÁY.  CHỖ CỦA BẠN: MÁY CHƠI THAY")
+                : removable == 0 ? Lang.T("ADDING A BOT CHEF: MOVE TO A + BOT SPOT AND CONFIRM", "THÊM ĐẦU BẾP MÁY: CHỌN MỘT CHỖ + MÁY RỒI CHỐT")
                 : left == 0 ? Lang.T("REMOVING A BOT CHEF: MOVE TO IT AND CONFIRM", "BỎ ĐẦU BẾP MÁY: CHỌN ĐẦU BẾP ĐÓ RỒI CHỐT")
                 : Lang.T("CONFIRM ON A + BOT SPOT TO ADD A BOT, ON A BOT TO REMOVE IT", "CHỐT Ở CHỖ + MÁY ĐỂ THÊM, Ở ĐẦU BẾP MÁY ĐỂ BỎ");
             if (_botHintText.text != hint) _botHintText.text = hint;
@@ -615,18 +621,19 @@ namespace SlotPicker
             bool cursor = info.Arrows >= 0;
             // Placing a bot: the picked spot reads as the bot that will stand there, every other free spot as a place it could go.
             bool botPick = info.BotSpot && cursor && free, botFree = info.BotSpot && !cursor && free;
-            bool botRemove = info.BotSpot && cursor && !free;   // on a bot added here: confirming takes it out
-            Color colour = botRemove ? DeniedColour : botPick ? BotColour : free || info.Colour == null ? FreeColour : info.Colour.UIColour;
+            bool botSelf = info.BotSelf && cursor;
+            bool botRemove = info.BotSpot && cursor && !free && !botSelf;   // on a bot added here: confirming takes it out
+            Color colour = botRemove ? DeniedColour : botPick || botSelf ? BotColour : free || info.Colour == null ? FreeColour : info.Colour.UIColour;
             colour.a = 1f;
             float deniedAge = now - info.DeniedAt;
             if (deniedAge >= 0f && deniedAge < DeniedSeconds) colour = Color.Lerp(DeniedColour, colour, deniedAge / DeniedSeconds);
             view.BadgeImage.color = view.BadgeImage.sprite != null ? colour : WithAlpha(colour, 0.9f);
             view.Label.text = botRemove ? Lang.T("REMOVE BOT?", "BỎ MÁY NÀY?") : botPick ? Lang.T("BOT HERE?", "MÁY Ở ĐÂY?")
-                : botFree ? Lang.T("+ BOT", "+ MÁY") : free ? Lang.T("FREE", "TRỐNG") : info.Label;
-            view.Label.color = botRemove ? DeniedColour : botPick || botFree ? BotColour : free ? FreeColour
-                : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : info.Status == Status.Bot ? BotColour : TitleColour;
-            view.Status.text = botRemove ? Lang.T("CONFIRM TO REMOVE", "CHỐT ĐỂ BỎ") : botPick ? Lang.T("CONFIRM TO ADD", "CHỐT ĐỂ THÊM") : StatusText(info.Status);
-            view.Status.color = botRemove ? DeniedColour : botPick || info.Status == Status.Bot ? BotColour
+                : botSelf ? Lang.T("BOT PLAYS FOR ME?", "MÁY CHƠI THAY?") : botFree ? Lang.T("+ BOT", "+ MÁY") : free ? Lang.T("FREE", "TRỐNG") : info.Label;
+            view.Label.color = botRemove ? DeniedColour : botPick || botFree || botSelf ? BotColour : free ? FreeColour
+                : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : info.Status == Status.Bot || info.Status == Status.Away ? BotColour : TitleColour;
+            view.Status.text = botRemove ? Lang.T("CONFIRM TO REMOVE", "CHỐT ĐỂ BỎ") : botPick ? Lang.T("CONFIRM TO ADD", "CHỐT ĐỂ THÊM") : botSelf ? Lang.T("CONFIRM", "CHỐT") : StatusText(info.Status);
+            view.Status.color = botRemove ? DeniedColour : botPick || botSelf || info.Status == Status.Bot || info.Status == Status.Away ? BotColour
                 : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : NeutralColour;
 
             SetArrows(view, info.Arrows);
@@ -658,6 +665,7 @@ namespace SlotPicker
                 case Status.Waiting: return Lang.T("WAITING FOR THE OTHERS...", "ĐANG CHỜ NGƯỜI KHÁC...");
                 case Status.Loading: return Lang.T("LOADING...", "ĐANG TẢI...");
                 case Status.NoMod: return Lang.T("NO MOD", "CHƯA CÀI MOD");
+                case Status.Away: return Lang.T("BOT - ANY KEY TO PLAY", "MÁY - BẤM PHÍM ĐỂ CHƠI");
                 case Status.Bot: return Lang.T("BOT CHEF", "ĐẦU BẾP MÁY");
                 default: return "";
             }
