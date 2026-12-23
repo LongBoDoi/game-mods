@@ -99,7 +99,7 @@ namespace SlotPicker
         // The picks of the last level played (restarting the same level starts from them).
         private static string s_memoryScene;
         private static string s_memoryPlayers;
-        private static Dictionary<int, int> s_memory;
+        private static List<int> s_memory;   // each seat's spot, in the seats' order
 
         internal static bool IsOpen
         {
@@ -187,7 +187,6 @@ namespace SlotPicker
 
             List<Card> cards = BuildCards();
             List<Seat> seats = SeatsOf(cards);
-            _lineUp = LineUp(cards);
             if (seats.Count == 0)
             {
                 Plugin.Log.LogWarning("Không tìm thấy đầu bếp nào của người chơi; bỏ qua màn chọn chỗ.");
@@ -222,7 +221,7 @@ namespace SlotPicker
             _open = true;
 
             // Offline and on the host, a restart of the same level starts from the last picks.
-            if (!SlotSync.IsGuest()) RestorePicks(cards, seats);
+            if (!SlotSync.IsGuest()) RestorePicks(seats);
             ApplyMoves(seats);
             _sync = SlotSync.Begin(Assignment(seats), Told(cards));
 
@@ -245,7 +244,10 @@ namespace SlotPicker
                 Plugin.Log.LogWarning("Chưa tải được hình giao diện của game; dùng màn chọn chỗ đơn giản.");
 
             bool anySolo = locals.Exists(delegate(Card c) { return c.Seats.Count > 1; });
-            _offerBots = (_sync == null || _sync.IsHost) && Spares.Free > 0 && BotSeats() > 0;
+            bool host = _sync == null || _sync.IsHost;
+            int botSeats = BotSeats();
+            foreach (Card card in cards) card.Removable = host && card.Bot && IsLevelBot(card.Seats[0].Chef);   // kept through a restart
+            _offerBots = host && (RemovableBots(cards) > 0 || (Spares.Free > 0 && botSeats > 0));
             _offerSelf = locals.Exists(delegate(Card c) { return Stand("CanLeave", c.Player); });
             _view = SlotView.Build(art, locals[0].Player, anySolo,
                 _sync != null && _sync.IsHost
@@ -591,27 +593,23 @@ namespace SlotPicker
 
         // --- restarting the same level ----------------------------------------------------------
 
-        /// <summary>The players and their lobby spots: the last picks only apply to the same line-up.</summary>
-        private static string LineUp(List<Card> cards)
+        /// <summary>The players, chef by chef: the last picks only apply to the same line-up. Without their lobby spots
+        /// and a bot's name: a bot added on the screen had another chef, and may have another name, after the restart.</summary>
+        private static string LineUp(List<Seat> seats)
         {
             var text = new StringBuilder();
-            foreach (Card card in cards)
-            {
-                text.Append(card.Local ? 'L' : 'R').Append(card.Name).Append('@');
-                foreach (Seat seat in card.Seats) text.Append(seat.Lobby).Append('.');
-                text.Append('/');
-            }
+            foreach (Seat seat in seats) text.Append(seat.Owner.Bot ? "B" : (seat.Owner.Local ? "L" : "R") + seat.Owner.Name).Append('/');
             return text.ToString();
         }
 
-        private static void RestorePicks(List<Card> cards, List<Seat> seats)
+        private static void RestorePicks(List<Seat> seats)
         {
-            if (s_memory == null || s_memoryScene != Spots.Scene || s_memoryPlayers != LineUp(cards)) return;
+            if (s_memory == null || s_memoryScene != Spots.Scene || s_memoryPlayers != LineUp(seats)) return;
             var used = new HashSet<int>();
-            foreach (Seat seat in seats)
+            for (int i = 0; i < seats.Count; i++)
             {
-                int spot;
-                if (!s_memory.TryGetValue(seat.Lobby, out spot)) spot = seat.Lobby;
+                Seat seat = seats[i];
+                int spot = s_memory[i];
                 Spot target = Spots.ByNumber(spot);
                 if (target == null || target.Team != seat.Team || !used.Add(spot))
                 {
@@ -628,13 +626,9 @@ namespace SlotPicker
         {
             if (_sync != null && !_sync.IsHost) return;
             s_memoryScene = Spots.Scene;
-            s_memoryPlayers = _lineUp;
-            s_memory = new Dictionary<int, int>();
-            if (skipped) return;
-            foreach (Seat seat in seats) s_memory[seat.Lobby] = seat.Spot;
+            s_memoryPlayers = LineUp(seats);
+            s_memory = skipped ? null : seats.ConvertAll(delegate(Seat s) { return s.Spot; });
         }
-
-        private static string _lineUp;
 
         // --- online -----------------------------------------------------------------------------
 
@@ -896,7 +890,7 @@ namespace SlotPicker
         private static bool _offerBots, _offerSelf;
         private static readonly HashSet<uint> s_keep = new HashSet<uint>();
         private static bool s_botsLooked;
-        private static MethodInfo s_botSeats, s_addBot, s_removeBot;
+        private static MethodInfo s_botSeats, s_addBot, s_removeBot, s_isLevelBot;
         private static bool s_takeoverLooked;
         private static Type s_takeover;
 
@@ -910,10 +904,18 @@ namespace SlotPicker
                 s_botSeats = team != null ? AccessTools.Method(team, "LevelSeats") : null;
                 s_addBot = team != null ? AccessTools.Method(team, "AddLevelBot") : null;
                 s_removeBot = team != null ? AccessTools.Method(team, "RemoveLevelBot") : null;   // older Chef Bots: none
+                s_isLevelBot = team != null ? AccessTools.Method(team, "IsLevelBot") : null;
                 if (s_addBot == null) s_botSeats = null;
             }
             try { return s_botSeats != null ? (int)s_botSeats.Invoke(null, null) : 0; }
             catch (Exception error) { Plugin.Log.LogWarning("Không hỏi được Chef Bots: " + error); return 0; }
+        }
+
+        /// <summary>Host or offline: a bot added on this screen before the level was restarted plays this chef.</summary>
+        private static bool IsLevelBot(uint chef)
+        {
+            try { return s_isLevelBot != null && (bool)s_isLevelBot.Invoke(null, new object[] { chef }); }
+            catch (Exception error) { Plugin.Log.LogWarning("Không hỏi được Chef Bots: " + error); return false; }
         }
 
         /// <summary>Asks (or tells) ChefBots about a bot playing for this player: CanLeave, IsAway or Leave. False without it.</summary>
@@ -1091,6 +1093,7 @@ namespace SlotPicker
                 if (there) continue;
                 cards.RemoveAt(i);
                 seats.Remove(card.Seats[0]);
+                Spares.Return(card.Seats[0].Chef);
             }
             FastList<User> users = ClientUserSystem.m_Users;
             for (int i = 0; users != null && i < users.Count; i++)

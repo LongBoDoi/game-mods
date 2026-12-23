@@ -14,8 +14,8 @@ fires with the chefs' own controls, like a player with a pad.
   offline player) presses the emote button (**ADD BOT**): free spots light up as **+ BOT**, the picked one shows the bot chef standing there, and confirming adds it: a bot cooks there for
   this level, with no reload (the level keeps the variant it loaded in; where its kitchen and order pace are the
   same for every number of players, as in Floating Market, the stars at the end are those for everybody, bots counted). Again for another bot. To take one
-  out before the level starts, press the button again, move onto that bot (**REMOVE BOT?**) and confirm. The bots leave
-  when the level does, a restart included.
+  out before the level starts, press the button again, move onto that bot (**REMOVE BOT?**) and confirm. The bots stay when you
+  restart the level, which then loads for the whole team (order pace, star scores), and leave when you go to another one.
 - **A bot plays for you**: when you are busy, open the pause menu in a level and pick **LET A BOT PLAY FOR ME**
   (players who don't see the menu's buttons press confirm there), or, with SlotPicker 1.2.0 or later, press the
   emote button on the CHOOSE YOUR SPOT screen, move onto your own spot and confirm. A bot takes over your chef where

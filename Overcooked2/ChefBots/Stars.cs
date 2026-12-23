@@ -6,9 +6,9 @@ using Team17.Online;
 
 namespace ChefBots
 {
-    /// <summary>A bot added for one level (SlotPicker's ADD BOT) joins after the level has loaded for fewer players. The
-    /// results then count it: the stars are those for everybody in the kitchen. Only where the kitchen and its order pace are
-    /// the same for both numbers of players (as in Floating Market); elsewhere the higher scores could be out of reach.</summary>
+    /// <summary>A bot added for one level (SlotPicker's ADD BOT) joins after the level has loaded for fewer players, and one
+    /// kept through a restart can be taken out after it has loaded for more. The results count the bots there are. Only where the kitchen and its order pace are
+    /// the same for both numbers of players (as in Floating Market); elsewhere the other scores could be out of reach.</summary>
     [HarmonyPatch]
     internal static class StarsForAllPatch
     {
@@ -25,8 +25,8 @@ namespace ChefBots
             {
                 GameSession session = GameUtils.GetGameSession();
                 SceneDirectoryData.PerPlayerCountDirectoryEntry loaded = session.LevelSettings.SceneDirectoryVarientEntry;
-                int players = ClientUserSystem.m_Users.Count;
-                if (Team.CountIn(ClientUserSystem.m_Users) == 0 || players <= loaded.PlayerCount) return;
+                int change = Team.CountIn(ClientUserSystem.m_Users) - Team.LoadedBots, players = loaded.PlayerCount + change;
+                if (change == 0 || loaded.PlayerCount < 1) return;
                 SceneDirectoryData.PerPlayerCountDirectoryEntry all = session.Progress.GetSceneDirectory().Scenes[GameUtils.GetLevelID()].GetSceneVarient(players);
                 KitchenLevelConfigBase was = loaded.LevelConfig as KitchenLevelConfigBase, now = all != null ? all.LevelConfig as KitchenLevelConfigBase : null;
                 if (was == null || now == null || all.SceneName != loaded.SceneName || was.m_timeBetweenOrders != now.m_timeBetweenOrders) return;

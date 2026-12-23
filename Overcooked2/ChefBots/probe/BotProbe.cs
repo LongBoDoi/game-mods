@@ -280,6 +280,32 @@ public class BotProbe : BaseUnityPlugin
         if (s_cardLists.Count < 2) { c.Field("Ready").SetValue(true); return false; }
         float t = Time.unscaledTime - s_driveAt;
         string dir = Path.Combine(Paths.BepInExRootPath, "probe");
+        if (s_cardLists.Count > 2)   // restarts: the bot and the spots are still there; on the second one the bot is taken out
+        {
+            if (s_driveStep == 0 && t > 2f)
+            {
+                string who = "";
+                object bot = null;
+                foreach (object seat in (IList)seats)
+                {
+                    Traverse owner = Traverse.Create(Traverse.Create(seat).Field("Owner").GetValue());
+                    bool removable = (bool)owner.Field("Removable").GetValue();
+                    if (removable) bot = seat;
+                    who += " " + owner.Field("Name").GetValue() + "@" + Traverse.Create(seat).Field("Spot").GetValue() + (removable ? "(removable)" : "");
+                }
+                s_log.LogInfo("PROBE screen after restart:" + who);
+                if (s_cardLists.Count > 3) s_log.LogInfo("PROBE screen RemoveBot removed=" + (bot != null && (bool)AccessTools.Method(screen, "RemoveBot").Invoke(null, new object[] { bot, cards, seats })));
+                s_driveStep = 1;
+            }
+            else if (s_driveStep == 1 && t > 4f)
+            {
+                s_log.LogInfo("PROBE screen free=" + AccessTools.Property(AccessTools.TypeByName("SlotPicker.Spares"), "Free").GetValue(null, null));
+                Shot(Path.Combine(dir, "restart" + (s_cardLists.Count - 2) + ".png"));
+                s_driveStep = 2;
+            }
+            else if (s_driveStep == 2 && t > 5f) { c.Field("Ready").SetValue(true); s_driveStep = 3; }
+            return false;
+        }
         if (s_driveStep == 0 && t > 2f)
         {
             IList seatList = (IList)c.Field("Seats").GetValue();
@@ -684,8 +710,26 @@ public class BotProbe : BaseUnityPlugin
                 Shot(Path.Combine(dir, "outro.png"));
                 yield return new WaitForSecondsRealtime(1f);
             }
-            AccessTools.Method(team, "SceneChanged").Invoke(null, new object[] { "probe_elsewhere" });
-            Logger.LogInfo("PROBE after leaving: players=" + Team17.Online.ServerUserSystem.m_Users.Count);
+        }
+        // restarts as the pause menu does them: the bot stays, and the level loads for everybody
+        for (int restart = 1; restart <= (screenBots ? 2 : levelBots ? 1 : 0); restart++)
+        {
+            GameUtils.RequireManager<MultiplayerController>().StopSynchronisation();
+            ServerKitchenFlowControllerBase left = FindObjectOfType<ServerKitchenFlowControllerBase>();
+            messenger.GetMethod("LoadLevel", All, null, new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) }, null)
+                .Invoke(null, new object[] { scene, GameState.LoadKitchen, true, GameState.RunKitchen });
+            ServerKitchenFlowControllerBase again = null;
+            for (float until = Time.realtimeSinceStartup + 150f; Time.realtimeSinceStartup < until && (again == null || again == left || !again.InRound); )
+            {
+                yield return new WaitForSecondsRealtime(0.25f);
+                again = FindObjectOfType<ServerKitchenFlowControllerBase>();
+            }
+            var entry = GameUtils.GetGameSession().LevelSettings.SceneDirectoryVarientEntry;
+            Logger.LogInfo("PROBE restarted: inRound=" + (again != null && again.InRound) + " players=" + Team17.Online.ServerUserSystem.m_Users.Count + " clientPlayers=" + Team17.Online.ClientUserSystem.m_Users.Count
+                + " chefs=" + FindObjectsOfType<PlayerControls>().Length + " variant players=" + entry.PlayerCount + " first star=" + entry.OneStarScore + " stars for 4000=" + typeof(ClientCampaignFlowController).GetMethod("GetStarRating", All).Invoke(FindObjectOfType<ClientCampaignFlowController>(), new object[] { 4000 }) + " chopsPerSlice=" + GameUtils.GetWorkableChopsPerSlice());
+            if (again == null || !again.InRound) break;
+            yield return new WaitForSecondsRealtime(restart == 1 ? 25f : 3f);
+            State(again, restart == 1 ? 25f : 3f);
         }
         Done();
     }

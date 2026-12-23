@@ -151,11 +151,25 @@ namespace SlotPicker
             s_off.Clear();
         }
 
-        /// <summary>A chef from <see cref="Take"/> that nobody was given after all.</summary>
+        /// <summary>A chef from <see cref="Take"/> that nobody was given after all, or one whose bot was taken out. After a
+        /// restart that bot's chef is one the game gave it: from now on it is kept too, and Tick hides it.</summary>
         internal static void Return(uint entity)
         {
-            foreach (Spare spare in s_spares)
-                if (spare.Entity == entity) spare.Taken = false;
+            Spare known = s_spares.Find(delegate(Spare s) { return s.Entity == entity; });
+            if (known != null)
+            {
+                known.Taken = false;
+                return;
+            }
+            GameObject chef = entity != 0 ? Spots.Chef(entity) : null;
+            PlayerIDProvider provider = chef != null ? chef.GetComponent<PlayerIDProvider>() : null;
+            if (provider == null) return;
+            Hook();
+            s_spares.Add(new Spare
+            {
+                Provider = provider, Entity = entity, Tag = chef.tag, Shown = true,
+                Id = SlotSync.IsGuest() ? PlayerInputLookup.Player.Count : (PlayerInputLookup.Player)((int)PlayerInputLookup.Player.Eight + s_spares.Count)
+            });
         }
 
         internal static int Free

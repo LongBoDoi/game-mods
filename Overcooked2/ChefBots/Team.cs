@@ -25,6 +25,9 @@ namespace ChefBots
         /// <summary>This level's bots, in the order they were made.</summary>
         internal static readonly List<Bot> Bots = new List<Bot>();
 
+        /// <summary>How many bots the level was loaded for, on any machine (Stars.cs: later ones come and go on SlotPicker's screen).</summary>
+        internal static int LoadedBots { get; private set; }
+
         /// <summary>A bot player, on any machine: no pad is engaged for it.</summary>
         internal static bool IsBot(User user)
         {
@@ -119,7 +122,8 @@ namespace ChefBots
 
         /// <summary>A bot for this level only, playing <paramref name="chef"/>: a chef of the loaded kitchen nobody plays,
         /// which SlotPicker kept on every machine (the game would have destroyed it). No reload: the level keeps the
-        /// variant it was loaded in. The bot leaves when another scene comes up, a restart included. Null: not added.</summary>
+        /// variant it was loaded in. The bot stays when the level restarts (which then loads for
+        /// the whole team) and leaves with the level. Null: not added.</summary>
         internal static User AddLevelBot(uint chef)
         {
             EntitySerialisationEntry e = LevelSeats() > 0 ? EntitySerialisationRegistry.GetEntry(chef) : null;
@@ -146,6 +150,12 @@ namespace ChefBots
             return user;
         }
 
+        /// <summary>This chef is a bot's from <see cref="AddLevelBot"/>, kept through a restart too (SlotPicker asks).</summary>
+        internal static bool IsLevelBot(uint chef)
+        {
+            return s_levelBots.Exists(delegate(User u) { return u.EntityID == chef; });
+        }
+
         /// <summary>A bot from <see cref="AddLevelBot"/> taken out again (SlotPicker's spot screen, before the level runs):
         /// the player leaves, and its chef is nobody's again (SlotPicker hides it once the player is gone). False: none such.</summary>
         internal static bool RemoveLevelBot(uint chef)
@@ -169,8 +179,21 @@ namespace ChefBots
         /// <summary>A new scene: the bots added for one level leave unless it is that level itself.</summary>
         internal static void SceneChanged(string scene)
         {
+            if (scene != "Loading") LeavingFor(scene);   // the loading screen also comes before a restart
+        }
+
+        /// <summary>The bots added for one level leave, unless the next scene is that level again.</summary>
+        internal static void LeavingFor(string scene)
+        {
             if (s_levelBots.Count == 0 || scene == s_levelScene) return;
-            foreach (User user in s_levelBots) Drop(user);   // no-op for one already gone
+            foreach (User user in s_levelBots)   // no-op for one already gone
+            {
+                // This machine's copy of the list follows only with the next batch of messages.
+                int index = ServerUserSystem.m_Users.FindIndex(delegate(User u) { return u == user; });
+                FastList<User> copy = ClientUserSystem.m_Users;
+                if (index >= 0 && index < copy.Count && IsBot(copy._items[index])) copy.RemoveAt(index);
+                Drop(user);
+            }
             Plugin.Log.LogInfo("Hết màn: bỏ " + s_levelBots.Count + " đầu bếp máy chỉ dành cho màn đó.");
             s_levelBots.Clear();
         }
@@ -252,6 +275,7 @@ namespace ChefBots
         {
             Clear();
             FastList<User> users = ClientUserSystem.m_Users;
+            LoadedBots = CountIn(users);
             for (int i = 0; i < users.Count; i++)
             {
                 User user = users._items[i];
@@ -316,6 +340,23 @@ namespace ChefBots
         {
             FastList<User> users = ServerUserSystem.m_Users;
             if (__result > 1 && Plugin.OneChefAlone.Value && users.Count == 1 && users._items[0].Entity2ID == 0u) __result = 1;
+        }
+    }
+
+    /// <summary>A scene is about to load: the bots added for another level leave first, since the game picks the variant
+    /// (kitchen, order pace, star scores) by the players it counts here. On a restart they stay, and are counted.</summary>
+    [HarmonyPatch]
+    internal static class LevelBotsLeavePatch
+    {
+        private static MethodBase TargetMethod()   // ServerMessenger is internal to the game's assembly
+        {
+            return AccessTools.Method(AccessTools.TypeByName("ServerMessenger"), "LoadLevel", new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) });
+        }
+
+        private static void Prefix(string sceneName)
+        {
+            try { Team.LeavingFor(sceneName); }
+            catch (Exception error) { Plugin.Fail("LevelBotsLeave", error); }
         }
     }
 
