@@ -34,6 +34,7 @@ namespace RelayCoop
             public int Owner;
             public int Holder = -1;
             public int ClaimBy = -1;
+            public int BusyBy = -1;   // slot in a mode (cutting, ladling...) on it, by the host's word (MovablesItems)
             public float ClaimTime = -10f;
             // owner side
             public Vector3 SentPos;
@@ -232,6 +233,8 @@ namespace RelayCoop
 
         private static bool Alive(object m) => m is UnityEngine.Object o && o != null;
 
+        internal static bool OwnedElsewhere(IMovable m) { var t = Live ? TrackOf(m) : null; return t != null && !t.LocalOnly && t.Owner != Local; }
+
         private static Track TrackOf(IMovable m) => m != null && byObj.TryGetValue(m, out var t) ? t : null;
 
         private static Track GetTrack(int id)
@@ -240,7 +243,8 @@ namespace RelayCoop
             return t;
         }
 
-        private static bool Eligible(IMovable m) => !(m is Container c && c.IgnoreContainerAwakeWhenCopied);
+        // Every game makes its own Fairy Touch wand (the perk), and it is not in the save: keep it local.
+        private static bool Eligible(IMovable m) => !(m is Container c && c.IgnoreContainerAwakeWhenCopied) && !(m is MagicWand);
 
         private static Track Know(IMovable m)
         {
@@ -394,7 +398,10 @@ namespace RelayCoop
         internal static void OnLocalPour(IMovable target, VirtualProductSphereTrigger sphere)
         {
             var tr = sphere != null && sphere.Owner != null ? sphere.Owner.ownerTransporter : null;
-            if (tr != null && IsLocallyHeld(tr.GetComponentInParent<IMovable>())) ContentClaim(target);
+            var src = tr != null ? tr.GetComponentInParent<IMovable>() : null;
+            // A tipped pot spills only in its owner's game (MayLeak), so what it spills on is that game's to send.
+            var st = src is Container ? TrackOf(src) : null;
+            if (IsLocallyHeld(src) || (st != null && st.Owner == Local && !st.Driven)) TakeContent(target);
         }
 
         // Direct adds (pipette, ladle, filling from a bottle) run inside the local player's context action on that object.
@@ -404,10 +411,10 @@ namespace RelayCoop
             // A strategy's first add can run inside its ExecuteContext, before the controller stores it as CurrentContext.
             var cur = csc == null ? null : csc.CurrentContext != null ? csc.CurrentContext : InOwnContext() ? csc.CurrentStrategy?.Context : null;
             if (target == null || cur == null) return;
-            if (Related(cur.SrcData, target) || Related(cur.DestData, target)) ContentClaim(target);
+            if (Related(cur.SrcData, target) || Related(cur.DestData, target)) TakeContent(target);
             // Filling the held tool (pipette, ladle, held pot) drains the bottle or pot it is filled from, in our game
             // only: take that too, so its new amount is sent.
-            if (Related(cur.SrcData, target) && cur.DestData != null) ContentClaim(cur.DestData.GetComponentInParent<IMovable>());
+            if (Related(cur.SrcData, target) && cur.DestData != null) TakeContent(cur.DestData.GetComponentInParent<IMovable>());
         }
 
         private static bool Related(Component d, IMovable m)
@@ -443,7 +450,7 @@ namespace RelayCoop
             {
                 var t = TrackOf(m);
                 if (t == null || t.LocalOnly) continue;   // not announced yet: its Spawn carries the ownership
-                if (t.Holder >= 0 && t.Holder != Local) continue;
+                if ((t.Holder >= 0 && t.Holder != Local) || (t.BusyBy >= 0 && t.BusyBy != Local)) continue;
                 bool isRoot = ReferenceEquals(m, root);
                 bool h = hold && isRoot;
                 int holder = h ? Local : (isRoot && t.Holder == Local ? -1 : t.Holder);
@@ -554,8 +561,9 @@ namespace RelayCoop
                 // Only the holder's game may push things with what it holds: there the game also lets a knife pass
                 // through the food it cuts (another layer), which our copy, teleported along the stream, would shove.
                 // Containers and tools carrying items keep colliding (things rest on them), and so does the extinguisher,
-                // whose spray trigger on the host's copy puts out the host's fires (Appliances).
-                bool ghost = remoteHeld && !(m is Extinguisher) && !Carries(m);
+                // whose spray trigger on the host's copy puts out the host's fires (Appliances), and a blowtorch, whose heat trigger heats
+                // the food each game owns (PhysicsFx).
+                bool ghost = remoteHeld && !(m is Extinguisher || m is Blowtorch) && !Carries(m);
                 if (ghost != t.Ghost)
                 {
                     t.Ghost = ghost;
@@ -708,7 +716,7 @@ namespace RelayCoop
                 bool hold = r.Bool();
                 if (Find(id) == null) continue;   // nothing here to own
                 var t = byId[id];
-                bool busy = t.Holder >= 0 && t.Holder != s;
+                bool busy = (t.Holder >= 0 && t.Holder != s) || (t.BusyBy >= 0 && t.BusyBy != s);
                 bool contested = t.Owner != s && t.ClaimBy >= 0 && t.ClaimBy != s && Now - t.ClaimTime < ClaimWindow;
                 if (busy || contested) { deny.Add(t); continue; }
                 if (t.Owner != s) { t.ClaimBy = s; t.ClaimTime = Now; }
@@ -836,6 +844,8 @@ namespace RelayCoop
                     var t = TrackOf(m);
                     if (t == null || !Alive(m) || t.Owner != Local) continue;
                     if (am != null && am.IsCurrentMovable(m)) continue;   // mid-move: OnMoveEnd reports the end
+                    // Its Skewer message places it; it left our hand all the same.
+                    if (m is ProductPart onStick && onStick.OwnerSkewer != null) { if (t.Holder == Local) t.Holder = -1; continue; }
                     var sp = m.OwnerSpawnPoint != null ? m.OwnerSpawnPoint : where;
                     if (!Alive(sp)) sp = null;
                     if (sp is TrashSpawnPoint) continue;
@@ -911,7 +921,8 @@ namespace RelayCoop
                 if (sp != null && !(sp is TrashSpawnPoint))
                 {
                     // Containers take contents by trigger overlap, not RegisterMovable (same as ActionsManager.OnMoveEnd).
-                    if (handler == null) { if (m.OwnerSpawnPoint != sp) sp.RegisterMovable(m, copy: false, pay: false, playSound: true, fromSave: false); }
+                    // A skewer's drop spot would run the animated, input-locking attach here; the Skewer message attaches instead.
+                    if (handler == null) { if (m.OwnerSpawnPoint != sp && !(sp is SkewerAttachSpawnPoint)) sp.RegisterMovable(m, copy: false, pay: false, playSound: true, fromSave: false); }
                     else if (handler is Container c)
                     {
                         // A held container is IsMoving and takes nothing by overlap (bought ingredients land in one in the
@@ -929,7 +940,7 @@ namespace RelayCoop
                     }
                 }
                 if (m is Container self) attachLater.Add(new KeyValuePair<Container, float>(self, Now + 0.15f));
-                if (s.Kind != SpotFree && (sp == null || (handler == null && !(sp is TrashSpawnPoint) && m.OwnerSpawnPoint != sp)))
+                if (s.Kind != SpotFree && (sp == null || (handler == null && !(sp is TrashSpawnPoint) && !(sp is SkewerAttachSpawnPoint) && m.OwnerSpawnPoint != sp)))
                     Log.Warn($"{m.gameObject.name} {t.Id}: {Session.NameOf(origin)} put it {SpotText(s)}, {(sp == null ? "a place missing here" : "which didn't keep it here: " + SceneKeys.Path(sp))}; left loose");
                 t.AuthPos = pos; t.AuthRot = rot;
             }

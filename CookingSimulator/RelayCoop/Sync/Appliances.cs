@@ -31,6 +31,7 @@ namespace RelayCoop
         public static readonly AccessTools.FieldRef<Switch, Action> SwitchOnClick = AccessTools.FieldRefAccess<Switch, Action>("OnClick");
         public static readonly Action<Door, bool> DoorDo = AccessTools.MethodDelegate<Action<Door, bool>>(AccessTools.Method(typeof(Door), "Do", new[] { typeof(bool) }));
         public static readonly AccessTools.FieldRef<Drawer, Tweener> DrawerTween = AccessTools.FieldRefAccess<Drawer, Tweener>("_currentTweener");
+        public static readonly AccessTools.FieldRef<Drawer, List<MovablePhysics>> DrawerInvalid = AccessTools.FieldRefAccess<Drawer, List<MovablePhysics>>("invalidItems");
         public static readonly MethodInfo TimerSetCounting = AccessTools.PropertySetter(typeof(TimerComponent), nameof(TimerComponent.IsCountingDown));
         public static readonly AccessTools.FieldRef<MicrowaveStand, float> MicroTime = AccessTools.FieldRefAccess<MicrowaveStand, float>("time");
         public static readonly AccessTools.FieldRef<FrierHeater, bool> FrierBusy = AccessTools.FieldRefAccess<FrierHeater, bool>("OilDispenserWorkingNow");
@@ -57,7 +58,7 @@ namespace RelayCoop
         private static readonly Dictionary<Drawer, bool> wantDrawer = new Dictionary<Drawer, bool>();
         private static readonly Dictionary<Fire, bool> fireState = new Dictionary<Fire, bool>();
         private static readonly Dictionary<Drawer, bool> lastDrawer = new Dictionary<Drawer, bool>(); // a closing drawer still reads IsDrawerOpen
-        private static readonly Dictionary<long, Component> keyCache = new Dictionary<long, Component>();
+        private static readonly Dictionary<(Type, long), Component> keyCache = new Dictionary<(Type, long), Component>();
         private static readonly Dictionary<Type, int> scanFrame = new Dictionary<Type, int>();
         private static HashSet<Switch> microStops;
         private float fireTimer, syncTimer;
@@ -113,9 +114,9 @@ namespace RelayCoop
             return ((long)((IMovable)mov).GlobalId << 32) | (uint)(idx + 1);
         }
 
-        private static T Resolve<T>(long key) where T : Component
+        internal static T Resolve<T>(long key) where T : Component
         {
-            if (keyCache.TryGetValue(key, out var c) && c != null && c is T t) return t;
+            if (keyCache.TryGetValue((typeof(T), key), out var c) && c != null && c is T t) return t;
             // Misses scan every T at most once per frame, so a flood of unknown keys can't freeze the game.
             if (scanFrame.TryGetValue(typeof(T), out int f) && f == Time.frameCount) return null;
             scanFrame[typeof(T)] = Time.frameCount;
@@ -123,9 +124,9 @@ namespace RelayCoop
             {
                 long k = KeyOf(o);
                 // Fixed keys: on a clash SceneKeys keeps the first, like the sender.
-                if ((k >> 32) != 0 || SceneKeys.Find<T>((int)k) == o) keyCache[k] = o;
+                if ((k >> 32) != 0 || SceneKeys.Find<T>((int)k) == o) keyCache[(typeof(T), k)] = o;
             }
-            return keyCache.TryGetValue(key, out c) && c is T t2 ? t2 : null;
+            return keyCache.TryGetValue((typeof(T), key), out c) && c is T t2 ? t2 : null;
         }
 
         private static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
@@ -257,6 +258,8 @@ namespace RelayCoop
                             // (dough/kneading machines, tutorials) would duplicate work on every peer.
                             if (mode < 0 || mode > s.modeCount) return;
                             if (clicked && MicroStops().Contains(s)) Acc.SwitchOnClick(s)?.Invoke();
+                            // A broken or repairing stand is locked here: refuse the switch-on, and the host puts the sender's copy back.
+                            if (s.LockState && mode != 0 && Wear.StandDown(s)) { if (host) Send(w => WSwitch(w, s, false)); return; }
                             if (s.Mode != mode) s.SetMode(mode, force: true);
                         });
                         break;
@@ -422,7 +425,12 @@ namespace RelayCoop
                 try
                 {
                     if (kv.Value && !d.IsDrawerOpen) d.Open(false);
-                    else if (!kv.Value && d.IsDrawerOpen) d.Close();
+                    else if (!kv.Value && d.IsDrawerOpen)
+                    {
+                        // The closer's game found nothing in the way; what is in the way here (another player's held pot) mustn't refuse it.
+                        Acc.DrawerInvalid(d)?.Clear();
+                        d.Close();
+                    }
                 }
                 catch (Exception e) { Guard.Report("Appliances.Drawer", e); }
                 finally { applying = false; }
@@ -479,7 +487,8 @@ namespace RelayCoop
         {
             static void Prefix(DoorDestruction __instance, bool Destroyed, bool ___broken)
             {
-                if (!Live || !Destroyed || ___broken) return;
+                // The host also rolls hinge wear while applying another player's door (Wear.HingePatch).
+                if (!(Live || Wear.HostHingeRoll) || !Destroyed || ___broken) return;
                 try { Movables.OnLocalPush(__instance.gameObject); Send(w => Rec(w, AK.DoorBreak, __instance)); }
                 catch (Exception e) { Guard.Report("Appliances.DoorBreak", e); }
             }

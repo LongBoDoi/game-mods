@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
+using HarmonyLib;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using Recipes;            // RecipeSave / RecipeHistory (order JSON from clients)
@@ -27,12 +28,32 @@ namespace RelayCoop
                 {
                     int h = 17;
                     void Mix(float v, float step) { h = h * 31 + Mathf.RoundToInt(v / step); }
+                    // Raw values and the past-ideal flags: the game's getters show 100 until the flag is set.
+                    void MixAreas(ThermalGoodness tg)
+                    {
+                        var areas = tg?.Areas;
+                        if (areas == null) return;
+                        foreach (var a in areas)
+                        {
+                            Mix(RawVisual(a), 0.5f);
+                            Mix(a.VisualThresholdMet ? 1f : 0f, 1f);
+                            foreach (var gt in GoodnessTypes.Array) { Mix(a.GetGoodnesPointValue(gt), 0.5f); Mix(a.IsPointThresholdMet(gt) ? 1f : 0f, 1f); }
+                        }
+                    }
+                    // Summed, so a list rebuilt from JSON in another order hashes the same; log scale fires on about a 1% change.
+                    void MixFlavours(Dictionary<int, float> fl)
+                    {
+                        if (fl == null) return;
+                        int f = 0;
+                        foreach (var kv in fl) f += kv.Key * 31 + Mathf.RoundToInt(Mathf.Log(1f + Mathf.Max(0f, kv.Value)) / 0.01f);
+                        h = h * 31 + f;
+                    }
                     void MixList(List<ProductPartStats> list)
                     {
                         if (list == null) return;
                         h = h * 31 + list.Count;
 #pragma warning disable CS0618
-                        foreach (var v in list) if (v != null) { Mix(v.productID, 1f); Mix(v.quantity, 0.5f); }
+                        foreach (var v in list) if (v != null) { Mix(v.productID, 1f); Mix(v.quantity, 0.5f); MixFlavours(v.takenFlavours); MixAreas(v.thermalGoodness); }
 #pragma warning restore CS0618
                     }
                     if (m is ProductPart pp)
@@ -41,13 +62,7 @@ namespace RelayCoop
                         if (s == null) return 0;
                         Mix(s.temperature, 1f);
                         Mix(s.quantity, 0.1f);
-                        var areas = s.thermalGoodness?.Areas;
-                        if (areas != null)
-                            foreach (var a in areas)
-                            {
-                                Mix(a.VisualValue, 0.5f);
-                                foreach (var gt in GoodnessTypes.Array) Mix(a.GetPointValue(gt), 0.5f);
-                            }
+                        MixAreas(s.thermalGoodness);
                         if (s.takenFlavours != null) foreach (var kv in s.takenFlavours) { Mix(kv.Key, 1f); Mix(kv.Value, 0.01f); }
                         MixList(pp.virtualProductPartStats);
                     }
@@ -149,10 +164,15 @@ namespace RelayCoop
             string.IsNullOrEmpty(json) ? new List<ProductPartStats>()
                 : JsonConvert.DeserializeObject<List<ProductPartStats>>(json, NetSaveBinder.JsonSettings) ?? new List<ProductPartStats>();
 
-        private static Writer BuildState(Track t)
+        private static readonly AccessTools.FieldRef<ThermalGoodness.ThermalGoodnessArea, float> visualRaw =
+            AccessTools.FieldRefAccess<ThermalGoodness.ThermalGoodnessArea, float>("visualValue");
+
+        private static float RawVisual(ThermalGoodness.ThermalGoodnessArea a) => visualRaw(a);
+
+        private static Writer BuildState(Track t, Msg msg = MovMsg.State)
         {
             var m = t.M;
-            var w = Wire.Begin(MovMsg.State).Int(t.Id);
+            var w = Wire.Begin(msg).Int(t.Id);
             if (m is ProductPart pp && pp.stats != null)
             {
                 var s = pp.stats;
@@ -160,10 +180,11 @@ namespace RelayCoop
                 int n = Math.Min(areas?.Count ?? 0, 255);
                 var types = GoodnessTypes.Array;
                 w.Byte(StatePart).Float(s.temperature).Float(s.quantity).Byte((byte)n).Byte((byte)types.Length);
+                // Raw values with their past-ideal flags: the masked getters would turn overcooked food back into perfect.
                 for (int i = 0; i < n; i++)
                 {
-                    w.Float(areas[i].VisualValue);
-                    foreach (var gt in types) w.Float(areas[i].GetPointValue(gt));
+                    w.Float(RawVisual(areas[i])).Bool(areas[i].VisualThresholdMet);
+                    foreach (var gt in types) w.Float(areas[i].GetGoodnesPointValue(gt)).Bool(areas[i].IsPointThresholdMet(gt));
                 }
                 var fl = s.takenFlavours;
                 w.Short((short)(fl?.Count ?? 0));
@@ -179,9 +200,11 @@ namespace RelayCoop
             return w.Byte(StateOther).Float(temp).Byte(Lid(m));
         }
 
-        // Opened and emptied only in the game of whoever holds it: a bottle's cap (bit 0), a can's lid and its food (bits 0, 1).
+        // Opened and emptied only in the game of whoever holds it: a bottle's cap (bit 0), a can's lid and its food (bits 0, 1),
+        // a hand blender switched on in hand (bit 2).
         private static byte Lid(IMovable m)
         {
+            if (m is Blender bl) return (byte)(bl.active ? 4 : 0);
             if (m is CannedProduct cp) return (byte)((cp.IsOpened ? 1 : 0) | (cp.IsEmpty ? 2 : 0));
             return (byte)(m is InfiniteProduct ip && ip.capGameObject != null && !ip.capGameObject.activeSelf ? 1 : 0);
         }
@@ -189,7 +212,13 @@ namespace RelayCoop
         private static void SetLid(IMovable m, byte lid)
         {
             bool open = (lid & 1) != 0;
-            if (m is CannedProduct cp)
+            if (m is Blender bl)
+            {
+                // Only on a change: each call replays the switch and motor sounds.
+                bool on = (lid & 4) != 0;
+                if (bl.active != on) { if (on) bl.StartBlend(); else bl.StopBlend(); }
+            }
+            else if (m is CannedProduct cp)
             {
                 if (cp.IsOpened != open || cp.IsEmpty != ((lid & 2) != 0))
                     cp.ApplySave(new CannedProductSave { isOpened = open, isEmpty = (lid & 2) != 0 });
@@ -200,14 +229,18 @@ namespace RelayCoop
             }
         }
 
-        private static void OnState(Reader r)
+        private static void OnState(Reader r) => ApplyState(r, false);
+
+        // forced: a Content message, a change made by someone who could not take the object over (MovablesItems).
+        // Everyone applies it, the owner too, who then goes on from it.
+        private static void ApplyState(Reader r, bool forced)
         {
             int id = r.Int();
             byte kind = r.Byte();
             var m = Find(id);
             if (m == null) return;
             var t = byId[id];
-            if (r.Origin != t.Owner || t.Owner == Local) return;
+            if (forced ? t.LocalOnly || r.Origin == Local : r.Origin != t.Owner || t.Owner == Local) return;
             applying++;
             try
             {
@@ -216,7 +249,7 @@ namespace RelayCoop
                 {
                     float temp = r.Float(), fluidsTemp = r.Float();
                     var list = StatsList(r.Str());
-                    if (m is Container c)
+                    if (m is Container c && Finite(temp) && Finite(fluidsTemp) && list.TrueForAll(v => v == null || (Finite(v.quantity) && v.quantity >= 0f)))
                     {
                         SetTemperature(c.PhysicsController, temp);
                         c.ApplySaveData(list, fluidsTemp);
@@ -227,7 +260,7 @@ namespace RelayCoop
                 else
                 {
                     SetTemperature(m.PhysicsController, r.Float());
-                    if (kind == StateInfinite) { float q = r.Float(); if (m is InfiniteProduct ip) SetQuantity(ip, q); }
+                    if (kind == StateInfinite) { float q = r.Float(); if (m is InfiniteProduct ip && Finite(q) && q >= 0f) SetQuantity(ip, q); }
                     byte lid = r.Byte();
                     Guard.Run("Movables.Lid", () => SetLid(m, lid));
                 }
@@ -235,6 +268,8 @@ namespace RelayCoop
             }
             finally { applying--; }
         }
+
+        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         // Only on a real change: the setter can explode or light things past a threshold.
         private static void SetTemperature(MovablePhysics pc, float v)
@@ -274,19 +309,24 @@ namespace RelayCoop
             for (int i = 0; i < n; i++)
             {
                 float vis = r.Float();
-                bool apply = areas != null && i < areas.Count;
-                if (apply) areas[i].SetVisualValue(vis);
+                bool visMet = r.Bool();
+                bool apply = areas != null && i < areas.Count && Finite(vis);
+                // The setters below keep the value raw and the flag as sent; SetVisualValue would work the flag out again.
+                if (apply) { areas[i].VisualValue = Mathf.Clamp(vis, 0f, 200f); areas[i].VisualThresholdMet = visMet; }
                 for (int j = 0; j < nt; j++)
                 {
                     float v = r.Float();
-                    if (apply && j < types.Length) areas[i].SetPointValue(types[j], v);
+                    bool met = r.Bool();
+                    if (!apply || j >= types.Length || !Finite(v)) continue;
+                    areas[i].SetPointValue(types[j], Mathf.Clamp(v, 0f, 200f));
+                    if (met) areas[i].SetPointThresholdMet(types[j]);
                 }
             }
             int nf = r.Short();
             var fl = new Dictionary<int, float>();
             for (int i = 0; i < nf; i++) fl[r.Int()] = r.Float();
             string vps = r.Str();
-            if (s == null) return;
+            if (s == null || !Finite(temp) || !Finite(qty) || qty < 0f) return;
             s.temperature = temp;
             s.quantity = qty;
             if (s.takenFlavours == null) s.takenFlavours = fl;

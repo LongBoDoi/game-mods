@@ -17,12 +17,12 @@ namespace RelayCoop
     {
         public const Msg OrderStart = (Msg)110;     // any -> all, reliable: recipe id, RecipeSave json
         public const Msg OrderEnd = (Msg)111;       // any -> all, reliable: globalId, failed, RecipeHistory json ("" = none)
-        public const Msg OrderCheckout = (Msg)112;  // client -> host, reliable: globalId (a plate is on its way out)
+        public const Msg OrderCheckout = (Msg)112;  // any -> all, reliable: globalId (a plate is on its way out)
         public const Msg Clock = (Msg)113;          // host -> all, unreliable 2/s: day time, phase, speed, order timers
         public const Msg Stats = (Msg)114;          // host -> all, reliable on change: cash, fame, levels, CP, day
         public const Msg StatDelta = (Msg)115;      // client -> host, reliable: kind, value, type
         public const Msg SkipPhase = (Msg)116;      // client -> host, reliable: phase the client wants to skip
-        public const Msg DaySummary = (Msg)117;     // host -> all, reliable: day totals
+        public const Msg DaySummary = (Msg)117;     // host -> all, reliable: DayHistory json (this day, previous), contest result (DayEnd.cs)
         public const Msg DayStart = (Msg)118;       // host -> all, reliable: a new day began
         public const Msg Recipe = (Msg)119;         // any -> all, reliable: 0 unlocked / 1 upgraded, recipe id
     }
@@ -38,9 +38,11 @@ namespace RelayCoop
 
         internal static int Applying;       // applying a remote order/time change: don't echo it
         internal static int ApplyingStats;  // applying host stats or a client's stat change
+        internal static int Upgrading;      // inside a recipe upgrade: its own unlock is not sent, its order swap is
 
         private static readonly List<Recipe> pendingStarts = new List<Recipe>();
         private static readonly Queue<Action> hostLater = new Queue<Action>();
+        private static readonly Dictionary<int, int> riding = new Dictionary<int, int>();   // order globalId -> slot whose plate carries it
         private static int tick;
         private static bool statsDirty = true;
         private static float sCash; private static int sFame, sLevel, sExp, sExpLevel, sCp, sDay;
@@ -73,7 +75,8 @@ namespace RelayCoop
             Session.On(FlowMsg.Recipe, OnRecipe);
             Session.NetTick += () => Guard.Run("GameFlow.Tick", Tick);
             Session.PlayerReady += _ => statsDirty = true;
-            Session.WorldEntered += () => { pendingStarts.Clear(); statsDirty = true; tick = 0; };
+            Session.WorldEntered += () => { pendingStarts.Clear(); riding.Clear(); statsDirty = true; tick = 0; };
+            Session.PlayerLeft += p => Guard.Run("GameFlow.PlayerLeft", () => FreeRides(p.Slot));
             Session.Ended += _ =>
             {
                 pendingStarts.Clear(); hostLater.Clear();
@@ -229,7 +232,7 @@ namespace RelayCoop
         // shortcut: ingredients unlocked without a recipe (Cooking School, DLC modes) are not sent; patch ProductsManager.UnlockProduct if co-op goes there.
         internal static void LocalRecipe(byte kind, Recipe r)
         {
-            if (Applying > 0 || !Live || r == null || Session.ApplyingRemote) return;
+            if (Applying > 0 || Upgrading > 0 || !Live || r == null || Session.ApplyingRemote) return;
 #pragma warning disable CS0618 // GetRecipeTemplate matches on Id
             Session.SendAll(Wire.Begin(FlowMsg.Recipe).Byte(kind).Int(r.Id));
 #pragma warning restore CS0618
@@ -242,6 +245,17 @@ namespace RelayCoop
             var rm = RM;
             var rec = rm?.GetRecipeTemplate(id);
             if (rec == null) { Log.Warn($"Recipe {id} to unlock is unknown here"); return; }
+            if (kind == 1 && Session.IsHost)
+            {
+                // The host owns orders: its replay ends and restarts the open ones for everyone (clients keep theirs).
+                hostLater.Enqueue(() =>
+                {
+                    Upgrading++;
+                    try { RM?.UpgradeRecipe(rec, payCP: false, notifyProducts: true, notifyRecipe: false); }
+                    finally { Upgrading--; }
+                });
+                return;
+            }
             Applying++;
             try
             {
@@ -260,8 +274,9 @@ namespace RelayCoop
         {
             if (recipe == null || !Live || Applying > 0) return;
             string hist = "";
-            // Only the client's score is news to the host; the host's own results reach clients as stats.
-            if (Session.IsClient && scored && score != null && !failed)
+            // Every game keeps the restaurant's history (computer stats, quests), failed orders included, as EndRecipe does.
+            // An upgrade's swap is not a served dish.
+            if (Upgrading == 0 && scored && score != null)
                 hist = JsonConvert.SerializeObject(score.GetRecipeHistory(), SaveUtility.JsonSerializerSettings);
             Session.SendAll(Wire.Begin(FlowMsg.OrderEnd).Int(recipe.globalId).Bool(failed).Str(hist));
         }
@@ -294,41 +309,63 @@ namespace RelayCoop
                 if (failed) Notify(NotificationType.CancelledOrder, rec);
                 rm.currentRecipes.Remove(rec);
                 TVUI.RemoveOrder(rec);
+                GUINotificationsPanel.Me?.CheckForOvertime(rec);
                 rec.timeStage = RecipeTimeStage.ENDED;
-                if (Session.IsHost && hist.Length > 0) RecordClientServe(rec, hist);
+                riding.Remove(gid);
+                if (hist.Length > 0) RecordServe(rec, hist);
             }
             finally { Applying--; }
         }
 
-        // The host keeps the restaurant's history and runs the quests, so it records a dish a client served.
-        private static void RecordClientServe(Recipe rec, string json)
+        // Only the game that ended the order added it to its history; the host also runs the quests for a client's dish.
+        private static void RecordServe(Recipe rec, string json)
         {
             var h = JsonConvert.DeserializeObject<RecipeHistory>(json, NetSaveBinder.JsonSettings);
             if (h == null) return;
             PlayerStats.Me.recipesHistory.Add(h);
+            if (SkillSystem.TryGetSkillStatic<BetterFameOnStrike>(out var strike)) strike.ReportEndRecipe(h.stars);
+            if (!Session.IsHost || h.failed) return;
             var d = new RecipeScoreData(rec)
             {
                 stars = h.stars, dayNum = h.dayNum, fameDelta = h.fameDelta, expDelta = h.expDelta, time = h.time,
                 dishIncome = h.dishIncome, profit = h.profit, finalScore = h.finalScore, serveTime = h.serveTime,
                 QualityScore = h.QualityScore, QuantityPenalty = h.QuantityPenalty, realizationScore = h.realizationScore,
                 failed = h.failed, refundNeeded = h.refundNeeded, scoredByCritic = h.scoredByCritic, scoredByJuror = h.scoredByJuror,
-                dishComponentsScores = new List<ComponentDetailedScore>(),
+                dishComponentsScores = Components(h),   // the perfect-taste/technical/temperature quests read these
                 Tip = h.tip,
             };
             Guard.Run("RecipeEvents.EndTrueRecipe", () => RecipeEvents.EndTrueRecipe(d));
             Guard.Run("RecipeEvents.EndRecipe", () => RecipeEvents.EndRecipe(d));
         }
 
+        internal static List<ComponentDetailedScore> Components(RecipeHistory h) =>
+            (h.dishComponentsScores ?? new List<ComponentScoreData>()).Where(c => c != null)
+                .Select(c => { var s = new ComponentDetailedScore(); s.SetBasicData(c); return s; }).ToList();
+
         internal static void LocalCheckoutStarted(Recipe r)
         {
-            if (r != null && ClientWorld && Session.WorldReady) Session.SendToHost(Wire.Begin(FlowMsg.OrderCheckout).Int(r.globalId));
+            if (r != null && Live) Session.SendAll(Wire.Begin(FlowMsg.OrderCheckout).Int(r.globalId));
         }
 
         private static void OnOrderCheckout(Reader r)
         {
-            // Keeps the host's timer from failing an order whose plate is already riding the dumbwaiter.
-            var rec = Find(r.Int());
-            if (Session.IsHost && rec != null) rec.duringCheckout = true;
+            // The host's timer must not fail an order whose plate is riding the dumbwaiter; nobody else may pick it on the tablet.
+            int gid = r.Int();
+            var rec = Find(gid);
+            if (rec == null) return;
+            rec.duringCheckout = true;
+            riding[gid] = r.Origin;
+        }
+
+        // A player who left mid-ride never ends the order: let it be served or time out again.
+        private static void FreeRides(int slot)
+        {
+            foreach (var kv in riding.Where(kv => kv.Value == slot).ToList())
+            {
+                riding.Remove(kv.Key);
+                var rec = Find(kv.Key);
+                if (rec != null) rec.duringCheckout = false;
+            }
         }
 
         // ------------------------------------------------------------------ client -> host requests
@@ -393,6 +430,7 @@ namespace RelayCoop
                 var st = Game.CurrentClassicGameService?.StandardTime;
                 var rm = RM;
                 if (st == null || rm == null || st.GetCurrentDayTime != phase) return;
+                if (phase == DayTimeType.Serve && !ServeSkipAllowed()) { Log.Info("A client's skip of service refused (critic, contest day or too early)"); return; }
                 // Same as the TV's skip buttons (TVUIDaySkipping): skipping service fails the open orders.
                 if (phase == DayTimeType.Serve)
                 {
@@ -403,28 +441,27 @@ namespace RelayCoop
             });
         }
 
+        // The TV's own rule (TVUIDaySkipping.AllConditionsAreMet), on the host's state: a client's contest flag is stale.
+        internal static bool ServeSkipAllowed()
+        {
+            var c = global::Constants.Me;
+            float minHour = c.GetDayTypeTimeHour(DayTimeType.Clean) - c.GetDayTypeTimeDurationInHours(DayTimeType.Serve) / 2f;
+            return !Singleton<EventsManager>.Me.ContestDay && Game.CurrentClassicGameService.Time.Hour >= minHour
+                && !RM.currentRecipes.Any(x => x?.recipeModifiers?.RecipeType == OrderType.Critic);
+        }
+
         // ------------------------------------------------------------------ day cycle
 
-        internal static void HostDaySummary(PlayerStats.DayHistory day)
+        internal static void HostDaySummary(PlayerStats.DayHistory day, PlayerStats.DayHistory prev, int position)
         {
             if (!Session.IsHost || !Session.WorldReady || day == null) return;
-            float income = 0f, expenses = 0f;
-            if (day.dailyCash != null)
-                foreach (var kv in day.dailyCash)
-                    if (kv.Key == PlayerStats.CashType.PROFIT || kv.Key == PlayerStats.CashType.TIP) income += kv.Value;
-                    else if (kv.Value < 0f) expenses += kv.Value;
-            Session.SendAll(Wire.Begin(FlowMsg.DaySummary).Int(day.dayNum).Int(day.ordersReceived).Int(day.ordersFinished)
-                .Float(income).Float(expenses).Float(day.dailyFame));
+            // The summary windows read experience, levels and fame: they go out first on the same reliable channel.
+            statsDirty = true;
+            SendStatsIfChanged();
+            DayEnd.HostSummary(day, prev, position);
         }
 
-        private static void OnDaySummary(Reader r)
-        {
-            if (!ClientWorld) return;
-            int day = r.Int(), received = r.Int(), finished = r.Int();
-            float income = r.Float(), expenses = r.Float(), fame = r.Float();
-            CoopToast.Show($"Day {day} is over: {finished}/{received} orders served, earned {income:0}, spent {-expenses:0}, " +
-                           $"fame {(fame >= 0 ? "+" : "")}{fame:0}. The host is closing the day.", 12f);
-        }
+        private static void OnDaySummary(Reader r) => DayEnd.OnSummary(r);
 
         internal static void HostDayStarted()
         {
@@ -440,6 +477,7 @@ namespace RelayCoop
                 endOfDayPose.Invoke(df, null);
                 Snapshot.OffsetLocalPlayer();
             }
+            DayEnd.ClientDayStarted();
             CoopToast.Show("A new day begins.", 4f);
         }
     }
@@ -579,14 +617,30 @@ namespace RelayCoop
     }
 
     // An upgrade unlocks the new recipe itself: the others get one "upgraded" message, not that unlock.
+    // It also ends and restarts the recipe's open orders. Only the host does that (and sends both); a client keeps them
+    // out of the way meanwhile, so it neither pays them nor makes copies with its own ids.
     [HarmonyPatch(typeof(RecipesManager), nameof(RecipesManager.UpgradeRecipe))]
     internal static class Flow_RecipeUpgraded
     {
-        static void Prefix(out bool __state) { __state = GameFlow.Applying == 0; GameFlow.Applying++; }
-        static void Finalizer(Recipe r, Recipe __result, bool __state)
+        static void Prefix(RecipesManager __instance, Recipe r, out (bool send, List<Recipe> kept) __state)
         {
-            GameFlow.Applying--;
-            if (__state && __result != null) Guard.Run("Flow_RecipeUpgraded", () => GameFlow.LocalRecipe(1, r));
+            __state = (GameFlow.Applying == 0 && GameFlow.Upgrading == 0, null);
+            GameFlow.Upgrading++;
+            try
+            {
+                if (!GameFlow.ClientWorld || !Session.WorldReady || r == null) return;
+#pragma warning disable CS0618 // UpgradeRecipe matches open orders on Id
+                __state.kept = __instance.currentRecipes.Where(x => x != null && x.Id == r.Id).ToList();
+#pragma warning restore CS0618
+                foreach (var x in __state.kept) __instance.currentRecipes.Remove(x);
+            }
+            catch (Exception e) { Guard.Report("Flow_RecipeUpgraded", e); }
+        }
+        static void Finalizer(RecipesManager __instance, Recipe r, Recipe __result, (bool send, List<Recipe> kept) __state)
+        {
+            GameFlow.Upgrading--;
+            if (__state.kept != null) __instance.currentRecipes.AddRange(__state.kept);
+            if (__state.send && __result != null) Guard.Run("Flow_RecipeUpgraded", () => GameFlow.LocalRecipe(1, r));
         }
     }
 
@@ -607,6 +661,13 @@ namespace RelayCoop
     [HarmonyPatch(typeof(RecipesManager), nameof(RecipesManager.EndRecipe))]
     internal static class Flow_OrderEnded
     {
+        // An upgrade's swap ends the old order with no plate, and scoring no plate throws: the order was already off this
+        // game's list, so nobody else heard it ended and the replacement never started. In a session it ends unscored.
+        static void Prefix(Container container, bool failed, ref bool ignoreScoresAndDiscard)
+        {
+            if (GameFlow.Upgrading > 0 && container == null && !failed && GameFlow.SharedWorld) ignoreScoresAndDiscard = true;
+        }
+
         static void Postfix(Recipe recipe, bool failed, bool ignoreScoresAndDiscard, bool discard, bool removeFromCurrent, RecipeScoreData __result)
         {
             try { if (removeFromCurrent) GameFlow.LocalOrderEnded(recipe, failed, !ignoreScoresAndDiscard && !discard, __result); }
@@ -628,14 +689,15 @@ namespace RelayCoop
         new[] { typeof(PlayerStats.DayHistory), typeof(PlayerStats.DayHistory), typeof(int) })]
     internal static class Flow_DaySummary
     {
-        static void Postfix(PlayerStats.DayHistory thisDay)
+        static void Postfix(PlayerStats.DayHistory thisDay, PlayerStats.DayHistory previousDay, int contestPosition)
         {
-            try { GameFlow.HostDaySummary(thisDay); }
+            try { GameFlow.HostDaySummary(thisDay, previousDay, contestPosition); }
             catch (Exception e) { Guard.Report("Flow_DaySummary", e); }
         }
     }
 
-    [HarmonyPatch(typeof(StandardDayFlowManager), nameof(StandardDayFlowManager.StartDay))]
+    // Where the day really starts: the custom menu can hold StartDay's HandleNewDay back until it is picked.
+    [HarmonyPatch(typeof(StandardDayFlowManager), "HandleNewDay")]
     internal static class Flow_DayStarted
     {
         static void Postfix()

@@ -58,7 +58,7 @@ namespace RelayCoop
         public const int HeaderSize = 4;
         // Bump when any message layout changes, or when ids or ownership are worked out differently; peers with
         // another number are refused at Hello.
-        public const int Protocol = 2;
+        public const int Protocol = 3;
 
         public static Writer Begin(Msg msg) => new Writer(msg);
         public static Writer Begin(int msg) => new Writer((Msg)msg);

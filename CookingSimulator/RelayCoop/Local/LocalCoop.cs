@@ -304,7 +304,8 @@ namespace RelayCoop
             cmd.Append($"{LocalCoop.PlayerArg} {player} {LocalCoop.HostArg} {LocalCoop.HostPid} -screen-fullscreen 0 -popupwindow ");
             cmd.Append($"-screen-width {rect.W} -screen-height {rect.H} -logFile \"{Path.Combine(guestData, "Player.log")}\"");
             // Test runs: the guest checks the same things Player 1 does.
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-relaycoop-selftest") >= 0) cmd.Append(" -relaycoop-selftest");
+            foreach (string a in Environment.GetCommandLineArgs())
+                if (a == "-relaycoop-selftest" || a.StartsWith("-relaycoop-check-")) cmd.Append(' ').Append(a);
             var psi = new ProcessStartInfo(exe, cmd.ToString())
             {
                 UseShellExecute = false,

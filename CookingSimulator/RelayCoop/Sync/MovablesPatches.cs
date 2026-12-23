@@ -62,10 +62,17 @@ namespace RelayCoop
     [HarmonyPatch(typeof(ActionsManager), nameof(ActionsManager.Move))]
     internal static class MovMovePatch
     {
-        static void Prefix(IMovable what, SpawnPoint where)
+        static bool Prefix(IMovable what, SpawnPoint where, OnMoveEndCallback moveSuccessful)
         {
-            if (!Session.Active) return;
+            if (!Session.Active) return true;
+            // A remote skewer take-off replays the game's own detach without its animated move (MovablesItems).
+            if (Movables.InstantMoves > 0)
+            {
+                try { moveSuccessful?.Invoke(); } catch (Exception e) { Guard.Report("Movables.InstantMove", e); }
+                return false;
+            }
             try { Movables.OnLocalMove(what, where); } catch (Exception e) { Guard.Report("Movables.Move", e); }
+            return true;
         }
     }
 
@@ -153,7 +160,8 @@ namespace RelayCoop
         static bool Prefix(IMovable movable, OnMoveEndCallback onPickEnd, SpawnPoint customWhere, ref bool __result)
         {
             if (!Session.Active || onPickEnd != null || customWhere != null) return true;
-            try { if (Movables.IsRemoteDriven(movable)) { __result = false; return false; } }
+            // ...or another player is in a mode on it or on what it sits in (cutting on that board, ladling from that pot).
+            try { if (Movables.IsRemoteDriven(movable) || Movables.BusyElsewhere(movable, false)) { __result = false; return false; } }
             catch (Exception e) { Guard.Report("Movables.Pick", e); }
             return true;
         }

@@ -54,6 +54,35 @@ namespace RelayCoop
                 prefix: new HarmonyMethod(typeof(WindowLayout), nameof(GameResolutionPrefix)));
             harmony.Patch(AccessTools.Method(typeof(QualityManager), nameof(QualityManager.UpdateFullscreen)),
                 prefix: new HarmonyMethod(typeof(WindowLayout), nameof(GameResolutionPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(UnityEngine.UI.CanvasScaler), "HandleScaleWithScreenSize"),
+                prefix: new HarmonyMethod(typeof(WindowLayout), nameof(FitUiPrefix)));
+        }
+
+        // The game's UI is made for 16:9 and scales with the window's height, so in a half-screen window
+        // (narrower than 16:9) the HUD and menus spill past its sides. While laid out, every UI gets a reference
+        // size of the window's own shape: it then scales to fit inside, and the game's own UI maths (which read
+        // the reference size, e.g. GUIKitchen.Scale and the virtual cursor) stay right. Key: instance id -> original size.
+        private static readonly Dictionary<int, Vector2> s_uiSize = new Dictionary<int, Vector2>();
+
+        private static void FitUiPrefix(UnityEngine.UI.CanvasScaler __instance)
+        {
+            int id = __instance.GetInstanceID();
+            if (!s_uiSize.TryGetValue(id, out Vector2 size))
+            {
+                if (s_target == null) return;
+                s_uiSize[id] = size = __instance.referenceResolution;
+            }
+            else if (s_target == null)
+            {
+                __instance.referenceResolution = size;
+                s_uiSize.Remove(id);
+                return;
+            }
+            if (Screen.height <= 0 || size.y <= 0f) return;
+            float aspect = (float)Screen.width / Screen.height;
+            __instance.referenceResolution = aspect < size.x / size.y
+                ? new Vector2(size.x, size.x / aspect)      // narrower: full width, taller canvas
+                : new Vector2(size.y * aspect, size.y);     // wider: full height, wider canvas
         }
 
         /// <summary>True while this window sits where Player 1 put it.</summary>
@@ -271,7 +300,8 @@ namespace RelayCoop
             {
                 var list = group.ToList();
                 for (int i = 0; i < list.Count && i < 4; i++)
-                    result.Add(new KeyValuePair<int, Rect>(list[i], Part(monitors[group.Key].Bounds, list.Count, i)));
+                    // Shared: keep off the taskbar, which stays over a window that does not cover the whole monitor.
+                    result.Add(new KeyValuePair<int, Rect>(list[i], Part(list.Count == 1 ? monitors[group.Key].Bounds : monitors[group.Key].Work, list.Count, i)));
             }
             return result;
         }
@@ -379,7 +409,7 @@ namespace RelayCoop
         private sealed class Monitor
         {
             public IntPtr Handle;
-            public Rect Bounds;
+            public Rect Bounds, Work;
             public bool Primary;
         }
 
@@ -396,6 +426,7 @@ namespace RelayCoop
                         Handle = hMon,
                         Primary = (info.dwFlags & 1) != 0,
                         Bounds = new Rect { X = info.rcMonitor.Left, Y = info.rcMonitor.Top, W = info.rcMonitor.Right - info.rcMonitor.Left, H = info.rcMonitor.Bottom - info.rcMonitor.Top },
+                        Work = new Rect { X = info.rcWork.Left, Y = info.rcWork.Top, W = info.rcWork.Right - info.rcWork.Left, H = info.rcWork.Bottom - info.rcWork.Top },
                     });
                 }
                 return true;

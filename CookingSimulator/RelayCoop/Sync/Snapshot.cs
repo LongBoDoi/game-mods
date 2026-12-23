@@ -115,6 +115,7 @@ namespace RelayCoop
             if (FirstPlayTutorial.Active || CS.CookingSchool.CookSchoolManager.Active) return "finish or skip the tutorial first";
             if (state == GameState.Career && Game.CurrentClassicGameService.StandardTime?.IsRecipeTimeConstrained == null)
                 return "pick the time limit setting first";
+            if (!Session.WorldReady && Seasonal.Decorating) return "the kitchen decoration is still changing";
             return null;
         }
 
