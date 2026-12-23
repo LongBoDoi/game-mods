@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
+using HarmonyLib;
 using Team17.Online;
 using UnityEngine;
 
@@ -60,6 +62,9 @@ namespace SlotPicker
             public string Key;
             public string Name;
             public bool Local;
+            public bool Bot;
+            // A bot added on this screen, by this PC: it can be taken out again here.
+            public bool Removable;
             public int Rank;
             public PlayerInputLookup.Player Player;
             public ChefColourData Colour;
@@ -73,9 +78,11 @@ namespace SlotPicker
             public SlotSync.SeatState Shown = SlotSync.SeatState.Choosing;
             public float PunchAt = -10f;
             public float DeniedAt = -10f;
-            public ILogicalButton Left, Right, Up, Down, Select, Cancel, Skip, Switch;
+            public ILogicalButton Left, Right, Up, Down, Select, Cancel, Skip, Switch, Bots;
             public bool SwitchWasDown = true;
             public bool SkipArmed;
+            // The free spot this player is putting a Chef Bots bot on (0: not doing that).
+            public int Placing;
             public float SkipHeld;
         }
 
@@ -128,6 +135,17 @@ namespace SlotPicker
                     if (!more) break;
                     yield return screen.Current;
                 }
+
+                // The chefs nobody plays go now, as the game would have done at load; a bot added on the screen keeps its own.
+                try
+                {
+                    Spares.Release(s_keep);
+                }
+                catch (Exception error)
+                {
+                    Plugin.Log.LogError("Không bỏ được các đầu bếp không ai chơi: " + error);
+                }
+                s_keep.Clear();
 
                 // A guest's moved chefs get the host's exact position before the kitchen runs.
                 float synced = 0f;
@@ -225,10 +243,12 @@ namespace SlotPicker
                 Plugin.Log.LogWarning("Chưa tải được hình giao diện của game; dùng màn chọn chỗ đơn giản.");
 
             bool anySolo = locals.Exists(delegate(Card c) { return c.Seats.Count > 1; });
+            _offerBots = (_sync == null || _sync.IsHost) && Spares.Free > 0 && BotSeats() > 0;
             _view = SlotView.Build(art, locals[0].Player, anySolo,
                 _sync != null && _sync.IsHost
                     ? Lang.T("HOLD: LOBBY SPOTS FOR ALL", "GIỮ: CẢ PHÒNG VỀ CHỖ BAN ĐẦU")
-                    : Lang.T("HOLD: LOBBY SPOTS", "GIỮ: VỀ CHỖ BAN ĐẦU"));
+                    : Lang.T("HOLD: LOBBY SPOTS", "GIỮ: VỀ CHỖ BAN ĐẦU"),
+                _offerBots ? Lang.T("ADD BOT", "THÊM ĐẦU BẾP MÁY") : null);
 
             foreach (Card card in locals) SetUpInput(card);
             Plugin.Log.LogInfo(string.Format("Mở màn chọn chỗ: {0} người chơi, {1} chỗ{2}.", cards.Count, Spots.All.Count,
@@ -238,6 +258,7 @@ namespace SlotPicker
             while (true)
             {
                 if (!_view.IsAlive) break;
+                FindNewBots(cards, seats);
 
                 float skip = SkipProgress(locals);
                 _view.ShowSkipProgress(skip);
@@ -261,7 +282,7 @@ namespace SlotPicker
                 if (waitingForHost)
                     foreach (Card card in locals) ClaimAll(card);
                 else
-                    foreach (Card card in locals) HandleInput(card, seats);
+                    foreach (Card card in locals) HandleInput(card, cards, seats);
 
                 bool everyoneReady = false;
                 if (_sync == null)
@@ -365,7 +386,15 @@ namespace SlotPicker
                 if (chefs.Count == 0) continue;
 
                 ulong pc;
-                var card = new Card { Local = user.IsLocal, Machine = pcs.TryGetValue(user.Machine, out pc) ? pc : 0 };
+                // A Chef Bots computer chef (a player with no pad engaged) picks nothing: it is ready from the
+                // start and stays where it is unless a player trades spots with it.
+                bool bot = user.Engagement == EngagementSlot.Count;
+                var card = new Card { Local = user.IsLocal && !bot, Bot = bot, Machine = pcs.TryGetValue(user.Machine, out pc) ? pc : 0 };
+                if (bot)
+                {
+                    card.Ready = true;
+                    card.Shown = SlotSync.SeatState.Ready;
+                }
                 GameObject first = Spots.Chef(chefs[0]);
                 if (card.Local)
                 {
@@ -455,7 +484,7 @@ namespace SlotPicker
         /// <summary>A seat that can't be moved by <paramref name="mover"/>: its player has confirmed (their own other chef can always trade).</summary>
         private static bool Locked(Seat seat, Seat mover)
         {
-            return seat.Owner != mover.Owner && seat.Owner.Ready;
+            return seat.Owner != mover.Owner && seat.Owner.Ready && !seat.Owner.Bot;   // a bot is ready from the start but trades
         }
 
         private static Seat HolderOf(List<Seat> seats, int spot)
@@ -489,7 +518,7 @@ namespace SlotPicker
         /// wraps around).
         /// Spots held by confirmed players are skipped. 0: none.
         /// </summary>
-        private static int NextSpot(List<Seat> seats, Seat seat, int from, Vector2 direction)
+        private static int NextSpot(List<Seat> seats, Seat seat, int from, Vector2 direction, bool forBot = false)
         {
             Spot start = Spots.ByNumber(from);
             Vector2 origin;
@@ -502,7 +531,7 @@ namespace SlotPicker
             {
                 if (spot.Number == from) continue;
                 Seat holder = HolderOf(seats, spot.Number);
-                if (holder != null && holder != seat && Locked(holder, seat)) continue;
+                if (forBot ? !BotTarget(holder) : holder != null && holder != seat && Locked(holder, seat)) continue;
                 Vector2 point;
                 if (!_view.TryScreen(spot.WorldPosition, chef, out point)) continue;
                 Vector2 offset = point - origin;
@@ -637,7 +666,7 @@ namespace SlotPicker
             }
             foreach (Card card in cards)
             {
-                if (card.Local) continue;
+                if (card.Local || card.Bot) continue;
                 SlotSync.Member member;
                 if (!members.TryGetValue(card.Machine, out member) || member.Round != _sync.Round)
                 {
@@ -672,6 +701,8 @@ namespace SlotPicker
         /// <summary>Guest: every chef goes where the host says.</summary>
         private static void FollowHost(SlotSync.State state, List<Card> cards, List<Seat> seats)
         {
+            s_keep.Clear();   // the host's chefs now, a bot's this PC hasn't heard of yet included (not one taken out again)
+            foreach (uint chef in state.Spots.Keys) s_keep.Add(chef);
             foreach (Seat seat in seats)
             {
                 int spot;
@@ -722,6 +753,7 @@ namespace SlotPicker
             card.Cancel = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, player);
             card.Skip = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISkip, player);
             card.Switch = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player);
+            card.Bots = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.Curse, player);
             // Start on the chef the game has selected (the one ChefCam's view follows).
             card.Active = 0;
             GameObject selected = ChefSwitch.Selected(player);
@@ -756,8 +788,10 @@ namespace SlotPicker
             return progress;
         }
 
-        private static void HandleInput(Card card, List<Seat> seats)
+        private static void HandleInput(Card card, List<Card> cards, List<Seat> seats)
         {
+            if (_offerBots && PlaceBot(card, cards, seats)) return;
+
             // The chef-switch button: the game ignores it while the kitchen is frozen, so it is read
             // here by its own up/down edge (not as a press the game might take first).
             bool switchDown = card.Switch != null && card.Switch.IsDown();
@@ -827,6 +861,7 @@ namespace SlotPicker
             Discard(card.Down);
             Discard(card.Select);
             Discard(card.Cancel);
+            Discard(card.Bots);
             if (card.Switch != null) card.SwitchWasDown = card.Switch.IsDown();
         }
 
@@ -837,6 +872,214 @@ namespace SlotPicker
         private static void Discard(ILogicalButton button)
         {
             if (button != null) button.JustPressed();
+        }
+
+        // --- ChefBots ---------------------------------------------------------------------------
+
+        // ChefBots, found by name (neither mod references the other): a bot on a free spot, for this level only,
+        // playing one of the chefs nobody plays (kept by Spares). No reload.
+        private static bool _offerBots;
+        private static readonly HashSet<uint> s_keep = new HashSet<uint>();
+        private static bool s_botsLooked;
+        private static MethodInfo s_botSeats, s_addBot, s_removeBot;
+
+        /// <summary>How many bots ChefBots could add to this level now (host or offline, co-op kitchen); 0 without ChefBots.</summary>
+        private static int BotSeats()
+        {
+            if (!s_botsLooked)
+            {
+                s_botsLooked = true;
+                Type team = AccessTools.TypeByName("ChefBots.Team");
+                s_botSeats = team != null ? AccessTools.Method(team, "LevelSeats") : null;
+                s_addBot = team != null ? AccessTools.Method(team, "AddLevelBot") : null;
+                s_removeBot = team != null ? AccessTools.Method(team, "RemoveLevelBot") : null;   // older Chef Bots: none
+                if (s_addBot == null) s_botSeats = null;
+            }
+            try { return s_botSeats != null ? (int)s_botSeats.Invoke(null, null) : 0; }
+            catch (Exception error) { Plugin.Log.LogWarning("Không hỏi được Chef Bots: " + error); return 0; }
+        }
+
+        /// <summary>
+        /// The bot button: the player picks a free spot, or a bot added here, with the directions (starting from the one
+        /// nearest their chef) and confirms to put a bot there, or take that one out; Back, or the button again, does
+        /// nothing. True while this player picks.
+        /// </summary>
+        private static bool PlaceBot(Card card, List<Card> cards, List<Seat> seats)
+        {
+            Seat seat = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
+            if (Pressed(card.Bots) && !card.Ready)
+            {
+                if (card.Placing != 0)
+                {
+                    card.Placing = 0;
+                    PlaySound(GameOneShotAudioTag.UIBack);
+                }
+                else if ((card.Placing = NearestFree(seats, seat)) == 0)
+                {
+                    card.DeniedAt = Time.unscaledTime;
+                    PlaySound(GameOneShotAudioTag.UIBack);
+                }
+                else
+                {
+                    card.PunchAt = Time.unscaledTime;
+                    PlaySound(GameOneShotAudioTag.UIHighlight);
+                }
+                return true;
+            }
+            if (card.Placing == 0) return false;
+            if (card.Ready || !BotTarget(HolderOf(seats, card.Placing))) card.Placing = card.Ready ? 0 : NearestFree(seats, seat);
+            if (card.Placing == 0) return false;
+
+            if (card.Cancel.JustPressed())
+            {
+                card.Placing = 0;
+                PlaySound(GameOneShotAudioTag.UIBack);
+                return true;
+            }
+            if (card.Select.JustPressed())
+            {
+                Seat bot = HolderOf(seats, card.Placing);
+                bool done = bot != null ? RemoveBot(bot, cards, seats) : AddBot(card.Placing, cards, seats);
+                card.Placing = 0;
+                if (!done) card.DeniedAt = Time.unscaledTime;
+                PlaySound(done ? GameOneShotAudioTag.UISelect : GameOneShotAudioTag.UIBack);
+                return true;
+            }
+            var direction = new Vector2(
+                (Pressed(card.Right) ? 1f : 0f) - (Pressed(card.Left) ? 1f : 0f),
+                (Pressed(card.Up) ? 1f : 0f) - (Pressed(card.Down) ? 1f : 0f));
+            if (direction == Vector2.zero) return true;
+            int target = NextSpot(seats, seat, card.Placing, direction.normalized, true);
+            if (target == 0) card.DeniedAt = Time.unscaledTime;
+            else
+            {
+                card.Placing = target;
+                card.PunchAt = Time.unscaledTime;
+            }
+            PlaySound(target == 0 ? GameOneShotAudioTag.UIBack : GameOneShotAudioTag.UIHighlight);
+            return true;
+        }
+
+        /// <summary>The spot of the seat's team nearest the seat's own that the bot button can pick; 0: none.</summary>
+        private static int NearestFree(List<Seat> seats, Seat seat)
+        {
+            Spot from = Spots.ByNumber(seat.Spot);
+            int best = 0;
+            float bestDistance = float.MaxValue;
+            foreach (Spot spot in TeamSpots(seat.Team))
+            {
+                if (!BotTarget(HolderOf(seats, spot.Number))) continue;
+                float distance = from != null ? (spot.WorldPosition - from.WorldPosition).sqrMagnitude : spot.Number;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = spot.Number;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>What the bot button can pick: a free spot while a bot can be added, or a bot added on this screen.</summary>
+        private static bool BotTarget(Seat holder)
+        {
+            return holder == null ? Spares.Free > 0 && BotSeats() > 0 : holder.Owner.Removable;
+        }
+
+        private static int RemovableBots(List<Card> cards)
+        {
+            return cards.FindAll(delegate(Card c) { return c.Removable; }).Count;
+        }
+
+        /// <summary>Host or offline: a bot added on this screen leaves; its chef is kept again (hidden) for the next one.</summary>
+        private static bool RemoveBot(Seat seat, List<Card> cards, List<Seat> seats)
+        {
+            bool removed = false;
+            try
+            {
+                removed = s_removeBot != null && (bool)s_removeBot.Invoke(null, new object[] { seat.Chef });
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogWarning("Chef Bots không bỏ được đầu bếp máy: " + error);
+            }
+            if (!removed) return false;
+            seats.Remove(seat);
+            cards.Remove(seat.Owner);
+            Spares.Return(seat.Chef);
+            Plugin.Log.LogInfo("Bỏ " + seat.Owner.Name + " ở chỗ " + seat.Spot + ".");
+            return true;
+        }
+
+        /// <summary>Host or offline: ChefBots adds a bot playing a kept chef, which goes on this spot.</summary>
+        private static bool AddBot(int spot, List<Card> cards, List<Seat> seats)
+        {
+            uint chef = Spares.Take();
+            User user = null;
+            try
+            {
+                if (chef != 0 && BotSeats() > 0) user = s_addBot.Invoke(null, new object[] { chef }) as User;
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogWarning("Chef Bots không thêm được đầu bếp máy: " + error);
+            }
+            if (user == null)
+            {
+                Spares.Return(chef);
+                return false;
+            }
+            Seat seat = AddBotCard(cards, seats, user, chef);
+            seat.Owner.Removable = s_removeBot != null;
+            seat.Spot = spot;
+            seat.Applied = 0;   // put on the spot even if it is the chef's own (the preview may have moved it)
+            Plugin.Log.LogInfo("Thêm " + user.DisplayName + " ở chỗ " + spot + ".");
+            return true;
+        }
+
+        /// <summary>Guests (and the host, which already has it): a bot added on the screen, found in this PC's players;
+        /// a bot no longer there (taken out again) goes.</summary>
+        private static void FindNewBots(List<Card> cards, List<Seat> seats)
+        {
+            // The host's own list changes at once; the copy every PC keeps, a moment later.
+            FastList<User> now = _sync == null || _sync.IsHost ? ServerUserSystem.m_Users : ClientUserSystem.m_Users;
+            for (int i = cards.Count - 1; i >= 0; i--)
+            {
+                Card card = cards[i];
+                if (!card.Bot || card.Seats.Count == 0) continue;
+                bool there = false;
+                for (int u = 0; u < now.Count && !there; u++) there = now._items[u].EntityID == card.Seats[0].Chef;
+                if (there) continue;
+                cards.RemoveAt(i);
+                seats.Remove(card.Seats[0]);
+            }
+            FastList<User> users = ClientUserSystem.m_Users;
+            for (int i = 0; users != null && i < users.Count; i++)
+            {
+                User user = users._items[i];
+                uint chef = user.EntityID;
+                if (user.Engagement != EngagementSlot.Count || chef == 0 || Spots.ByEntity(chef) == null || Spots.Chef(chef) == null) continue;
+                if (seats.Exists(delegate(Seat s) { return s.Chef == chef; })) continue;
+                AddBotCard(cards, seats, user, chef);
+            }
+        }
+
+        /// <summary>A bot's card: ready from the start, on the spot its chef was placed on until moved.</summary>
+        private static Seat AddBotCard(List<Card> cards, List<Seat> seats, User user, uint chef)
+        {
+            AvatarDirectoryData directory = GameUtils.GetAvatarDirectoryData();
+            var card = new Card
+            {
+                Bot = true, Ready = true, Shown = SlotSync.SeatState.Ready, Key = "B" + chef,
+                Name = string.IsNullOrEmpty(user.DisplayName) ? Lang.T("BOT", "MÁY") : user.DisplayName.Trim(),
+                Colour = directory != null && directory.Colours != null && user.Colour < directory.Colours.Length ? directory.Colours[user.Colour] : null,
+            };
+            card.Arrows = SlotView.ArrowColourOf(card.Colour, card.Player);
+            Spot spot = Spots.ByEntity(chef);
+            var seat = new Seat { Chef = chef, Lobby = spot.Number, Spot = spot.Number, Applied = spot.Number, Team = spot.Team, Owner = card, Told = SlotSync.SeatState.Ready };
+            card.Seats.Add(seat);
+            cards.Add(card);
+            seats.Add(seat);
+            return seat;
         }
 
         private static void PlaySound(GameOneShotAudioTag tag)
@@ -857,11 +1100,15 @@ namespace SlotPicker
         {
             if (_view == null) return;
             int counted = 0, ready = 0;
+            Card placing = null;
             foreach (Card card in cards)
             {
+                if (card.Local && !card.Ready && card.Placing != 0 && placing == null) placing = card;
+                if (card.Bot) continue;   // always ready: the count is of the people
                 if (StatusOf(card) != SlotView.Status.NoMod) counted++;
                 if (card.Ready) ready++;
             }
+            int placingTeam = placing != null ? placing.Seats[Mathf.Clamp(placing.Active, 0, placing.Seats.Count - 1)].Team : -1;
 
             var markers = new List<SlotView.MarkerInfo>();
             foreach (Spot spot in Spots.All)
@@ -875,15 +1122,17 @@ namespace SlotPicker
                     marker.Colour = owner.Colour;
                     marker.Status = StatusOf(owner);
                 }
+                else if (placing != null && spot.Team == placingTeam && BotTarget(null)) marker.BotSpot = true;
                 // The spot each of this PC's choosing players is moving (or, online, has asked the host for).
                 foreach (Card card in cards)
                 {
                     if (!card.Local || card.Ready) continue;
                     Seat active = card.Seats[Mathf.Clamp(card.Active, 0, card.Seats.Count - 1)];
-                    int at = active.Pending != 0 ? active.Pending : active.Spot;
+                    int at = card.Placing != 0 ? card.Placing : active.Pending != 0 ? active.Pending : active.Spot;
                     if (at != spot.Number) continue;
+                    marker.BotSpot = card.Placing != 0;
                     marker.Arrows = card.Arrows;
-                    marker.Asked = active.Pending != 0 && active.Pending != active.Spot;
+                    marker.Asked = card.Placing == 0 && active.Pending != 0 && active.Pending != active.Spot;
                     marker.PunchAt = card.PunchAt;
                     marker.DeniedAt = card.DeniedAt;
                 }
@@ -894,10 +1143,22 @@ namespace SlotPicker
                 ? Lang.T("WAITING FOR HOST...", "ĐANG CHỜ CHỦ PHÒNG...")
                 : Lang.F("{0}/{1} READY", "{0}/{1} SẴN SÀNG", ready, counted);
             _view.Render(markers, tag, everyoneReady);
+            if (!_offerBots) return;
+            bool onBot = placing != null && HolderOf(seats, placing.Placing) != null;
+            _view.ShowBots(Mathf.Min(Spares.Free, BotSeats()), RemovableBots(cards), placing != null, onBot);
+            try
+            {
+                Spares.Preview(placing != null && !onBot ? Spots.ByNumber(placing.Placing) : null);
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogDebug("Không hiện được đầu bếp máy xem trước: " + error.Message);
+            }
         }
 
         private static SlotView.Status StatusOf(Card card)
         {
+            if (card.Bot) return SlotView.Status.Bot;
             if (card.Local)
                 return card.Ready ? (card.Waiting ? SlotView.Status.Waiting : SlotView.Status.Ready) : SlotView.Status.None;
             switch (card.Shown)
@@ -925,6 +1186,7 @@ namespace SlotPicker
                 text.Append(seat.Owner.Name).Append(": ").Append(seat.Lobby).Append("->").Append(seat.Spot);
             }
             Plugin.Log.LogInfo("Chỗ đứng: " + text);
+            foreach (uint chef in assignment.Keys) s_keep.Add(chef);
             Close();
         }
 

@@ -1,0 +1,937 @@
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ChefBots
+{
+    /// <summary>
+    /// Throwing: a carry can end in a throw when the job's station is out of walking reach (across water) or a pot
+    /// catches the item much sooner than walking up to it. The spot comes from the game's own throw (force and angle
+    /// from the chef, drag from the item, one physics step at a time against the scene's colliders and catch triggers);
+    /// the bot aims by holding Use and turning, checks again right before it lets go, then lets go without claiming the
+    /// release, so the game throws. Only food goes: never plates, pots, utensils or chefs, whatever a throw-anything mod allows.
+    /// Across, another bot can also wait with empty hands where the throw comes by (the game's own catch takes it), or
+    /// the bot walks the item to a counter that a bot on the far side reaches too (any item, a plate or pot included).
+    /// </summary>
+    internal sealed partial class Bot
+    {
+        private const int Miss = 0, Pot = 1, Top = 2, Floor = 3, Catch = 4, Stage = 5;
+
+        private sealed class Toss
+        {
+            internal int Cell = -1;     // where the bot stands; -1: no throw
+            internal Vector3 To;        // what it aims at
+            internal int How;
+            internal Station Land;      // the station it ends on or in; null: the floor or a catcher
+            internal Bot By;            // Catch: who catches it, standing on Spot
+            internal int Spot = -1;
+            internal float Secs, Until;
+            internal string Why;        // no throw: why not
+        }
+
+        private sealed class Flight
+        {
+            internal GameObject Item;
+            internal ServerThrowableItem Fly;
+            internal Station Land;
+            internal Bot By;
+            internal Vector3 At;
+            internal int How, Had;
+            internal float Since, Down;
+            internal string Name;
+        }
+
+        private struct Pick
+        {
+            internal float Secs;
+            internal int Cell, How, Spot;
+            internal Vector3 To;
+            internal Station Land;
+            internal Bot By;
+        }
+
+        private static readonly FieldInfo AimingF = AccessTools.Field(typeof(ClientPlayerControlsImpl_Default), "m_aimingThrow");
+        private static readonly List<Vector3> s_path = new List<Vector3>();
+        private static readonly List<Pick> s_picks = new List<Pick>();
+        private static readonly List<int> s_stand = new List<int>(), s_land = new List<int>();
+        private static readonly List<Vector3> s_landAt = new List<Vector3>();
+        private static readonly List<Bot> s_takers = new List<Bot>();
+        private static readonly List<Station> s_missed = new List<Station>();   // targets whose throws missed in this plan (null: the floor)
+        private static int s_freeTops, s_relays;   // free stations a throw could land on, and counters across another bot takes on from: for the trace
+        private static readonly List<Vector2> s_arc = new List<Vector2>();
+        private static readonly Collider[] s_hits = new Collider[32];
+        private static readonly RaycastHit[] s_rays = new RaycastHit[16];
+        private static readonly Dictionary<Station, float> s_tops = new Dictionary<Station, float>();
+        private static int s_mask, s_layer = -1;
+        private static string s_end;   // what the last prediction ended on, for the trace
+        private static float s_windAt = -1f;
+        private static bool s_windy;
+        private static Vector3 s_lift = new Vector3(0f, 0.67f, 0.65f);   // the held item's centre from the chef's feet (right, up, ahead); measured off held items
+
+        private readonly Dictionary<string, Toss> plans = new Dictionary<string, Toss>();
+        private readonly List<Flight> flights = new List<Flight>();
+        private Toss toss;              // the throw under way
+        private GameObject tossItem;
+        private string tossName;
+        private bool there, letGo;
+        private int tossTries, calmTill;   // calmTill, calmAt: after an aim the stick stays centred 2 frames and 0.05 s, so the game's 60 Hz movement steps see it at any frame rate
+        private float aimAt = -1f, letAt, sayAt, offAt = -1f, calmAt, dueAt;   // dueAt: when an aim is given up (a catch: when the catcher should be turned on its spot)
+        private bool off;   // the last check found the throw would go elsewhere (the target moved), not just a wait
+        private Vector3 tossAt;
+
+        // the item being planned for
+        private float fR = 0.15f, fDrag = 2f;
+        private bool fSplats;
+        private ServerCatchableItem fLive;
+
+        // the catcher Predict watches for (null: none): where it stands, which way it faces, its reach and angle
+        private Bot cBy;
+        private Vector3 cAt, cFwd;
+        private float cReach = 1.8f, cAngle = 120f;
+
+        /// <summary>Seconds this bot needs for the job, or float.MaxValue when it can't get there. A throw counts when
+        /// it is the only way there or saves a good while.</summary>
+        internal float Cost(Job j)
+        {
+            float walk = WalkCost(j);
+            Toss t = TossFor(j, walk);
+            return t != null ? t.Secs : walk;
+        }
+
+        /// <summary>For the trace: this bot's cost for the job is a throw.</summary>
+        internal bool Throws(Job j)
+        {
+            Toss t;
+            return plans.TryGetValue(j.Key, out t) && t.Cell >= 0 && t.How != Stage;
+        }
+
+        /// <summary>Planner: the bot that must wait to catch this bot's throw for the job, or null.</summary>
+        internal Bot Catcher(Job j)
+        {
+            Toss t;
+            return plans.Count > 0 && plans.TryGetValue(j.Key, out t) && Fresh(t) ? t.By : null;
+        }
+
+        // a plan still in use: the one under way, or one Cost made lately (a job that turned walkable leaves its old plan behind)
+        private bool Fresh(Toss t)
+        {
+            return t != null && t.Cell >= 0 && (t == toss || Time.time < t.Until + 0.5f);
+        }
+
+        // a throw to this bot is being let go or is in the air: it stays put for the catch, whatever the planner has
+        private bool Awaited()
+        {
+            if (Job == null || Job.Act != Act.Catch) return false;
+            foreach (Bot b in Team.Bots)
+            {
+                if (b == this) continue;
+                if (b.letGo && b.toss != null && b.toss.By == this) return true;
+                foreach (Flight f in b.flights) if (f.By == this && f.Item != null && f.Fly != null && f.Fly.IsFlying()) return true;
+            }
+            return false;
+        }
+
+        // this bot's throw to catcher c: under way, or planned for its job
+        private Toss PassTo(Bot c)
+        {
+            Toss t = toss;
+            if (t == null && Job != null) plans.TryGetValue(Job.Key, out t);
+            return Fresh(t) && t.By == c ? t : null;
+        }
+
+        private Toss TossFor(Job j, float walk)
+        {
+            if (j.Act != Act.Carry || j.To == null || Field == null || Nav == null || Chef == null) return null;
+            bool across = walk == float.MaxValue;
+            if (!across && !Vessel(j.To)) return null;   // on this side only a pot that catches beats walking up to it
+            string key = j.Key;
+            Toss t;
+            if (plans.TryGetValue(key, out t) && (Time.time < t.Until || (t == toss && t.Cell >= 0)))   // the one under way holds till it lands or is given up
+            {
+                if (t != toss || t.Cell < 0) return t.Cell >= 0 ? t : null;
+                t.Secs = (Field.Dist[t.Cell] < float.MaxValue ? Field.Time[t.Cell] * Nav.Cell / Speed : 0f) + 0.8f;
+                return t;
+            }
+            if (plans.Count > 60) plans.Clear();
+            t = Plan(j, across);
+            t.Until = Time.time + (t.Cell >= 0 ? 1f : 2f);
+            if (t.Cell >= 0 && !across && t.Secs + 2f >= walk) t.Cell = -1;   // walking there is about as quick
+            plans[key] = t;
+            if (t.Cell < 0 && across && t.Why != null && Brain.Trace && Time.time > sayAt)
+            {
+                sayAt = Time.time + 5f;
+                Plugin.Log.LogInfo("máy " + (Index + 1) + ": không ném được " + j + " (" + t.Why + ")");
+            }
+            return t.Cell >= 0 ? t : null;
+        }
+
+        // --- planning -------------------------------------------------------------------------------------------
+
+        private Toss Plan(Job j, bool across)
+        {
+            var t = new Toss();
+            GameObject held = Kitchen.Held(Chef);
+            bool holding = held != null && ((j.Item != null && held == j.Item.Go) || (j.Item == null && j.From != null && j.From.Crate != null && held == picked));
+            if (!across && !holding) return t;   // a pot on this side: only worth a look once it is in hand
+            GameObject item = holding ? held : j.Item != null ? j.Item.Go : j.From != null && j.From.Crate != null ? j.From.Crate.m_itemPrefab : null;
+            if (item == null) { t.Why = "không ném thứ này"; return t; }
+            float pickup = holding ? 0f : PickupCost(j);
+            if (pickup == float.MaxValue) return t;
+            Vector3 from = holding ? Chef.transform.position : j.From != null ? j.From.Pos : j.Item.Pos;
+            s_picks.Clear();
+            s_freeTops = s_relays = 0;
+            if (across)
+            {
+                Station lies = j.From != null ? j.From : j.Item != null ? j.Item.On : null;
+                int cell = lies == null && j.Item != null && j.Item.Loose ? Nav.Index(j.Item.Pos) : -1;
+                if (!holding && (lies != null ? Taker(lies, -1, j.To) : cell >= 0 && Taker(null, cell, j.To))) return t;   // a bot over there walks it all the way
+                Stages(j, pickup, from, holding);
+            }
+            string why = !Throwable(item) ? "không ném thứ này" : Windy() ? "có gió" : null;   // shortcut: wind pushes flying items and the prediction leaves it out, no throws on windy levels until it is modelled
+            if (why == null)
+            {
+                Measure(item, holding);
+                Arc();
+                // where the bot can stand: its own floor, off walkways
+                s_stand.Clear();
+                for (int i = 0; i < Field.Dist.Length; i++)
+                    if (Field.Dist[i] < float.MaxValue && Nav.Open(i) && Nav.Drift[i] == Vector2.zero && Free(i) && !Lilies.On(i)) s_stand.Add(i);   // OffPad steps it off a pad mid-aim
+                // the job's own station, else (across) a free counter, a patch of floor or a bot where another bot takes it on
+                if (Vessel(j.To)) Spots(j.To, Pot, 0f, pickup, from, holding);
+                else if (across && (j.To.Kind == Spot.Counter || j.To.Kind == Spot.Board)) Spots(j.To, Top, 0f, pickup, from, holding);
+                if (across)
+                {
+                    foreach (Station s in Kitchen.Stations)
+                        if (s.Kind == Spot.Counter && s != j.To && !s.Shut && Reach(s) == float.MaxValue && Taker(s, -1, j.To))
+                        {
+                            s_relays++;
+                            Spots(s, Top, 0.5f + Flat(s.Pos, j.To.Pos) / Speed, pickup, from, holding);
+                        }
+                    if (!fSplats && Kitchen.KindOf(item) == Kind.Raw) FloorSpots(j.To, pickup, from, holding);   // never chopped or cooked food on the floor
+                    Catchers(j, pickup, from, holding);
+                }
+            }
+            if (s_picks.Count == 0) { t.Why = why ?? "không có chỗ đứng ném tới, " + s_freeTops + " bàn trống nhận được (" + s_relays + " bàn bên kia có máy lấy tiếp)"; return t; }
+            s_picks.Sort(delegate (Pick a, Pick b) { return a.Secs.CompareTo(b.Secs); });
+            s_missed.Clear();
+            for (int i = 0, tried = 0, catches = 0; i < s_picks.Count && tried < 10; i++)
+            {
+                Pick p = s_picks[i];
+                if (p.How != Stage)   // a hand-off on foot needs no flight
+                {
+                    int missed = 0;
+                    foreach (Station m in s_missed) if (m == p.Land) missed++;
+                    if (p.How == Catch ? catches++ >= 4 : missed >= (p.Land != null ? 2 : 4)) continue;   // that target is out of reach from here: the next ones get a look
+                    tried++;
+                    if (p.How != Catch) s_missed.Add(p.Land);
+                    Vector3 feet = Nav.Pos(p.Cell), aim = p.To - feet;
+                    aim.y = 0f;
+                    if (aim.sqrMagnitude < 0.01f) continue;
+                    aim.Normalize();
+                    if (p.How == Catch) Watch(p.By, p.To, -aim);   // it will stand there facing this way
+                    Vector3 at;
+                    Transform on;
+                    int how = Predict(Release(feet, aim), aim, p.Land, out at, out on);
+                    cBy = null;
+                    if (how != p.How || (how == Floor && !FloorTakes(at, aim, j.To))) { t.Why = "đường bay vướng: " + Say(how) + " (" + s_end + ") ở " + at.ToString("F1"); continue; }
+                    if (ChefNear(false)) { t.Why = "người chơi gần đường bay"; continue; }
+                }
+                t.Cell = p.Cell;
+                t.To = p.To;
+                t.How = p.How;
+                t.Land = p.Land;
+                t.By = p.By;
+                t.Spot = p.Spot;
+                t.Secs = p.Secs;
+                t.Why = null;
+                return t;
+            }
+            return t;
+        }
+
+        // a counter this bot reaches and a bot over there takes it on from: a hand-off on foot, for anything carried
+        private void Stages(Job j, float pickup, Vector3 from, bool holding)
+        {
+            foreach (Station s in Kitchen.Stations)
+            {
+                if (s.Kind != Spot.Counter || !s.Free || s.Shut || s.Attach == null || Landing(s) || !Taker(s, -1, j.To)) continue;
+                int cell = -1;
+                foreach (int c in s.Stand) if (Field.Dist[c] < float.MaxValue && (cell < 0 || Field.Dist[c] < Field.Dist[cell])) cell = c;
+                if (cell >= 0) s_picks.Add(new Pick { Secs = Go(cell, pickup, from, holding) + 0.5f + Flat(s.Pos, j.To.Pos) / Speed, Cell = cell, How = Stage, To = s.Pos, Land = s });
+            }
+        }
+
+        // a bot over there that waits with empty hands on a spot the throw comes by, facing it: the game's own catch takes it.
+        // For each stand spot, the catch spot that has the item soonest at the job's station.
+        // shortcut: stand spots × catch spots per catcher (about 133 × 100 on rapids 2-1), sample them if a big split kitchen shows in Think's time
+        private void Catchers(Job j, float pickup, Vector3 from, bool holding)
+        {
+            foreach (Bot c in Team.Bots)
+            {
+                if (c == this || c.Chef == null || c.Field == null || !c.Ready || Kitchen.Held(c.Chef) != null || c.Reach(j.To) == float.MaxValue) continue;
+                if (c.Job != null && c.Job.Act != Act.Catch && (c.Job.Act != Act.Carry || c.Job.Prio > j.Prio)) continue;   // chopping, washing, a fire, or a carry that matters more
+                s_land.Clear();
+                s_landAt.Clear();
+                for (int i = 0; i < c.Field.Dist.Length; i++)   // well off the water (turning to the thrower runs it a step that way) and off station fronts (another bot comes to work there)
+                    if (c.Field.Dist[i] < float.MaxValue && Nav.Open(i) && Nav.Drift[i] == Vector2.zero && !NearDeadly(i, 4) && !Brain.StandAll.Contains(i) && c.Free(i)) { s_land.Add(i); s_landAt.Add(Nav.Pos(i)); }
+                foreach (int p in s_stand)
+                {
+                    Vector3 a = Nav.Pos(p);
+                    float go = Go(p, pickup, from, holding), best = float.MaxValue;
+                    int spot = -1;
+                    for (int k = 0; k < s_land.Count; k++)
+                    {
+                        float dx = s_landAt[k].x - a.x, dz = s_landAt[k].z - a.z, dd = dx * dx + dz * dz;
+                        if (dd < 12.25f || dd > 56.25f) continue;   // 3.5-7.5 m: flown 0.1 s by then, and not yet down
+                        float secs = Mathf.Max(go, c.Field.Time[s_land[k]] * Nav.Cell / c.Speed + 0.5f) + Flat(s_landAt[k], j.To.Pos) / c.Speed;
+                        if (secs < best) { best = secs; spot = k; }
+                    }
+                    if (spot >= 0) s_picks.Add(new Pick { Secs = best + 0.8f, Cell = p, How = Catch, To = s_landAt[spot], Spot = s_land[spot], By = c });
+                }
+            }
+        }
+
+        // stand spots from which the item comes down on station s (Top) or goes through its pot's catch (Pot)
+        private void Spots(Station s, int how, float extra, float pickup, Vector3 from, bool holding)
+        {
+            if (s.Fire || s.Attach == null || Landing(s)) return;
+            Vector3 c;
+            float top = 0f, lo = 0f, hi = 0f, half = 0f;
+            if (how == Top)
+            {
+                if (!Takes(s) || !TopOf(s, out top)) return;
+                s_freeTops++;
+                c = Live(s);
+            }
+            else
+            {
+                Bounds b;
+                if (!CatchBox(s, out b)) return;
+                c = b.center;
+                lo = b.min.y - fR;
+                hi = b.max.y + fR;
+                half = Mathf.Max(b.extents.x, b.extents.z);
+            }
+            foreach (int i in s_stand)
+            {
+                Vector3 p = Nav.Pos(i);
+                float d = Flat(p, c);
+                if (d > 9f || d < 1f) continue;
+                if (how == Top)
+                {
+                    float x = LandX(top + fR - p.y);
+                    if (x < 0f || Mathf.Abs(x - d) > 0.35f) continue;   // a station top is 1.2 m across and holds what lands on it at once (Clear turns down its edge)
+                }
+                else if (!Passes(d, half, lo - p.y, hi - p.y)) continue;
+                s_picks.Add(new Pick { Secs = Go(i, pickup, from, holding) + 0.8f + extra, Cell = i, How = how, To = c, Land = s });
+            }
+        }
+
+        // floor another bot reaches and this one doesn't: one landing per stand spot, the one nearest the job's station
+        private void FloorSpots(Station to, float pickup, Vector3 from, bool holding)
+        {
+            s_takers.Clear();
+            foreach (Bot b in Team.Bots)
+                if (b != this && b.Chef != null && b.Field != null && b.Reach(to) < float.MaxValue) s_takers.Add(b);
+            s_land.Clear();
+            for (int i = 0; i < Nav.Flags.Length && s_takers.Count > 0; i++)
+            {
+                if (Field.Dist[i] < float.MaxValue || !Nav.Open(i) || Nav.Drift[i] != Vector2.zero || NearDeadly(i, 3) || Lilies.On(i)) continue;
+                foreach (Bot b in s_takers) if (b.Field.Dist[i] < float.MaxValue) { s_land.Add(i); break; }
+            }
+            if (s_land.Count == 0) return;
+            Vector3 goal = Live(to);
+            foreach (int c in s_stand)
+            {
+                Vector3 p = Nav.Pos(c);
+                int best = -1;
+                float bestD = float.MaxValue;
+                foreach (int l in s_land)
+                {
+                    Vector3 q = Nav.Pos(l);
+                    float d = Flat(p, q);
+                    if (d > 9f || d < 3f) continue;
+                    float x = LandX(q.y + fR - p.y);
+                    if (x < 0f || Mathf.Abs(x - d) > 0.2f) continue;
+                    float g = Flat(q, goal);
+                    if (g < bestD) { bestD = g; best = l; }
+                }
+                if (best >= 0) s_picks.Add(new Pick { Secs = Go(c, pickup, from, holding) + 1.8f + 0.5f * bestD / Speed, Cell = c, How = Floor, To = Nav.Pos(best), Spot = best });
+            }
+        }
+
+        // seconds to a stand spot: from here with the item in hand, else by way of the pick-up (as WalkCost prices a carry)
+        private float Go(int cell, float pickup, Vector3 from, bool holding)
+        {
+            float walk = Field.Time[cell] * Nav.Cell / Speed;
+            return holding ? walk : pickup + 0.5f + Mathf.Max(Flat(from, Nav.Pos(cell)) * 1.3f / Speed, walk - pickup);
+        }
+
+        // another bot fetches it from there (station s, else floor cell) and takes it on to the job's station
+        private bool Taker(Station s, int cell, Station to)
+        {
+            foreach (Bot b in Team.Bots)
+            {
+                if (b == this || b.Chef == null || b.Field == null || b.Reach(to) == float.MaxValue) continue;
+                if (s != null ? b.Reach(s) < float.MaxValue : b.Field.Dist[cell] < float.MaxValue) return true;
+            }
+            return false;
+        }
+
+        // a throw of another bot is on its way there
+        private bool Landing(Station s)
+        {
+            foreach (Bot b in Team.Bots)
+            {
+                if (b == this) continue;
+                if (b.toss != null && b.toss.Land == s) return true;
+                foreach (Flight f in b.flights) if (f.Land == s) return true;
+            }
+            return false;
+        }
+
+        private static bool Throwable(GameObject go)
+        {
+            Kind k = Kitchen.KindOf(go);
+            if (k != Kind.Raw && k != Kind.Food) return false;   // never plates, pots, utensils or chefs, even when a mod makes them throwable
+            if (go.GetComponent<ThrowableItem>() == null || go.GetComponent<CatchableItem>() == null) return false;
+            ServerIngredientContainer box = go.GetComponent<ServerIngredientContainer>();
+            return box == null || box.GetContentsCount() == 0;   // a filled bun: the game says no anyway
+        }
+
+        private static bool Windy()
+        {
+            if (Time.time < s_windAt) return s_windy;
+            s_windAt = Time.time + 5f;
+            s_windy = false;
+            foreach (WindVolume w in Object.FindObjectsOfType<WindVolume>()) s_windy |= w.isActiveAndEnabled;
+            return s_windy;
+        }
+
+        // size and drag of what flies (a crate's item before it exists: a typical one)
+        private void Measure(GameObject item, bool live)
+        {
+            fLive = live ? item.GetComponent<ServerCatchableItem>() : null;
+            fSplats = item.GetComponent<ServerSplattable>() != null || item.GetComponent<Splattable>() != null;
+            fR = 0.15f;
+            fDrag = 2f;
+            PhysicalAttachment pa = item.GetComponent<PhysicalAttachment>();
+            if (pa != null && pa.m_rigidBodyParams != null) fDrag = pa.m_rigidBodyParams.m_drag;
+            if (pa != null && pa.m_container != null) fDrag = pa.m_container.drag;
+            Collider col = item.GetComponent<Collider>();
+            if (!live || col == null || col.bounds.extents.y < 0.01f) return;
+            fR = Mathf.Clamp(col.bounds.extents.y, 0.08f, 0.3f);
+            if (Kitchen.Held(Chef) == item) s_lift = Chef.transform.InverseTransformPoint(col.bounds.center);
+        }
+
+        private Vector3 Release(Vector3 feet, Vector3 aim)
+        {
+            return feet + Vector3.up * s_lift.y + aim * s_lift.z + Vector3.Cross(Vector3.up, aim) * s_lift.x;
+        }
+
+        // the flight in the throw's own plane: (ahead, up) of the item's centre from the chef's feet, a physics step apart
+        private void Arc()
+        {
+            s_arc.Clear();
+            AttachmentThrower th = Chef.GetComponent<AttachmentThrower>();
+            if (th == null) return;
+            float dt = Time.fixedDeltaTime, k = Mathf.Max(0f, 1f - fDrag * dt);
+            Vector2 v = new Vector2(th.m_throwForce, Mathf.Tan(th.m_throwInclination * Mathf.Deg2Rad) * th.m_throwForce);
+            Vector2 x = new Vector2(s_lift.z, s_lift.y);
+            for (int n = 0; n < 200 && x.y > -3f; n++)
+            {
+                v.y += Physics.gravity.y * dt;
+                v *= k;
+                x += v * dt;
+                s_arc.Add(x);
+            }
+        }
+
+        // how far ahead the centre comes down through height h (from the chef's floor), or -1
+        private static float LandX(float h)
+        {
+            for (int i = 1; i < s_arc.Count; i++)
+            {
+                Vector2 a = s_arc[i - 1], b = s_arc[i];
+                if (b.y <= h && a.y > h && b.y < a.y) return Mathf.Lerp(a.x, b.x, (a.y - h) / (a.y - b.y));
+            }
+            return -1f;
+        }
+
+        // the centre passes within half of d ahead at a height between lo and hi
+        private static bool Passes(float d, float half, float lo, float hi)
+        {
+            foreach (Vector2 a in s_arc)
+                if (Mathf.Abs(a.x - d) <= half && a.y >= lo && a.y <= hi) return true;
+            return false;
+        }
+
+        // --- the game's rules for a landing ---------------------------------------------------------------------------
+
+        private static bool Vessel(Station s)
+        {
+            GameObject pot = s != null && s.Attach != null ? s.Attach.InspectItem() : null;
+            return pot != null && pot.GetComponent<ServerIngredientCatcher>() != null;
+        }
+
+        private static Vector3 Live(Station s)
+        {
+            return s.OnGrid && s.Grid != null ? s.Grid.GetPosFromGridLocation(s.Cell) : s.Go.transform.position;   // Pos is a few seconds old on a raft
+        }
+
+        // empty, catches what lands on it, and (the game's own test, when the item exists) would hold this item
+        private bool Takes(Station s)
+        {
+            if (s.Attach == null || s.Fire || s.Attach.InspectItem() != null) return false;
+            AttachStation a = s.Attach.GetComponent<AttachStation>();
+            if (a != null && !a.m_canCatch) return false;
+            if (fLive == null) return s.Kind == Spot.Counter || s.Kind == Spot.Board;
+            return Catches(s.Attach, fLive);
+        }
+
+        private static bool Catches(ServerAttachStation st, ServerCatchableItem item)
+        {
+            try { return st.CanHandleCatch(item, Vector2.up); }
+            catch { return false; }   // some catchers' tests assume a flying item
+        }
+
+        // the height of a station's top, from above
+        private static bool TopOf(Station s, out float top)
+        {
+            if (s_tops.TryGetValue(s, out top)) return true;
+            if (s_tops.Count > 300) s_tops.Clear();
+            top = float.MinValue;
+            Vector3 c = Live(s);
+            int n = Physics.RaycastNonAlloc(c + Vector3.up * 3f, Vector3.down, s_rays, 4f, Mask(), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (Kitchen.StationOf(s_rays[i].collider.gameObject) == s && s_rays[i].normal.y > 0.7f) top = Mathf.Max(top, s_rays[i].point.y);
+            if (top == float.MinValue) return false;
+            s_tops[s] = top;
+            return true;
+        }
+
+        // the catch triggers of a station and of the pot on it
+        private static bool CatchBox(Station s, out Bounds box)
+        {
+            box = new Bounds();
+            bool any = false;
+            GameObject pot = s.Attach.InspectItem();
+            for (int k = 0; k < 2; k++)
+            {
+                GameObject go = k == 0 ? pot : s.Attach.gameObject;
+                if (go == null || go.GetComponent<ServerAttachmentCatchingProxy>() == null) continue;
+                foreach (Collider c in go.GetComponents<Collider>())
+                {
+                    if (!c.enabled || !c.isTrigger) continue;
+                    if (any) box.Encapsulate(c.bounds);
+                    else { box = c.bounds; any = true; }
+                }
+            }
+            return any;
+        }
+
+        // what a thrown item hits: what the item's layer collides with, less chefs (kept off the path by ChefNear) and held things
+        private static int Mask()
+        {
+            if (s_layer >= 0) return s_mask;
+            s_layer = LayerMask.NameToLayer("Attachments");
+            if (s_layer < 0) s_layer = 0;
+            s_mask = 0;
+            for (int l = 0; l < 32; l++)
+                if (!Physics.GetIgnoreLayerCollision(s_layer, l)) s_mask |= 1 << l;
+            foreach (string name in new[] { "Players", "PlayersRespawn", "HeldAttachments", "PlayerTriggerZone", "Ignore Raycast", "UI" })
+            {
+                int l = LayerMask.NameToLayer(name);
+                if (l >= 0) s_mask &= ~(1 << l);
+            }
+            return s_mask;
+        }
+
+        /// <summary>The item's flight from its centre p along aim, a physics step at a time as the engine moves it
+        /// (gravity, then drag), until it lands or something catches it. want: the station it should end on or in.</summary>
+        private int Predict(Vector3 p, Vector3 aim, Station want, out Vector3 at, out Transform on)
+        {
+            at = p;
+            on = null;
+            s_path.Clear();
+            s_end = "không bay";
+            AttachmentThrower th = Chef.GetComponent<AttachmentThrower>();
+            if (th == null) return Miss;
+            int mask = Mask();
+            Vector3 v = aim * th.m_throwForce + Vector3.up * Mathf.Tan(th.m_throwInclination * Mathf.Deg2Rad) * th.m_throwForce;
+            float dt = Time.fixedDeltaTime, k = Mathf.Max(0f, 1f - fDrag * dt);
+            int inside = 0, near = 0;
+            for (int n = 0; n < 200; n++)
+            {
+                v = (v + Physics.gravity * dt) * k;
+                Vector3 step = (v - s_frame) * dt;   // in the frame of a moving target (Rafts.cs)
+                float len = step.magnitude;
+                if (len < 1e-5f) break;
+                RaycastHit hit;
+                bool struck = Physics.SphereCast(p, fR, step / len, out hit, len, mask, QueryTriggerInteraction.Ignore);
+                p = struck ? p + step / len * hit.distance : p + step;
+                s_path.Add(p);
+                at = p;
+                int caught = Triggers(p, want);
+                if (caught < 0) return Miss;
+                inside = caught > 0 ? inside + 1 : 0;
+                if (inside >= 2 || (caught > 0 && struck)) { s_end = "nồi"; return Pot; }   // the catch looks once a frame: two steps inside
+                near = cBy != null && !struck && InReach(p, v, (n + 1) * dt) ? near + 1 : 0;   // a landing ends the flight before the frame's catch
+                if (near >= 2) { s_end = "máy " + (cBy.Index + 1); return Catch; }
+                if (!struck) { if (p.y < -5f) break; continue; }
+                GameObject go = hit.collider.gameObject;
+                on = hit.collider.transform;
+                s_end = go.name;
+                if (hit.normal.y < 0.7f) return Miss;   // a side hit: it bounces on, nobody can tell where
+                Station s = Kitchen.StationOf(go);
+                if (s != null) return s == want && want.Attach != null && want.Attach.InspectItem() == null ? Top : Miss;   // on a station with something on it: it lies on that
+                Rigidbody rb = hit.collider.attachedRigidbody;
+                if ((rb != null && !rb.isKinematic) || go.GetComponentInParent<ServerCarryableItem>() != null) return Miss;   // something loose on the floor
+                int cell = Nav.Index(p);
+                return Nav.Open(cell) && Mathf.Abs(p.y - fR - Nav.Pos(cell).y) < 0.3f ? Floor : Miss;
+            }
+            s_end = "không rơi xuống";
+            return Miss;
+        }
+
+        // the catcher Predict looks out for: standing at 'at' facing fwd, with its own catch distance and angle
+        private void Watch(Bot c, Vector3 at, Vector3 fwd)
+        {
+            cBy = c;
+            cAt = at;
+            fwd.y = 0f;
+            cFwd = fwd.normalized;
+            AttachmentCatcher ac = c.Chef.GetComponent<AttachmentCatcher>();
+            cReach = ac != null ? ac.m_catchDistance : 1.8f;
+            cAngle = ac != null ? ac.m_catchAngleMax : 120f;
+        }
+
+        // the watched bot's catch, with a margin (PlayerControls.ScanForCatch: 2 m and 45° each way of its front;
+        // ServerAttachmentCatcher.CanHandleCatch: flown 0.1 s, within its catch distance, coming at it)
+        private bool InReach(Vector3 p, Vector3 v, float t)
+        {
+            Vector3 d = p - cAt, flat = new Vector3(d.x, 0f, d.z);
+            return t >= 0.15f && d.magnitude <= cReach - 0.25f && flat.sqrMagnitude > 0.01f && Vector3.Angle(cFwd, flat) <= 35f
+                && Vector2.Angle(new Vector2(v.x, v.z), new Vector2(-cFwd.x, -cFwd.z)) <= cAngle - 20f;
+        }
+
+        // -1: it ends here (water, void) or another catcher takes it; 1: want's pot catches it; 0: neither
+        private int Triggers(Vector3 p, Station want)
+        {
+            int n = Physics.OverlapSphereNonAlloc(p, fR, s_hits, ~0, QueryTriggerInteraction.Collide);
+            int res = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = s_hits[i];
+                if (!c.isTrigger) continue;
+                RespawnCollider rc = c.GetComponent<RespawnCollider>();
+                if (rc != null && rc.enabled && (rc.m_respawnFilter.value & (1 << s_layer)) != 0) { s_end = "nước/vực " + c.name; return -1; }
+                ServerAttachmentCatchingProxy proxy = c.GetComponent<ServerAttachmentCatchingProxy>();
+                if (proxy == null) continue;
+                ServerAttachStation st = proxy.GetControllingCatchingHandler() as ServerAttachStation;
+                if (st == null || st.InspectItem() == null) continue;   // chefs are kept off the path; an empty station takes only what lands on it
+                bool takes = fLive != null ? Catches(st, fLive) : st.InspectItem().GetComponent<ServerIngredientCatcher>() != null;
+                if (want != null && st == want.Attach) { if (takes || fLive == null) res = 1; }
+                else if (takes) { s_end = "bị " + st.name + " bắt"; return -1; }
+            }
+            return res;
+        }
+
+        // the floor where it lands holds it: floor all the way it slides on, no water near, and another bot takes it on
+        private bool FloorTakes(Vector3 at, Vector3 aim, Station to)
+        {
+            int cell = Nav.Index(at);
+            if (!Nav.Open(cell) || NearDeadly(cell, 2) || !Taker(null, cell, to)) return false;
+            for (float d = 0.2f; d <= 1.6f; d += 0.2f)
+            {
+                int c = Nav.Index(at + aim * d);
+                if (!Nav.Open(c) || NearDeadly(c, 1)) return false;   // nothing it could slide into (a bin, a fryer)
+            }
+            return true;
+        }
+
+        private static bool NearDeadly(int cell, int r)
+        {
+            if (cell < 0) return true;
+            int cx = cell % Nav.W, cz = cell / Nav.W;
+            for (int z = cz - r; z <= cz + r; z++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if (x < 0 || z < 0 || x >= Nav.W || z >= Nav.H) return true;
+                    if ((Nav.Flags[z * Nav.W + x] & Nav.Deadly) != 0) return true;
+                }
+            return false;
+        }
+
+        // a chef near the path: a player gets a wide berth; a bot could catch it or be knocked (bots move on: checked at the throw)
+        private bool ChefNear(bool bots, Bot catcher = null)
+        {
+            foreach (PlayerControls h in Kitchen.Humans)
+                if (NearPath(h, 1.6f)) return true;
+            foreach (Bot b in Team.Bots)
+                if (bots && b != this && b != catcher && b.Chef != null && NearPath(b.Chef, 1.1f)) return true;
+            return false;
+        }
+
+        private static bool NearPath(PlayerControls c, float reach)
+        {
+            Vector3 p = c.transform.position;
+            Rigidbody rb = c.GetComponent<Rigidbody>();
+            Vector3 q = rb != null ? p + rb.velocity * 0.5f : p;
+            foreach (Vector3 x in s_path)
+                if (x.y < p.y + 2.2f && (Flat(x, p) < reach || Flat(x, q) < reach)) return true;
+            return false;
+        }
+
+        private static string Say(int how)
+        {
+            return how == Pot ? "vào nồi" : how == Top ? "lên bàn" : how == Floor ? "xuống sàn" : how == Catch ? "bắt" : how == Stage ? "qua bàn" : "trượt";
+        }
+
+        // --- throwing -------------------------------------------------------------------------------------------
+
+        /// <summary>Carry's way to the job's station by a throw: walk to the spot, aim, check again, let go.
+        /// False when the job goes on foot.</summary>
+        private bool Tossing(Job j)
+        {
+            GameObject held = Kitchen.Held(Chef);
+            if (letGo)
+            {
+                if ((object)held == null || held != tossItem) { Thrown(); return true; }   // (a pot can catch it and destroy it within frames)
+                Pad.Steer(Vector3.zero);
+                if (Time.time - letAt < 0.3f) return true;
+                letGo = false;   // the game didn't take the release (Use was being ignored): once more
+                aimAt = -1f;
+                if (++tossTries >= 2) Abort(j, "thả tay mà không ném");
+                return true;
+            }
+            bool mine = held != null && ((j.Item != null && held == j.Item.Go) || (j.Item == null && held == picked));
+            if (!mine) { if (toss == null) return false; StopToss(); return true; }   // lost it mid-throw: let go of Use first
+            Toss t = TossFor(j, WalkCost(j));
+            if (t != toss)
+            {
+                StopToss(); toss = t; tossItem = held; tossName = held.name;
+                if (t != null && t.How == Stage && Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": đưa " + tossName + " qua " + t.Land + " ở " + Live(t.Land).ToString("F1") + " cho bên kia");
+            }
+            if (t == null) return false;
+            if (t.How == Stage) { Put(t.Land); return true; }   // a hand-off on foot: a bot over there takes it on from that counter
+            if (t.How == Catch && t.By.Chef == null) { Abort(j, "mất người bắt"); return true; }
+            if (t.How == Catch && t.By.Field.Dist[t.Spot] == float.MaxValue && Flat(t.By.Chef.transform.position, Nav.Pos(t.Spot)) >= 1.3f)   // a raft took the spot away: Catching waits only close by
+            {
+                Abort(j, "máy " + (t.By.Index + 1) + " không tới được chỗ bắt", true);
+                return true;
+            }
+            Vector3 pos = Chef.transform.position;
+            if (!there)
+            {
+                if (goalsFor != t) { goals.Clear(); goals.Add(t.Cell); goalsFor = t; goalCell = -1; phase = Phase.Walk; }
+                if (Field.Dist[t.Cell] == float.MaxValue) { Abort(j, "không tới được chỗ đứng", true); return true; }   // a raft took it away
+                if (Nav.Index(pos) != t.Cell) { Walk(); return true; }
+                there = true;
+            }
+            else if (Flat(pos, Nav.Pos(t.Cell)) > 0.6f)
+            {
+                if (aimAt >= 0f) { Abort(j, "bị đẩy khỏi chỗ", true); return true; }   // a raft carried it off
+                there = false;   // ran on past it: back
+                Walk();
+                return true;
+            }
+            if (aimAt < 0f)
+            {
+                Pad.Steer(Vector3.zero);
+                if (Chef.CurrentInteractionObjects.m_interactable != null || Chef.GetCurrentlyInteracting() != null) { Abort(j, "trước mặt có chỗ làm việc"); return true; }
+                Pad.Use.Hold(true);
+                aimAt = Time.time;
+                dueAt = aimAt + (t.How == Catch ? 2f + Mathf.Min(t.By.Field.Time[t.Spot] * Nav.Cell / t.By.Speed, 6f) : WalkCost(j) == float.MaxValue ? 3f : 1f);
+                return true;
+            }
+            ClientPlayerControlsImpl_Default impl = Chef.GetComponent<ClientPlayerControlsImpl_Default>();
+            if (AimingF == null || impl == null || !(bool)AimingF.GetValue(impl))
+            {
+                Pad.Steer(Vector3.zero);   // until the game aims, the stick would walk
+                if (Time.time - aimAt > 0.5f) Abort(j, "không nhắm được");
+                return true;
+            }
+            Track(t);
+            Vector3 aim = Lead(t) - pos;   // a target on a raft moves: aim where it is when the item comes down
+            aim.y = 0f;
+            if (aim.sqrMagnitude < 0.01f) { Abort(j, "đứng ngay chỗ rơi"); return true; }
+            aim.Normalize();
+            Pad.Steer(aim);   // aiming: the stick only turns the chef
+            Vector3 fwd = Chef.transform.forward;
+            fwd.y = 0f;
+            fwd.Normalize();
+            off = false;
+            string why = Vector3.Angle(fwd, aim) > 0.5f ? "đang quay" : Clear(t, held, pos, fwd);
+            if (why == null)
+            {
+                Pad.Steer(Vector3.zero);
+                Pad.Use.Hold(false);   // no claim: the game sees the release and throws
+                letGo = true;
+                letAt = Time.time;
+                return true;
+            }
+            if (!off) offAt = -1f;
+            else if (offAt < 0f) offAt = Time.time;
+            if (off && Time.time - offAt > 0.3f) Abort(j, why, true);   // the target moved (a raft): plan again from here and now
+            else if (Time.time > dueAt) Abort(j, t.How == Catch && !t.By.there ? "máy " + (t.By.Index + 1) + " chưa tới chỗ bắt" : why, t.How == Catch);   // a catch: another spot or catcher at once
+            return true;
+        }
+
+        // the throw from here and now, by the game's own tests and a fresh prediction: null when it goes where planned
+        private string Clear(Toss t, GameObject item, Vector3 pos, Vector3 fwd)
+        {
+            ServerThrowableItem st = item.GetComponent<ServerThrowableItem>();
+            ServerAttachmentThrower thrower = Chef.GetComponent<ServerAttachmentThrower>();
+            if (st == null || thrower == null || !st.CanHandleThrow(thrower, new Vector2(fwd.x, fwd.z))) return "game không cho ném";
+            if (PlayerControlsHelper.IsHeldItemInsideStaticCollision(Chef)) return "đồ trong tay chạm tường";
+            string wait = Motion(t);   // the thrower's own ride never adds to the flight: only the target's motion counts
+            if (wait != null) return wait;
+            if (t.How == Catch)   // the catcher on its spot with empty hands, turned this way: till then a wait
+            {
+                Bot c = t.By;
+                if (c.Chef.m_bRespawning || c.Job == null || c.Job.Act != Act.Catch || Kitchen.Held(c.Chef) != null) return "chờ người bắt";
+                Vector3 back = pos - c.Chef.transform.position;
+                back.y = 0f;
+                if (Vector3.Angle(c.Chef.transform.forward, back) > 25f) return "chờ máy " + (c.Index + 1) + " quay lại";
+                Watch(c, c.Chef.transform.position, c.Chef.transform.forward);
+            }
+            Measure(item, true);
+            Collider col = item.GetComponent<Collider>();
+            Vector3 start = col != null && col.bounds.extents.y >= 0.01f ? col.bounds.center : Release(pos, fwd);
+            Vector3 at;
+            Transform on;
+            s_frame = aimVel;
+            int how = Predict(start, fwd, t.Land, out at, out on);
+            s_frame = Vector3.zero;
+            flightSecs = Mathf.Clamp(s_path.Count * Time.fixedDeltaTime, 0.3f, 2f);
+            cBy = null;
+            off = true;
+            if (how != t.How) return Say(how) + " (" + s_end + ") ở " + at.ToString("F1");
+            if (how == Floor && !FloorTakes(at, fwd, Job.To)) return "chỗ rơi " + at.ToString("F1") + " không chắc";
+            if (how == Top && !Takes(t.Land)) return t.Land + " không nhận";
+            if (how == Top && Edge(t.Land, at)) return "sát mép " + t.Land;
+            off = false;
+            if (ChefNear(true, t.By)) return "có đầu bếp gần đường bay";
+            tossAt = at + aimVel * flightSecs;   // where it comes down in the world
+            return null;
+        }
+
+        private void Thrown()
+        {
+            Toss t = toss;
+            GameObject pot = t != null && t.Land != null && t.Land.Attach != null ? t.Land.Attach.InspectItem() : null;
+            flights.Add(new Flight { Item = tossItem, Fly = tossItem != null ? tossItem.GetComponent<ServerThrowableItem>() : null, Land = t != null ? t.Land : null, At = tossAt,
+                How = t != null ? t.How : Miss, Had = Count(pot), Since = Time.time, Name = tossName, By = t != null ? t.By : null });
+            if (Brain.Trace)
+            {
+                string to = t == null ? "?" : t.How == Floor ? "sàn" : t.How == Catch ? "máy " + (t.By.Index + 1) : (t.How == Pot ? "nồi trên " : "") + t.Land;
+                Plugin.Log.LogInfo("máy " + (Index + 1) + ": ném " + tossName + " tới " + to + " từ " + Chef.transform.position.ToString("F1") + ", dự đoán rơi ở " + tossAt.ToString("F1")
+                    + (aimVel.sqrMagnitude > 0.0025f ? ", đích trôi " + aimVel.magnitude.ToString("F1") + " m/s" : ""));
+                if (Job != null) Plugin.Log.LogInfo("máy " + (Index + 1) + ": xong " + Job.Why + " (ném), ước " + guess.ToString("F1") + "s, thật " + (Time.time - givenAt).ToString("F1") + "s");
+            }
+            Done();
+        }
+
+        private void Abort(Job j, string why, bool again = false)
+        {
+            if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": thôi ném " + j + " (" + why + ")");
+            if (toss != null && toss.Cell >= 0) badStand[toss.Cell] = Time.time + 3f;
+            StopToss();
+            if (again && Retry(j)) plans.Remove(j.Key);   // a fresh plan at once, from another spot
+            else plans[j.Key] = new Toss { Until = Time.time + 3f, Why = why };   // on foot, or another look in a while
+            phase = Phase.Walk;
+            goalsFor = null;
+        }
+
+        private void StopToss()
+        {
+            ReleaseUse();   // claimed: an aim given up never throws
+            if (aimAt >= 0f) { calmTill = Time.frameCount + 3; calmAt = Time.time + 0.05f; }   // after an aim the game ignores a stick held the same way until a movement step sees it centred
+            toss = null;
+            tossItem = null;
+            there = false;
+            letGo = false;
+            aimAt = -1f;
+            tossTries = 0;
+            off = false;
+            offAt = -1f;
+            aimSampled = -1f;
+        }
+
+        /// <summary>Planner: stations a throw is aimed at or in the air to are taken; landings go to the trace.</summary>
+        internal static void Landings(HashSet<Station> slots)
+        {
+            foreach (Bot b in Team.Bots)
+            {
+                if (b.toss != null && b.toss.Land != null) slots.Add(b.toss.Land);
+                for (int i = b.flights.Count - 1; i >= 0; i--)
+                {
+                    Flight f = b.flights[i];
+                    bool gone = f.Item == null;   // Unity's null: caught into a pot, splatted, or lost
+                    if (!gone && f.Fly != null && f.Fly.IsFlying() && Time.time - f.Since < 5f) { if (f.Land != null) slots.Add(f.Land); continue; }
+                    if (!gone && f.Down == 0f) f.Down = Time.time;
+                    Thing th = gone ? null : Kitchen.ThingOf(f.Item);
+                    if (!gone && (th == null || th.Holder == null) && Time.time - f.Down < 0.5f) continue;   // let it settle (it slides on the floor); a catch is told at once
+                    b.flights.RemoveAt(i);
+                    if (Brain.Trace) b.Landed(f, gone);
+                }
+            }
+        }
+
+        private void Landed(Flight f, bool gone)
+        {
+            string where;
+            if (gone)
+            {
+                GameObject pot = f.Land != null && f.Land.Attach != null ? f.Land.Attach.InspectItem() : null;
+                where = f.How == Pot && pot != null && Count(pot) > f.Had ? "vào nồi trên " + f.Land : "mất (vỡ, rơi xuống nước hoặc bị bắt)";
+            }
+            else
+            {
+                Station on = null;
+                foreach (Station s in Kitchen.Stations) if (s.Attach != null && s.Attach.InspectItem() == f.Item) { on = s; break; }
+                Thing th = Kitchen.ThingOf(f.Item);
+                Vector3 p = f.Item.transform.position;
+                where = th != null && th.Holder != null ? "được " + (th.HeldBy != null ? "máy " + (th.HeldBy.Index + 1) : "người chơi") + " bắt"
+                    : "rơi ở " + p.ToString("F1") + " trên " + (on != null ? on.ToString() : "sàn") + ", lệch " + Flat(p, f.At).ToString("F2") + " m";
+            }
+            Plugin.Log.LogInfo("máy " + (Index + 1) + ": " + f.Name + " " + where + " (dự đoán " + Say(f.How) + " ở " + f.At.ToString("F1") + ")");
+        }
+
+        // --- catching -------------------------------------------------------------------------------------------
+
+        /// <summary>Act.Catch: wait with empty hands on the spot another bot's throw comes by, facing that bot; the game's own
+        /// catch takes the item (bots get no auto-turn: they are under direct control), and the planner takes it on from there.</summary>
+        private void Catching()
+        {
+            if (Kitchen.Held(Chef) != null) { Done(); return; }   // caught it (or something else in hand: no catch)
+            Bot by = null;
+            Toss t = null;
+            bool air = false;
+            foreach (Bot b in Team.Bots)
+            {
+                if (b == this || b.Chef == null) continue;
+                t = b.PassTo(this);
+                if (t == null) foreach (Flight f in b.flights) air |= f.By == this && f.Item != null && f.Fly != null && f.Fly.IsFlying();
+                if (t != null || air) { by = b; break; }
+            }
+            if (by == null) { Done(); return; }   // the throw is off
+            Vector3 pos = Chef.transform.position;
+            float gap = t != null ? Flat(pos, Nav.Pos(t.Spot)) : 0f;
+            bool stay = t != null && gap < 1.3f && (!Free(t.Spot) || Field.Dist[t.Spot] == float.MaxValue);   // the spot taken or gone (a raft): turn here, the thrower's check predicts from here
+            if (t != null && !stay && (there ? gap > 1.2f : Nav.Index(pos) != t.Spot))   // turning runs it a step toward the thrower: no walking back for that
+            {
+                there = false;
+                if (goalsFor != t) { goals.Clear(); goals.Add(t.Spot); goalsFor = t; goalCell = -1; phase = Phase.Walk; }
+                Walk();
+                return;
+            }
+            there = true;
+            Vector3 d = (t != null ? Nav.Pos(t.Cell) : by.Chef.transform.position) - pos;   // where it throws from, not where it walks meanwhile
+            d.y = 0f;
+            Pad.Steer(Vector3.Angle(Chef.transform.forward, d) > (air ? 45f : 15f) ? d : Vector3.zero);   // the stick turns it to the thrower, then it stands
+        }
+    }
+}

@@ -9,7 +9,7 @@ namespace ChefBots
     /// own scan picks the station and the game's own check says the press will work; then it watches for the
     /// result and tries elsewhere (or gives the job up for a while) when nothing happened.
     /// </summary>
-    internal sealed class Bot
+    internal sealed partial class Bot
     {
         internal readonly PlayerControls Chef;
         internal readonly BotPad Pad;
@@ -29,15 +29,16 @@ namespace ChefBots
         private bool fresh, waiting;
         private float waitSince = -1f, shooUntil;
         private Vector3 shooFrom;
-        private float bestLeft = float.MaxValue, stuckFor;
+        private float bestLeft = float.MaxValue, stuckFor, gained;   // Stuck: route steps still to go last frame, walking time and route seconds gained this window
 
-        private bool checking, placing;
+        private bool checking, placing, fleeing;
+        private int goalsMoved;
         private float checkUntil;
         private GameObject sigHeld, sigOn, picked;
         private int sigHeldCount, sigOnCount;
         private Station checkAt;
 
-        private float lastWorking;
+        private float lastWorking, givenAt, guess;
         private readonly Dictionary<int, float> blocked = new Dictionary<int, float>();
         private readonly Dictionary<int, float> badStand = new Dictionary<int, float>();
         private static readonly List<int> s_cells = new List<int>();
@@ -50,7 +51,7 @@ namespace ChefBots
         }
 
         /// <summary>The planner may hand out a new job (not in the middle of checking a press).</summary>
-        internal bool Ready { get { return Chef != null && !checking && !Chef.m_bRespawning; } }
+        internal bool Ready { get { return Chef != null && !checking && !letGo && !driving && !Chef.m_bRespawning && !Awaited() && gun == null && Nav.Holding(Chef) == null; } }   // gun is set in Tick, after a think that may already see the chef seated
 
         private static Nav Nav { get { return Brain.Nav; } }
 
@@ -77,12 +78,15 @@ namespace ChefBots
                     if (Field.Extra[c.Key] == 0f) Field.Stamped.Add(c.Key);
                     Field.Extra[c.Key] += 60f;
                 }
+            Nav.StampStuck(Field);
+            Lilies.Stamp(Field, Nav.Index(Chef.transform.position));
+            Field.Ride = Nav.Stranded(Chef.transform.position);
             Nav.Fill(Field, Chef.transform.position);
             fresh = true;
         }
 
-        /// <summary>Seconds this bot needs for the job, or float.MaxValue when it can't get there.</summary>
-        internal float Cost(Job j)
+        /// <summary>Seconds this bot needs for the job on foot, or float.MaxValue when it can't walk there (Cost adds throws).</summary>
+        private float WalkCost(Job j)
         {
             if (Field == null || Nav == null) return float.MaxValue;
             GameObject held = Kitchen.Held(Chef);
@@ -90,8 +94,12 @@ namespace ChefBots
             float secs;
             switch (j.Act)
             {
+                case Act.Fire:   // a gunner that has to ride to the button would need one of its own
+                    return Nav.OnFoot(Chef.transform.position, j.To) ? Reach(j.To) : float.MaxValue;
                 case Act.Chop:
                 case Act.Wash:
+                case Act.Pilot:   // the drive itself is priced in the job's worth: the same for every bot
+                case Act.Press:
                     return Reach(j.To);
                 case Act.Spray:
                     Vector3 fire;
@@ -107,11 +115,16 @@ namespace ChefBots
             if (secs == float.MaxValue || j.To == null
                 || (Reach(j.To) == float.MaxValue && (j.Item == null || j.Item.On == null || (j.Item.On.Kind != Spot.Cooker && j.Item.On.Kind != Spot.Mixer)))) return float.MaxValue;
             Vector3 from = j.From != null ? j.From.Pos : j.Item.Pos;
-            return secs + 0.5f + Flat(from, j.To.Pos) * 1.3f / Speed;
+            float across = Nav.Across(from, j.To.Pos);   // through portals: the route, not the straight line
+            float leg = (across >= 0f && across < float.MaxValue ? across : Flat(from, j.To.Pos) * 1.3f) / Speed, to = Reach(j.To);
+            if (to != float.MaxValue) leg = Mathf.Max(leg, to - secs);   // a route there from here is no longer than one by the pick-up
+            return Mathf.Max(secs, j.Wait) + 0.5f + leg;   // sent ahead to a pot: not before it is done
         }
 
-        private float PickupCost(Job j)
+        internal float PickupCost(Job j)
         {
+            float wait;
+            if (j.Item != null && j.Item.On != null && j.Item.On.Kind == Spot.Conveyor) return CatchAt(j.Item, out wait) != null ? wait : float.MaxValue;
             if (j.From != null) return Reach(j.From);
             if (j.Item == null || j.Item.Holder != null) return float.MaxValue;
             if (j.Item.On != null) return Reach(j.Item.On);
@@ -123,21 +136,25 @@ namespace ChefBots
 
         internal float Reach(Station s)
         {
-            return s == null ? float.MaxValue : Secs(s.Stand);
+            if (s == null) return float.MaxValue;
+            float secs = Secs(s.Stand);
+            // on a piece the game's clock moves: not when it moves before the bot is there and done
+            return s.Clock >= 0 && s.Deck < 0 && s.Clock != Field.Ride && Nav.MovesIn(s.Clock) < secs + 3f ? float.MaxValue : secs;   // a carrying floor's own cells say when it is reachable
         }
 
+        // the walk to the spot Walk heads for (the cheapest route; a free spot first), in seconds
         private float Secs(List<int> cells)
         {
-            float best = float.MaxValue, taken = float.MaxValue;
+            int best = -1, taken = -1;
             for (int i = 0; i < cells.Count; i++)
             {
                 int c = cells[i];
-                float d = Field.Dist[c];
-                if (Crowded(c)) { if (d < taken) taken = d; continue; }
-                if (d < best) best = d;
+                if (Field.Dist[c] == float.MaxValue || Nav.Shaky(c, Field)) continue;
+                if (Crowded(c)) { if (taken < 0 || Field.Dist[c] < Field.Dist[taken]) taken = c; }
+                else if (best < 0 || Field.Dist[c] < Field.Dist[best]) best = c;
             }
-            if (best == float.MaxValue && taken != float.MaxValue) return taken * Nav.Cell / Speed + 3f;   // wait for the spot
-            return best == float.MaxValue ? best : best * Nav.Cell / Speed;
+            if (best >= 0) return Field.Time[best] * Nav.Cell / Speed;
+            return taken >= 0 ? Field.Time[taken] * Nav.Cell / Speed + 3f : float.MaxValue;   // wait for the spot
         }
 
         // kitchen chefs run at 6 m/s; ChefSkills can change it
@@ -172,6 +189,7 @@ namespace ChefBots
             bool same = Job != null && Job.Act == j.Act && (Job.To == j.To || (j.Act == Act.Carry && held == null && Job.From == j.From))
                 && (Job.Item == null || j.Item == null || Job.Item.Go == j.Item.Go || (j.Item.Go == held && held != null));
             if (!same && Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": " + j);
+            if (!same && Brain.Trace) { givenAt = Time.time; guess = Cost(j); }
             Job = j;
             if (!same) Reset();
         }
@@ -182,6 +200,7 @@ namespace ChefBots
             Pad.ReleaseAll();
             Job = null;
             checking = false;
+            driving = false;
             Reset();
         }
 
@@ -199,6 +218,8 @@ namespace ChefBots
             stuckFor = 0f;
             waitSince = -1f;
             riding = false;
+            StopToss();
+            hop = null;
         }
 
         private void Done()
@@ -206,6 +227,7 @@ namespace ChefBots
             Job = null;
             Reset();
             Pad.Steer(Vector3.zero);
+            Brain.Poke();
         }
 
         private void Fail()
@@ -216,7 +238,7 @@ namespace ChefBots
             if (here >= 0) badStand[here] = Time.time + 3f;
             if (fails >= 2 && Job != null)
             {
-                Brain.Ban(Job, 4f);
+                Brain.Ban(Job, this, 4f);
                 Done();
                 return;
             }
@@ -230,15 +252,22 @@ namespace ChefBots
         {
             if (Chef == null || Nav == null) return;
             if (!Pad.Installed()) Pad.Install();   // a respawn or a level script can swap the scheme
+            if (driving) { Drive(); return; }      // at a floor's controls the game holds the chef (its controls are off)
+            if (!Chef.m_bRespawning && Cannoned()) return;
             if (Chef.m_bRespawning || !Chef.enabled || !Pad.Live())
             {
+                if (!Chef.enabled && !transit) { transit = true; transitFrom = Chef.transform.position; }   // a portal: the game moves the chef
                 ReleaseUse();
                 Pad.ReleaseAll();
                 checking = false;
                 phase = Phase.Walk;
                 return;
             }
+            if (transit) Arrived();
+            if (Time.frameCount < calmTill || Time.time < calmAt) { Pad.Steer(Vector3.zero); return; }   // see StopToss
             if (checking) { Check(); return; }
+            if (Evacuate()) return;
+            if (OffPad()) return;
             if (Job == null) { Park(); return; }
             switch (Job.Act)
             {
@@ -246,12 +275,17 @@ namespace ChefBots
                 case Act.Chop:
                 case Act.Wash: Work(); break;
                 case Act.Spray: Spray(); break;
+                case Act.Catch: Catching(); break;
+                case Act.Pilot: Pilot(); break;
+                case Act.Press: Push(); break;
+                case Act.Fire: Fire(); break;
             }
         }
 
         private void Carry()
         {
             Job j = Job;
+            if (Tossing(j)) return;
             GameObject held = Kitchen.Held(Chef);
             if (held == null)
             {
@@ -260,12 +294,19 @@ namespace ChefBots
                 return;
             }
             bool mine = (j.Item != null && held == j.Item.Go) || (j.Item == null && held == picked);
-            if (!mine) { Pad.Steer(Vector3.zero); return; }   // the planner deals with what's in hand
+            if (!mine)   // a pot about to burn: what's in hand goes down first; else the planner deals with it
+            {
+                if (j.Stash == null) Pad.Steer(Vector3.zero);
+                else if (Reach(j.Stash) == float.MaxValue) Done();   // its floor moved off: standing there, the pot burns
+                else Put(j.Stash);
+                return;
+            }
             Put(j.To);
         }
 
         private void PickUp(Station from, Thing item)
         {
+            if (item != null && item.On != null && item.On.Kind == Spot.Conveyor) { FromBelt(item); return; }
             if (from == null && item != null && item.On != null) from = item.On;
             GameObject target;
             if (from != null)
@@ -280,15 +321,25 @@ namespace ChefBots
             }
             else { Done(); return; }
             if (Time.time < nextPickup) return;   // the game ignores pick-ups this soon after the last
+            if (Job != null && Job.Wait > 0f && item != null && NotDone(item)) { Still(from); return; }   // sent ahead: a press now lifts it half done
             GameObject scanned = Chef.CurrentInteractionObjects.m_TheOriginalHandlePickup;
             if (!Kitchen.WouldPickUp(Chef, scanned != null ? scanned : target)) { Fail(); return; }
             Press(from, false);
             nextPickup = Time.time + Chef.m_pickupDelay + 0.05f;
         }
 
+        // the game's own word on the pot a bot was sent ahead for
+        private static bool NotDone(Thing t)
+        {
+            if (t.On == null) return false;
+            if (t.On.Kind == Spot.Cooker && t.Cook != null) return !t.Cook.IsCooked();
+            if (t.On.Kind == Spot.Mixer && t.Mix != null) return !t.Mix.IsMixed();
+            return false;
+        }
+
         private void Put(Station to)
         {
-            if (to == null) { Done(); return; }
+            if (to == null || !Brain.SauceOk(to, Kitchen.Held(Chef))) { Done(); return; }
             if (!Approach(to, to.Target, to.Pos)) return;
             // a ticket served meanwhile by another plate: this one would go out as a failed dish and break the combo
             if (to.Kind == Spot.Pass && !Kitchen.Serves(Kitchen.Held(Chef))) { Done(); return; }
@@ -303,7 +354,7 @@ namespace ChefBots
             sigHeld = Kitchen.Held(Chef);
             sigHeldCount = Count(sigHeld);
             checkAt = at;
-            sigOn = at != null ? at.Attach.InspectItem() : null;
+            sigOn = at != null && at.Attach != null ? at.Attach.InspectItem() : null;   // a sauce dispenser has none
             sigOnCount = Count(sigOn);
             placing = place;
             checking = true;
@@ -326,7 +377,15 @@ namespace ChefBots
             if (drift == Vector3.zero || d.sqrMagnitude < 1e-6f) return d;
             d.Normalize();
             float b = Vector3.Dot(d, drift);
-            float k = b + Mathf.Sqrt(Mathf.Max(0f, b * b - drift.sqrMagnitude + Speed * Speed));
+            float disc = b * b - drift.sqrMagnitude + Speed * Speed;
+            if (disc < 0f)
+            {
+                // a push faster than a run (a gust): the run whose way comes nearest to d, the least carried off per metre gained
+                Vector3 u = drift.normalized, p = d - u * Vector3.Dot(d, u);
+                if (p.sqrMagnitude < 1e-6f) p = new Vector3(-u.z, 0f, u.x);
+                return p.normalized * Mathf.Sqrt(drift.sqrMagnitude - Speed * Speed) - u * Speed;
+            }
+            float k = b + Mathf.Sqrt(disc);
             return d * k - drift;
         }
 
@@ -334,7 +393,12 @@ namespace ChefBots
         {
             if (go == null) return -1;
             ServerIngredientContainer box = go.GetComponent<ServerIngredientContainer>();
-            if (box != null) return box.GetContentsCount();
+            if (box != null)
+            {
+                int n = 0;   // what is inside a bun too: a sauce goes into the bun on the plate, and the plate's own count stays
+                foreach (AssembledDefinitionNode a in box.GetContents()) { CompositeAssembledNode c = a as CompositeAssembledNode; n += c != null && c.m_composition != null ? 1 + c.m_composition.Length : 1; }
+                return n;
+            }
             ServerPlateStackBase stack = go.GetComponent<ServerPlateStackBase>();
             return stack != null ? 100 + stack.GetSize() : 0;
         }
@@ -344,12 +408,19 @@ namespace ChefBots
             Still(checkAt);
             GameObject held = Kitchen.Held(Chef);
             GameObject on = checkAt != null && checkAt.Attach != null ? checkAt.Attach.InspectItem() : null;
-            bool changed = held != sigHeld || Count(held) != sigHeldCount || on != sigOn || Count(on) != sigOnCount;
+            bool belt = !placing && checkAt != null && checkAt.Kind == Spot.Conveyor;   // the belt moves things on by itself: only the hands tell
+            bool changed = held != sigHeld || (!belt && (Count(held) != sigHeldCount || on != sigOn || Count(on) != sigOnCount));
             if (changed)
             {
                 checking = false;
                 fails = 0;
-                if (placing) { Done(); return; }
+                if (belt && Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": bắt trên băng " + (held != null ? held.name : "-"));
+                if (placing)
+                {
+                    if (Brain.Trace && Job != null && Job.Act == Act.Carry) Plugin.Log.LogInfo("máy " + (Index + 1) + ": xong " + Job.Why + ", ước " + guess.ToString("F1") + "s, thật " + (Time.time - givenAt).ToString("F1") + "s");
+                    Done();
+                    return;
+                }
                 picked = held;
                 phase = Phase.Walk;
                 goalsFor = null;
@@ -358,7 +429,9 @@ namespace ChefBots
             if (Time.time > checkUntil)
             {
                 checking = false;
-                Fail();
+                if (!belt) { Fail(); return; }
+                if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": lỡ băng " + Job);
+                Done();   // it rides on: caught further down, or by another bot (no ban)
             }
         }
 
@@ -393,6 +466,7 @@ namespace ChefBots
             if (held != null && held != ext)
             {
                 if (j.Stash == null) { Pad.Steer(Vector3.zero); return; }
+                if (Reach(j.Stash) == float.MaxValue) { Done(); return; }   // its floor moved off: a bot with free hands goes instead
                 Put(j.Stash);
                 return;
             }
@@ -434,6 +508,22 @@ namespace ChefBots
             return best < float.MaxValue;
         }
 
+        /// <summary>On a floor the game's clock moves (or drops) soon: off it first, with what it holds; then the job again.</summary>
+        private bool Evacuate()
+        {
+            int aim = Field != null ? Nav.Leave(Chef.transform.position, Field, Speed) : -1;
+            if (aim < 0)
+            {
+                if (fleeing) { fleeing = false; Reset(); }
+                return false;
+            }
+            if (!fleeing && Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": rời sàn sắp di chuyển ở " + Chef.transform.position.ToString("F1"));
+            fleeing = true;
+            ReleaseUse();
+            Pad.Steer(Crab(Nav.Pos(aim) - Chef.transform.position, Nav.DriftAt(Chef.transform.position)));
+            return true;
+        }
+
         /// <summary>No job: stay out of a player's way, and off the spots in front of stations, where others need to stand.</summary>
         private void Park()
         {
@@ -443,8 +533,9 @@ namespace ChefBots
             foreach (PlayerControls h in Kitchen.Humans)
                 if (Flat(h.transform.position, pos) < 1.5f) { near = h; break; }
             bool shooed = Time.time < shooUntil;
-            bool inWay = near != null || shooed || Brain.StandAll.Contains(here) || Nav.DriftAt(pos) != Vector3.zero;   // a walkway carries an idle chef off
-            if (!inWay && goals.Count == 0) { Pad.Steer(Vector3.zero); return; }
+            bool inWay = near != null || shooed || Brain.StandAll.Contains(here) || Nav.DriftAt(pos) != Vector3.zero || Nav.OnPiece(here)   // a walkway carries an idle chef off
+                || (here >= 0 && (Nav.Flags[here] & Nav.Portal) != 0);   // nor stand in a portal's mouth (a push sends it off)
+            if (!inWay && goals.Count == 0) { if (!Glide(Vector3.zero, 0f)) Pad.Steer(Vector3.zero); return; }
             if (inWay && Time.time > parkAt)
             {
                 parkAt = Time.time + 0.6f;
@@ -455,7 +546,7 @@ namespace ChefBots
                     if (near != null) Nav.Near(near.transform.position, 2.2f + 1.5f * far, 3.2f + 3f * far, s_cells);
                     else Nav.Near(pos, far == 0 ? 0.5f : 2.5f, far == 0 ? 2.5f : 6f, s_cells);
                     foreach (int c in s_cells)
-                        if (!Brain.StandAll.Contains(c) && !Crowded(c) && Nav.Drift[c] == Vector2.zero && (!shooed || Flat(Nav.Pos(c), shooFrom) > 1.2f)) goals.Add(c);
+                        if (!Brain.StandAll.Contains(c) && !Crowded(c) && Nav.Drift[c] == Vector2.zero && !Nav.OnPiece(c) && !Lilies.On(c) && (!shooed || Flat(Nav.Pos(c), shooFrom) > 1.2f)) goals.Add(c);
                 }
                 goalsFor = this;   // the spot it heads for stays while it is still one of these (Walk)
             }
@@ -466,13 +557,14 @@ namespace ChefBots
         // --- getting there --------------------------------------------------------------------------------------
 
         /// <summary>Walk to a stand cell of the station, turn to it, and say yes once the chef's scan picks it.</summary>
-        private bool Approach(Station s, GameObject target, Vector3 face, bool use = false)
+        private bool Approach(Station s, GameObject target, Vector3 face, bool use = false, bool wait = false)
         {
-            if (goalsFor != s)
+            if (goalsFor != s || goalsMoved != s.Moved)   // or it moved (a piece on the game's clock)
             {
                 goals.Clear();
                 goals.AddRange(s.Stand);
                 goalsFor = s;
+                goalsMoved = s.Moved;
                 goalCell = -1;
                 phase = Phase.Walk;
             }
@@ -491,16 +583,17 @@ namespace ChefBots
             d.y = 0f;
             bool facing = Vector3.Angle(Chef.transform.forward, d) < 60f;
             if (facing && (Kitchen.Targets(Chef, target) || (use && Kitchen.InteractableIs(Chef, s.Go)))) return true;
+            if (wait && Vector3.Angle(Chef.transform.forward, d) < 15f) return true;   // an empty belt cell is no scan target: face it and wait
             Vector3 drift = Nav.DriftAt(Chef.transform.position);
             Pad.Steer(Crab(d, drift));   // turn; the counter stops the chef
-            if (Time.time - phaseAt > 1.2f)
+            if (!wait && Time.time - phaseAt > 1.2f)
             {
                 if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": không nhắm được " + s + " (nhắm " + (Chef.CurrentInteractionObjects.m_TheOriginalHandlePickup != null ? Chef.CurrentInteractionObjects.m_TheOriginalHandlePickup.name : "-") + ")");
                 if (here >= 0) badStand[here] = Time.time + 3f;
                 phase = Phase.Walk;
                 goalCell = -1;
                 fails++;
-                if (fails >= 4 && Job != null) { Brain.Ban(Job, 4f); Done(); }
+                if (fails >= 4 && Job != null) { Brain.Ban(Job, this, 4f); Done(); }
             }
             return false;
         }
@@ -537,6 +630,7 @@ namespace ChefBots
         private void Walk()
         {
             Vector3 pos = Chef.transform.position;
+            if (hop != null) { Hop(pos); return; }
             if (fresh || goalCell < 0 || !goals.Contains(goalCell))
             {
                 fresh = false;
@@ -564,35 +658,40 @@ namespace ChefBots
                 if (goalCell != before) { bestLeft = float.MaxValue; stuckFor = 0f; }
                 Nav.Path(Field, goalCell, path);
                 pathAt = 0;
+                bestLeft = float.MaxValue;   // a new route counts its time to go afresh: going another way is no step back
             }
             if (goalCell < 0) { Pad.Steer(Vector3.zero); return; }   // can't get there from here
-            if (waiting && Flat(Nav.Pos(goalCell), pos) < 1.3f && Nav.DriftAt(pos) == Vector3.zero)   // never stand still on a walkway
+            if (waiting && Flat(Nav.Pos(goalCell), pos) < 1.3f && Nav.DriftAt(pos) == Vector3.zero && !Nav.OnPiece(Nav.Index(pos)))   // never stand still on a walkway, or a moving floor
             {
-                Pad.Steer(Vector3.zero);
+                if (!Glide(Vector3.zero, 0f)) Pad.Steer(Vector3.zero);
                 stuckFor = 0f;
                 Vector3 spot = Nav.Pos(goalCell);
                 foreach (Bot b in Team.Bots)   // an idle bot on the spot steps aside
                     if (b != this && b.Job == null && b.Chef != null && Flat(b.Chef.transform.position, spot) < 0.6f) { b.shooFrom = spot; b.shooUntil = Time.time + 1f; }
                 if (waitSince < 0f) waitSince = Time.time;
-                else if (Time.time - waitSince > 5f && Job != null) { Brain.Ban(Job, 3f); Done(); }   // still taken: do something else a while
+                if (Time.time - waitSince > 5f && Job != null) { Brain.Ban(Job, this, 3f); Done(); }   // still taken: do something else a while
                 return;
             }
             waitSince = -1f;
+            // on to or off a carrying floor only while the two still meet: the route is up to a think old
+            for (int i = pathAt; i < Mathf.Min(path.Count, pathAt + 3); i++)
+                if (Nav.Parted(i > 0 ? path[i - 1] : Nav.Index(pos), path[i])) { Pad.Steer(Vector3.zero); stuckFor = 0f; fresh = true; return; }
             Vector3 carrot = Nav.Pos(goalCell);
             if (path.Count > 0)
             {
                 // the path cell nearest the chef, then the farthest one ahead in a straight clear line
-                int nearest = pathAt;
+                int nearest = pathAt, lim = Nav.RideAt(Field, path, pathAt);   // never aim or look past a portal ride
                 float nd = float.MaxValue;
-                for (int i = pathAt; i < Mathf.Min(path.Count, pathAt + 8); i++)
+                for (int i = pathAt; i < Mathf.Min(lim, pathAt + 8); i++)
                 {
                     float d = Flat(Nav.Pos(path[i]), pos);
                     if (d < nd) { nd = d; nearest = i; }
                 }
                 pathAt = nearest;
+                if (Board(pos, lim)) return;
                 // at least the next cell: the nearest is often beside or behind the chef, and aiming there swings it to and fro
-                int far = Mathf.Min(pathAt + 1, path.Count - 1), look = Nav.DriftAt(pos).sqrMagnitude > 9f ? 3 : 10;   // a fast walkway's turn: follow the path close
-                for (int i = far + 1; i < Mathf.Min(path.Count, pathAt + look); i++)
+                int far = Mathf.Min(pathAt + 1, lim - 1), look = Nav.DriftAt(pos).sqrMagnitude > 9f ? 3 : 10;   // a fast walkway's turn: follow the path close
+                for (int i = far + 1; i < Mathf.Min(lim, pathAt + look); i++)
                     if (Nav.Clear(pos, Nav.Pos(path[i])) && !ChefOnLine(pos, Nav.Pos(path[i]))) far = i;
                 carrot = Nav.Pos(path[far]);
             }
@@ -600,10 +699,12 @@ namespace ChefBots
             dir.y = 0f;
             if (dir.magnitude < 0.05f) dir = Nav.Pos(goalCell) - pos;
             Vector3 drift = Nav.DriftAt(pos);
-            // a fast walkway going this way carries the chef, round its turns too: running on it overshoots them
+            // a fast walkway going this way carries the chef round its turns and to the way off: running there overshoots them
             // (once riding it rides a little further off the line, or near one angle it flips between riding and running)
-            // (never against a face it is pressed to: the zero stick would hold it there)
-            riding = drift.sqrMagnitude > 9f && Vector3.Angle(dir, drift) < (riding ? 45f : 30f) && Nav.Open(Nav.Index(pos + drift.normalized * Nav.Cell));
+            // (never against a face it is pressed to: the zero stick would hold it there). Where the route runs straight on
+            // along it, the chef runs with it, twice as fast as riding, and back to riding a few cells before the bend
+            riding = drift.sqrMagnitude > 9f && Vector3.Angle(dir, drift) < (riding ? 45f : 30f) && Nav.Open(Nav.Index(pos + drift.normalized * Nav.Cell))
+                && (Nav.Flags[Mathf.Max(0, Nav.Index(pos))] & Nav.Belt) != 0;   // a wind has no turns to carry it round: run with it
             Vector3 run = riding ? dir.normalized : Ease(dir);
             int next = Nav.Index(pos + run * Mathf.Min(0.7f, dir.magnitude));   // no further than the route's own next cell, the way the chef really goes
             if (next >= 0 && (Nav.Flags[next] & Nav.Deadly) != 0 && (Nav.Flags[Mathf.Max(0, Nav.Index(pos))] & Nav.Deadly) == 0
@@ -613,9 +714,15 @@ namespace ChefBots
                 fresh = true;
                 return;
             }
-            Pad.Steer(riding ? Vector3.zero : Crab(run, drift));   // on a walkway, aim upstream of the target so the push and the run add up to the way there
-            Stuck(pos, dir);
-            Dash(pos, dir);
+            int at = Nav.Index(pos);
+            if (PadAhead(next, at)) { if (!Glide(Vector3.zero, 0f)) Pad.Steer(Vector3.zero); stuckFor = 0f; return; }   // a pad ahead goes down: wait on firm floor till it is back up
+            bool ride = riding && !Straight(drift);
+            // on ice: slow down for the route's end, and for a bend (the carrot short of it)
+            bool ice = Glide(run, Flat(carrot, pos) + (Flat(carrot, Nav.Pos(goalCell)) < 0.05f ? 0f : 0.6f));
+            // running with it goes along its push: Crab towards a carrot a cell or two ahead doubled each flip between grid rows into a shaking heading
+            if (!ice) Pad.Steer(ride ? Vector3.zero : riding ? drift : Crab(run, drift));   // on a walkway, aim upstream of the target so the push and the run add up to the way there
+            Stuck(pos, dir, ride);
+            if (!ice) Dash(pos, dir);   // a dash on ice slides on far past where it lands
         }
 
         // another chef in the way of a straight walk from a to b: the route bends round it, a straight line would bump it
@@ -638,7 +745,7 @@ namespace ChefBots
         private bool Free(int cell)
         {
             float bad;
-            return !(badStand.TryGetValue(cell, out bad) && bad > Time.time) && !Crowded(cell);
+            return !(badStand.TryGetValue(cell, out bad) && bad > Time.time) && !Crowded(cell) && !Nav.Shaky(cell, Field);
         }
 
         // The game turns a chef's run to the stick at once, so any flicker in the aim (a new route, the next cell
@@ -657,14 +764,37 @@ namespace ChefBots
             return dir;
         }
 
-        private void Stuck(Vector3 pos, Vector3 dir)
+        // the route runs on with the walkway's push for 5 more cells (2 m): run with it, and ride only the last of a stretch
+        private bool Straight(Vector3 drift)
         {
-            float left = Flat(Nav.Pos(goalCell), pos) + Mathf.Max(0, path.Count - pathAt) * Nav.Cell * 0.5f;
-            if (left < bestLeft - 0.2f) { bestLeft = left; stuckFor = 0f; yielded = 0; return; }
-            stuckFor += Time.deltaTime;
-            if (stuckFor < 0.9f) return;
-            stuckFor = 0f;
+            if (pathAt + 5 > path.Count) return false;
+            Vector2 w = new Vector2(drift.x, drift.z);
+            for (int i = pathAt; i < pathAt + 5; i++)
+            {
+                Vector2 v = Nav.Drift[path[i]];
+                if (v.sqrMagnitude <= 9f || Vector2.Dot(v, w) < 0.94f * v.magnitude * w.magnitude) return false;
+            }
+            return true;
+        }
+
+        // Progress is the route's own walking time to the goal (walkways' push included) coming down, not the straight line: a
+        // ride round a walkway loop goes away from the goal for a while, and calling that stuck stamped the walkway for everyone.
+        // Under 40% of the time spent walking, over a second, is stuck: pinned, or carried back. A ride goes at the walkway's
+        // speed, under half the run with it that route times count, so half its time is judged.
+        private void Stuck(Vector3 pos, Vector3 dir, bool ride)
+        {
+            float left = Flat(Nav.Pos(goalCell), pos) / Nav.Cell;   // plain steps still to go
+            if (pathAt < path.Count)   // the chef just set off from the route's start counts from there, not from its next cell
+                left = Field.Time[goalCell] - (pathAt == 0 && Flat(Nav.Pos(Field.Start), pos) < Flat(Nav.Pos(path[0]), pos) ? 0f : Field.Time[path[pathAt]]);
+            if (bestLeft == float.MaxValue) { if (stuckFor == 0f) gained = 0f; }
+            else gained += (bestLeft - left) * Nav.Cell / Speed;
             bestLeft = left;
+            stuckFor += ride ? 0.5f * Time.deltaTime : Time.deltaTime;
+            if (stuckFor < 1f) return;
+            bool slow = gained < 0.4f * stuckFor;
+            stuckFor = 0f;
+            gained = 0f;
+            if (!slow) { yielded = 0; return; }
             // head-on with a walking bot in a narrow way: the higher number turns back, this one keeps going a while
             foreach (Bot b in Team.Bots)
             {
@@ -677,14 +807,20 @@ namespace ChefBots
             // something in the way the grid doesn't know about (a chef, a dropped pot): route around it a while
             stuckCount++;
             if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": kẹt ở " + pos.ToString("F1") + " băng " + Nav.DriftAt(pos).ToString("F1"));
-            for (int i = pathAt; i < Mathf.Min(path.Count, pathAt + 3); i++) blocked[path[i]] = Time.time + 2.5f;
+            // a chef in the way moves on and Sense prices chefs for all bots already (shared, those piled up stucks): only this bot avoids it
+            bool chef = false;
+            foreach (PlayerControls h in Kitchen.Humans) chef |= Flat(h.transform.position, pos) < 1.5f;
+            foreach (Bot b in Team.Bots) chef |= b != this && b.Chef != null && Flat(b.Chef.transform.position, pos) < 1.5f;
+            for (int i = pathAt; i < Mathf.Min(Nav.RideAt(Field, path, pathAt), pathAt + 3); i++)   // not past a portal ride: its landing prices every ride there
+                if (chef) blocked[path[i]] = Time.time + 2.5f;
+                else Nav.Stuck(path[i]);
             Sense();
-            if (stuckCount >= 5 && Job != null) { Brain.Ban(Job, 3f); Done(); }
+            if (stuckCount >= 5 && Job != null) { Brain.Ban(Job, this, 3f); Done(); }
         }
 
         private void Dash(Vector3 pos, Vector3 dir)
         {
-            if (Time.time < nextDash || dir.magnitude < 3.2f || path.Count - pathAt < 10) return;
+            if (Time.time < nextDash || dir.magnitude < 3.2f || path.Count - pathAt < 10 || Nav.Seam(path, pathAt, 10)) return;   // a dash over a floor's edge overshoots it
             if (Vector3.Angle(Chef.transform.forward, dir) > 8f || !Pad.CanDash()) return;
             Vector3 ahead = pos + dir.normalized * 3f;
             if (Nav.DriftAt(pos) != Vector3.zero || Nav.DriftAt(ahead) != Vector3.zero) return;   // with a walkway's push a dash overshoots

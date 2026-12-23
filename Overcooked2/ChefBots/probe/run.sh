@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds ChefBots and BotProbe, installs both into the Mac game, lets the bots play a kitchen (SCENE, BOTS, SECONDS
+# Builds ChefBots and BotProbe, installs both into the Mac game, lets the bots play a kitchen (SCENE, BOTS, LEVELBOTS, SECONDS
 # from the environment), copies the log and screenshots to .tools/chefbots-work/probe-out/, and always takes both
 # plugins out again and puts the saves, preferences and every config file back.
 set -u

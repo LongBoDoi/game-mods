@@ -9,7 +9,7 @@ namespace ChefBots
     /// solid in it, no kill volume (water, void, cars). Cells are probed again a slice at a time while the level runs,
     /// so doors, tides and moving counters show up without per-level code. Routes are Dijkstra fields from a bot.
     /// </summary>
-    internal sealed class Nav
+    internal sealed partial class Nav
     {
         internal const byte Walk = 1, Deadly = 2, Slip = 4, Fire = 8, Portal = 16, Belt = 32, Ramp = 64;
 
@@ -42,7 +42,10 @@ namespace ChefBots
             minTX = minX;
             minTZ = minZ;
             W = 3 * (maxX - minX + 1);
-            H = 3 * (maxZ - minZ + 1);
+            Hw = 3 * (maxZ - minZ + 1);
+            WH = W * Hw;
+            Masks(chef);
+            H = Hw + FindDecks(chef);   // the floors that carry chefs get their own rows below the kitchen's
             Flags = new byte[W * H];
             Cost = new float[W * H];
             floorY = new float[W * H];
@@ -52,8 +55,10 @@ namespace ChefBots
                 Vector3 w = ax * DX[d] + az * DZ[d];
                 stepDir[d] = new Vector2(w.x, w.z).normalized;
             }
-            Masks(chef);
+            Clocks();   // before the probes: they mark the floors the game's timed animations move
             for (int i = 0; i < Flags.Length; i++) Probe(i);
+            Rims();     // after them: where each carrying floor ends
+            Winds();    // after them: a wind reaches a chef by the floor's height
             for (int i = 0; i < Flags.Length; i++) Price(i);
         }
 
@@ -85,10 +90,11 @@ namespace ChefBots
             const int Margin = 3, Limit = 20;
             minX = Mathf.Max(minX - Margin, -Limit); maxX = Mathf.Min(maxX + Margin, Limit);
             minZ = Mathf.Max(minZ - Margin, -Limit); maxZ = Mathf.Min(maxZ + Margin, Limit);
-            // shortcut: a floor no chef starts on is missed (its cells read as drops or walls); from station grids' heights if such a kitchen shows up
+            // shortcut: a floor no chef starts on and no portal leads to is missed (its cells read as drops or walls); from station grids' heights if such a kitchen shows up
             var ys = new List<float>();
             foreach (PlayerControls c in Object.FindObjectsOfType<PlayerControls>()) if (!c.m_bRespawning) ys.Add(c.transform.position.y);
             if (ys.Count == 0) ys.Add(anyChef.transform.position.y);
+            Landings(ys);
             ys.Sort();
             var floors = new List<float>();
             foreach (float y in ys) if (floors.Count == 0 || y - floors[floors.Count - 1] > 1.2f) floors.Add(y);   // closer is one floor (a step, a platform)
@@ -122,6 +128,7 @@ namespace ChefBots
 
         internal Vector3 Pos(int idx)
         {
+            if (idx >= WH) return DeckPos(idx, true);
             float u = minTX + (idx % W - 1) / 3f, v = minTZ + (idx / W - 1) / 3f;
             Vector3 p = origin + u * ax + v * az;
             p.y = floorY[idx];
@@ -131,10 +138,18 @@ namespace ChefBots
         /// <summary>The cell a point is in, or -1 off the grid.</summary>
         internal int Index(Vector3 p)
         {
+            int on = decks != null ? OnDeck(p) : -1;   // a carrying floor first: the kitchen's cells under it are void or water
+            if (on >= 0 && (Flags[on] & Deadly) == 0) return on;
+            int w = WorldIndex(p);
+            return w < 0 ? on : w;
+        }
+
+        private int WorldIndex(Vector3 p)
+        {
             Vector3 d = p - origin;
             float u = Vector3.Dot(d, ax) / ax.sqrMagnitude, v = Vector3.Dot(d, az) / az.sqrMagnitude;
             int i = Mathf.RoundToInt((u - minTX) * 3f) + 1, j = Mathf.RoundToInt((v - minTZ) * 3f) + 1;
-            return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i;
+            return i < 0 || j < 0 || i >= W || j >= Hw ? -1 : j * W + i;
         }
 
         internal bool Open(int idx) { return idx >= 0 && idx < Cost.Length && Cost[idx] >= 0f; }
@@ -151,16 +166,16 @@ namespace ChefBots
         private bool Drop(int from, int to) { return floorY[from] - floorY[to] > 0.65f; }
 
         /// <summary>Open cells on <paramref name="p"/>'s floor whose centre is within <paramref name="reach"/> of it (XZ).</summary>
-        internal void Near(Vector3 p, float minReach, float reach, List<int> into)
+        internal void Near(Vector3 p, float minReach, float reach, List<int> into, int layer = Anywhere)
         {
-            int c = Index(p);
+            int c = layer == Anywhere ? Index(p) : IndexIn(p, layer);   // a station's spots on its own floor: a raft's move with it
             if (c < 0) return;
             int cx = c % W, cz = c / W, r = Mathf.CeilToInt(reach / Cell) + 1, lv = LevelOf(p.y);
             for (int z = Mathf.Max(0, cz - r); z <= Mathf.Min(H - 1, cz + r); z++)
                 for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
                 {
                     int i = z * W + x;
-                    if (!Open(i)) continue;
+                    if (!Open(i) || (layer != Anywhere && LayerOf(i) != layer)) continue;
                     Vector3 q = Pos(i);
                     float d = new Vector2(q.x - p.x, q.z - p.z).magnitude;
                     if (d <= reach && d >= minReach && LevelOf(q.y) == lv) into.Add(i);   // a station 1.8 m up or down is out of reach
@@ -169,12 +184,12 @@ namespace ChefBots
 
         /// <summary>Open cells on its floor beside a box, at most <paramref name="reach"/> from its side; none past its
         /// corners, where a chef would face the next station.</summary>
-        internal void Beside(Bounds b, float reach, List<int> into)
+        internal void Beside(Bounds b, float reach, List<int> into, int layer = Anywhere)
         {
             int lv = LevelOf(b.min.y);
             for (int i = 0; i < Cost.Length; i++)
             {
-                if (!Open(i)) continue;
+                if (!Open(i) || (layer != Anywhere && LayerOf(i) != layer)) continue;
                 Vector3 q = Pos(i);
                 if (LevelOf(q.y) != lv) continue;
                 float dx = Mathf.Max(b.min.x - q.x, q.x - b.max.x), dz = Mathf.Max(b.min.z - q.z, q.z - b.max.z);
@@ -193,8 +208,9 @@ namespace ChefBots
             {
                 Travelator t = b.Value.Key;
                 Vector3 v = t != null ? t.CalculateVelocityAtPoint(b.Value.Value, null) : Vector3.zero;
-                Drift[b.Key] = new Vector2(v.x, v.z);
+                Drift[b.Key] = new Vector2(v.x, v.z) + WindAt(b.Key);
             }
+            Moves();
         }
 
         /// <summary>Probes the next <paramref name="n"/> cells again (moving floors, doors, tides).</summary>
@@ -222,10 +238,12 @@ namespace ChefBots
 
         private void Probe(int idx)
         {
+            probing = LayerOf(idx);
+            if (probing < -1) { Flags[idx] = 0; return; }   // between the carrying floors' rows
             Vector3 at = PosAt(idx);
             byte f = 0;
             RaycastHit hit = default(RaycastHit);
-            Drift[idx] = Vector2.zero;
+            Drift[idx] = WindAt(idx);
             belts.Remove(idx);
             // from the top floor down: a surface well below a floor is the next floor's (or a drop, under the lowest)
             int k = levels.Length - 1;
@@ -234,22 +252,30 @@ namespace ChefBots
             {
                 // each floor's look starts where the one above stops looking: no height between them goes unseen (stairs)
                 float top = k + 1 < levels.Length ? Mathf.Max(levels[k] + 1f, levels[k + 1] - 0.6f) : levels[k] + 1f;
-                any = Physics.Raycast(new Vector3(at.x, top, at.z), Vector3.down, out hit, top - levels[k] + 1.5f, floorMask, QueryTriggerInteraction.Ignore);
+                any = Floor(new Vector3(at.x, top, at.z), top - levels[k] + 1.5f, floorMask, out hit);
                 // the top of something tall standing on the floor below (a counter's chef-blocking box, a wall) is not this floor
+                RaycastHit under;
                 if (any && k > 0 && (blockMask & (1 << hit.collider.gameObject.layer)) != 0 && hit.collider.bounds.min.y < levels[k] - 0.65f
-                    && !Physics.Raycast(hit.point, Vector3.down, hit.point.y - levels[k] + 0.65f, floorMask & ~blockMask, QueryTriggerInteraction.Ignore)) continue;
+                    && !Floor(hit.point, hit.point.y - levels[k] + 0.65f, floorMask & ~blockMask, out under)) continue;
                 if (any && (hit.point.y >= levels[k] - 0.65f || k == 0)) break;
             }
             if (k < 0) k = 0;
+            if (any && Piece != null) MarkPiece(idx, hit.collider);
             float level = levels[k];
             floorY[idx] = level;
+            // ground up to 1.3 m above the top floor (a deck, an oven's platform up steps) is that floor, as Build merges chefs that close
+            RaycastHit up = default(RaycastHit);
+            bool raised = k == levels.Length - 1 && (!any || hit.point.y > level + 0.65f)
+                && Physics.Raycast(new Vector3(at.x, level + 1.8f, at.z), Vector3.down, out up, 1.15f, floorMask, QueryTriggerInteraction.Ignore)
+                && (blockMask & (1 << up.collider.gameObject.layer)) == 0 && up.point.y < level + 1.3f;
+            if (raised) { hit = up; any = true; }
             if (!any || hit.collider.GetComponent<RespawnCollider>() != null || hit.point.y < level - 0.65f)
             {
                 Flags[idx] = Deadly;
                 return;
             }
             // above the floor: a counter, or ground climbing to the next floor up (stairs, a ramp)
-            bool climb = k + 1 < levels.Length && hit.point.y < levels[k + 1] + 0.65f && (blockMask & (1 << hit.collider.gameObject.layer)) == 0;
+            bool climb = raised || (k + 1 < levels.Length && hit.point.y < levels[k + 1] + 0.65f && (blockMask & (1 << hit.collider.gameObject.layer)) == 0);
             if (hit.normal.y < 0.53f || (hit.point.y > level + 0.65f && !climb)) { Flags[idx] = 0; return; }
             floorY[idx] = hit.point.y;
             Vector3 foot = hit.point;
@@ -257,6 +283,7 @@ namespace ChefBots
                 radius * 0.9f, Hits, blockMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
+                if (Layer(Hits[i]) != probing) continue;                           // another floor's (a raft passing the kitchen's edge)
                 Rigidbody rb = Hits[i].attachedRigidbody;
                 if (rb != null && !rb.isKinematic) continue;                       // loose items
                 if (Hits[i].GetComponentInParent<PlayerControls>() != null) continue; // chefs and what they hold
@@ -275,12 +302,13 @@ namespace ChefBots
                 if (go.GetComponent<FireHazard>() != null) f |= Fire;
                 if (go.GetComponent<Teleportal>() != null) f |= Portal;
             }
+            if (InMouth(foot)) f |= Portal;
             Travelator belt = hit.collider.GetComponentInParent<Travelator>();
             if (belt != null && belt.enabled)
             {
                 f |= Belt;
                 Vector3 v = belt.CalculateVelocityAtPoint(hit.point, null);
-                Drift[idx] = new Vector2(v.x, v.z);
+                Drift[idx] = new Vector2(v.x, v.z) + WindAt(idx);
                 belts[idx] = new KeyValuePair<Travelator, Vector3>(belt, hit.point);
             }
             Flags[idx] = f;
@@ -288,6 +316,7 @@ namespace ChefBots
 
         private Vector3 PosAt(int idx)
         {
+            if (idx >= WH) return DeckPos(idx, false);
             float u = minTX + (idx % W - 1) / 3f, v = minTZ + (idx / W - 1) / 3f;
             return origin + u * ax + v * az;
         }
@@ -300,10 +329,10 @@ namespace ChefBots
             float c = 1f;
             if ((f & Slip) != 0) c += 6f;
             if ((f & Fire) != 0) c += 20f;
-            if ((f & Belt) != 0) c += 0.3f;   // the push sideways; along or against it is priced per step
+            if ((f & Belt) != 0 || Drift[idx] != Vector2.zero) c += 0.3f;   // the push sideways; along or against it is priced per step
             int x = idx % W, z = idx / W;
-            bool fast = (f & Belt) != 0 && Drift[idx].sqrMagnitude > 9f;
-            int r = fast ? 2 : 1;   // a fast walkway pushes a chef that close to an edge over it
+            bool fast = Drift[idx].sqrMagnitude > 9f;
+            int r = fast ? 2 : 1;   // a fast walkway or wind pushes a chef that close to an edge over it
             for (int dz = -r; dz <= r; dz++)
                 for (int dx = -r; dx <= r; dx++)
                 {
@@ -351,10 +380,12 @@ namespace ChefBots
         internal sealed class Field
         {
             internal readonly float[] Dist;
+            internal readonly float[] Time;   // walking time along Dist's route, in plain steps (a cell at 6 m/s): its detour prices left out
             internal readonly int[] Parent;
             internal readonly float[] Extra;
             internal readonly List<int> Stamped = new List<int>();
             internal int Start = -1;
+            internal int Ride = -1;   // the timed piece a chef is stranded on (no floor off it): its own moves don't bar it
             private readonly int[] heap;
             private readonly float[] key;
             private int count;
@@ -362,6 +393,7 @@ namespace ChefBots
             internal Field(int n)
             {
                 Dist = new float[n];
+                Time = new float[n];
                 Parent = new int[n];
                 Extra = new float[n];
                 heap = new int[n * 8 + 8];
@@ -429,6 +461,25 @@ namespace ChefBots
             f.Stamped.Clear();
         }
 
+        // cell -> when a bot got stuck there; shortcut: entries are never dropped (at most one a cell), prune if a level ever marks thousands
+        private readonly Dictionary<int, float> stuck = new Dictionary<int, float>();
+        private const float StuckFade = 8f;
+
+        /// <summary>Something the grid doesn't know about blocked a bot here: every bot's route avoids it a while, less and less.</summary>
+        internal void Stuck(int cell) { stuck[cell] = UnityEngine.Time.time; }
+
+        internal void StampStuck(Field f)
+        {
+            float now = UnityEngine.Time.time;
+            foreach (KeyValuePair<int, float> c in stuck)
+            {
+                float left = 1f - (now - c.Value) / StuckFade;
+                if (left <= 0f) continue;
+                if (f.Extra[c.Key] == 0f) f.Stamped.Add(c.Key);
+                f.Extra[c.Key] += 60f * left;
+            }
+        }
+
         private static readonly int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 };
         private static readonly int[] DZ = { 0, 0, 1, -1, 1, -1, 1, -1 };
 
@@ -439,11 +490,12 @@ namespace ChefBots
             int start = Index(from);
             // a chef pressed into a counter's edge, or at a floor's edge (by height, not level: on stairs the two straddle a level's line)
             if (!Open(start) || Mathf.Abs(floorY[start] - from.y) > 0.65f) start = NearestOpen(from);
-            for (int i = 0; i < f.Dist.Length; i++) { f.Dist[i] = float.MaxValue; f.Parent[i] = -1; }
+            for (int i = 0; i < f.Dist.Length; i++) { f.Dist[i] = float.MaxValue; f.Time[i] = float.MaxValue; f.Parent[i] = -1; }
             f.Start = start;
             if (start < 0) return;
             f.Clear();
             f.Dist[start] = 0f;
+            f.Time[start] = 0f;
             f.Push(start, 0f);
             while (!f.Empty)
             {
@@ -457,12 +509,26 @@ namespace ChefBots
                     if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
                     int n = nz * W + nx;
                     if (Cost[n] < 0f) continue;
+                    if (Piece != null && Late(n, f, f.Time[cur] + 1.5f)) continue;   // a floor that moves before the chef is across
                     if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f || Drop(cur, z0 * W + nx) || Drop(cur, nz * W + x0))) continue;
                     if (!Step(cur, n)) continue;
-                    float nd = k + (d < 4 ? 1f : 1.4142f) * (Cost[n] * Along(n, d) + f.Extra[n]);
-                    if (nd < f.Dist[n]) { f.Dist[n] = nd; f.Parent[n] = cur; f.Push(n, nd); }
+                    float step = d < 4 ? 1f : 1.4142f;
+                    float nd = k + step * (Cost[n] * Along(n, d) + f.Extra[n]);
+                    if (nd < f.Dist[n]) { f.Dist[n] = nd; f.Time[n] = f.Time[cur] + step * Pace(n, d); f.Parent[n] = cur; f.Push(n, nd); }
                 }
+                if (jumpAt != null && jumpAt[cur] != null) Ride(f, cur, k);
+                if (linkHead != null && linkHead[cur] >= 0) Hop(f, cur, k);   // on to or off a carrying floor where the two meet
             }
+        }
+
+        // a step's real walking time in plain steps: Along without its prices (Walk runs with a fast walkway where the route
+        // goes straight on along it; the ride on a stretch's last 2 m is left out)
+        private float Pace(int n, int d)
+        {
+            Vector2 v = Drift[n];
+            if (v.x == 0f && v.y == 0f) return 1f;
+            float b = Vector2.Dot(v, stepDir[d]);
+            return 6f / Mathf.Max(1f, b + Mathf.Sqrt(Mathf.Max(0f, b * b - v.sqrMagnitude + 36f)));
         }
 
         // a walkway carries a chef along (chefs run at about 6 m/s): quicker with it, slower against it
@@ -472,8 +538,10 @@ namespace ChefBots
             if (v.x == 0f && v.y == 0f) return 1f;
             float b = Vector2.Dot(v, stepDir[d]);
             float speed = b + Mathf.Sqrt(Mathf.Max(0f, b * b - v.sqrMagnitude + 36f));   // what 6 m/s makes that way on it
-            float slow = speed < 1f ? 30f : 6f / Mathf.Max(1.5f, speed);
-            return v.sqrMagnitude > 9f ? Mathf.Max(1f, slow) * 1.5f : slow;   // a fast one throws chefs off its end: ride it only when needed
+            if (speed < 1f) return 30f;
+            // a fast one at the time it really takes (its edges are priced in Price): a kitchen joined only by
+            // walkways that turn round (mine 4-3) needs the right choice between against one and round the loop with them
+            return 6f / (v.sqrMagnitude > 9f ? speed : Mathf.Max(1.5f, speed));
         }
 
         /// <summary>The walkway push where a chef stands (zero off walkways).</summary>
@@ -491,7 +559,7 @@ namespace ChefBots
             {
                 Vector3 d = p - origin;
                 cx = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, ax) / ax.sqrMagnitude - minTX) * 3f) + 1, 0, W - 1);
-                cz = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, az) / az.sqrMagnitude - minTZ) * 3f) + 1, 0, H - 1);
+                cz = Mathf.Clamp(Mathf.RoundToInt((Vector3.Dot(d, az) / az.sqrMagnitude - minTZ) * 3f) + 1, 0, Hw - 1);
             }
             else { cx = c % W; cz = c / W; }
             for (int pass = 0; pass < 2; pass++)   // a cell at the chef's own height (not the floor under a ledge), else any
@@ -517,7 +585,7 @@ namespace ChefBots
         internal void Path(Field f, int goal, List<int> into)
         {
             into.Clear();
-            if (goal < 0 || f.Dist[goal] == float.MaxValue) return;
+            if (goal < 0 || f.Start < 0 || f.Dist[goal] == float.MaxValue) return;   // a field never filled: its Parent is all 0, a loop
             for (int c = goal; c != -1 && c != f.Start; c = f.Parent[c]) into.Add(c);
             into.Reverse();
         }

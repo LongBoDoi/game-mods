@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ChefBots
 {
-    internal enum Act { Carry, Chop, Wash, Spray }
+    internal enum Act { Carry, Chop, Wash, Spray, Catch, Pilot, Press, Fire }
 
     /// <summary>One thing for one bot to do: carry an item (or a crate's next item) to a station, work a station, or fight a fire.</summary>
     internal sealed class Job
@@ -13,10 +13,12 @@ namespace ChefBots
         internal Thing Item;        // what to carry; null = whatever the crate (From) gives
         internal Station From;      // where to pick it up; null when it is held or on the floor
         internal Station To;        // where to put it, or where to work
-        internal Station Stash;     // Spray: where to put down what the bot holds first
+        internal Station Stash;     // Spray, or a pot about to burn: where to put down what the bot holds first
         internal Bot Only;          // the item is in this bot's hands
+        internal Vector3 Aim;       // Pilot: where the floor goes (its offset from where it started); To is its terminal
         internal float Prio;
         internal string Why;
+        internal float Wait;        // seconds until the pot it fetches is done: the bot goes ahead, to be there when it is
 
         internal string Key
         {
@@ -40,10 +42,10 @@ namespace ChefBots
     /// with what a bot already does). Each item and free station is promised to one job only, so bots don't
     /// make the same part twice, and items in a player's hands count as the player's work.
     /// </summary>
-    internal static class Brain
+    internal static partial class Brain
     {
         internal static Nav Nav;
-        private static float s_next, s_navAt = -1f;
+        private static float s_next, s_navAt = -1f, s_thought;
         private static int s_stationsGen = -1;
         private static readonly List<Job> s_jobs = new List<Job>();
         private static readonly List<Thing> s_things = new List<Thing>();   // what bots can reach this tick
@@ -109,6 +111,7 @@ namespace ChefBots
             if (Time.time >= s_next)
             {
                 s_next = Time.time + 0.2f;
+                s_thought = Time.time;
                 try { Think(); }
                 catch (Exception error) { Plugin.Fail("Think", error); }
             }
@@ -119,17 +122,23 @@ namespace ChefBots
             }
         }
 
-        /// <summary>A job that failed twice is left alone for a while.</summary>
-        internal static void Ban(Job job, float seconds)
+        /// <summary>A bot's job just ended: plan again next frame, not up to 0.2 s later (no more than every 0.05 s if jobs keep ending).</summary>
+        internal static void Poke()
         {
-            s_banned[job.Key] = Time.time + seconds;
-            if (Trace) Plugin.Log.LogInfo("bỏ qua " + job);
+            s_next = Mathf.Min(s_next, s_thought + 0.05f);
         }
 
-        private static bool Banned(Job job)
+        /// <summary>A job that failed twice is left alone for a while by that bot: another may get it done.</summary>
+        internal static void Ban(Job job, Bot bot, float seconds)
+        {
+            s_banned[job.Key + "#" + bot.Index] = Time.time + seconds;
+            if (Trace) Plugin.Log.LogInfo("máy " + (bot.Index + 1) + ": bỏ qua " + job);
+        }
+
+        private static bool Banned(Job job, Bot bot)
         {
             float until;
-            return s_banned.TryGetValue(job.Key, out until) && until > Time.time;
+            return s_banned.TryGetValue(job.Key + "#" + bot.Index, out until) && until > Time.time;
         }
 
         // --- the tick ---------------------------------------------------------------------------------------
@@ -138,6 +147,7 @@ namespace ChefBots
         {
             Kitchen.Refresh();
             if (s_stationsGen != Kitchen.StationsGen) StandCells();
+            Nav.Transport();   // portals turn and move: their rides are read again before the routes
             if (!s_started)
             {
                 s_started = true;
@@ -166,6 +176,9 @@ namespace ChefBots
             s_used.Clear();
             s_slots.Clear();
             s_keep.Clear();
+            s_fetched.Clear();
+            s_plateShort = 0f;
+            s_boardShort = 0f;
             foreach (Bot b in Team.Bots)
             {
                 Job j = b.Job;
@@ -175,6 +188,7 @@ namespace ChefBots
                 s_keep[j.Item.Go] = j.To;
                 s_slots.Add(j.To);
             }
+            Bot.Landings(s_slots);
             s_served.Clear();
             Dictionary<uint, GameObject> swap = s_plateWas;
             s_plateWas = s_plateNow;
@@ -185,13 +199,19 @@ namespace ChefBots
             s_potNow = pots;
             s_potNow.Clear();
             Fires();
+            Guns();
             Serve();
             Ruined();
-            for (int i = 0; i < Kitchen.Tickets.Count; i++) Plan(Kitchen.Tickets[i]);
+            List<Ticket> order = Order();
+            for (int i = 0; i < order.Count; i++) Plan(order[i], i);
+            Sauces();
+            Ahead();
             Boards();
             Rescue();
             Wash();
+            Ferry();
             Tidy();
+            Pilot();
             Assign();
         }
 
@@ -232,20 +252,22 @@ namespace ChefBots
                         GameObject occ = s.Grid.GetGridOccupant(n);
                         if (occ != null && !occ.CompareTag("Hazard") && !occ.CompareTag("Travelator") && !occ.CompareTag("MovingPlatform")) continue;
                         near.Clear();
-                        Nav.Near(s.Grid.GetPosFromGridLocation(n), 0f, 0.45f, near);
+                        Nav.Near(s.Grid.GetPosFromGridLocation(n), 0f, 0.45f, near, s.Deck);
                         s.Stand.AddRange(near);
                     }
                 }
-                if (s.Stand.Count == 0) Nav.Beside(Footprint(s.Go), 0.9f, s.Stand);   // off the grid, or wider than a tile
+                if (s.Stand.Count == 0) Nav.Beside(Footprint(s.Go), 0.9f, s.Stand, s.Deck);   // off the grid, or wider than a tile
                 // nobody stands still on a fast walkway: its other sides, when it has any
                 List<int> calm = s.Stand.FindAll(delegate(int c) { return Nav.Drift[c].sqrMagnitude <= 9f; });
                 if (calm.Count > 0 && calm.Count < s.Stand.Count) { s.Stand.Clear(); s.Stand.AddRange(calm); }
+                List<int> firm = s.Stand.FindAll(delegate(int c) { return !Lilies.On(c); });   // nor on a lily pad, which sinks under a chef who stays
+                if (firm.Count > 0 && firm.Count < s.Stand.Count) { s.Stand.Clear(); s.Stand.AddRange(firm); }
                 StandAll.UnionWith(s.Stand);
             }
         }
 
         // the station's own solid shape, without what sits on it
-        private static Bounds Footprint(GameObject go)
+        internal static Bounds Footprint(GameObject go)
         {
             Bounds b = new Bounds(go.transform.position, Vector3.zero);
             bool any = false;
@@ -278,10 +300,11 @@ namespace ChefBots
         // --- serving ----------------------------------------------------------------------------------------
 
         /// <summary>Finished plates go out: the leftmost ticket keeps the combo; others wait unless the combo is
-        /// worth nothing, their ticket (or the leftmost one) is about to run out, or the round is.</summary>
+        /// worth nothing, or waiting for the leftmost one would let a ticket run out or miss the bell.</summary>
         private static void Serve()
         {
-            var done = new List<KeyValuePair<Thing, Ticket>>();
+            var done = new List<KeyValuePair<Job, Ticket>>();
+            float lead = -1f;   // seconds until the leftmost ticket's plate can be at the pass; -1: it has none yet
             foreach (Thing p in s_things)
             {
                 if (p.Kind != Kind.Plate || p.Count == 0 || p.Node == null) continue;
@@ -289,17 +312,27 @@ namespace ChefBots
                 if (t == null) continue;
                 s_served.Add(t);
                 s_used.Add(p.Go);
-                done.Add(new KeyValuePair<Thing, Ticket>(p, t));
-            }
-            foreach (KeyValuePair<Thing, Ticket> pt in done)   // ServeNow asks whether the leftmost ticket has a plate: once all are known
-            {
-                Thing p = pt.Key;
-                Ticket t = pt.Value;
-                if (p.HeldByHuman || !ServeNow(t)) continue;
                 Station pass = Nearest(Spot.Pass, p.Pos, null);
                 if (pass == null) continue;
-                Add(new Job { Act = Act.Carry, Item = p, From = p.On, To = pass, Prio = 900f + (t.Index == 0 ? 50f : 0f), Why = "giao " + t.Def.name });
+                var job = new Job { Act = Act.Carry, Item = p, From = p.On, To = pass, Prio = 900f + (t.Index == 0 ? 50f : 0f), Why = "giao " + t.Def.name };
+                if (t.Index == 0) lead = Eta(job);
+                if (!p.HeldByHuman) done.Add(new KeyValuePair<Job, Ticket>(job, t));
             }
+            foreach (KeyValuePair<Job, Ticket> jt in done)   // ServeNow asks whether the leftmost ticket has a plate: once all are known
+                if (ServeNow(jt.Value, jt.Key, lead)) Add(jt.Key);
+        }
+
+        // seconds until a bot free to carry it has it at the pass (a guess past 15 s is no better than 15)
+        private static float Eta(Job j)
+        {
+            float best = 15f;
+            foreach (Bot b in Team.Bots)
+            {
+                if (!b.Ready || Banned(j, b)) continue;
+                GameObject held = Kitchen.Held(b.Chef);
+                if (held == null || held == j.Item.Go) best = Mathf.Min(best, b.Cost(j));
+            }
+            return best;
         }
 
         /// <summary>The ticket this plate is for: of the ones it matches and no other plate serves, the one with the
@@ -316,13 +349,17 @@ namespace ChefBots
             return best;
         }
 
-        private static bool ServeNow(Ticket t)
+        private static bool ServeNow(Ticket t, Job job, float lead)
         {
             if (t.Index == 0) return true;
             TeamMonitor.TeamScoreStats score = Kitchen.Score;
             if (score == null || score.TotalMultiplier == 0) return true;
-            if (t.Remaining < 12f || Kitchen.RoundLeft < 25f) return true;
-            return Kitchen.Tickets.Count > 0 && Kitchen.Tickets[0].Remaining < 8f && !s_served.Contains(Kitchen.Tickets[0]);
+            if (Kitchen.Tickets.Count > 0 && Kitchen.Tickets[0].Remaining < 8f && !s_served.Contains(Kitchen.Tickets[0])) return true;
+            // out of order resets the combo (ServerKitchenFlowControllerBase.OnSuccessfulDelivery): only when going after the
+            // leftmost plate would miss the bell or let this ticket run out (how long an unmade leftmost plate takes is unknown)
+            float after = Mathf.Max(lead, 0f) + Eta(job) + 4f;
+            if (lead < 0f && Waited(job) > NoLeadWait && LeadStuck()) return true;   // a leftmost ticket stuck with no plate holds up no other
+            return Kitchen.RoundLeft < after || t.Remaining < (lead >= 0f ? after : 12f);
         }
 
         // --- burnt and over-mixed ---------------------------------------------------------------------------
@@ -342,41 +379,63 @@ namespace ChefBots
 
         // --- tickets ----------------------------------------------------------------------------------------
 
-        private static void Plan(Ticket t)
+        private static void Plan(Ticket t, int rank)
         {
             if (s_served.Contains(t)) return;
+            if (Unservable(t)) { if (Trace) s_why.Append(" | không đĩa nào tới được quầy cho " + t.Def.name); if (t.Index == 0) LeadWork(t, s_jobs.Count); return; }   // rafts apart (Rafts.cs); a stuck leftmost ticket lets later dishes go
+            int jobs = s_jobs.Count;
             s_ticket = t.Id.m_id;
-            float prio = 600f - 45f * t.Index;
-            if (t.Remaining < 20f) prio += 40f;
+            float prio = 600f - 45f * rank;
+            if (t.Remaining < 20f && !Doomed(t)) prio += 40f;
+            s_wantsPlate = s_begun = false;
+            s_need = 0f;
             Thing plate = PickPlate(t);
             AssembledDefinitionNode[] want = Kitchen.Parts(t.Simple);
             List<AssembledDefinitionNode> missing = plate != null ? Kitchen.Missing(want, Kitchen.Contents(plate)) : new List<AssembledDefinitionNode>(want);
-            if (plate == null) FetchPlate(t, prio - 120f);
-            else if (plate.HeldBy != null)
+            if (plate != null && plate.HeldBy != null)
             {
                 Station spot;   // the counter it already goes to (FreeSlot would hold a second one for nothing)
-                if (!s_keep.TryGetValue(plate.Go, out spot) || spot.Kind != Spot.Counter) spot = FreeSlot(Spot.Counter, PassPos(), null, null);   // not a bin a plate nobody wanted was going to
+                if (!s_keep.TryGetValue(plate.Go, out spot) || (spot.Kind != Spot.Counter && spot.Kind != Spot.Conveyor)) spot = FreeSlot(Spot.Counter, PlateNear(t), null, null, plate.HeldBy);   // not a bin a plate nobody wanted was going to; a belt sends it over (Ferry.cs)
                 if (spot != null) Add(new Job { Act = Act.Carry, Item = plate, To = spot, Prio = prio + 30f, Why = "đặt đĩa " + t.Def.name });
             }
-            else if (plate.Loose)
+            else if (plate != null && plate.Loose)
             {
                 Station spot = FreeSlot(Spot.Counter, plate.Pos, null, null);
                 if (spot != null) Add(new Job { Act = Act.Carry, Item = plate, To = spot, Prio = prio, Why = "nhặt đĩa" });
             }
+            else if (Stranded(plate))
+            {
+                Station spot = PassSide(plate, null);
+                if (spot != null) Add(new Job { Act = Act.Carry, Item = plate, To = spot, Prio = prio + 20f, Why = "đưa đĩa sang " + t.Def.name });
+            }
             foreach (AssembledDefinitionNode part in missing) Provide(part, plate, prio, t.Def.name, 0);
+            // a part that is (or soon is) done waits on its board or pot, and blocks it, until the plate comes
+            if (plate == null) FetchPlate(t, s_wantsPlate ? prio + 30f : prio - 40f);
+            // a dish under way keeps its place: planned last, it lost its plate to the tickets ahead, and running out only restarts its clock
+            bool underWay = s_begun || (plate != null && plate.Count > 0);
+            s_eta[t.Id.m_id] = underWay ? 0f : s_need + 3f;   // and the plate to the pass
+            if (t.Index == 0) LeadWork(t, jobs);
         }
 
         private static Thing PickPlate(Ticket t)
         {
             Thing best = null;
-            float bestScore = float.MinValue;
-            Vector3 pass = PassPos();
+            float bestScore = float.MinValue, counter = -1f;
+            Vector3 near = PlateNear(t);
             GameObject was;
             s_plateWas.TryGetValue(t.Id.m_id, out was);
+            bool cooks = Nav.Apart && Cooks(t);
             foreach (Thing p in s_things)
             {
                 // a part-made dish in a player's hands stays the ticket's plate: bots make the rest and wait for it
-                if (p.Kind != Kind.Plate || (p.HeldByHuman && p.Count == 0) || s_used.Contains(p.Go) || !Kitchen.PlateFor(p, t)) continue;
+                if (p.Kind != Kind.Plate || (p.HeldByHuman && p.Count == 0) || s_used.Contains(p.Go) || !Kitchen.PlateFor(p, t) || Rides(p) > 0f || Adrift(p, cooks)) continue;
+                if (p.Stacked)
+                {
+                    // plated where it lies, the trip to a counter is saved: not while it is lifted for another ticket, or a counter
+                    // nearer where the plate waits is free (where FetchPlate would take it)
+                    if (counter < 0f) counter = FreeCounterNear(near);
+                    if (s_fetched.ContainsKey(p.On) || Away(p.On.Pos, near) > counter + 1f) continue;
+                }
                 float score;
                 if (p.Count > 0)
                 {
@@ -386,18 +445,45 @@ namespace ChefBots
                 else score = 50f;
                 if (p.Loose) score -= 30f;
                 if (p.On != null && p.On.Kind != Spot.Counter) score -= 10f;
-                score -= 2f * Flat(p.Pos, pass);
-                if (p.Go == was) score += 60f;
+                score -= 2f * Flat(p.Pos, near);
+                if (PlateKey(p) == was) score += 60f;
                 if (score > bestScore) { bestScore = score; best = p; }
             }
-            if (best != null) { s_used.Add(best.Go); s_plateNow[t.Id.m_id] = best.Go; }
+            if (best != null) { s_used.Add(best.Go); s_plateNow[t.Id.m_id] = PlateKey(best); }
+            return best;
+        }
+
+        // a stack's plates are all alike: a ticket keeps the stack's top, whichever plate that is
+        private static GameObject PlateKey(Thing p)
+        {
+            return p.Stacked ? p.On.Go : p.Go;
+        }
+
+        // a plate waits by the pan or pot its ticket claimed, which comes to it and goes back (a bowl goes on to its mixer), else by the pass
+        // shortcut: only a pot still cooking (Maker's claim) counts, a done one waiting for its plate does not; upgrade by keeping each ticket's pot
+        private static Vector3 PlateNear(Ticket t)
+        {
+            foreach (KeyValuePair<GameObject, uint> k in s_potWas)
+            {
+                if (k.Value != t.Id.m_id || k.Key == null) continue;
+                Thing v = Kitchen.ThingOf(k.Key);
+                if (v != null && v.Kind == Kind.Vessel && v.Mix == null && v.Prep == null && v.On != null) return v.On.Pos;
+            }
+            return PassPos();
+        }
+
+        private static float FreeCounterNear(Vector3 near)
+        {
+            float best = float.MaxValue;
+            foreach (Station s in Kitchen.Stations)
+                if (s.Kind == Spot.Counter && s.Free && !s.Shut && s.Stand.Count > 0 && !s_slots.Contains(s) && Reachable(s)) best = Mathf.Min(best, Away(s.Pos, near));
             return best;
         }
 
         // a plate off a clean stack (the stack itself stays: a press takes its top plate)
         private static void FetchPlate(Ticket t, float prio)
         {
-            Vector3 pass = PassPos();
+            Vector3 near = PlateNear(t);
             Station from = null;
             float best = float.MaxValue;
             foreach (Station s in Kitchen.Stations)
@@ -405,42 +491,57 @@ namespace ChefBots
                 ServerCleanPlateStack stack = Kitchen.CleanStackOn(s);
                 if (stack == null || stack.GetSize() == 0 || stack.GetPlatingStep() != t.Def.m_platingStep || s.Fire || s.Shut || s.Stand.Count == 0) continue;
                 if (s.BusyBy != null && !Team.IsBot(s.BusyBy.gameObject)) continue;
-                float d = Away(s.Pos, pass);
+                // a ticket planned on the stack keeps a plate there; one with food on it would go too (a press lifts the top)
+                int lifts;
+                s_fetched.TryGetValue(s, out lifts);
+                Thing top = Kitchen.ThingOf(Kitchen.TopPlate(stack));
+                bool kept = top != null && s_used.Contains(top.Go);
+                if ((kept && top.Count > 0) || stack.GetSize() - lifts - (kept ? 1 : 0) <= 0) continue;
+                float d = Away(s.Pos, near);
                 if (d < best) { best = d; from = s; }
             }
-            if (from == null) return;
-            Station spot = FreeSlot(Spot.Counter, pass, null, null);
-            if (spot != null) Add(new Job { Act = Act.Carry, From = from, To = spot, Prio = prio, Why = "lấy đĩa " + t.Def.name });
+            if (from == null) { s_plateShort = Mathf.Max(s_plateShort, prio); return; }   // nothing clean to fetch: washing is worth this much
+            Station spot = FreeSlot(Spot.Counter, near, null, null);
+            if (spot == null) return;
+            int n;
+            s_fetched.TryGetValue(from, out n);
+            s_fetched[from] = n + 1;
+            Add(new Job { Act = Act.Carry, From = from, To = spot, Prio = prio, Why = "lấy đĩa " + t.Def.name });
         }
 
         /// <summary>The next step toward one missing part of a container (a plate, pot or bowl), from its most advanced source.</summary>
         private static void Provide(AssembledDefinitionNode part, Thing into, float prio, string why, int depth)
         {
             if (depth > 3) return;
-            Station dest = into != null && into.On != null && !into.Loose && into.HeldBy == null && !into.HeldByHuman ? into.On : null;
+            Station dest = into != null && into.On != null && !into.Loose && into.HeldBy == null && !into.HeldByHuman && !Stranded(into) ? into.On : null;
+            bool processed = part is CookedCompositeAssembledNode || part is MixedCompositeAssembledNode;
+            if (depth == 0 && !processed) s_wantsPlate = true;
 
             Thing ready = Ready(part);
+            // one a bot holds but can't take there, on foot or by a throw (cut off), goes to a ticket it can: else the two swap every tick, put down and picked up
+            if (ready != null && ready.HeldBy != null && dest != null && ready.HeldBy.Reach(dest) == float.MaxValue
+                && ready.HeldBy.Cost(new Job { Act = Act.Carry, Item = ready, To = dest, Prio = CarryPrio(ready, prio) }) == float.MaxValue) { Thing other = Ready(part, ready); if (other != null) ready = other; }
             if (ready != null)
             {
                 s_used.Add(ready.Go);
+                if (depth == 0) s_wantsPlate = s_begun = true;
+                Need(depth, 1f);
                 if (ready.HeldByHuman) { Why("người chơi cầm", part); return; }
                 bool pot = ready.Kind == Kind.Vessel || ready.Kind == Kind.Bowl;
                 bool takes = dest != null && (into.Kind != Kind.Plate || Kitchen.PlateTakes(into, ready.Go));
-                if (takes)
-                {
-                    float urgent = pot && (ready.Progress > 1.3f || Hurry(ready)) ? 100f : 0f;
-                    Add(new Job { Act = Act.Carry, Item = ready, From = ready.On, To = dest, Prio = prio + (pot ? 120f : 80f) + urgent, Why = why });
-                }
-                else if (pot && Late(ready, 1.45f)) Cool(ready);
+                if (takes) Add(new Job { Act = Act.Carry, Item = ready, From = ready.On, To = dest, Prio = CarryPrio(ready, prio), Why = why });
+                else if (pot && Late(ready)) Cool(ready);
+                else if ((s_ahead || Rides(ready) > 0f) && dest == null) Park(ready, null, part, prio, why);   // off the belt before it is gone
                 else Why("có sẵn, chờ chỗ cho", part);
                 return;
             }
 
-            if (part is CookedCompositeAssembledNode || part is MixedCompositeAssembledNode)
+            if (processed)
             {
                 Thing v = Maker(part);
-                if (v == null) { Why("không có nồi cho", part); return; }
+                if (v == null) { Why("không có nồi cho", part); Need(depth, Stages(part) * 10f); if (!MakeBase(part, prio, why, depth)) Stage(part, prio, why, depth); return; }   // the game's default cooking and mixing time
                 s_used.Add(v.Go);
+                if (depth == 0 && v.Count > 0) s_begun = true;
                 if (v.HeldByHuman) return;
                 List<AssembledDefinitionNode> children = Kitchen.Missing(Slots(v, part), Kitchen.Contents(v));
                 // a baking bowl takes nothing more on the heat: back to a mixer (one that has started to bake, Maker never picks)
@@ -453,22 +554,34 @@ namespace ChefBots
                 // a bowl that bakes is mixed only once everything is in: a part-filled one may already read as mixed
                 bool mixing = part is MixedCompositeAssembledNode || (SelfMix(v, part) && (children.Count > 0 || !v.Mix.IsMixed()));
                 bool hot = mixing ? OnMixer(v) : OnCooker(v);
+                Need(depth, Left(v, part, mixing) + (children.Count > 0 ? 3f : 0f));
+                if (FillBase(v, children, prio, why, depth)) return;
                 if (children.Count == 0)
                 {
+                    if (depth == 0) s_wantsPlate = true;
+                    bool late = Late(v);
                     if (!hot)
                     {
-                        Station heat = mixing ? FreeSlot(Spot.Mixer, v.Pos, null, null) : FreeSlot(Spot.Cooker, v.Pos, v, null);
-                        if (heat != null) Add(new Job { Act = Act.Carry, Item = v, From = v.On, To = heat, Prio = prio + 70f, Why = (mixing ? "trộn " : "nấu ") + why });
+                        // cooked with no plate to go on and none to come (all in use, none to wash), it would only burn
+                        if (!mixing && depth == 0 && into == null && !PlatesComing()) Why("chưa có đĩa cho", part);
+                        else
+                        {
+                            Station heat = mixing ? FreeSlot(Spot.Mixer, v.Pos, null, null) : FreeSlot(Spot.Cooker, v.Pos, v, null);
+                            // a batter about to over-mix goes straight to a free oven, as urgent as a take-off (not via a counter)
+                            if (heat != null) { Add(new Job { Act = Act.Carry, Item = v, From = v.On, To = heat, Prio = late ? 780f : prio + 70f, Why = (mixing ? "trộn " : "nấu ") + why }); late = false; }
+                        }
                     }
-                    if (Late(v, 1.35f)) Cool(v);   // its next station is busy: off the mixer before it over-mixes
+                    else Soon(v, part, into, dest, mixing, prio, why);
+                    if (late) Cool(v);   // its next station is busy: off the heat before it burns, off the mixer before it over-mixes
                     return;
                 }
-                if (Late(v, 1.35f)) Cool(v);   // parts still to come: off the heat before it burns
+                if (Late(v)) Cool(v);   // parts still to come: off the heat before it burns
                 if (v.Loose || v.HeldBy != null)
                 {
                     // a bowl mixed enough already waits for the rest on a counter: on the mixer it would over-mix
-                    Station spot = !mixing ? FreeSlot(Spot.Cooker, v.Pos, v, null) : v.Mixed < 1f ? FreeSlot(Spot.Mixer, v.Pos, null, null) : null;
-                    if (spot == null) spot = FreeSlot(Spot.Counter, v.Pos, null, null);
+                    // a base with parts to come never goes in the oven
+                    Station spot = v.Prep != null ? null : !mixing ? FreeSlot(Spot.Cooker, v.Pos, v, null, v.HeldBy) : v.Mixed < 1f ? FreeSlot(Spot.Mixer, v.Pos, null, null, v.HeldBy) : null;
+                    if (spot == null) spot = FreeSlot(Spot.Counter, v.Pos, null, null, v.HeldBy);
                     if (spot != null) Add(new Job { Act = Act.Carry, Item = v, From = v.On, To = spot, Prio = prio + 40f, Why = "đặt nồi " + why });
                 }
                 foreach (AssembledDefinitionNode child in children) Provide(child, v, prio + 30f, why, depth + 1);
@@ -479,28 +592,35 @@ namespace ChefBots
             if (raw != null)
             {
                 s_used.Add(raw.Go);
+                Need(depth, 2f);
                 if (raw.HeldByHuman) return;
+                if (!Room(raw.HeldBy != null || (raw.On != null && raw.On.Kind == Spot.Board))) return;
                 if (raw.On != null && raw.On.Kind == Spot.Board)
                 {
+                    if (depth == 0) s_begun = true;
                     if (raw.On.BusyBy != null && !Team.IsBot(raw.On.BusyBy.gameObject)) return;   // a player chops it
                     s_slots.Add(raw.On);
                     Add(new Job { Act = Act.Chop, Item = raw, To = raw.On, Prio = prio + 40f, Why = "thái " + why });
                     return;
                 }
                 Station board = FreeSlot(Spot.Board, raw.Pos, null, null);
-                if (board != null) Add(new Job { Act = Act.Carry, Item = raw, From = raw.On, To = board, Prio = prio + 20f, Why = "mang đi thái " + why });
+                if (board != null) Add(new Job { Act = Act.Carry, Item = raw, From = raw.On, To = board, Prio = prio + 20f + Rides(raw), Why = "mang đi thái " + why });
+                else { s_boardShort = Mathf.Max(s_boardShort, prio + 20f); if (Rides(raw) > 0f) Park(raw, null, part, prio, why); }
                 return;
             }
 
             Station crate = CrateFor(part, dest != null ? dest.Pos : PassPos());
-            if (crate == null) { Why("không có thùng cho", part); return; }
+            if (crate == null) { if (!PressFor(part, prio, why) && !Dip(part, into, prio, why)) Why("không có thùng cho", part); return; }
+            Need(depth, crate.GivesChop ? 5f : 3f);
+            if (!Room(false)) return;
             if (crate.GivesChop)
             {
                 Station board = FreeSlot(Spot.Board, crate.Pos, null, null);
                 if (board != null) Add(new Job { Act = Act.Carry, From = crate, To = board, Prio = prio, Why = "lấy để thái " + why });
+                else s_boardShort = Mathf.Max(s_boardShort, prio);
                 return;
             }
-            if (dest == null) { Why("chưa có chỗ đặt", part); return; }
+            if (dest == null) { if (s_ahead) Park(null, crate, part, prio, why); else Why("chưa có chỗ đặt", part); return; }
             // the game's own test on the crate's item, else its plating table (a bun has no test before it exists)
             if (into.Kind == Kind.Plate && !Kitchen.PlateTakes(into, crate.Crate.m_itemPrefab) && !Kitchen.PlateTakes(into, part)) { Why("đĩa không nhận", part); return; }
             Add(new Job { Act = Act.Carry, From = crate, To = dest, Prio = prio + 10f, Why = "lấy " + why });
@@ -539,19 +659,26 @@ namespace ChefBots
             return v.Mix != null && c != null && c.m_composition.Length == 1 && c.m_composition[0] is MixedCompositeAssembledNode;
         }
 
-        private static Thing Ready(AssembledDefinitionNode part)
+        private static Thing Ready(AssembledDefinitionNode part, Thing not = null)
         {
             Thing best = null;
             foreach (Thing t in s_things)
             {
-                if (t.Node == null || s_used.Contains(t.Go) || t.Ruined) continue;
+                if (t == not || t.Node == null || s_used.Contains(t.Go) || t.Ruined) continue;
                 if (t.Kind != Kind.Food && t.Kind != Kind.Raw && t.Kind != Kind.Vessel && t.Kind != Kind.Bowl) continue;
                 bool pot = t.Kind == Kind.Vessel || t.Kind == Kind.Bowl;
                 if (pot != (part is CookedCompositeAssembledNode || part is MixedCompositeAssembledNode)) continue;   // a raw pot reads as its contents
-                if (!Kitchen.Same(t.Node, part)) continue;
+                if (!Kitchen.Same(t.Node, part) || !Usable(t)) continue;
                 if (best == null || Better(t, best)) best = t;
             }
             return best;
+        }
+
+        // a ready part's carry to where it goes: pots before food, sooner when about to burn
+        private static float CarryPrio(Thing ready, float prio)
+        {
+            bool pot = ready.Kind == Kind.Vessel || ready.Kind == Kind.Bowl;
+            return prio + (pot ? 120f : 80f) + (pot && (ready.Progress > 1.3f || Hurry(ready)) ? 100f : 0f) + Rides(ready);
         }
 
         // held by a bot first, then on a station, then loose
@@ -574,15 +701,16 @@ namespace ChefBots
             foreach (Thing t in s_things)
             {
                 if ((t.Kind != Kind.Vessel && t.Kind != Kind.Bowl) || s_used.Contains(t.Go)) continue;
-                if (t.HeldByHuman && t.Count == 0) continue;   // an empty one in a player's hands is the player's (as PickPlate)
+                if (t.HeldByHuman && t.Count == (t.Prep != null ? 1 : 0)) continue;   // an empty one (a bare base) in a player's hands is the player's (as PickPlate)
                 uint owner;
-                if (s_potWas.TryGetValue(t.Go, out owner) && owner != s_ticket) continue;   // another ticket's pot last tick: recipes nest, and claims would swap
+                if (s_potWas.TryGetValue(t.Go, out owner) && owner != s_ticket && (owner < AheadId || s_ticket >= AheadId)) continue;   // another ticket's pot last tick: recipes nest, and claims would swap (a guessed order's is free to real ones)
                 if (!Kitchen.CanMake(t, part)) continue;
                 // a tin that has started to bake takes nothing more: only a part its contents already make may claim it
                 if (t.Mix != null && t.Progress > 0f && Kitchen.Missing(Slots(t, part), Kitchen.Contents(t)).Count > 0) continue;
                 int count = t.Count * 10 + Rank(t);
                 if (count > bestCount) { bestCount = count; best = t; }
             }
+            if (best != null && s_ticket >= AheadId && best.Count == 0 && !Spare(best)) best = null;   // a guessed order leaves the last empty pot of a kind to the real ones
             if (best != null) s_potNow[best.Go] = s_ticket;
             return best;
         }
@@ -592,7 +720,7 @@ namespace ChefBots
             Thing best = null;
             foreach (Thing t in s_things)
             {
-                if (t.Kind != Kind.Raw || s_used.Contains(t.Go) || !Kitchen.Same(t.ChopsInto, part)) continue;
+                if (t.Kind != Kind.Raw || s_used.Contains(t.Go) || !Kitchen.Same(t.ChopsInto, part) || !Usable(t)) continue;
                 if (best == null || Rank(t) > Rank(best) || (t.On != null && t.On.Kind == Spot.Board)) best = t;
             }
             return best;
@@ -622,48 +750,66 @@ namespace ChefBots
             return v.On != null && v.Mix != null && v.On.Kind == Spot.Mixer;
         }
 
-        /// <summary>Done and still on the heat (or the mixer) past this many times its cooking (mixing) time, or with
-        /// the nearest free bot only just in time.</summary>
-        private static bool Late(Thing v, float past)
+        /// <summary>Done, still on the heat (or the mixer), and the last moment to take it off has come: the nearest free
+        /// bot only just gets there before it burns (over-mixes). Taken off any sooner, it may wait on a counter for nothing.</summary>
+        private static bool Late(Thing v)
         {
-            return (OnCooker(v) && (v.Progress > past || Hurry(v))) || (OnMixer(v) && v.Mixed > past);
+            return Hurry(v);
         }
 
-        // a pot burns at twice its cooking time: once cooked, it is fetched while the nearest free bot still gets there
-        // in time (a set point past cooked is too late where the kitchen's halves are a walkway ride apart)
+        // a pot burns at twice its cooking time, a bowl over-mixes at twice its mixing time (ServerCookingHandler.IsBurning,
+        // ServerMixingHandler.IsOverMixed): once done, it is fetched while the nearest free bot still gets there in time
+        // (a set point past done is too late where the kitchen's halves are a walkway ride apart)
         private static bool Hurry(Thing v)
         {
-            if (!OnCooker(v) || v.Progress < 1f) return false;
+            bool cook = OnCooker(v);
+            float done = cook ? v.Progress : OnMixer(v) ? v.Mixed : 0f;
+            if (done < 1f) return false;
             float soon = float.MaxValue;
             foreach (Bot b in Team.Bots)
-                if (b.Ready && Kitchen.Held(b.Chef) == null) soon = Mathf.Min(soon, b.Reach(v.On));
-            return (2f - v.Progress) * v.Time < soon + 5f;
+                if (b.Ready) soon = Mathf.Min(soon, b.Reach(v.On) + (Kitchen.Held(b.Chef) != null ? 3f : 0f));   // full hands: a put-down first
+            return (2f - done) * (cook ? v.Time : MixTime(v)) < soon + 5f;
         }
 
-        // a cooked pot nobody can take yet comes off the heat before it burns
+        // Hurry counts a bot with full hands as one that can come (after a put-down), so such a bot may take the job
+        private static bool Burns(Job j)
+        {
+            return j.Act == Act.Carry && j.Item != null && j.From != null && (j.Item.Kind == Kind.Vessel || j.Item.Kind == Kind.Bowl) && !j.Item.Ruined && Hurry(j.Item);   // burnt already: no hurry
+        }
+
+        private static float MixTime(Thing v)
+        {
+            return v.Mix != null ? Mathf.Max(0.1f, v.Mix.AccessMixingTime) : 10f;
+        }
+
+        // a cooked pot nobody can take yet comes off the heat before it burns, onto a counter on the side of the bot nearest it
         private static void Cool(Thing v)
         {
-            Station spot = FreeSlot(Spot.Counter, v.Pos, null, null);
+            Bot by = null;
+            float soon = float.MaxValue;
+            foreach (Bot b in Team.Bots) { float r = b.Reach(v.On); if (r < soon) { soon = r; by = b; } }
+            Station spot = FreeSlot(Spot.Counter, v.Pos, null, null, by);
             if (spot != null) Add(new Job { Act = Act.Carry, Item = v, From = v.On, To = spot, Prio = 780f, Why = "nhấc nồi khỏi bếp" });
         }
 
-        // what no ticket wants on a board keeps every chop off it: onto a counter
+        // what no ticket wants on a board keeps every chop off it: onto a counter; so does a part that waits there for its plate or pot
         private static void Boards()
         {
             foreach (Station s in Kitchen.Stations)
             {
                 if (s.Kind != Spot.Board || s.Item == null || s.Shut) continue;
                 Thing t = Kitchen.ThingOf(s.Item);
-                if (t == null || s_used.Contains(t.Go)) continue;
+                bool claimed = t != null && s_used.Contains(t.Go);
+                if (t == null || (claimed && (HasJob(t.Go) || FreeCounters() <= 1))) continue;
                 Station to = FreeSlot(Spot.Counter, s.Pos, null, null);
-                if (to != null) Add(new Job { Act = Act.Carry, Item = t, From = s, To = to, Prio = 25f, Why = "dọn thớt" });
+                if (to != null) Add(new Job { Act = Act.Carry, Item = t, From = s, To = to, Prio = Mathf.Max(claimed ? 150f : 25f, s_boardShort - 20f), Why = "dọn thớt" });   // as urgent as the chop that waits for a board
             }
         }
 
         private static void Rescue()
         {
             foreach (Thing v in s_things)
-                if ((v.Kind == Kind.Vessel || v.Kind == Kind.Bowl) && !v.Ruined && !s_used.Contains(v.Go) && !v.HeldByHuman && Late(v, 1.35f))
+                if ((v.Kind == Kind.Vessel || v.Kind == Kind.Bowl) && !v.Ruined && !s_used.Contains(v.Go) && !v.HeldByHuman && Late(v))
                 {
                     s_used.Add(v.Go);
                     Cool(v);
@@ -681,14 +827,15 @@ namespace ChefBots
                 Station sink = Nearest(Spot.Sink, d.Pos, null);
                 if (sink == null) break;
                 s_used.Add(d.Go);
-                Add(new Job { Act = Act.Carry, Item = d, From = d.On, To = sink, Prio = clean == 0 ? 520f : clean <= 1 ? 300f : 120f, Why = "đem đĩa bẩn" });
+                // a ticket that waits for a plate, with none clean to fetch, makes washing worth what that plate is
+                Add(new Job { Act = Act.Carry, Item = d, From = d.On, To = sink, Prio = Mathf.Max(clean == 0 ? 520f : clean <= 1 ? 300f : 120f, s_plateShort - 20f), Why = "đem đĩa bẩn" });
             }
             foreach (Station s in Kitchen.Stations)
             {
                 if (s.Kind != Spot.Sink || s.Fire || Kitchen.SinkPlates(s) == 0) continue;
                 if (s.BusyBy != null && !Team.IsBot(s.BusyBy.gameObject)) continue;
                 s_slots.Add(s);
-                Add(new Job { Act = Act.Wash, To = s, Prio = clean == 0 ? 540f : clean <= 1 ? 320f : 110f, Why = "rửa đĩa" });
+                Add(new Job { Act = Act.Wash, To = s, Prio = Mathf.Max(clean == 0 ? 540f : clean <= 1 ? 320f : 110f, s_plateShort), Why = "rửa đĩa" });
             }
         }
 
@@ -701,7 +848,7 @@ namespace ChefBots
                 GameObject held = Kitchen.Held(b.Chef);
                 if (held == null) continue;
                 bool has = false;
-                foreach (Job j in s_jobs) if (j.Item != null && j.Item.Go == held && b.Cost(j) < float.MaxValue) { has = true; break; }
+                foreach (Job j in s_jobs) if (j.Item != null && j.Item.Go == held && !Banned(j, b) && b.Cost(j) < float.MaxValue) { has = true; break; }
                 if (has) continue;
                 Thing t = Kitchen.ThingOf(held);
                 if (t == null) continue;
@@ -709,7 +856,7 @@ namespace ChefBots
                 string why = "cất";
                 if (s_used.Contains(held) && t.Kind != Kind.Vessel && !t.Ruined)
                 {
-                    to = FreeSlot(Spot.Counter, t.Pos, null, null);
+                    to = FreeSlot(Spot.Counter, t.Pos, null, null, b);
                     if (to != null) Add(new Job { Act = Act.Carry, Item = t, To = to, Prio = 30f, Why = "đặt xuống" });
                     continue;
                 }
@@ -718,22 +865,23 @@ namespace ChefBots
                     case Kind.Vessel:
                     case Kind.Bowl:
                         if (t.Ruined) to = Nearest(Spot.Bin, t.Pos, null);
-                        else if (t.Count == 0 && t.Mix == null) to = FreeSlot(Spot.Cooker, t.Pos, t, null);   // an empty bowl waits on a counter: on a mixer it never mixes, and blocks it
+                        else if (t.Count == 0 && t.Mix == null) to = FreeSlot(Spot.Cooker, t.Pos, t, null, b);   // an empty bowl waits on a counter: on a mixer it never mixes, and blocks it
                         break;
                     case Kind.DirtyStack:
                         to = Nearest(Spot.Sink, t.Pos, null);
                         break;
                     case Kind.Plate:
-                        to = t.Count > 0 && t.Node != null && !AnyTicketTakes(t) ? Nearest(Spot.Bin, t.Pos, null) : FreeSlot(Spot.Counter, PassPos(), null, null);
+                        to = t.Count > 0 && t.Node != null && !AnyTicketTakes(t) ? Nearest(Spot.Bin, t.Pos, null) : FreeSlot(Spot.Counter, PassPos(), null, null, b);
                         break;
                     case Kind.Food:
                     case Kind.Raw:
+                        if (Menu.Has(t.Node) || Menu.Has(t.ChopsInto)) break;   // made ahead, or a dish still to come uses it: a counter
                         to = Nearest(Spot.Bin, t.Pos, null);
                         why = "bỏ đồ thừa";
                         break;
                 }
                 if (to != null && b.Reach(to) == float.MaxValue) to = null;   // a cooker or bin cut off (stairs gone): a counter on this side
-                if (to == null) to = FreeSlot(Spot.Counter, t.Pos, null, null);
+                if (to == null) to = FreeSlot(Spot.Counter, t.Pos, null, null, b);
                 if (to != null) Add(new Job { Act = Act.Carry, Item = t, To = to, Prio = 30f, Why = why });
             }
         }
@@ -753,8 +901,18 @@ namespace ChefBots
             return Team.Bots.Count > 0 && Team.Bots[0].Chef != null ? Team.Bots[0].Chef.transform.position : Vector3.zero;
         }
 
-        /// <summary>The nearest free station of a kind that a bot can reach and no other job was promised; cookers must fit the vessel.</summary>
-        private static Station FreeSlot(Spot kind, Vector3 near, Thing vessel, Station not)
+        /// <summary>The nearest free station of a kind that a bot can reach and no other job was promised; cookers must fit the vessel.
+        /// <paramref name="by"/>: the bot that takes it there, when known; one it reaches comes first.</summary>
+        // a free counter this bot walks to, to put down what it holds first
+        private static bool CanStash(Bot b)
+        {
+            foreach (Station s in Kitchen.Stations)
+                if (s.Kind == Spot.Counter && s.Free && !s.Shut && s.Stand.Count > 0 && !s_slots.Contains(s) && (s.BusyBy == null || Team.IsBot(s.BusyBy.gameObject))
+                    && Reachable(s) && b.Reach(s) < float.MaxValue) return true;
+            return false;
+        }
+
+        private static Station FreeSlot(Spot kind, Vector3 near, Thing vessel, Station not, Bot by = null)
         {
             Station best = null;
             float bestD = float.MaxValue;
@@ -765,7 +923,8 @@ namespace ChefBots
                 if (s_slots.Contains(s) && !kept) continue;
                 if (s.BusyBy != null && !Team.IsBot(s.BusyBy.gameObject)) continue;
                 if (kind == Spot.Cooker && (vessel == null || vessel.Cook == null || s.CookType != vessel.Cook.GetRequiredStationType())) continue;
-                float d = kept ? -1f : Away(s.Pos, near);
+                if (!Reachable(s)) continue;   // what is put there would never be fetched
+                float d = kept ? -1f : Away(s.Pos, near) + (by != null && by.Reach(s) == float.MaxValue ? 1000f : 0f);
                 if (d < bestD) { bestD = d; best = s; }
             }
             if (best != null) s_slots.Add(best);
@@ -798,12 +957,14 @@ namespace ChefBots
         {
             foreach (Bot b in Team.Bots)
                 if (b.Reach(s) < float.MaxValue) return true;
-            return false;
+            return Afar(s);   // or one a bot reaches once a steered floor is moved (Helm.cs)
         }
 
         // a station on another floor is the long way round, by stairs that may be gone: one on this floor first
         private static float Away(Vector3 a, Vector3 b)
         {
+            float route = Mathf.Max(Nav.Across(a, b), Nav.Across(b, a));   // only portals lead there: the route, both ways (some go one way)
+            if (route >= 0f) return route;
             return Flat(a, b) + (Nav.LevelOf(a.y) != Nav.LevelOf(b.y) ? 30f : 0f);
         }
 
@@ -816,7 +977,7 @@ namespace ChefBots
 
         private static void Add(Job job)
         {
-            if (Banned(job)) { if (Trace) s_why.Append(" | cấm " + job); return; }
+            if (job.Item != null && job.Item.Flying) return;   // thrown: it lands first
             Station from = job.From != null ? job.From : job.Item != null ? job.Item.On : null;
             if (from != null && from.BusyBy != null && !Team.IsBot(from.BusyBy.gameObject)) { if (Trace) s_why.Append(" | người chơi đứng ở " + from); return; }   // never snatch from in front of a player
             if (job.Item != null && job.Item.HeldBy != null) job.Only = job.Item.HeldBy;
@@ -831,17 +992,21 @@ namespace ChefBots
         private static void Assign()
         {
             var pairs = new List<KeyValuePair<float, KeyValuePair<Bot, Job>>>();
+            var early = new HashSet<Job>();
+            foreach (Job j in s_jobs) if (Early(j)) early.Add(j);
             foreach (Bot b in Team.Bots)
             {
                 if (!b.Ready) continue;
                 GameObject held = Kitchen.Held(b.Chef);
                 foreach (Job j in s_jobs)
                 {
-                    if (j.Only != null && j.Only != b) continue;
+                    if ((j.Only != null && j.Only != b) || Banned(j, b) || early.Contains(j)) continue;
+                    if (b.Job != null && b.Job.Act == Act.Catch && j.Prio < b.Job.Prio) continue;   // waiting for a throw that matters more: its thrower's pair gives the catch again, else the bot is let go below
                     float extra = 0f;
                     if (held != null && (j.Item == null || j.Item.Go != held))
                     {
-                        if (j.Act != Act.Spray) continue;          // hands full: only a fire is worth putting things down for
+                        if (j.Act != Act.Spray && j.Act != Act.Fire && !Burns(j)) continue;   // hands full: only a fire, a chef waiting in a cannon, or a pot about to burn is worth putting things down for
+                        if (j.Act != Act.Fire && !CanStash(b)) continue;   // no free counter it walks to: a bot with free hands goes
                         extra = 3f;
                     }
                     float secs = b.Cost(j);
@@ -861,7 +1026,7 @@ namespace ChefBots
                     {
                         if (j.Only != null && j.Only != b) continue;
                         float secs = b.Cost(j);
-                        line.Append(" | " + j + " " + (secs == float.MaxValue ? "∞" : secs.ToString("F1") + "s"));
+                        line.Append(" | " + j + " " + (Banned(j, b) ? "cấm" : secs == float.MaxValue ? "∞" : secs.ToString("F1") + "s" + (b.Throws(j) ? " ném" : "")));
                     }
                     Plugin.Log.LogInfo(line.ToString());
                 }
@@ -869,18 +1034,31 @@ namespace ChefBots
             }
             pairs.Sort(delegate (KeyValuePair<float, KeyValuePair<Bot, Job>> x, KeyValuePair<float, KeyValuePair<Bot, Job>> y) { return y.Key.CompareTo(x.Key); });
             var busy = new HashSet<Bot>();
-            var taken = new HashSet<Job>();
-            foreach (var p in pairs)
+            var given = new HashSet<Job>();
+            List<KeyValuePair<Bot, Job>> plan = Match(pairs);
+            foreach (var p in pairs) plan.Add(p.Value);   // then best first: a thrower whose catcher Match kept busy takes its next job
+            foreach (var p in plan)
             {
-                Bot b = p.Value.Key;
-                Job j = p.Value.Value;
-                if (busy.Contains(b) || taken.Contains(j)) continue;
+                Bot b = p.Key;
+                Job j = p.Value;
+                if (busy.Contains(b) || given.Contains(j)) continue;   // taken as the catcher of an earlier throw
+                Bot c = b.Catcher(j);   // a throw to another bot: that one waits to catch it, or (taken by a better job) the throw waits
+                if (c != null && (busy.Contains(c) || !c.Ready || Kitchen.Held(c.Chef) != null)) continue;
                 busy.Add(b);
-                taken.Add(j);
+                if (c != null)
+                {
+                    busy.Add(c);
+                    c.Give(new Job { Act = Act.Catch, Item = j.Item, From = j.From, Only = c, Prio = j.Prio, Why = "bắt cho máy " + (b.Index + 1) });
+                }
                 GameObject held = Kitchen.Held(b.Chef);
-                if (j.Act == Act.Spray && held != null && held != j.Item.Go && j.Stash == null)
-                    j.Stash = FreeSlot(Spot.Counter, b.Chef.transform.position, null, null);
+                if (held != null && (j.Item == null || held != j.Item.Go) && j.Stash == null)
+                {
+                    j.Stash = FreeSlot(Spot.Counter, b.Chef.transform.position, null, null, b);
+                    if (j.Stash != null && b.Reach(j.Stash) == float.MaxValue) j.Stash = null;   // across a gap (FreeSlot only ranks those last)
+                    if (j.Stash == null && j.Act != Act.Fire) continue;   // nowhere to put it down: the bot keeps its job (a gunner finds a spare counter itself)
+                }
                 b.Give(j);
+                given.Add(j);
             }
             foreach (Bot b in Team.Bots) if (b.Ready && !busy.Contains(b)) b.Give(null);
         }

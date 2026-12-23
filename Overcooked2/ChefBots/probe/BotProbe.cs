@@ -11,9 +11,15 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Throwaway driver for watching ChefBots play on the Mac game: engages pad One, sets the bot count, loads a
+// Throwaway driver for watching ChefBots play on the Mac game: engages pad One, adds bot players, loads a
 // kitchen (Party mode), logs every chef's job and the score every few seconds, takes screenshots, and quits
-// when the round ends or after SECONDS. Settings come from the environment: SCENE, BOTS, SECONDS.
+// when the round ends or after SECONDS. Settings come from the environment: SCENE, BOTS, SECONDS. LEVELBOTS=1:
+// no lobby bots; once the round is on, one bot as SlotPicker's ADD BOT gives it (Team.AddLevelBot on a kept chef). LEVELBOTS=2:
+// the same, but before the intro under the spot screen's pause, as the screen does it. LEVELBOTS=3: SlotPicker's real screen,
+// driven: a bot is placed and added through it (screenshots placing.png and added.png), picked again (removing.png),
+// taken out (removed.png), added again, then confirmed. LOBBYUI=2: a lobby bot added and removed with its slot's
+// Remove button (lobby-bot.png, lobby-removed.png). LOBBYUI=1:
+// the lobby chalkboard's empty-slot menu, a layout dump and a screenshot, then quits.
 [BepInPlugin("zz.probe.chefbots", "BotProbe", "0.1.0")]
 public class BotProbe : BaseUnityPlugin
 {
@@ -217,19 +223,162 @@ public class BotProbe : BaseUnityPlugin
         {
             Type t = AccessTools.TypeByName(screen);
             MethodInfo wrap = t != null ? AccessTools.Method(t, "Wrap") : null;
-            if (wrap != null) h.Patch(wrap, prefix: new HarmonyMethod(typeof(BotProbe), "Skip"));
+            if (wrap == null) continue;
+            if (screen == "SlotPicker.SlotScreen" && Env("LEVELBOTS", "0") == "3")   // the real screen, driven: place a bot, screenshots, confirm
+            {
+                h.Patch(AccessTools.Method(t, "HandleInput"), prefix: new HarmonyMethod(typeof(BotProbe), "DriveScreen"));
+                continue;
+            }
+            if (screen == "SlotPicker.SlotScreen" && Env("LEVELBOTS", "0") == "2") h.Patch(wrap, prefix: new HarmonyMethod(typeof(BotProbe), "ScreenBot"));
+            else h.Patch(wrap, prefix: new HarmonyMethod(typeof(BotProbe), "Skip"));
         }
         h.Patch(AccessTools.Method(typeof(T17InGameFlow), "OpenPauseMenu"), prefix: new HarmonyMethod(typeof(BotProbe), "NoPause"));
         h.Patch(AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "OnFailedDelivery"), postfix: new HarmonyMethod(typeof(BotProbe), "Failed"));
         h.Patch(AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "OnOrderExpired"), postfix: new HarmonyMethod(typeof(BotProbe), "Expired"));
-        QualitySettings.vSyncCount = 0;   // a locked Mac screen would pace a vsynced game at ~4 fps
-        Application.targetFrameRate = 60;
+        Quiet();
         Application.runInBackground = true;   // Windows: keeps playing while another window has the focus
         StartCoroutine(Run());
     }
 
+    /// <summary>The probe plays unseen beside the player's own game: no vsync, 60 fps, a 640x360 window, the lowest
+    /// quality and no sound (the game plays through Unity's AudioSources only). Again after boot: the game applies its options.</summary>
+    private static void Quiet()
+    {
+        QualitySettings.SetQualityLevel(0, true);
+        QualitySettings.vSyncCount = 0;   // a locked Mac screen would pace a vsynced game at ~4 fps
+        Application.targetFrameRate = 60;
+        Screen.SetResolution(640, 360, false);
+        AudioListener.volume = 0f;
+    }
+
     private static bool Skip(IEnumerator original, ref IEnumerator __result) { __result = original; return false; }
+
+    // LEVELBOTS=2: on the second load, the bot is added the way SlotPicker's spot screen does it: under the screen's
+    // pause, before the level intro, then the kept chefs are released with the bot's kept.
+    private static int s_wraps;
+    private static bool ScreenBot(IEnumerator original, ref IEnumerator __result)
+    {
+        __result = ++s_wraps < 2 ? original : ScreenBotRun(original);
+        return false;
+    }
+    // LEVELBOTS=3: the first load's screen is confirmed at once; on the second, the probe's player starts placing a
+    // bot (screenshot), adds it (screenshot), then confirms.
+    private static readonly List<object> s_cardLists = new List<object>();
+    private static float s_driveAt;
+    private static int s_driveStep, s_botSpot;
+    private static bool DriveScreen(object[] __args)
+    {
+        object card = __args[0], cards = __args[1], seats = __args[2];
+        Type screen = AccessTools.TypeByName("SlotPicker.SlotScreen");
+        if (!s_cardLists.Contains(cards)) { s_cardLists.Add(cards); s_driveAt = Time.unscaledTime; s_driveStep = 0; }
+        Traverse c = Traverse.Create(card);
+        if (s_cardLists.Count < 2) { c.Field("Ready").SetValue(true); return false; }
+        float t = Time.unscaledTime - s_driveAt;
+        string dir = Path.Combine(Paths.BepInExRootPath, "probe");
+        if (s_driveStep == 0 && t > 2f)
+        {
+            IList seatList = (IList)c.Field("Seats").GetValue();
+            int spot = (int)AccessTools.Method(screen, "NearestFree").Invoke(null, new object[] { seats, seatList[0] });
+            c.Field("Placing").SetValue(spot);
+            s_log.LogInfo("PROBE placing on " + spot);
+            s_driveStep = 1;
+        }
+        else if (s_driveStep == 1 && t > 4f)
+        {
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "placing.png"));
+            s_driveStep = 2;
+        }
+        else if (s_driveStep == 2 && t > 5f)
+        {
+            int spot = (int)c.Field("Placing").GetValue();
+            bool added = (bool)AccessTools.Method(screen, "AddBot").Invoke(null, new object[] { spot, cards, seats });
+            c.Field("Placing").SetValue(0);
+            s_log.LogInfo("PROBE screen AddBot on " + spot + " added=" + added);
+            s_driveStep = 3;
+        }
+        else if (s_driveStep == 3 && t > 7f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "added.png")); s_driveStep = 4; }
+        else if (s_driveStep == 4 && t > 8f)
+        {
+            s_botSpot = (int)AccessTools.Method(screen, "NearestFree").Invoke(null, new object[] { seats, ((IList)c.Field("Seats").GetValue())[0] });
+            c.Field("Placing").SetValue(s_botSpot);   // the nearest pick is the bot just added, or a free spot
+            s_log.LogInfo("PROBE picking " + s_botSpot + " held=" + (AccessTools.Method(screen, "HolderOf").Invoke(null, new object[] { seats, s_botSpot }) != null));
+            s_driveStep = 5;
+        }
+        else if (s_driveStep == 5 && t > 10f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "removing.png")); s_driveStep = 6; }
+        else if (s_driveStep == 6 && t > 11f)
+        {
+            object bot = null;
+            foreach (object seat in (IList)seats)
+                if ((bool)Traverse.Create(Traverse.Create(seat).Field("Owner").GetValue()).Field("Removable").GetValue()) bot = seat;
+            bool removed = bot != null && (bool)AccessTools.Method(screen, "RemoveBot").Invoke(null, new object[] { bot, cards, seats });
+            c.Field("Placing").SetValue(0);
+            s_log.LogInfo("PROBE screen RemoveBot removed=" + removed + " cards=" + ((IList)cards).Count + " free=" + AccessTools.Property(AccessTools.TypeByName("SlotPicker.Spares"), "Free").GetValue(null, null));
+            s_driveStep = 7;
+        }
+        else if (s_driveStep == 7 && t > 13f) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "removed.png")); s_driveStep = 8; }
+        else if (s_driveStep == 8 && t > 14f)
+        {
+            int spot = (int)AccessTools.Method(screen, "NearestFree").Invoke(null, new object[] { seats, ((IList)c.Field("Seats").GetValue())[0] });
+            bool added = (bool)AccessTools.Method(screen, "AddBot").Invoke(null, new object[] { spot, cards, seats });
+            s_log.LogInfo("PROBE screen AddBot again on " + spot + " added=" + added);
+            s_driveStep = 9;
+        }
+        else if (s_driveStep == 9 && t > 16f) { c.Field("Ready").SetValue(true); s_driveStep = 10; }
+        return false;
+    }
+
+    private static IEnumerator ScreenBotRun(IEnumerator original)
+    {
+        TimeManager time = GameUtils.RequestManager<TimeManager>();
+        object key = new object();
+        if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, true, key);
+        for (float w = 0f; w < 1.5f; w += Time.unscaledDeltaTime) yield return null;
+        Type spares = AccessTools.TypeByName("SlotPicker.Spares");
+        Type team = AccessTools.TypeByName("ChefBots.Team");
+        uint chef = spares != null ? (uint)AccessTools.Method(spares, "Take").Invoke(null, null) : 0u;
+        object added = chef != 0 ? AccessTools.Method(team, "AddLevelBot").Invoke(null, new object[] { chef }) : null;
+        s_log.LogInfo("PROBE screen AddLevelBot chef=" + chef + " added=" + (added != null));
+        for (float w = 0f; w < 1.5f; w += Time.unscaledDeltaTime) yield return null;
+        if (spares != null) AccessTools.Method(spares, "Release").Invoke(null, new object[] { new HashSet<uint> { chef } });
+        bool more;
+        try { more = original.MoveNext(); }
+        finally { if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, false, key); }
+        if (!more) yield break;
+        yield return original.Current;
+        while (original.MoveNext()) yield return original.Current;
+    }
     private static bool NoPause() { return false; }
+
+    // every community level OC2DIYLevel loaded, by scene name; logged as "PROBE diy <pack>: <scene>" when asked
+    private static List<string> DiyScenes(Type diy, bool log)
+    {
+        var all = new List<string>();
+        PropertyInfo ready = diy != null ? AccessTools.Property(diy, "IsInitialized") : null;
+        if (ready == null || !(bool)ready.GetValue(null, null)) return all;
+        var sets = AccessTools.Field(diy, "levelSetInfos").GetValue(null) as IEnumerable;
+        if (sets == null) return all;
+        foreach (object kv in sets)
+        {
+            object set = kv.GetType().GetProperty("Key").GetValue(kv, null), info = kv.GetType().GetProperty("Value").GetValue(kv, null);
+            var levels = Member(info, "levelInfos") as IEnumerable;
+            if (levels == null) continue;
+            foreach (object l in levels)
+            {
+                string name = Member(l, "sceneName") as string;
+                if (string.IsNullOrEmpty(name)) continue;
+                all.Add(name);
+                if (log) s_log.LogInfo("PROBE diy " + set + ": " + name);
+            }
+        }
+        return all;
+    }
+
+    private static object Member(object o, string name)
+    {
+        if (o == null) return null;
+        Traverse t = Traverse.Create(o);
+        return t.Field(name).FieldExists() ? t.Field(name).GetValue() : t.Property(name).GetValue();
+    }
     private static BepInEx.Logging.ManualLogSource s_log;
     private static void Failed(ServerPlateStation _plateStation)
     {
@@ -250,27 +399,68 @@ public class BotProbe : BaseUnityPlugin
     private IEnumerator Run()
     {
         string scene = Env("SCENE", "s_sushi_1_1");
-        int bots = int.Parse(Env("BOTS", "3"));
+        bool levelBots = Env("LEVELBOTS", "0") == "1", screenBots = Env("LEVELBOTS", "0") == "2" || Env("LEVELBOTS", "0") == "3";
+        int bots = levelBots || screenBots ? 0 : int.Parse(Env("BOTS", "3"));
+        Type team = AccessTools.TypeByName("ChefBots.Team");
         float seconds = float.Parse(Env("SECONDS", "200"));
         while (SceneManager.GetActiveScene().name != "StartScreen") yield return null;
         yield return new WaitForSecondsRealtime(12f);
         Engage("One");
         Logger.LogInfo("PROBE engaged");
         yield return new WaitForSecondsRealtime(40f);
-        QualitySettings.vSyncCount = 0;   // again: the game applies its own options at boot
-        Application.targetFrameRate = 60;
+        if (Env("LOBBYUI", "0") == "2")   // a bot added, then taken out through its slot's Remove button
+        {
+            FrontendPlayerLobby lobby = FindObjectOfType<FrontendPlayerLobby>();
+            if (lobby == null) { Logger.LogError("PROBE no lobby"); Done(); yield break; }
+            AccessTools.Method(team, "Add").Invoke(null, new object[] { 0u });
+            yield return new WaitForSecondsRealtime(2f);
+            Logger.LogInfo("PROBE lobby added: server=" + Team17.Online.ServerUserSystem.m_Users.Count + " client=" + Team17.Online.ClientUserSystem.m_Users.Count);
+            typeof(FrontendPlayerLobby).GetMethod("OpenOptionsMenuForPlayerslot", All).Invoke(lobby, new object[] { 1 });
+            yield return new WaitForSecondsRealtime(1.5f);
+            Logger.LogInfo("PROBE lobby remove button active=" + (lobby.m_RemoveButton != null && lobby.m_RemoveButton.activeInHierarchy));
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby-bot.png"));
+            yield return new WaitForSecondsRealtime(1f);
+            lobby.OnRemovePlayer();
+            yield return new WaitForSecondsRealtime(2f);
+            Logger.LogInfo("PROBE lobby removed: server=" + Team17.Online.ServerUserSystem.m_Users.Count + " client=" + Team17.Online.ClientUserSystem.m_Users.Count);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby-removed.png"));
+            yield return new WaitForSecondsRealtime(2f);
+            Done();
+            yield break;
+        }
+        if (Env("LOBBYUI", "0") == "1")   // the empty slot's menu on the lobby chalkboard: layout dump and a screenshot
+        {
+            FrontendPlayerLobby lobby = FindObjectOfType<FrontendPlayerLobby>();
+            if (lobby == null) { Logger.LogError("PROBE no lobby"); Done(); yield break; }
+            typeof(FrontendPlayerLobby).GetMethod("OpenOptionsMenuForPlayerslot", All).Invoke(lobby, new object[] { 1 });
+            yield return new WaitForSecondsRealtime(2f);
+            Transform top = lobby.m_OptionsParent.transform;
+            for (int up = 0; up < 3 && top.parent != null; up++) top = top.parent;
+            var sb = new System.Text.StringBuilder();
+            UiDump(top, "", sb);
+            Logger.LogInfo("PROBE lobby ui\n" + sb);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "lobby.png"));
+            yield return new WaitForSecondsRealtime(2f);
+            Done();
+            yield break;
+        }
+        Quiet();   // again: the game applies its own options at boot
         SetBots(bots);
         ServerGameSetup.Mode = GameMode.Party;
         GameSession before = GameUtils.GetGameSession();
         Logger.LogInfo("PROBE session at load: " + (before == null ? "none" : before.TypeSettings == null ? "no type" : before.TypeSettings.Type.ToString())
             + " progress=" + (before != null && before.Progress != null));
         Type messenger = AccessTools.TypeByName("ServerMessenger");
+        // a community level (OC2DIYLevel's packs, LIST=1 names them) loads through that mod's own loader, which sets up its session
+        Type diy = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
+        bool isDiy = DiyScenes(diy, Env("LIST", "0") == "1").Contains(scene);
         ServerKitchenFlowControllerBase flow = null;
         // The first load (no game session yet) plays the level's 1-player variant; the second goes through the
         // session's scene directory, as a story or arcade start does, so the bots' variant patch picks the kitchen.
         for (int load = 0; load < 2; load++)
         {
-            messenger.GetMethod("LoadLevel", All, null, new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) }, null)
+            if (isDiy) diy.GetMethod("LoadLevelServer", All).Invoke(null, new object[] { scene });
+            else messenger.GetMethod("LoadLevel", All, null, new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) }, null)
                 .Invoke(null, new object[] { scene, GameState.LoadKitchen, true, GameState.RunKitchen });
             Logger.LogInfo("PROBE load " + (load + 1) + " " + scene + " with " + bots + " bots");
             float until = Time.realtimeSinceStartup + 150f;
@@ -279,7 +469,8 @@ public class BotProbe : BaseUnityPlugin
             while (Time.realtimeSinceStartup < until)
             {
                 HideRejoin();
-                if (SceneManager.GetActiveScene().name == scene)
+                string active = SceneManager.GetActiveScene().name;
+                if (active == scene)
                 {
                     flow = FindObjectOfType<ServerKitchenFlowControllerBase>();
                     if (flow != null && flow != old && flow.InRound) break;
@@ -288,11 +479,26 @@ public class BotProbe : BaseUnityPlugin
             }
             if (flow == null || !flow.InRound) { Logger.LogError("PROBE no round"); Done(); yield break; }
         }
+        if (levelBots)   // as SlotPicker's ADD BOT does: a bot on a chef nobody plays (SlotPicker kept it), no reload
+        {
+            Type spares = AccessTools.TypeByName("SlotPicker.Spares");
+            uint chef = spares != null ? (uint)AccessTools.Method(spares, "Take").Invoke(null, null) : 0u;
+            object added = chef != 0 ? AccessTools.Method(team, "AddLevelBot").Invoke(null, new object[] { chef }) : null;
+            yield return new WaitForSecondsRealtime(1f);
+            if (spares != null) AccessTools.Method(spares, "Release").Invoke(null, new object[] { null });   // the screen's end
+            yield return new WaitForSecondsRealtime(0.5f);
+            GameObject go = chef != 0 ? Team17.Online.Multiplayer.Messaging.EntitySerialisationRegistry.GetEntry(chef).m_GameObject : null;
+            Logger.LogInfo("PROBE AddLevelBot chef=" + chef + " added=" + (added != null) + " players=" + Team17.Online.ServerUserSystem.m_Users.Count
+                + " clientPlayers=" + Team17.Online.ClientUserSystem.m_Users.Count + " providers=" + PlayerIDProvider.s_AllProviders.Count
+                + " chefs=" + FindObjectsOfType<PlayerControls>().Length + " shown=" + (go != null && go.GetComponentsInChildren<Renderer>().Any(r => r.enabled))
+                + " id=" + (go != null ? go.GetComponent<PlayerIDProvider>().GetID().ToString() : "-") + " tag=" + (go != null ? go.tag : "-"));
+        }
         GameSession session = GameUtils.GetGameSession();
         var variant = session != null ? session.LevelSettings.SceneDirectoryVarientEntry : null;
         if (variant == null || variant.PlayerCount != 1 + bots) Logger.LogError("PROBE wrong variant: " + (variant != null ? variant.PlayerCount : -1) + " players for 1 + " + bots + " bots");
         Logger.LogInfo("PROBE round on, chefs=" + FindObjectsOfType<PlayerControls>().Length + " variant players=" + (variant != null ? variant.PlayerCount : -1)
-            + " type=" + (session != null && session.TypeSettings != null ? session.TypeSettings.Type.ToString() : "?") + " chopsPerSlice=" + GameUtils.GetWorkableChopsPerSlice() + " fps=" + (1f / Time.smoothDeltaTime).ToString("F0") + " vsync=" + QualitySettings.vSyncCount);
+            + " type=" + (session != null && session.TypeSettings != null ? session.TypeSettings.Type.ToString() : "?") + " chopsPerSlice=" + GameUtils.GetWorkableChopsPerSlice() + " fps=" + (1f / Time.smoothDeltaTime).ToString("F0") + " vsync=" + QualitySettings.vSyncCount
+            + " focus=" + Application.isFocused + " screen=" + Screen.width + "x" + Screen.height + " quality=" + QualitySettings.GetQualityLevel() + " volume=" + AudioListener.volume);
         foreach (PickupItemSpawner sp in FindObjectsOfType<PickupItemSpawner>())   // what each crate's prefab is made of
         {
             GameObject pf = sp.m_itemPrefab;
@@ -358,6 +564,17 @@ public class BotProbe : BaseUnityPlugin
                 + " stars=" + (variant != null ? variant.GetStarForPoints(s.GetTotalScore(), false) : -1) + " secs=" + Mathf.RoundToInt(Time.realtimeSinceStartup - start));
             Logger.LogInfo("RESULT gait " + GaitLine(gaits.Where(e => e.Key != null && (int)e.Key.PlayerIDProvider.GetID() != 0).Select(e => e.Value)));
         }
+        if (levelBots)   // the level's end with a player added mid-level, then what a scene other than this level does to its bots
+        {
+            if (flow != null && !flow.InRound)
+            {
+                yield return new WaitForSecondsRealtime(15f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "outro.png"));
+                yield return new WaitForSecondsRealtime(1f);
+            }
+            AccessTools.Method(team, "SceneChanged").Invoke(null, new object[] { "probe_elsewhere" });
+            Logger.LogInfo("PROBE after leaving: players=" + Team17.Online.ServerUserSystem.m_Users.Count);
+        }
         Done();
     }
 
@@ -376,7 +593,8 @@ public class BotProbe : BaseUnityPlugin
         T17InGameFlow game = T17InGameFlow.Instance;   // the bots' pads are dead while a dialog or menu is open: such a run is no measure
         object menu = game != null && game.m_Rootmenu != null ? game.m_Rootmenu.GetCurrentOpenMenu() : null;
         Logger.LogInfo("STATE t=" + Mathf.RoundToInt(t) + " score=" + s.GetTotalScore() + " delivered=" + s.TotalSuccessfulDeliveries + " x" + s.TotalMultiplier
-            + " failed=" + s_failed + " expired=" + s_expired + (T17DialogBoxManager.HasAnyOpenDialogs() ? " DIALOG-OPEN" : "") + (menu != null ? " MENU-OPEN=" + menu : "") + " tickets:" + tickets);
+            + " failed=" + s_failed + " expired=" + s_expired + (T17DialogBoxManager.HasAnyOpenDialogs() ? " DIALOG-OPEN" : "") + (menu != null ? " MENU-OPEN=" + menu : "")
+            + (Application.isFocused ? " FOCUSED" : "") + " tickets:" + tickets);   // focused, the game would read the player's gamepads
         Type team = AccessTools.TypeByName("ChefBots.Team");
         IList bots = team != null ? team.GetField("Bots", All).GetValue(null) as IList : null;
         foreach (PlayerControls c in FindObjectsOfType<PlayerControls>().OrderBy(p => (int)p.PlayerIDProvider.GetID()))
@@ -390,6 +608,18 @@ public class BotProbe : BaseUnityPlugin
                     {
                         object j = b.GetType().GetField("Job", All).GetValue(b);
                         job = " job=" + (j != null ? j.ToString() : "none");
+                        object pad = b.GetType().GetField("Pad", All).GetValue(b);
+                        Rigidbody rb = c.GetComponent<Rigidbody>();
+                        object mx = pad.GetType().GetField("MoveX", All).GetValue(pad), my = pad.GetType().GetField("MoveY", All).GetValue(pad);
+                        job += " BOTDIAG enabled=" + c.enabled + " active=" + c.gameObject.activeInHierarchy + " live=" + pad.GetType().GetMethod("Live", All).Invoke(pad, null)
+                            + " installed=" + pad.GetType().GetMethod("Installed", All).Invoke(pad, null) + " under=" + c.GetDirectlyUnderPlayerControl()
+                            + " kin=" + (rb != null ? rb.isKinematic.ToString() : "-") + " vel=" + (rb != null ? rb.velocity.ToString("F1") : "-")
+                            + " mv=" + mx.GetType().GetField("Amount", All).GetValue(mx) + "," + my.GetType().GetField("Amount", All).GetValue(my)
+                            + " phase=" + b.GetType().GetField("phase", All).GetValue(b) + " checking=" + b.GetType().GetField("checking", All).GetValue(b)
+                            + " tag=" + c.tag + " id=" + c.PlayerIDProvider.GetID()
+                            + " impl=" + (c.GetComponent<ClientPlayerControlsImpl_Default>() != null ? c.GetComponent<ClientPlayerControlsImpl_Default>().enabled.ToString() : "-")
+                            + " cols=" + c.GetComponentsInChildren<Collider>().Count(x => x.enabled) + "/" + c.GetComponentsInChildren<Collider>().Length
+                            + " parent=" + (c.transform.parent != null ? c.transform.parent.name : "-");
                     }
             Gait g;
             Logger.LogInfo("  CHEF " + c.PlayerIDProvider.GetID() + " at " + c.transform.position.ToString("F1") + " holds=" + (held != null ? held.name : "-")
@@ -397,13 +627,35 @@ public class BotProbe : BaseUnityPlugin
         }
     }
 
+    private static void UiDump(Transform t, string indent, System.Text.StringBuilder sb)
+    {
+        RectTransform r = t as RectTransform;
+        sb.Append(indent).Append(t.gameObject.activeSelf ? "" : "(off) ").Append(t.name);
+        if (r != null) sb.Append(" rect=").Append(r.rect.ToString("F0")).Append(" anchor=").Append(r.anchorMin.ToString("F2")).Append(r.anchorMax.ToString("F2"))
+            .Append(" pivot=").Append(r.pivot.ToString("F2")).Append(" pos=").Append(r.anchoredPosition.ToString("F0")).Append(" scale=").Append(r.localScale.ToString("F2"));
+        foreach (Component c in t.GetComponents<Component>())
+        {
+            if (c == null || c is Transform) continue;
+            sb.Append(" [").Append(c.GetType().Name);
+            var lg = c as UnityEngine.UI.HorizontalOrVerticalLayoutGroup;
+            if (lg != null) sb.Append(" spacing=").Append(lg.spacing).Append(" pad=").Append(lg.padding.top).Append("/").Append(lg.padding.bottom).Append(" ctrlH=").Append(lg.childControlHeight).Append(" expH=").Append(lg.childForceExpandHeight);
+            var le = c as UnityEngine.UI.LayoutElement;
+            if (le != null) sb.Append(" min=").Append(le.minHeight).Append(" pref=").Append(le.preferredHeight).Append(" flex=").Append(le.flexibleHeight).Append(" ignore=").Append(le.ignoreLayout);
+            var fit = c as UnityEngine.UI.ContentSizeFitter;
+            if (fit != null) sb.Append(" v=").Append(fit.verticalFit);
+            sb.Append("]");
+        }
+        sb.Append("\n");
+        if (indent.Length < 24) for (int i = 0; i < t.childCount; i++) UiDump(t.GetChild(i), indent + "  ", sb);
+    }
+
     private void SetBots(int n)
     {
         PluginInfo info;
         if (!Chainloader.PluginInfos.TryGetValue("com.manhl.overcooked2.chefbots", out info)) { Logger.LogError("PROBE ChefBots not loaded"); return; }
-        foreach (ConfigDefinition d in info.Instance.Config.Keys)
-            if (d.Key == "Bots") info.Instance.Config[d].BoxedValue = n;
-        Logger.LogInfo("PROBE bots=" + n);
+        MethodInfo add = AccessTools.Method(AccessTools.TypeByName("ChefBots.Team"), "Add");   // what the lobby's Add bot chef does
+        for (int i = 0; i < n; i++) add.Invoke(null, new object[] { 0u });
+        Logger.LogInfo("PROBE bots=" + n + " players=" + Team17.Online.ServerUserSystem.m_Users.Count);
         // the game's own camera, so screenshots show the whole kitchen (the probe of probe 2 saw ChefCam leave bots out)
         if (Chainloader.PluginInfos.TryGetValue("com.manhl.overcooked2.chefcam", out info))
             foreach (ConfigDefinition d in info.Instance.Config.Keys)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using Team17.Online;
 using Team17.Online.Multiplayer.Messaging;
@@ -9,11 +10,13 @@ using UnityEngine.SceneManagement;
 namespace ChefBots
 {
     /// <summary>
-    /// Who the bots are. Every kitchen scene holds four chefs; the game keeps the ones players own and destroys
-    /// the rest. With bots on, a player alone keeps only their first chef, and the spare chefs (up to the bot
-    /// count) are kept and given player numbers Five to Seven: locally controlled, in no chef-switching set and
-    /// with no pad behind them, so only the bot's own controller moves them. Offline only: other machines would
-    /// destroy those chefs.
+    /// Who the bots are. A bot is a player in the game's own list of players (<see cref="ServerUserSystem"/>),
+    /// added from the lobby (<see cref="Lobby"/>) on the host's machine: the game gives it a lobby slot, a chef
+    /// look, a chef in every kitchen, the level variant and chopping rules for the whole team, and shows it to
+    /// online guests as one of the host's players. What marks it as a bot is that no pad is engaged for it
+    /// (<see cref="EngagementSlot.Count"/>), which every machine sees, since the slot is part of what the game
+    /// sends about a player. In a kitchen, the host's bot chefs get player numbers Five to Seven: in no
+    /// chef-switching set and with no pad behind them, so only the bot's own controller moves them.
     /// </summary>
     internal static class Team
     {
@@ -22,48 +25,180 @@ namespace ChefBots
         /// <summary>This level's bots, in the order they were made.</summary>
         internal static readonly List<Bot> Bots = new List<Bot>();
 
-        private static readonly List<uint> s_pending = new List<uint>();
-        private static readonly List<PlayerIDProvider> s_hidden = new List<PlayerIDProvider>();
-        private static int s_rules;
-
-        /// <summary>Bots play in this level: the level runs by the rules of that many more players (chopping).</summary>
-        internal static bool InPlay { get { return s_rules > 0; } }
-
-        private static Func<bool> s_inSession;
-
-        /// <summary>The bots a game with these users gets: none online, outside co-op, with a player on another
-        /// machine or in a Last Frontier scene.</summary>
-        internal static int CountFor(FastList<User> users)
+        /// <summary>A bot player, on any machine: no pad is engaged for it.</summary>
+        internal static bool IsBot(User user)
         {
-            if (users == null || users.Count == 0 || users.Count >= 4 || Plugin.Bots == null) return 0;
-            int wanted = Mathf.Clamp(Plugin.Bots.Value, 0, 3);
-            if (wanted == 0) return 0;
-            for (int i = 0; i < users.Count; i++)
-                if (users._items[i] == null || !users._items[i].IsLocal) return 0;
-            if (InSession()) return 0;
-            GameSession session = GameUtils.GetGameSession();
-            if (session == null || session.TypeSettings == null || session.TypeSettings.Type != GameSession.GameType.Cooperative) return 0;
-            return Mathf.Min(wanted, 4 - users.Count);
+            return user != null && user.Engagement == EngagementSlot.Count;
         }
 
-        internal static bool InSession()
+        /// <summary>The bot players in this list (in lobby order).</summary>
+        internal static int CountIn(FastList<User> users)
         {
-            if (s_inSession == null)
+            int n = 0;
+            for (int i = 0; users != null && i < users.Count; i++)
+                if (IsBot(users._items[i])) n++;
+            return n;
+        }
+
+        /// <summary>Bots can be added here: offline, or hosting, with a free place.</summary>
+        internal static bool CanAdd()
+        {
+            return ServerUserSystem.m_Users.Count < 4 && (!Status("IsInSession") || Status("IsHost"));
+        }
+
+        // ConnectionStatus is internal to the game's assembly.
+        private static readonly Dictionary<string, Func<bool>> s_status = new Dictionary<string, Func<bool>>();
+
+        private static bool Status(string name)
+        {
+            Func<bool> f;
+            if (!s_status.TryGetValue(name, out f))
             {
-                var method = AccessTools.Method("ConnectionStatus:IsInSession");
-                s_inSession = method != null ? (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), method) : () => false;
+                MethodInfo method = AccessTools.Method("ConnectionStatus:" + name);
+                f = method != null ? (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), method) : () => false;
+                s_status[name] = f;
             }
-            try { return s_inSession(); }
-            catch (Exception) { return false; }
+            return f();
         }
 
-        /// <summary>A kitchen the bots can work: a real kitchen level (orders, a pass), not a story or Frontier scene.</summary>
+        /// <summary>Adds a bot player on this machine, with a chef look nobody else wears.</summary>
+        internal static User Add(uint chef = 0u)
+        {
+            if (!CanAdd()) return null;
+            int number = CountIn(ServerUserSystem.m_Users) + 1;
+            // Added as a remote player would be (a local one with no pad would be taken for the second half
+            // of the first player's split pad), then marked local: it stays when the game goes offline.
+            User user = ServerUserSystem.AddUser(false, ServerUserSystem.s_LocalMachineId, null, chef, 0u, EngagementSlot.Count,
+                PadSide.Both, TeamID.None, User.PartyPersistance.Remain, null, FreeAvatar(), Lang.F("Bot chef {0}", "Đầu bếp máy {0}", number),
+                User.SplitStatus.NotSplit);
+            if (user != null) user.IsLocal = true;
+            Plugin.Log.LogInfo(user != null ? "Đã thêm đầu bếp máy " + number + "." : "Không còn chỗ cho đầu bếp máy.");
+            return user;
+        }
+
+        internal static void Remove(User user)
+        {
+            if (!IsBot(user)) return;
+            Drop(user);
+            Plugin.Log.LogInfo("Đã bỏ một đầu bếp máy.");
+        }
+
+        /// <summary>Takes every bot out: this machine is about to join someone else's game.</summary>
+        internal static void RemoveAll()
+        {
+            for (int i = ServerUserSystem.m_Users.Count - 1; i >= 0; i--)
+                if (IsBot(ServerUserSystem.m_Users._items[i])) Drop(ServerUserSystem.m_Users._items[i]);
+        }
+
+        private static void Drop(User user)
+        {
+            // The game deletes a removed player's chef by its ID; out of its kitchen that ID may be something else now.
+            user.EntityID = 0u;
+            user.Entity2ID = 0u;
+            // The game's drop-in monitor looks up a local player's pad as one leaves; a bot has none, and the throw
+            // there would skip telling everyone (the lobby, guests) that the list changed.
+            user.IsLocal = false;
+            ServerUserSystem.RemoveUser(user);
+        }
+
+        // --- bots for one level (SlotPicker's spot screen, which finds these by name) ----------------------
+
+        private static readonly List<User> s_levelBots = new List<User>();
+        private static string s_levelScene;
+
+        /// <summary>How many bots the host (or an offline game) could add to this kitchen for this level only; 0: none.</summary>
+        internal static int LevelSeats()
+        {
+            return CanAdd() && KitchenScene(null) ? 4 - ServerUserSystem.m_Users.Count : 0;
+        }
+
+        /// <summary>A bot for this level only, playing <paramref name="chef"/>: a chef of the loaded kitchen nobody plays,
+        /// which SlotPicker kept on every machine (the game would have destroyed it). No reload: the level keeps the
+        /// variant it was loaded in. The bot leaves when another scene comes up, a restart included. Null: not added.</summary>
+        internal static User AddLevelBot(uint chef)
+        {
+            EntitySerialisationEntry e = LevelSeats() > 0 ? EntitySerialisationRegistry.GetEntry(chef) : null;
+            PlayerControls controls = e != null && e.m_GameObject != null ? e.m_GameObject.GetComponent<PlayerControls>() : null;
+            if (controls == null) return null;
+            User user = Add(chef);
+            if (user == null) return null;
+            // Its state so far is this machine's (the game moves it on with this machine's players from here).
+            User host = UserSystemUtils.FindUser(ServerUserSystem.m_Users, null, ServerUserSystem.s_LocalMachineId);
+            if (host != null) user.GameState = host.GameState;
+            s_levelBots.Add(user);
+            s_levelScene = SceneManager.GetActiveScene().name;
+            // As a bot chef is set up while a level loads (BotChefNumberPatch, the game's input setup, TakeChefs),
+            // on a number no bot has (one taken out again leaves a gap).
+            int index = 0;
+            while (Bots.Exists(delegate(Bot b) { return b.Index == index; })) index++;
+            controls.PlayerIDProvider.OverridePlayerId((PlayerInputLookup.Player)((int)FirstBot + index));
+            ClientInputTransmitter input = controls.GetComponent<ClientInputTransmitter>();
+            if (input != null) input.Setup();
+            var bot = new Bot(controls, index);
+            bot.Pad.Install();
+            Bots.Add(bot);
+            Brain.LevelLoaded();
+            Plugin.Log.LogInfo("Đầu bếp máy chỉ cho màn này, ở đầu bếp " + chef + "; màn này có " + Bots.Count + " đầu bếp máy.");
+            return user;
+        }
+
+        /// <summary>A bot from <see cref="AddLevelBot"/> taken out again (SlotPicker's spot screen, before the level runs):
+        /// the player leaves, and its chef is nobody's again (SlotPicker hides it once the player is gone). False: none such.</summary>
+        internal static bool RemoveLevelBot(uint chef)
+        {
+            User user = s_levelBots.Find(delegate(User u) { return u.EntityID == chef; });
+            if (user == null) return false;
+            s_levelBots.Remove(user);
+            EntitySerialisationEntry e = EntitySerialisationRegistry.GetEntry(chef);
+            Bot bot = e != null ? Of(e.m_GameObject) : null;
+            if (bot != null)
+            {
+                bot.Stop();
+                Bots.Remove(bot);
+                Brain.LevelLoaded();
+            }
+            Drop(user);
+            Plugin.Log.LogInfo("Bỏ đầu bếp máy ở đầu bếp " + chef + "; màn này còn " + Bots.Count + " đầu bếp máy.");
+            return true;
+        }
+
+        /// <summary>A new scene: the bots added for one level leave unless it is that level itself.</summary>
+        internal static void SceneChanged(string scene)
+        {
+            if (s_levelBots.Count == 0 || scene == s_levelScene) return;
+            foreach (User user in s_levelBots) Drop(user);   // no-op for one already gone
+            Plugin.Log.LogInfo("Hết màn: bỏ " + s_levelBots.Count + " đầu bếp máy chỉ dành cho màn đó.");
+            s_levelBots.Clear();
+        }
+
+        /// <summary>An unlocked chef no other player has picked (the game's index for it), else any.</summary>
+        private static uint FreeAvatar()
+        {
+            AvatarDirectoryData directory = GameUtils.GetAvatarDirectoryData();
+            MetaGameProgress progress = GameUtils.GetMetaGameProgress();
+            if (directory == null || progress == null) return User.kInvalidChefAvatar;
+            var taken = new HashSet<uint>();
+            for (int i = 0; i < ServerUserSystem.m_Users.Count; i++) taken.Add(ServerUserSystem.m_Users._items[i].SelectedChefAvatar);
+            var free = new List<uint>();
+            foreach (ChefAvatarData a in progress.GetUnlockedAvatars())
+            {
+                int index = Array.IndexOf(directory.Avatars, a);
+                if (index >= 0 && !taken.Contains((uint)index)) free.Add((uint)index);
+            }
+            return free.Count > 0 ? free[UnityEngine.Random.Range(0, free.Count)] : User.kInvalidChefAvatar;
+        }
+
+        // --- in a kitchen ----------------------------------------------------------------------------------
+
+        /// <summary>A kitchen the bots can work: a co-op kitchen level (orders, a pass), not Versus, a story or a
+        /// Last Frontier scene. Elsewhere a bot's chef stands still.</summary>
         internal static bool KitchenScene(Component anyInScene)
         {
             string scene = anyInScene != null ? anyInScene.gameObject.scene.name : SceneManager.GetActiveScene().name;
             if (scene != null && scene.StartsWith("s_lf_", StringComparison.Ordinal)) return false;   // Last Frontier
-            LevelConfigBase config = GameUtils.GetLevelConfig();
-            return config is KitchenLevelConfigBase;
+            GameSession session = GameUtils.GetGameSession();
+            if (session == null || session.TypeSettings == null || session.TypeSettings.Type != GameSession.GameType.Cooperative) return false;
+            return GameUtils.GetLevelConfig() is KitchenLevelConfigBase;
         }
 
         internal static bool IsBot(GameObject chef)
@@ -82,192 +217,122 @@ namespace ChefBots
         internal static void Clear()
         {
             Bots.Clear();
-            s_pending.Clear();
-            s_hidden.Clear();
-            s_rules = 0;
             Brain.Reset();
         }
 
-        // --- level load ------------------------------------------------------------------------------------
+        /// <summary>This machine's bot player that owns this chef, and its place among the bots; null if none.</summary>
+        internal static User OwnerOf(uint entity, out int index)
+        {
+            index = 0;
+            FastList<User> users = ClientUserSystem.m_Users;
+            for (int i = 0; entity != 0 && i < users.Count; i++)
+            {
+                User user = users._items[i];
+                if (!user.IsLocal || !IsBot(user)) continue;
+                if (user.EntityID == entity || user.Entity2ID == entity) return user;
+                index++;
+            }
+            return null;
+        }
 
-        /// <summary>Server side: which unowned chefs become bots (sorted by their scene number).</summary>
-        internal static void PickChefs(CampaignKitchenLoaderManager loader, FastList<User> users)
+        /// <summary>After the game's chef setup: each of this machine's bot players' chef gets the bot controller.</summary>
+        internal static void TakeChefs()
         {
             Clear();
-            int count = CountFor(users);
-            if (count == 0 || !KitchenScene(loader)) return;
-            if (users.Count == 1) users._items[0].Entity2ID = 0u;   // the player keeps one chef; the second is a bot's
-            var all = new List<PlayerIDProvider>();
-            for (int i = 0; i < PlayerIDProvider.s_AllProviders.Count; i++)
-            {
-                PlayerIDProvider p = PlayerIDProvider.s_AllProviders._items[i];
-                if (p != null && p.GetComponent<PlayerControls>() != null) all.Add(p);
-            }
-            all.Sort(delegate (PlayerIDProvider a, PlayerIDProvider b) { return ((int)a.GetID()).CompareTo((int)b.GetID()); });
-            foreach (PlayerIDProvider p in all)
-            {
-                if (s_pending.Count >= count) break;
-                EntitySerialisationEntry e = EntitySerialisationRegistry.GetEntry(p.gameObject);
-                if (e == null || Owned(users, e.m_Header.m_uEntityID)) continue;
-                s_pending.Add(e.m_Header.m_uEntityID);
-            }
-            s_rules = s_pending.Count;
-            Plugin.Log.LogInfo("Màn này có " + s_pending.Count + " đầu bếp máy.");
-        }
-
-        private static bool Owned(FastList<User> users, uint id)
-        {
+            FastList<User> users = ClientUserSystem.m_Users;
             for (int i = 0; i < users.Count; i++)
-                if (users._items[i].EntityID == id || users._items[i].Entity2ID == id) return true;
-            return false;
-        }
-
-        /// <summary>Client side, before the game destroys unowned chefs: the bots' chefs get their numbers and step out
-        /// of the list the game destroys from (and sets players' controls up from).</summary>
-        internal static void HideChefs()
-        {
-            s_hidden.Clear();
-            for (int i = 0; i < s_pending.Count; i++)
             {
-                EntitySerialisationEntry e = EntitySerialisationRegistry.GetEntry(s_pending[i]);
-                if (e == null || e.m_GameObject == null) continue;
-                PlayerIDProvider p = e.m_GameObject.GetComponent<PlayerIDProvider>();
-                if (p == null) continue;
-                p.OverridePlayerId((PlayerInputLookup.Player)((int)FirstBot + s_hidden.Count));
-                PlayerIDProvider.s_AllProviders.Remove(p);
-                s_hidden.Add(p);
-            }
-            s_pending.Clear();
-        }
-
-        /// <summary>After the game's chef setup: the bots' chefs come back, dressed, with the bot controller plugged in.</summary>
-        internal static void ShowChefs(bool failed)
-        {
-            for (int i = 0; i < s_hidden.Count; i++)
-            {
-                PlayerIDProvider p = s_hidden[i];
-                if (p == null) continue;
-                if (!PlayerIDProvider.s_AllProviders.Contains(p)) PlayerIDProvider.s_AllProviders.Add(p);
-                if (failed) continue;
-                PlayerControls chef = p.GetComponent<PlayerControls>();
-                if (chef == null) continue;
-                try { Dress(p, ClientUserSystem.m_Users.Count + i); }   // a seat no player has: its colour is free
-                catch (Exception error) { Plugin.Log.LogWarning("Không đổi được trang phục đầu bếp máy: " + error.Message); }
+                User user = users._items[i];
+                if (!user.IsLocal || !IsBot(user)) continue;
+                EntitySerialisationEntry e = EntitySerialisationRegistry.GetEntry(user.EntityID);
+                PlayerControls chef = e != null && e.m_GameObject != null ? e.m_GameObject.GetComponent<PlayerControls>() : null;
+                if (chef == null || !KitchenScene(chef)) continue;
                 var bot = new Bot(chef, Bots.Count);
                 bot.Pad.Install();
                 Bots.Add(bot);
             }
-            s_hidden.Clear();
-            if (Bots.Count > 0) Brain.LevelLoaded();
-        }
-
-        /// <summary>The look of player <paramref name="seat"/> + 1's default chef, in a chef other than the player's own.</summary>
-        private static void Dress(PlayerIDProvider p, int seat)
-        {
-            ChefMeshReplacer mesh = p.GetComponent<ChefMeshReplacer>();
-            KitchenBootstrapManager boot = GameUtils.RequireManager<KitchenBootstrapManager>();
-            GameSession.SelectedChefData look = boot != null ? boot.GetDefaultChef(seat) : null;
-            if (mesh == null || look == null) return;
-            ChefAvatarData avatar = look.Character;
-            var taken = new HashSet<ChefAvatarData>();
-            FastList<User> users = ClientUserSystem.m_Users;
-            for (int i = 0; i < users.Count; i++)
-                if (users._items[i].SelectedChefData != null) taken.Add(users._items[i].SelectedChefData.Character);
-            foreach (Bot other in Bots)
+            if (Bots.Count > 0)
             {
-                ChefMeshReplacer m = other.Chef.GetComponent<ChefMeshReplacer>();
-                if (m != null && m.GetChefData() != null) taken.Add(m.GetChefData().Character);
+                Plugin.Log.LogInfo("Màn này có " + Bots.Count + " đầu bếp máy.");
+                Brain.LevelLoaded();
             }
-            if (avatar == null || taken.Contains(avatar))
-            {
-                AvatarDirectoryData directory = GameUtils.GetAvatarDirectoryData();
-                if (directory != null)
-                    foreach (ChefAvatarData a in directory.Avatars)
-                        if (a != null && a.ActuallyAllowed && !taken.Contains(a)) { avatar = a; break; }
-            }
-            mesh.SetChefData(new GameSession.SelectedChefData(avatar, look.Colour), true);
         }
     }
 
-    [HarmonyPatch(typeof(CampaignKitchenLoaderManager), "AssignChefEntities")]
-    internal static class AssignChefsPatch
+    /// <summary>A bot's chef is numbered Five to Seven instead of the next local player number, before the game
+    /// sorts chefs into chef-switching sets (and other mods count local players' chefs).</summary>
+    [HarmonyPatch(typeof(ClientKitchenLoader), "SetupMyChef")]
+    internal static class BotChefNumberPatch
     {
-        // After Last Frontier's own postfix (it also takes the solo player's second chef away, in its scenes).
-        [HarmonyPriority(Priority.Low)]
-        private static void Postfix(CampaignKitchenLoaderManager __instance, FastList<User> users)
+        private static void Postfix(uint entityID)
         {
-            try { Team.PickChefs(__instance, users); }
-            catch (Exception error) { Plugin.Fail("AssignChefEntities", error); Team.Clear(); }
+            try
+            {
+                int index;
+                if (Team.OwnerOf(entityID, out index) == null) return;
+                EntitySerialisationEntry e = EntitySerialisationRegistry.GetEntry(entityID);
+                PlayerIDProvider p = e != null && e.m_GameObject != null ? e.m_GameObject.GetComponent<PlayerIDProvider>() : null;
+                if (p != null) p.OverridePlayerId((PlayerInputLookup.Player)((int)Team.FirstBot + index));
+            }
+            catch (Exception error) { Plugin.Fail("SetupMyChef", error); }
+        }
+    }
+
+    /// <summary>A player alone gets one chef, not the game's two (setting OneChefAlone): the second is nobody's, so the
+    /// game destroys it as the level loads (or SlotPicker keeps it for a bot added on its spot screen).</summary>
+    [HarmonyPatch(typeof(CampaignKitchenLoaderManager), "AssignChefEntities")]
+    internal static class OneChefAlonePatch
+    {
+        private static void Postfix(FastList<User> users)
+        {
+            if (Plugin.OneChefAlone.Value && users.Count == 1) users._items[0].Entity2ID = 0u;
         }
     }
 
     [HarmonyPatch(typeof(ClientKitchenLoader), "AssignChefOwnershipFromNetwork")]
     internal static class ChefOwnershipPatch
     {
-        // First among the prefixes: Slot Picker's own prefix then records only the players' chefs, so it never
-        // offers a bot's spot as a free one.
-        [HarmonyPriority(Priority.First)]
-        private static void Prefix()
-        {
-            try { Team.HideChefs(); }
-            catch (Exception error) { Plugin.Fail("HideChefs", error); }
-        }
-
         private static Exception Finalizer(Exception __exception)
         {
-            try { Team.ShowChefs(__exception != null); }
-            catch (Exception error) { Plugin.Fail("ShowChefs", error); }
+            try
+            {
+                if (__exception == null) Team.TakeChefs();
+                else Team.Clear();
+            }
+            catch (Exception error) { Plugin.Fail("TakeChefs", error); Team.Clear(); }
             return __exception;
         }
     }
 
-    /// <summary>With bots, a level plays as it does for that many players: the game picks the level's
-    /// variant (order speed, star scores) by the number of players.</summary>
-    [HarmonyPatch(typeof(SceneDirectoryData.SceneDirectoryEntry), "GetSceneVarient")]
-    internal static class TeamVariantPatch
+    /// <summary>Joining someone else's game: bots stay home (they only play on the host's machine). The game's own
+    /// step here would also wait forever for a bot's pad to disengage.</summary>
+    [HarmonyPatch(typeof(UserSystemUtils), "DisengageNonRequiredUsersForOnline")]
+    internal static class JoinOtherPatch
     {
-        private static void Postfix(SceneDirectoryData.SceneDirectoryEntry __instance, int _playerCount, ref SceneDirectoryData.PerPlayerCountDirectoryEntry __result)
+        private static void Prefix()
+        {
+            try { Team.RemoveAll(); }
+            catch (Exception error) { Plugin.Fail("DisengageNonRequiredUsersForOnline", error); }
+        }
+    }
+
+    /// <summary>Online Arcade: each player picks a theme; a bot picks Random as soon as anyone picks.</summary>
+    [HarmonyPatch(typeof(ServerLobbyFlowController), "SelectTheme")]
+    internal static class BotThemePatch
+    {
+        private static void Postfix(ServerLobbyFlowController __instance, LobbyFlowController.ThemeChoice[] ___m_userChoices)
         {
             try
             {
-                FastList<User> users = ClientUserSystem.m_Users;
-                if (__result == null || users == null || _playerCount != users.Count) return;
-                int bots = Team.CountFor(users);
-                if (bots == 0 || !Kitchen(__result)) return;
-                SceneDirectoryData.PerPlayerCountDirectoryEntry[] all = __instance.SceneVarients;
-                for (int i = 0; all != null && i < all.Length; i++)
-                    if (all[i] != null && all[i].PlayerCount == _playerCount + bots && Kitchen(all[i]) && all[i].SceneName == __result.SceneName)
+                FastList<User> users = ServerUserSystem.m_Users;
+                for (int i = 0; ___m_userChoices != null && i < users.Count && i < ___m_userChoices.Length; i++)
+                    if (Team.IsBot(users._items[i]) && (___m_userChoices[i] == null || ___m_userChoices[i].m_theme == SceneDirectoryData.LevelTheme.Count))
                     {
-                        __result = all[i];
-                        return;
+                        __instance.SelectTheme(SceneDirectoryData.LevelTheme.Random, i);
+                        return;   // that call's own postfix picks for the next bot
                     }
             }
-            catch (Exception error) { Plugin.Fail("GetSceneVarient", error); }
-        }
-
-        private static bool Kitchen(SceneDirectoryData.PerPlayerCountDirectoryEntry v)
-        {
-            return v.LevelConfig is KitchenLevelConfigBase && (v.SceneName == null || !v.SceneName.StartsWith("s_lf_", StringComparison.Ordinal));
-        }
-    }
-
-    /// <summary>A player alone chops each slice five times (the game's make-up for switching chefs while one keeps
-    /// chopping); with bots the team chops as a team does. Both places the game asks.</summary>
-    [HarmonyPatch(typeof(WorkableItem), "GetChopTimeMultiplier")]
-    internal static class TeamChopPatch
-    {
-        private static void Postfix(ref int __result)
-        {
-            if (__result > 1 && Team.InPlay) __result = 1;
-        }
-    }
-
-    [HarmonyPatch(typeof(GameUtils), "GetWorkableChopsPerSlice")]
-    internal static class TeamChopsPerSlicePatch
-    {
-        private static void Postfix(ref int __result)
-        {
-            if (__result > 1 && Team.InPlay) __result = 1;
+            catch (Exception error) { Plugin.Fail("SelectTheme", error); }
         }
     }
 }

@@ -7,8 +7,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.3.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.4.0")]
 
 namespace SlotPicker
 {
@@ -18,7 +18,7 @@ namespace SlotPicker
     /// starts. The game still hands out chefs by lobby place; this mod only moves the chefs and their
     /// respawn points (see Spots.cs), so colours, controls and network ownership are untouched.
     /// </summary>
-    [BepInPlugin(Id, "Slot Picker", "1.1.3")]
+    [BepInPlugin(Id, "Slot Picker", "1.1.4")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("Overcooked2.exe")]
@@ -44,6 +44,7 @@ namespace SlotPicker
             try
             {
                 _harmony.PatchAll(typeof(Plugin).Assembly);
+                ClientKitchenLoader.OnChefsSetupComplete += KeepSpares;
                 Log.LogInfo("Đã tải Slot Picker: mỗi màn sẽ hiện màn chọn chỗ đứng trước khi bắt đầu.");
             }
             catch (Exception error)
@@ -57,10 +58,25 @@ namespace SlotPicker
         {
             SlotSync.Tick();
             Resync.Tick();
+            Spares.Tick();
+        }
+
+        /// <summary>The game's step between giving players their chefs and destroying the rest.</summary>
+        private static void KeepSpares()
+        {
+            try
+            {
+                Spares.Keep();
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Không giữ được các đầu bếp không ai chơi: " + error);
+            }
         }
 
         private void OnDestroy()
         {
+            ClientKitchenLoader.OnChefsSetupComplete -= KeepSpares;
             if (_harmony != null) _harmony.UnpatchSelf();
         }
     }

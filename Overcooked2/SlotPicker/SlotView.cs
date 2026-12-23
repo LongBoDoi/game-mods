@@ -23,7 +23,7 @@ namespace SlotPicker
     /// </summary>
     internal sealed class SlotView
     {
-        internal enum Status { None, Choosing, Ready, Waiting, Loading, NoMod }
+        internal enum Status { None, Choosing, Ready, Waiting, Loading, NoMod, Bot }
 
         /// <summary>What one spot's marker shows.</summary>
         internal struct MarkerInfo
@@ -40,6 +40,9 @@ namespace SlotPicker
             public bool Asked;
             public float PunchAt;
             public float DeniedAt;
+            /// <summary>The bot button: a free spot a bot could go on (a faint "+ BOT"), or, with arrows, the spot picked
+            /// (free: add one there; a bot's: take it out).</summary>
+            public bool BotSpot;
         }
 
         private sealed class MarkerView
@@ -74,6 +77,8 @@ namespace SlotPicker
         private static readonly Color ReadyColour = new Color(0.55f, 1f, 0.5f, 1f);
         private static readonly Color ShadowColour = new Color(0.08f, 0.14f, 0.22f, 0.8f);
         private static readonly Color FreeColour = new Color(0.55f, 0.6f, 0.68f, 1f);
+        // Everything about bots (their status, the spots one can go on) is drawn in this one colour.
+        private static readonly Color BotColour = new Color(0.45f, 0.88f, 1f, 1f);
 
         private GameArt _art;
         private GameObject _root;
@@ -81,6 +86,8 @@ namespace SlotPicker
         private RectTransform _markersRoot;
         private RectTransform _top;
         private RectTransform _legend;
+        private GameObject _legendItems, _botLegend, _botHint;
+        private Text _botsLabel, _botSelect, _botHintText;
         private Text _tag;
         private GameObject _skipTrack;
         private RectTransform _skipFill;
@@ -114,13 +121,14 @@ namespace SlotPicker
             get { return _root != null && !_closing; }
         }
 
-        internal static SlotView Build(GameArt art, PlayerInputLookup.Player legendPlayer, bool showSwitch, string skipLabel)
+        /// <param name="botsLabel">The label of ChefBots' add-bots button; null: not shown.</param>
+        internal static SlotView Build(GameArt art, PlayerInputLookup.Player legendPlayer, bool showSwitch, string skipLabel, string botsLabel)
         {
             var view = new SlotView();
             view._art = art;
             view.BuildCanvas();
             view.BuildTop();
-            view.BuildLegend(legendPlayer, showSwitch, skipLabel);
+            view.BuildLegend(legendPlayer, showSwitch, skipLabel, botsLabel);
             view._openedAt = Time.unscaledTime;
             view.ApplyOpen(Time.unscaledTime);
             return view;
@@ -175,7 +183,7 @@ namespace SlotPicker
             tagBox.anchoredPosition = new Vector2(total / 2f - TagWidth / 2f, -58f);
         }
 
-        private void BuildLegend(PlayerInputLookup.Player player, bool showSwitch, string skipLabel)
+        private void BuildLegend(PlayerInputLookup.Player player, bool showSwitch, string skipLabel, string botsLabel)
         {
             _legend = Child("Legend", _root.transform);
             _legend.anchorMin = _legend.anchorMax = new Vector2(0.5f, 0f);
@@ -184,6 +192,7 @@ namespace SlotPicker
             _legend.anchoredPosition = new Vector2(0f, 24f);
             AddImage(_legend, _art.Get(GameArt.LegendSprite), new Color(0.2f, 0.42f, 0.55f, 1f));
             RectTransform items = Child("Items", _legend, new Vector2(0f, 2f), new Vector2(1460f, 50f));
+            _legendItems = items.gameObject;
             HorizontalLayoutGroup row = MakeRow(items, 8f);
 
             GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
@@ -196,6 +205,13 @@ namespace SlotPicker
                 Spacer(row.transform, 16f);
                 GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.PlayerSwitch, player, 38f, "SWITCH", _art.Header);
                 AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("SWITCH CHEF", "ĐỔI ĐẦU BẾP"));
+            }
+            if (botsLabel != null)
+            {
+                Spacer(row.transform, 16f);
+                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.Curse, player, 38f, "Y", _art.Header);
+                _botsLabel = AddLabel(row.transform, _art.Header, 26, BotColour, botsLabel);
+                BuildBotLegend(player);
             }
             Spacer(row.transform, 16f);
             GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 38f, "SKIP", _art.Header);
@@ -218,6 +234,58 @@ namespace SlotPicker
             AddImage(_skipFill, null, ReadyColour);
             _skipTrack = track.gameObject;
             ShowSkipProgress(0f);
+        }
+
+        /// <summary>
+        /// While a bot is being placed: the legend says what each button does now, and a line under the plate says
+        /// what is going on (the rest of the screen is still the kitchen, with every free spot marked "+ BOT").
+        /// </summary>
+        private void BuildBotLegend(PlayerInputLookup.Player player)
+        {
+            RectTransform items = Child("BotItems", _legend, new Vector2(0f, 2f), new Vector2(1460f, 50f));
+            HorizontalLayoutGroup row = MakeRow(items, 8f);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
+            _botSelect = AddLabel(row.transform, _art.Header, 26, BotColour, Lang.T("ADD THE BOT HERE", "THÊM ĐẦU BẾP MÁY Ở ĐÂY"));
+            Spacer(row.transform, 16f);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 38f, "BACK", _art.Header);
+            AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("CANCEL", "THÔI"));
+            _botLegend = items.gameObject;
+            _botLegend.SetActive(false);
+
+            // Under the plate (which sits 62 below the middle of the top strip, 104 tall).
+            RectTransform hint = Child("BotHint", _top, new Vector2(0f, -150f), new Vector2(1100f, 52f));
+            AddImage(hint, _art.Get(GameArt.LegendSprite), new Color(0.2f, 0.42f, 0.55f, 1f));
+            RectTransform hintText = Child("Text", hint, new Vector2(0f, 2f), new Vector2(1060f, 44f));
+            _botHintText = AddText(hintText, _art.Header, 28, BotColour, TextAnchor.MiddleCenter, "", true);
+            AddShadow(_botHintText.gameObject);
+            _botHint = hint.gameObject;
+            _botHint.SetActive(false);
+        }
+
+        /// <summary>
+        /// The bot legend: how many more bots fit and how many added here can be taken out (none of either greys it
+        /// out), and whether someone is picking a spot for the button now (the legend then shows what confirming does
+        /// there, <paramref name="onBot"/>: take that bot out, and the hint line shows under the plate).
+        /// </summary>
+        internal void ShowBots(int left, int removable, bool placing, bool onBot)
+        {
+            if (!IsAlive || _botsLabel == null) return;
+            string label = left > 0 && removable > 0 ? Lang.F("ADD / REMOVE BOT ({0} LEFT)", "THÊM / BỎ ĐẦU BẾP MÁY (CÒN {0})", left)
+                : left > 0 ? Lang.F("ADD BOT ({0} LEFT)", "THÊM ĐẦU BẾP MÁY (CÒN {0})", left)
+                : removable > 0 ? Lang.T("REMOVE BOT", "BỎ ĐẦU BẾP MÁY")
+                : Lang.T("NO ROOM FOR BOTS", "HẾT CHỖ CHO ĐẦU BẾP MÁY");
+            if (_botsLabel.text != label) _botsLabel.text = label;
+            _botsLabel.color = left > 0 || removable > 0 ? BotColour : FreeColour;
+            string select = onBot ? Lang.T("REMOVE THIS BOT", "BỎ ĐẦU BẾP MÁY NÀY") : Lang.T("ADD THE BOT HERE", "THÊM ĐẦU BẾP MÁY Ở ĐÂY");
+            if (_botSelect.text != select) _botSelect.text = select;
+            _botSelect.color = onBot ? DeniedColour : BotColour;
+            string hint = removable == 0 ? Lang.T("ADDING A BOT CHEF: MOVE TO A + BOT SPOT AND CONFIRM", "THÊM ĐẦU BẾP MÁY: CHỌN MỘT CHỖ + MÁY RỒI CHỐT")
+                : left == 0 ? Lang.T("REMOVING A BOT CHEF: MOVE TO IT AND CONFIRM", "BỎ ĐẦU BẾP MÁY: CHỌN ĐẦU BẾP ĐÓ RỒI CHỐT")
+                : Lang.T("CONFIRM ON A + BOT SPOT TO ADD A BOT, ON A BOT TO REMOVE IT", "CHỐT Ở CHỖ + MÁY ĐỂ THÊM, Ở ĐẦU BẾP MÁY ĐỂ BỎ");
+            if (_botHintText.text != hint) _botHintText.text = hint;
+            if (_legendItems.activeSelf == placing) _legendItems.SetActive(!placing);
+            if (_botLegend.activeSelf != placing) _botLegend.SetActive(placing);
+            if (_botHint.activeSelf != placing) _botHint.SetActive(placing);
         }
 
         private MarkerView BuildMarker(int number, RectTransform parent)
@@ -544,18 +612,24 @@ namespace SlotPicker
         private void ShowMarker(MarkerView view, MarkerInfo info, float now, float pulse, bool edge)
         {
             bool free = string.IsNullOrEmpty(info.Label);
-            Color colour = free || info.Colour == null ? FreeColour : info.Colour.UIColour;
+            bool cursor = info.Arrows >= 0;
+            // Placing a bot: the picked spot reads as the bot that will stand there, every other free spot as a place it could go.
+            bool botPick = info.BotSpot && cursor && free, botFree = info.BotSpot && !cursor && free;
+            bool botRemove = info.BotSpot && cursor && !free;   // on a bot added here: confirming takes it out
+            Color colour = botRemove ? DeniedColour : botPick ? BotColour : free || info.Colour == null ? FreeColour : info.Colour.UIColour;
             colour.a = 1f;
             float deniedAge = now - info.DeniedAt;
             if (deniedAge >= 0f && deniedAge < DeniedSeconds) colour = Color.Lerp(DeniedColour, colour, deniedAge / DeniedSeconds);
             view.BadgeImage.color = view.BadgeImage.sprite != null ? colour : WithAlpha(colour, 0.9f);
-            view.Label.text = free ? Lang.T("FREE", "TRỐNG") : info.Label;
-            view.Label.color = free ? FreeColour : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : TitleColour;
-            view.Status.text = StatusText(info.Status);
-            view.Status.color = info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : NeutralColour;
+            view.Label.text = botRemove ? Lang.T("REMOVE BOT?", "BỎ MÁY NÀY?") : botPick ? Lang.T("BOT HERE?", "MÁY Ở ĐÂY?")
+                : botFree ? Lang.T("+ BOT", "+ MÁY") : free ? Lang.T("FREE", "TRỐNG") : info.Label;
+            view.Label.color = botRemove ? DeniedColour : botPick || botFree ? BotColour : free ? FreeColour
+                : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : info.Status == Status.Bot ? BotColour : TitleColour;
+            view.Status.text = botRemove ? Lang.T("CONFIRM TO REMOVE", "CHỐT ĐỂ BỎ") : botPick ? Lang.T("CONFIRM TO ADD", "CHỐT ĐỂ THÊM") : StatusText(info.Status);
+            view.Status.color = botRemove ? DeniedColour : botPick || info.Status == Status.Bot ? BotColour
+                : info.Status == Status.Ready || info.Status == Status.Waiting ? ReadyColour : NeutralColour;
 
             SetArrows(view, info.Arrows);
-            bool cursor = info.Arrows >= 0;
             if (cursor)
             {
                 float alpha = info.Asked ? 0.45f : pulse;
@@ -567,7 +641,7 @@ namespace SlotPicker
                 ((RectTransform)view.Right.transform).anchoredPosition = new Vector2(66f + nudge, 34f);
             }
             // A spot outside this view, pinned to its edge, is drawn smaller and fainter.
-            view.Group.alpha = (free && !cursor ? 0.7f : 1f) * (edge ? 0.75f : 1f);
+            view.Group.alpha = (botFree ? 0.55f + 0.3f * pulse : free && !cursor ? 0.7f : 1f) * (edge ? 0.75f : 1f);
             float grow = (cursor && !info.Asked ? 1.12f : 1f) * (edge ? EdgeScale : 1f);
             view.Root.localScale = new Vector3(grow, grow, 1f);
             view.Badge.localScale = Punch(now - info.PunchAt, 0.25f);
@@ -584,6 +658,7 @@ namespace SlotPicker
                 case Status.Waiting: return Lang.T("WAITING FOR THE OTHERS...", "ĐANG CHỜ NGƯỜI KHÁC...");
                 case Status.Loading: return Lang.T("LOADING...", "ĐANG TẢI...");
                 case Status.NoMod: return Lang.T("NO MOD", "CHƯA CÀI MOD");
+                case Status.Bot: return Lang.T("BOT CHEF", "ĐẦU BẾP MÁY");
                 default: return "";
             }
         }
