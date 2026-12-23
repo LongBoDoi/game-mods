@@ -1,0 +1,64 @@
+# Trying it in the game
+
+A probe starts the game without a window or sound, carries out a list of steps and takes photos.
+
+**The user works on the same computer: minimal probes, in the background only.** Write one short steps file with just what is still unproven. Never start the game with a window, and use only the two commands below. Run it as a background command, one at a time, never with a build beside it. 240 is the limit in seconds. Results on both systems: `CustomLevels/shots/*.png` and `CustomLevels/last-log.txt` (not in git).
+
+**Mac**
+
+    SET=<set> STEPS=<absolute path>/steps.txt Overcooked2/CustomLevels/probe/run.sh 240
+
+It installs the set in the player's game, where it stays, and puts saves and settings back. It waits up to 10 minutes if the game is open; then ask the user to say when they are done, don't close it. The game can't be played during the probe. If a run was cut off and says so: `run.sh --restore`.
+
+**Windows** (Steam must be running)
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File Overcooked2/ChefBots/probe/run.ps1 240 -Set <set> -Steps <path>/steps.txt
+
+It plays in a copy of the game in `.tools/oc2-probe-game`, which the ChefBots probe uses too (the first run copies the whole game, about 10 GB, slowly on purpose: check the disk space), on a hidden desktop, and only reads the player's own game. So nothing is installed yet. When the level is good:
+
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File Overcooked2/installer/Install.ps1 -Only CustomLevels
+
+with the game closed. If `Overcooked2/dist/levels` exists from an earlier release build, the installer takes the sets from there, not the new one. The level part of `run.ps1` was written on a Mac and tried only with a pretend game: expect to fix something small on its first real run, and then delete this sentence.
+
+**What keeps it light**, on both: no window and no sound, 10 frames a second once a level runs, and a priority below everything the user does (`taskpolicy -b` on the Mac, below normal on Windows). Leave that in. If the computer is busy the game loads slowly; the step after a LOAD therefore starts counting when the level is there. Give waits more seconds rather than the game more power. On the Mac a whole run with one level took about four minutes that way. The same settings have not yet run on a real Windows computer.
+
+## Steps
+
+One line each: `seconds to wait|action;action|photo name`. A run for a new level:
+
+```
+1|PLAIN;ENGAGE:One|
+25|LOAD:s_<scene>|
+30|GRID;MENU;COOK;SERVE;STACKS;HAND|
+9|STACKS;POS:traffic|hud
+1|RENDER|
+1|FALL:17.9,-6|
+7|CHEFS;HUDOFF|plain
+1|QUIT|
+```
+
+| Action | Tells |
+|---|---|
+| PLAIN | switches off mods that change camera or start (always first) |
+| GRID | stations nobody could use: `bad=0` |
+| MENU | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
+| COOK | fills the utensils, for a photo |
+| SERVE | hands in the oldest order: score goes up |
+| HAND, then STACKS some seconds later | a plate and a glass through every pass, and where they came back |
+| POS:name | where objects are; twice, to see that they move |
+| FALL:x,z, then CHEFS | a chef dropped there comes back on the floor |
+| RENDER | milliseconds a frame at 1080p. A photo in the same step has no HUD |
+| PLATES | dishes on real plates, laid out at x 300 (photo with `TOP:x,y,z,pitch`, back with UNTOP) |
+| HUDOFF | for the level's picture |
+
+For belts and teleporters: CONV, BELT, BELTPOS. `Probe.cs` has the rest.
+
+## Reading the result
+
+- `UNITY ...` lines are the game's errors, with a stack. First find out whose they are: `UI.Image.get_mainTexture` comes from the game's menu and appears without our level too. A `NullReferenceException` in `PseudoPrefab...` is ours: a wrong path ID or a missing bundle.
+- `unresolved level references` means a null in one of the level's lists, and the level doesn't start.
+- "Default audio device was changed" is the computer, not the level.
+- On a Mac, in `hud.png` the cooking signs over the pots stand too far out sideways, because the game without a window thinks the screen is 4:3. That is the photo's fault. Trust the panels and the kitchen.
+- Look at the photos yourself. A clean log does not show boats in houses, white leaves or a bird over the stove.
+
+Don't use the other probes here for a level: those of ChefCam, ChefMemory and LastFrontier open a window.

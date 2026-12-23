@@ -17,7 +17,7 @@ def _ptrs(node, fn):
             return
         for v in node.values():
             _ptrs(v, fn)
-    elif isinstance(node, list):
+    elif isinstance(node, (list, tuple)):
         for v in node:
             _ptrs(v, fn)
 

@@ -1,0 +1,2 @@
+# bash cannot run it with Windows line ends
+scripts/py text eol=lf

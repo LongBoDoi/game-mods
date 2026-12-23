@@ -1,0 +1,26 @@
+#!/bin/bash
+# The Python of this skill: py [arguments of python]. The same on a Mac and on Windows (Git Bash).
+# The first call puts Python and its packages into Overcooked2/.tools/python (not in git) and nowhere else: no installer,
+# no PATH, no registry, no pip cache. To remove it, delete that folder. It runs at low priority, so it stays out of the user's way.
+set -e
+PY=3.14.11; TAG=20261215; PACKAGES="UnityPy==1.25.4 pillow==13.0.0 numpy==2.5.5"
+T="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)/Overcooked2/.tools"
+bin=bin/python3; low="nice -n 19"
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)  os=aarch64-apple-darwin; sum=31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c; low="taskpolicy -b";;
+  Darwin-x86_64) os=x86_64-apple-darwin; sum=9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191;;
+  MINGW*|MSYS*|CYGWIN*) os=x86_64-pc-windows-msvc; sum=2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d; bin=python.exe;;
+  *) echo "no Python chosen for $(uname -sm)" >&2; exit 1;;
+esac
+if [ "$(cat "$T/python/packages.txt" 2>/dev/null)" != "$PY $PACKAGES" ]; then
+  echo "setting up Python $PY in $T/python (once, about 24 MB to download)" >&2
+  new="$T/python-new"; rm -rf "$new"; mkdir -p "$new"
+  (cd "$new"
+  curl -fsSL -o p.tgz "https://github.com/astral-sh/python-build-standalone/releases/download/$TAG/cpython-$PY%2B$TAG-$os-install_only_stripped.tar.gz"
+  [ "$( (sha256sum p.tgz 2>/dev/null || shasum -a 256 p.tgz) | cut -d' ' -f1)" = "$sum" ] || { echo "the download of Python is damaged" >&2; exit 1; }
+  tar xzf p.tgz
+  "python/$bin" -m pip --isolated --disable-pip-version-check install -q --no-cache-dir $PACKAGES >&2
+  echo "$PY $PACKAGES" > python/packages.txt)
+  rm -rf "$T/python"; mv "$new/python" "$T/python"; rm -rf "$new"
+fi
+exec $low "$T/python/$bin" -s -X utf8 "$@"

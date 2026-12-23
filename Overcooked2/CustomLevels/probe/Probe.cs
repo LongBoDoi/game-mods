@@ -17,7 +17,8 @@ public class LevelProbe : BaseUnityPlugin
     private string dir;
     private string[] steps = new string[0];
     private int index;
-    private float due = -1f;
+    private float due = -1f, wait = 3f;
+    private string loading;   // the scene a LOAD step asked for, until it is there
     private bool started;
     private static bool topView;
     private static Vector3 topPos; private static Quaternion topRot;
@@ -28,25 +29,44 @@ public class LevelProbe : BaseUnityPlugin
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "steps.txt");
         if (File.Exists(file)) steps = File.ReadAllLines(file).Where(l => l.Trim() != "" && !l.StartsWith("#")).ToArray();
-        SceneManager.sceneLoaded += (s, m) => Logger.LogInfo("SCENE " + s.name + " " + m);
+        Application.runInBackground = true;
+        QualitySettings.vSyncCount = 0;
+        var seen = new System.Collections.Generic.HashSet<string>();
+        Application.logMessageReceived += (text, stack, kind) =>
+        {
+            if (kind == LogType.Log || kind == LogType.Warning) return;
+            text += "\n" + (stack != "" ? stack : new System.Diagnostics.StackTrace().ToString());  // the engine's own errors come without one
+            if (seen.Add(text)) Logger.LogError("UNITY " + text);
+        };
+        SceneManager.sceneLoaded += (s, m) =>
+        {
+            Logger.LogInfo("SCENE " + s.name + " " + m);
+            if (loading == null || !string.Equals(s.name, loading, StringComparison.OrdinalIgnoreCase)) return;
+            loading = null; due = Time.realtimeSinceStartup + wait;   // the next step's wait starts here: a throttled game loads slowly
+        };
         var h = new Harmony("zz.probe.level");
         Type skills = AccessTools.TypeByName("ChefSkills.SkillSelectScreen");
         MethodInfo wrap = skills != null ? AccessTools.Method(skills, "Wrap") : null;
         if (wrap != null) h.Patch(wrap, prefix: new HarmonyMethod(typeof(LevelProbe), "SkipSkills"));
+        h.Patch(AccessTools.Method(typeof(FixedAspectRatio), "ComputeAspectRatioRect"), prefix: new HarmonyMethod(typeof(LevelProbe), "NoBars"));
         Camera.onPreCull += c => { if (topView && c != null && c.name == "Camera") { c.transform.position = topPos; c.transform.rotation = topRot; } };
     }
 
     private static bool SkipSkills(IEnumerator original, ref IEnumerator __result) { __result = original; return false; }
+    // without a window the screen is 640x480, which the game letterboxes; the photos are 16:9 like a player's screen
+    private static bool NoBars(ref Rect __result) { __result = new Rect(0f, 0f, 1f, 1f); return false; }
 
     private void Update()
     {
+        AudioListener.volume = 0f;
+        Application.targetFrameRate = Time.timeSinceLevelLoad < 15f ? 30 : 10;   // enough for the steps, and a third of the work
         if (!started)
         {
             if (SceneManager.GetActiveScene().name != "StartScreen") return;
             started = true;
             due = Time.realtimeSinceStartup + 12f;
         }
-        if (index >= steps.Length || Time.realtimeSinceStartup < due) return;
+        if (index >= steps.Length || Time.realtimeSinceStartup < due || loading != null) return;
         string[] parts = steps[index].Split('|');
         index++;
         foreach (string raw in parts.Length > 1 ? parts[1].Split(';') : new string[0])
@@ -56,16 +76,46 @@ public class LevelProbe : BaseUnityPlugin
             try { Do(a); }
             catch (Exception e) { Logger.LogError("STEP " + a + ": " + e); }
         }
-        if (parts.Length > 2 && parts[2].Trim() != "") ScreenCapture.CaptureScreenshot(Path.Combine(dir, parts[2].Trim() + ".png"));
-        float wait;
-        due = Time.realtimeSinceStartup + (index < steps.Length && float.TryParse(steps[index].Split('|')[0], out wait) ? wait : 3f);
+        if (parts.Length > 2 && parts[2].Trim() != "") Shot(Path.Combine(dir, parts[2].Trim() + ".png"));
+        if (index >= steps.Length || !float.TryParse(steps[index].Split('|')[0], out wait)) wait = 3f;
+        due = Time.realtimeSinceStartup + wait;
     }
+
+    // run.sh starts the game without a window (-batchmode), where ScreenCapture has nothing to capture: draw the
+    // cameras into a texture instead, then the HUD through a camera of its own, far from the scene.
+    private static void Shot(string file)
+    {
+        var rt = new RenderTexture(1280, 720, 24);
+        foreach (Camera c in Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth)) Draw(c, rt);
+        var ui = new GameObject("probe ui").AddComponent<Camera>();
+        ui.enabled = false; ui.clearFlags = CameraClearFlags.Depth; ui.farClipPlane = 50f;
+        ui.transform.position = new Vector3(0f, 5000f, 0f);
+        Canvas[] hud = FindObjectsOfType<Canvas>().Where(c => c.isRootCanvas && c.enabled && c.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
+        ui.targetTexture = rt;
+        float[] scales = hud.Select(c => c.scaleFactor).ToArray();
+        foreach (Canvas c in hud) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = ui; c.planeDistance = 10f; c.scaleFactor = rt.width / 1920f; }
+        Canvas.ForceUpdateCanvases();
+        ui.Render();
+        for (int i = 0; i < hud.Length; i++) { hud[i].renderMode = RenderMode.ScreenSpaceOverlay; hud[i].worldCamera = null; hud[i].scaleFactor = scales[i]; }
+        ui.targetTexture = null;
+        Destroy(ui.gameObject);
+        var old = RenderTexture.active;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        RenderTexture.active = old;
+        File.WriteAllBytes(file, tex.EncodeToPNG());
+        Destroy(tex);
+        rt.Release();
+    }
+
+    private static void Draw(Camera c, RenderTexture rt) { c.targetTexture = rt; c.Render(); c.targetTexture = null; }
 
     private void Do(string a)
     {
         Logger.LogInfo("DO " + a);
         if (a.StartsWith("ENGAGE:")) Engage(a.Substring(7));
-        else if (a.StartsWith("LOAD:")) AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager").GetMethod("LoadLevelServer", All).Invoke(null, new object[] { a.Substring(5) });
+        else if (a.StartsWith("LOAD:")) { loading = a.Substring(5); AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager").GetMethod("LoadLevelServer", All).Invoke(null, new object[] { loading }); }
         else if (a == "STATE") Logger.LogInfo("STATE scene=" + SceneManager.GetActiveScene().name + " chefs=" + FindObjectsOfType<PlayerControls>().Length);
         else if (a == "INVENTORY") Inventory();
         else if (a == "CONV") Conv();
@@ -77,6 +127,24 @@ public class LevelProbe : BaseUnityPlugin
         else if (a == "PAUSE") { var tm = FindObjectOfType<TimeManager>(); if (tm != null) tm.SetPaused(TimeManager.PauseLayer.Main, true, this); }
         else if (a == "HUDOFF") foreach (Canvas c in FindObjectsOfType<Canvas>()) c.enabled = false;
         else if (a == "GRID") Grid();
+        else if (a == "MENU") Menu();
+        else if (a == "COOK") Cook();
+        else if (a == "SERVE") Serve();
+        else if (a == "PLATES") Plates();
+        else if (a == "HAND") Hand();
+        else if (a == "STACKS") foreach (ServerPlateStackBase t in FindObjectsOfType<ServerPlateStackBase>()) Logger.LogInfo("STACKS " + t.GetType().Name + " " + t.GetPlatingStep().name + " x" + t.GetSize() + " at " + t.transform.position);
+        else if (a.StartsWith("POS:")) foreach (Transform t in FindObjectsOfType<Transform>().Where(t => t.name.StartsWith(a.Substring(4)))) Logger.LogInfo("POS " + t.name + " " + t.position + " " + t.eulerAngles);
+        else if (a == "RENDER") RenderTime();
+        else if (a == "PLAIN") foreach (var mod in BepInEx.Bootstrap.Chainloader.PluginInfos.Values.Where(m => m.Metadata.Name.StartsWith("Chef Cam") || m.Metadata.Name.StartsWith("ChefCam") || m.Metadata.Name.Replace(" ", "") == "SlotPicker"))
+        {   // the level's own camera and a round that starts by itself; not written to the mods' settings files
+            mod.Instance.Config.SaveOnConfigSet = false;
+            foreach (var key in mod.Instance.Config.Keys.Where(k => k.Key == "Enabled" || k.Key == "Mode").ToArray())
+            {
+                var set = mod.Instance.Config[key];
+                set.BoxedValue = key.Key == "Enabled" ? false : Enum.Parse(set.SettingType, "SplitScreen");  // Monitors keeps the camera even when off
+                Logger.LogInfo("PLAIN " + mod.Metadata.Name + " " + key.Key + "=" + set.BoxedValue);
+            }
+        }
         else if (a == "FIRE") { var cfg = GameUtils.GetLevelConfig(); Logger.LogInfo("FIRE config=" + (cfg != null) + " fire=" + (cfg != null && cfg.m_hazardInfo != null && cfg.m_hazardInfo.FireConfigData != null)); }
         else if (a == "QUIRKS") Quirks();
         else if (a == "CHEFS") foreach (PlayerControls pc in FindObjectsOfType<PlayerControls>()) Logger.LogInfo("CHEF " + pc.name + " at " + pc.transform.position);
@@ -102,6 +170,159 @@ public class LevelProbe : BaseUnityPlugin
             Logger.LogInfo("GRID bad " + g.name + " at " + g.transform.position + " reg=" + reg.X + "," + reg.Z + " real=" + real.X + "," + real.Z + " owner=" + owner);
         }
         Logger.LogInfo("GRID total=" + total + " bad=" + bad);
+    }
+
+    private static OrderDefinitionNode[] Dishes()
+    {
+        return ((KitchenLevelConfigBase)GameUtils.GetLevelConfig()).GetAllRecipes().Distinct().ToArray();
+    }
+
+    // MENU: each dish of the level must come out of the game's matching as its own model (they are laid out at x 300 for a
+    // photo), and each of its steps must have a utensil that takes all it needs.
+    private void Menu()
+    {
+        var items = new System.Collections.Generic.List<GameObject>();  // what comes out of the crates, chopped or not
+        foreach (PickupItemSpawner s in FindObjectsOfType<PickupItemSpawner>())
+            for (var p = typeof(PickupItemSpawner).GetField("m_itemPrefab", All).GetValue(s) as GameObject; p != null && !items.Contains(p); )
+            {
+                items.Add(p);
+                var w = p.GetComponent<WorkableItem>();
+                p = w != null ? w.GetNextPrefab() : null;
+            }
+        OrderDefinitionNode[] dishes = Dishes();
+        int bad = 0;
+        for (int i = 0; i < dishes.Length; i++)
+        {
+            OrderDefinitionNode d = dishes[i];
+            GameObject model = GameUtils.GetOrderPlatingPrefab(d, d.m_platingStep);
+            if (model == null || model != d.m_platingPrefab) { bad++; Logger.LogInfo("MENU bad model " + d.name + " " + (model != null ? model.name : "null")); }
+            string why = Missing(d, items);
+            if (why != "") { bad++; Logger.LogInfo("MENU bad step " + d.name + ": " + why); }
+            if (model == null) continue;
+            var g = (GameObject)Instantiate(model, new Vector3(300f + i % 13, 0f, -(i / 13)), Quaternion.identity);
+            foreach (Renderer r in g.GetComponentsInChildren<Renderer>())
+                foreach (Material m in r.sharedMaterials)
+                    if (m == null || m.shader == null || !m.shader.isSupported) { bad++; Logger.LogInfo("MENU bad material " + d.name + " " + (m != null ? m.name : "null")); }
+        }
+        var known = (OrderDefinitionNode[])typeof(GameUtils).GetMethod("GetAllOrderNodes", All).Invoke(null, null);
+        int plates = 0;
+        foreach (CompositeOrderNode d in dishes.OfType<CompositeOrderNode>().Where(x => x.GetType() == typeof(CompositeOrderNode)))
+            for (int mask = 1; mask < 1 << d.m_composition.Length; mask++)  // a plate with only some of the parts on it
+            {
+                var some = new CompositeAssembledNode { m_composition = d.m_composition.Where((c, i) => (mask >> i & 1) == 1).Select(c => c.Convert()).ToArray() };
+                AssembledDefinitionNode simple = some.Simpilfy();
+                plates++;
+                if (known.Any(k => k.m_platingPrefab != null && k.m_platingStep == d.m_platingStep && AssembledDefinitionNode.MatchingAlreadySimple(simple, k.Convert().Simpilfy()))) continue;
+                bad++;
+                Logger.LogInfo("MENU bad plate " + d.name + " parts " + mask);
+            }
+        Logger.LogInfo("MENU plates=" + plates + " known=" + known.Length);
+        Logger.LogInfo("MENU dishes=" + dishes.Length + " items=" + items.Count + " bad=" + bad);
+    }
+
+    private static string Missing(OrderDefinitionNode node, System.Collections.Generic.List<GameObject> items)
+    {
+        var parts = node as CompositeOrderNode;
+        if (parts == null) return items.Any(i => Is(i, node)) ? "" : "no crate for " + node.name;
+        string why = string.Join("; ", parts.m_composition.Select(c => Missing(c, items)).Where(w => w != "").Distinct().ToArray());
+        var cooked = node as CookedCompositeOrderNode;
+        Func<GameObject, int> room = g => g.GetComponent<IngredientContainer>().m_capacity;
+        if (cooked != null && !FindObjectsOfType<CookableContainer>().Any(c =>
+        {
+            var h = c.GetComponent<ServerCookingHandler>();
+            return h != null && h.AccessCookingType == cooked.m_cookingStep && room(c.gameObject) >= parts.m_composition.Length && parts.m_composition.All(x => x is CompositeOrderNode
+                ? c.m_approvedContentsList == null || c.m_approvedContentsList.GetPrefabForNode(x.Convert()) != null || c.GetComponent<MixableContainer>() != null
+                : items.Any(i => Is(i, x) && c.AllowItemPlacement(i, default(PlacementContext), h)));
+        })) why += " no utensil for " + cooked.m_cookingStep.name + "(" + string.Join("+", parts.m_composition.Select(x => x.name).ToArray()) + ")";
+        if (node is MixedCompositeOrderNode && !FindObjectsOfType<MixableContainer>().Any(c =>
+            room(c.gameObject) >= parts.m_composition.Length && parts.m_composition.All(x => c.m_ApprovedIngredients.Any(y => y != null && AssembledDefinitionNode.Matching(x.Convert(), y)))))
+            why += " no mixer for " + string.Join("+", parts.m_composition.Select(x => x.name).ToArray());
+        return why;
+    }
+
+    private static bool Is(GameObject item, OrderDefinitionNode what)
+    {
+        var p = item.GetComponent<IngredientPropertiesComponent>();
+        return p != null && AssembledDefinitionNode.Matching(p.GetOrderComposition(), what);
+    }
+
+    // PLATES: put dishes on real plates and glasses, last of the menu first, and lay those out at x 300, z -20 for a photo.
+    private void Plates()
+    {
+        var dishes = Dishes().Reverse().ToList();
+        int n = 0;
+        foreach (ServerPlate p in FindObjectsOfType<ServerPlate>())
+        {
+            var d = dishes.FirstOrDefault(x => x.m_platingStep == p.GetPlatingStep());
+            if (d == null) continue;
+            dishes.Remove(d);
+            var c = d as CompositeOrderNode;
+            var parts = c != null && c.GetType() == typeof(CompositeOrderNode) ? c.m_composition : new[] { d };
+            foreach (var x in parts) p.GetComponent<ServerIngredientContainer>().AddIngredient(x.Convert());
+            foreach (Rigidbody b in p.GetComponentsInParent<Rigidbody>()) b.isKinematic = true;
+            p.transform.SetParent(null);
+            p.transform.position = new Vector3(300f + n % 10 * 1.2f, 0f, -20f - n / 10 * 1.2f);
+            Logger.LogInfo("PLATES " + n++ + " " + d.name);
+        }
+    }
+
+    // COOK: fill every pot, pan... with what one of the dishes needs.
+    private void Cook()
+    {
+        var all = new System.Collections.Generic.List<OrderDefinitionNode>();
+        Action<OrderDefinitionNode> walk = null;
+        walk = n => { all.Add(n); var c = n as CompositeOrderNode; if (c != null) foreach (var x in c.m_composition) walk(x); };
+        foreach (var d in Dishes()) walk(d);
+        int k = 0;
+        foreach (ServerCookingHandler h in FindObjectsOfType<ServerCookingHandler>())
+        {
+            var box = h.GetComponent<ServerIngredientContainer>();
+            var fit = all.OfType<CookedCompositeOrderNode>().Where(n => n.m_cookingStep == h.AccessCookingType).ToArray();
+            if (box == null || fit.Length == 0) continue;
+            var pick = fit[(k++ * 7) % fit.Length];
+            foreach (var c in pick.m_composition) box.AddIngredient(c.Convert());
+            Logger.LogInfo("COOK " + h.name + " " + h.transform.position + " " + pick.name);
+        }
+    }
+
+    // SERVE: hand in the oldest order at the pass.
+    private void Serve()
+    {
+        var flow = FindObjectOfType<ServerCampaignFlowController>();
+        var team = flow.GetMonitorForTeam(TeamID.One);
+        var orders = team.OrdersController.ActiveRecipes;
+        Logger.LogInfo("SERVE orders=" + string.Join(", ", orders.Select(o => o.m_order.name).ToArray()) + " score=" + team.Score.GetTotalScore());
+        var first = orders[0].m_order;
+        flow.FoodDelivered(first.Convert(), first.m_platingStep, FindObjectOfType<ServerPlateStation>());
+        Logger.LogInfo("SERVE " + first.name + " left=" + team.OrdersController.ActiveRecipes.Count + " score=" + team.Score.GetTotalScore());
+    }
+
+    // HAND: at every pass, a chef's plate and glass from the clean piles, each with a dish on it. STACKS some seconds later
+    // shows what came back, and where.
+    private void Hand()
+    {
+        ICarrier carrier = FindObjectsOfType<PlayerControls>().SelectMany(p => p.GetComponents<MonoBehaviour>()).OfType<ICarrier>().First(c => c is ICarrierPlacement);
+        foreach (ServerPlateStation pass in FindObjectsOfType<ServerPlateStation>())
+            foreach (PlatingStepData kind in Dishes().Select(d => d.m_platingStep).Distinct())
+            {
+                ServerCleanPlateStack pile = FindObjectsOfType<ServerCleanPlateStack>().Where(t => t.GetPlatingStep() == kind).OrderByDescending(t => t.GetSize()).First();
+                pile.HandlePickup(carrier, Vector2.zero);
+                GameObject plate = ((ICarrierPlacement)carrier).TakeItem();
+                OrderDefinitionNode dish = Dishes().First(d => d.m_platingStep == kind);
+                plate.GetComponent<ServerIngredientContainer>().AddIngredient(dish.Convert());
+                pass.GetComponent<ServerAttachStation>().AddItem(plate, Vector2.up);
+                Logger.LogInfo("HAND " + dish.name + " on " + kind.name + " at the pass " + pass.transform.position + " back to " + pass.GetReturnStation(kind).transform.position);
+            }
+    }
+
+    // RENDER: how long the level's camera takes for a 1080p frame. A photo in the same step comes out without the HUD.
+    private void RenderTime()
+    {
+        var rt = new RenderTexture(1920, 1080, 24); var px = new Texture2D(1, 1);
+        Camera cam = Camera.allCameras.First(c => c.name == "Camera");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 30; i++) { Draw(cam, rt); RenderTexture.active = rt; px.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null; }
+        Logger.LogInfo("RENDER " + watch.ElapsedMilliseconds / 30f + " ms a frame, renderers=" + FindObjectsOfType<Renderer>().Length);
     }
 
     // FALL:<x>,<z> : put the first chef over that (void) spot; CHEFS a few seconds later shows where it respawned.

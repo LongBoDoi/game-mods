@@ -1,5 +1,5 @@
 venv/
-probe-backup/
+probe-backup*/
 shots/
 last-log.txt
 probe/LevelProbe.dll

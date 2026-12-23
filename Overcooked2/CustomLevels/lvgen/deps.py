@@ -2,7 +2,7 @@
 import json
 import os
 
-_IDX = None
+_IDX, _IDS = None, {}
 
 
 def index():
@@ -12,6 +12,16 @@ def index():
         for cab in _IDX.values():
             cab["mb"] = {int(k): v for k, v in cab["mb"].items()}
     return _IDX
+
+
+def _exists(cab, pid):
+    """Is there such an object in that common bundle? The index knows only those that have a script."""
+    if cab not in _IDS:
+        import UnityPy
+        from build_level import L
+        files = list(UnityPy.load(os.path.join(L, "..", "..", index()[cab]["file"])).files.values())[0].files.values()
+        _IDS[cab] = {i for f in files if hasattr(f, "objects") for i in f.objects}
+    return pid in _IDS[cab]
 
 
 def bundles_for(roots):
@@ -29,8 +39,10 @@ def bundles_for(roots):
             missing.append((cab, pid))
             continue
         e = c["mb"].get(pid)
-        if e is None:
-            continue  # non-MonoBehaviour asset (material, texture...) lives in the common bundle itself
+        if e is None:  # a material, a texture...: it lives in the common bundle itself
+            if not _exists(cab, pid):
+                missing.append((cab, pid))
+            continue
         if e.get("bundleName"):
             out.add(e["bundleName"])
         for fid, rp in e.get("refs", []):

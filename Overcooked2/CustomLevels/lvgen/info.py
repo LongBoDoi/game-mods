@@ -3,6 +3,7 @@ screenshot) from the installed test_level info bundle."""
 import copy
 import UnityPy
 from lvgen.engine import _ptrs
+from lvgen.own import Adder, pid_of
 
 TEMPLATE_CAB = "CAB-e98a7d4b56f85d56ea2216bc86218ac9"
 # Every level gets the first level's sound and settings, whichever template LevelInfo it was copied from:
@@ -11,10 +12,33 @@ SHARED = ("inLevelMusicSO", "inLevelMusic", "inLevelAmbiences", "audioDirectoryS
           "disableDynamicParenting", "enableRespawnBounds")
 
 
-def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, author, uid, version, levels):
+COMMON = {"4558fbec2b8aed34ce01f9819ecf7c45": "common01", "28f03d12dd8723ff509d8abd00c401c6": "common01_textures",
+          "fda47fdffa73dbc8c09f84c1b164339b": "common02", "8def1e947f120a70ff0092bb160ac4c0": "common03"}
+
+
+def sound_roots(template_path, template):
+    """The sound SOs build_info copies from the first level's template LevelInfo to every level. The loader reads them
+    from their bundles at scene start (PseudoPrefabManager.SetAssetRef), so their bundles must be dependencies: a missing
+    one throws there and the level intro never finishes."""
+    sf = list(UnityPy.load(template_path).files.values())[0].files[TEMPLATE_CAB]
+    cab = sf.externals[0].path.lower().split("/")[-1]
+    assert COMMON[cab[4:]] == "common01", cab
+    for o in sf.objects.values():
+        t = o.read_typetree() if o.type.name == "MonoBehaviour" else {}
+        if t.get("m_Name") == template:
+            ptrs = [t["inLevelMusicSO"], t["onDeathEffectSO"]] + list(t["audioDirectorySOs"])
+            assert all(q["m_FileID"] in (0, 1) for q in ptrs), ptrs
+            return {(cab, q["m_PathID"]) for q in ptrs if q["m_FileID"] == 1 and q["m_PathID"]}
+    raise AssertionError("no template LevelInfo " + template)
+
+
+def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, author, uid, version, levels, own=None):
     """levels: dicts with template (the test_level LevelInfo object to reuse, e.g. 'LevelInfo_Test_5'), key, name,
-    name_zh, scene, recipes [(fileID-in-template-externals, pathID)], configs {'1p': {...}, ...}, dependencies,
-    max_orders, picture (PNG path or None). Returns {key: LevelInfo pathID}."""
+    name_zh, scene, recipes [(cab, pathID) or the name of an own recipe], configs {'1p': {...}, ...}, dependencies,
+    max_orders, picture (PNG path or None), and optionally min_orders (as many are always open; 2) and fields {LevelInfoSO field: value or list of such refs}.
+    own: (path of the info bundle to take object types from, function that adds our own recipes to an own.Adder and
+    returns the names of what the scenes use besides the recipes: that is kept and gets a container entry too).
+    Returns {key: LevelInfo pathID}."""
     env = UnityPy.load(template_path)
     bf = list(env.files.values())[0]
     sf = bf.files[TEMPLATE_CAB]
@@ -34,6 +58,8 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
         return objs[s["m_PathID"]].read_typetree()["m_ClassName"] if s["m_FileID"] == 0 else "?"
 
     mbs = {pid: script_class(pid) for pid, o in objs.items() if o.type.name == "MonoBehaviour"}
+    adder = Adder(sf, tts, own[0] if own else None)
+    shown = own[1](adder) if own else []
     setinfo = [p for p, c in mbs.items() if c == "LevelSetInfoSO"][0]
     by_name = {tt(p)["m_Name"]: p for p, c in mbs.items() if c == "LevelInfoSO"}
     infos = {lv["key"]: by_name[lv["template"]] for lv in levels}
@@ -51,8 +77,11 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
         li = tt(infos[lv["key"]])
         li["m_Name"] = "LevelInfo_" + lv["key"]
         li.update(levelName=lv["name"], levelNameZH=lv["name_zh"], sceneName=lv["scene"], debugRecipeCount=0,
-                  minOrderCount=2, maxOrderCount=lv["max_orders"], dependencies=list(lv["dependencies"]))
-        li["recipes"] = [{"m_FileID": f, "m_PathID": p} for f, p in lv["recipes"]]
+                  minOrderCount=lv.get("min_orders", 2), maxOrderCount=lv["max_orders"], dependencies=list(lv["dependencies"]))
+        li["recipes"] = [adder.ref(r) for r in lv["recipes"]]
+        for k, v in lv.get("fields", {}).items():
+            assert k in li, "LevelInfoSO has no " + k
+            li[k] = [r if isinstance(r, int) else adder.ref(r) for r in v] if isinstance(v, list) else v
         if li is not first:
             li.update({k: copy.deepcopy(first[k]) for k in SHARED if k in first})
         for n in ("1p", "2p", "3p", "4p"):
@@ -83,6 +112,8 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
             walk(r)
 
     walk(setinfo)
+    for name in shown:
+        walk(pid_of(name))
     ab_pid = [p for p, o in objs.items() if o.type.name == "AssetBundle"][0]
     for pid in list(objs):
         if pid not in keep and pid != ab_pid:
@@ -90,7 +121,7 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
             tts.pop(pid, None)
 
     for pid, t in tts.items():
-        if pid in objs and objs[pid].type.name != "Texture2D":
+        if pid in objs:
             objs[pid].save_typetree(t)
 
     # ---- AssetBundle container + preload table
@@ -130,6 +161,7 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
         sprite, tex = shots[lv["key"]]
         entries.append((f"{lvl}/screenshot.png", tex))
         entries.append((f"{lvl}/screenshot.png", sprite))
+    entries += [(f"assets/levelsets/{set_key}/own/{name.lower()}", pid_of(name)) for name in shown]
     ab = objs[ab_pid].read_typetree()
     table, cont = [], []
     for path, pid in sorted(entries):
@@ -137,6 +169,8 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
         cont.append([path, {"preloadIndex": len(table), "preloadSize": len(d), "asset": {"m_FileID": 0, "m_PathID": pid}}])
         table += d
     ab["m_PreloadTable"] = table
+    # Without its name here, nothing we refer to in a common bundle gets its script: recipes and steps load as null
+    ab["m_Dependencies"] = [COMMON[e.path[13:45]] for e in sf.externals if e.path.startswith("archive:/cab-")]
     ab["m_Container"] = cont
     ab["m_Name"] = ab["m_AssetBundleName"] = f"{set_key}/info_{set_key}"
     objs[ab_pid].save_typetree(ab)
@@ -144,7 +178,7 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
     # ---- rename the CAB (and its .resS, and texture stream paths)
     new_ress = cab + ".resS"
     for pid, o in objs.items():
-        if o.type.name == "Texture2D":
+        if o.type.name == "Texture2D" and pid not in tts:  # ours carry their pixels themselves
             t = o.read_typetree()
             sd = t.get("m_StreamData")
             if sd and sd.get("path"):

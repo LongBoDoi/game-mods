@@ -5,12 +5,37 @@ Template scene: Dmm/s_dmm_1 (standard scaffold). Every placed object is a copy o
 in common01. Output: orbitgalley/{info_orbitgalley, s_orbitgalley_1, s_orbitgalley_2} next to this file.
 Needs Python 3 with UnityPy and Pillow (pip install UnityPy) and the installed OC2DIYLevel pack (template levels).
 `python3 build_level.py --check <layout> [Recipe ...]` checks a layout without UnityPy and prints its numbers.
-probe/run.sh installs the set and tests it in the Mac game.
+probe/run.sh tests the set in the Mac game, ../ChefBots/probe/run.ps1 -Set orbitgalley in the Windows game.
 """
-import collections, hashlib, math, os, sys, uuid
+import collections, hashlib, math, os, re, sys, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-L = "/Users/dev/Library/Application Support/Steam/steamapps/common/Overcooked! 2/BepInEx/plugins/OC2DIYLevel/levels/"
+
+
+def pack_levels():
+    """The installed pack's levels folder, with a / at the end. The game is in $GAME_DIR or a Steam library, on Windows or a Mac."""
+    games, steam = [os.environ.get("GAME_DIR", "")], os.path.expanduser("~/Library/Application Support/Steam")
+    if sys.platform == "win32":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+                steam = winreg.QueryValueEx(key, "SteamPath")[0]
+        except OSError:
+            steam = ""
+    vdf = os.path.join(steam, "steamapps", "libraryfolders.vdf")
+    libs = [steam]
+    if os.path.isfile(vdf):
+        libs += [m.replace("\\\\", "\\") for m in re.findall(r'"path"\s+"([^"]+)"', open(vdf, encoding="utf-8").read())]
+    games += [os.path.join(lib, "steamapps", "common", "Overcooked! 2") for lib in libs if lib]
+    for game in filter(None, games):
+        levels = os.path.join(game, "BepInEx", "plugins", "OC2DIYLevel", "levels", "")
+        if os.path.isdir(levels):
+            return levels
+    print("OC2DIYLevel pack not found: only --check works. Install it, or set GAME_DIR to the game folder.", file=sys.stderr)
+    return ""
+
+
+L = pack_levels()
 SET, VERSION = "orbitgalley", "1.1.0"
 CAB = "CAB-" + hashlib.md5(b"orbitgalley-info-v1").hexdigest()
 C01 = "archive:/cab-4558fbec2b8aed34ce01f9819ecf7c45/cab-4558fbec2b8aed34ce01f9819ecf7c45"
@@ -38,7 +63,7 @@ INGREDIENTS = dict(  # crate item SOs (common01), by the names a layout's "#!cra
     Pasta=-497552763390992800, PastaTomato=948350769426713103, Fish=8664366297938668871,
     SushiPrawn=6143884776090497792,
 )
-# name: (common01 PseudoPrefabSORecipe SO, crates it needs, stations it needs). A CustomRecipeSO breaks FastInit.
+# name: (common01 PseudoPrefabSORecipe SO, crates it needs, stations it needs).
 # Stations: B board, H pot, P pan, F fryer, M mixer, O oven, G steamer. Chains decoded from the game's order assets.
 RECIPES = {
     "Sushi_Fish": (9222447937072224400, "Seaweed SushiRice SushiFish", "HB"),          # rice in a pot, chopped fish
@@ -126,6 +151,25 @@ def load_layout(path):
     return [r.ljust(w) for r in rows], crates
 
 
+def facing(grid, c, r):
+    """yaw so the station's front faces walkable floor (never a teleporter): 0 south, 90 west, 180 north, 270 east."""
+    for dc, dr, yaw in ((0, 1, 0), (0, -1, 180), (-1, 0, 90), (1, 0, 270)):
+        if 0 <= r + dr < len(grid) and 0 <= c + dc < len(grid[0]) and grid[r + dr][c + dc] in STAND:
+            return yaw
+    return None
+
+
+def pair(grid, c, r):
+    """Centre (col, row) and yaw of a 2-tile station whose second tile (lowercase) is east or south of (c, r)."""
+    mate = grid[r][c].lower()
+    if grid[r][c + 1:c + 2] == mate:
+        ok = [f for f in (facing(grid, c, r), facing(grid, c + 1, r)) if f in (0, 180)]
+        return c + 0.5, r, (ok or [0])[0]
+    assert r + 1 < len(grid) and grid[r + 1][c] == mate, ("pair partner missing", c, r)
+    ok = [f for f in (facing(grid, c, r), facing(grid, c, r + 1)) if f in (90, 270)]
+    return c, r + 0.5, (ok or [0])[0]
+
+
 def build(lv):
     from lvgen.engine import Bundle  # needs UnityPy
     grid, crates = load_layout(os.path.join(HERE, lv["layout"]))
@@ -134,7 +178,6 @@ def build(lv):
     assert not bad, lv["layout"] + " problems:\n" + "\n".join(f"col {c} row {r} {ch!r}: {why}" for (c, r), ch, why in bad)
     ing = {ch: INGREDIENTS[name] for ch, name in crates.items()}
     at = lambda c, r: grid[r][c] if 0 <= r < H and 0 <= c < W else " "
-    walk = lambda ch: ch in STAND  # a station never faces a teleporter tile
     oc, orow = W // 2, H // 2  # the kitchen is centred on the origin, inside the game's grid (see GRID)
     pos = lambda c, r: ((c - oc) * T, -(r - orow) * T)
 
@@ -200,13 +243,6 @@ def build(lv):
             s.tt(st)["pseudoPrefabSO"] = ptr(so)
         return g, st
 
-    def facing(c, r):
-        """yaw so the station's front faces walkable floor: 0 south, 90 west, 180 north, 270 east."""
-        for dc, dr, yaw in ((0, 1, 0), (0, -1, 180), (-1, 0, 90), (1, 0, 270)):
-            if walk(at(c + dc, r + dr)):
-                return yaw
-        return None
-
     n = {}
     def nm(base):
         n[base] = n.get(base, 0) + 1
@@ -215,23 +251,12 @@ def build(lv):
     def solid_at(c, r):
         return at(c, r) != " "
 
-    def pair(c, r):
-        """Centre and yaw of a 2-tile station whose second tile (lowercase) is east or south of (c, r)."""
-        mate = at(c, r).lower()
-        x, z = pos(c, r)
-        if at(c + 1, r) == mate:
-            ok = [f for f in (facing(c, r), facing(c + 1, r)) if f in (0, 180)]
-            return x + 0.5 * T, z, (ok or [0])[0]
-        assert at(c, r + 1) == mate, ("pair partner missing", c, r)
-        ok = [f for f in (facing(c, r), facing(c, r + 1)) if f in (90, 270)]
-        return x, z - 0.5 * T, (ok or [0])[0]
-
     portals, returns, servings = {}, [], []
     for r in range(H):
         for c in range(W):
             ch = at(c, r)
             x, z = pos(c, r)
-            yaw = facing(c, r) or 0
+            yaw = facing(grid, c, r) or 0
             if ch in "C":
                 place("stub", SO["counter"], nm("Counter"), x, 0.0, z, yaw)
             elif ch == "B":
@@ -266,10 +291,12 @@ def build(lv):
                 g, st = place("plates", SO["plates"], nm("CleanPlateStack"), x, 0.593, z, 0, utensils)
                 s.tt(st)["plateCount"] = lv["plates"]
             elif ch == "S":  # 2-tile sink: pivot between the tiles, long axis local x, front local +z
-                px, pz, pyaw = pair(c, r)
+                pc, pr, pyaw = pair(grid, c, r)
+                px, pz = pos(pc, pr)
                 place("stub", SO["sink"], nm("Sink"), px, 0.0, pz, pyaw + 180)
             elif ch == "X":  # 2-tile serving hatch: same pivot rule, chef side local -z
-                px, pz, pyaw = pair(c, r)
+                pc, pr, pyaw = pair(grid, c, r)
+                px, pz = pos(pc, pr)
                 g, st = place("serving", SO["serving"], nm("ServingStation"), px, 0.0, pz, pyaw)
                 servings.append((c, r, st))
             elif ch == "R":
@@ -590,10 +617,12 @@ def main():
         s, (W, H) = build(lv)
         deps, missing = bundles_for(scene_roots(s) | {(c01cab, RECIPES[r][0]) for r in lv["recipes"]})
         deps.add("bundle47")
-        print(lv["scene"], W, "x", H, "deps", sorted(deps), "unresolved", [m for m in missing if "5532a29" not in m[0]])
+        missing = [m for m in missing if "5532a29" not in m[0]]
+        assert not missing, (lv["scene"], "unresolved SOs", missing)
+        print(lv["scene"], W, "x", H, "deps", sorted(deps))
         built.append(s)
         infos.append(dict(template=lv["template"], key=lv["key"], name=lv["name"], name_zh=lv["name_zh"], scene=lv["scene"],
-                          recipes=[(1, RECIPES[r][0]) for r in lv["recipes"]], configs={f"{n}p": cfg(lv, n) for n in (1, 2, 3, 4)},
+                          recipes=[(c01cab, RECIPES[r][0]) for r in lv["recipes"]], configs={f"{n}p": cfg(lv, n) for n in (1, 2, 3, 4)},
                           dependencies=sorted(deps), max_orders=lv["max_orders"],
                           picture=lv["picture"] and os.path.join(HERE, lv["picture"])))
     pids = build_info(L + "test_level/info_test_level", os.path.join(out, "info_" + SET), cab=CAB, set_key=SET,

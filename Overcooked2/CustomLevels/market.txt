@@ -1,0 +1,23 @@
+# Floating Market, 25 x 15 tiles (1.2 m each): one room, the ring of stations is its wall. North is up.
+# . floor  1-4 chefs  C counter  B board  H pot  P pan  G steamer  F fryer  M mixer  O oven  L blender  K corner
+# Xx pass  Nn the pass in the middle (served from both sides)  R plates come back  r glasses come back
+# Q clean plates  q clean glasses  T bin  E extinguisher  the rest: crates
+# Both halves have every food (oranges and peaches only by the blenders). Crates were placed by a search for the
+# fewest steps from crate to board, stove and pass over the whole menu: 6.1 on average.
+#!crates i=Rice z=Noodles m=Meat k=Chicken p=Prawn f=Fish e=Egg o=Flour w=Milk y=Honey d=Chocolate l=Lettuce u=Cucumber
+#!crates c=Carrot t=Tomato g=Onion h=Mushroom a=Potato j=Corn b=BokChoy A=Banana I=Pineapple U=Melon J=Strawberry D=Orange V=Peach W=Ice
+KTCaCtCBHHRXxQHHHBCgChCEK
+u.......................t
+e.......................B
+B..cbjBgiz..C..zicBfkp..P
+M..oBDJBWw..C..eyBwmBe..P
+O.......................Q
+R.....1...........2.....X
+X..FFMLLL..NnrR..OMPPM..x
+x.....3...........4.....R
+Q.......................G
+O..yVBIABU..q..ABUoBdg..G
+M..wdfBmpe..C..WJIBajl..B
+B.......................u
+l.......................i
+KTCgChkBHHHQXxRPPBCbCTECK

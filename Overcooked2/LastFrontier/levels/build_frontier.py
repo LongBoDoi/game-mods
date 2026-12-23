@@ -17,9 +17,9 @@ Pictures: picture_<scene key>.png next to this file (top-down schematic of each 
   python build_frontier.py --check    check the layouts and print text maps and numbers (no UnityPy)
   python build_frontier.py --no-cr    hub soup = DLC07_Soup_onioncarrotpotatosoup (PseudoPrefabSORecipe) instead of
                                       Soup_Mushroom_SO (CustomRecipeSO); pantry.potato becomes DLC07_Potato for it
-Python: .tools/level-work/venv/bin/python (UnityPy 1.25, Pillow).
+Python with UnityPy 1.25 and Pillow; on Windows run it with -X utf8.
 """
-import collections, copy, hashlib, math, os, sys, uuid
+import collections, hashlib, math, os, sys, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CL = os.path.normpath(os.path.join(HERE, "..", "..", "CustomLevels"))
@@ -69,8 +69,6 @@ RECIPES = {
     "Steamed_Meat": (C01, 8589302843529647191, "flour meat", "BMG"),  # M8: the pigpen
     "Burger_Plain": (C01, -1968594672392727260, "bun meat", "BP"),
     "Burger_Cheese": (C01, -6168418988507196179, "bun meat cheese", "BP"),
-# Only common01 recipes: a recipe in common02/03 comes back null from the info bundle (FastInit: "unresolved level
-# references ... recipes=N"); common02/03 work inside scene bundles only.
 }
 # Fallback floor look under the plugin's ground (same 1.2 m quad family as alien_floor_tile_01).
 FLOOR = {"grass": (C03, 500083350490316379), "dirt": (C03, 5369691507079102136), "sand": (C03, 5369691507079102136),
@@ -384,37 +382,12 @@ def yaw_of(lay, c, r, kind):
 # ---------------------------------------------------------------- scene
 
 def prepare():
-    """The template scene with its stations, walls and floors cleared, and the prototypes build() copies."""
-    from lvgen.engine import Bundle  # needs UnityPy
-    s = Bundle(bl.L + "Dmm/s_dmm_1")
-
-    def go_with(cls):
-        for g in s.gameobjects():
-            for c in s.components(g):
-                if s.objs[c].type.name == "MonoBehaviour" and s.class_name(c) == cls:
-                    return g
-        raise KeyError(cls)
-
-    design = s.find_go("Design")[0]
-    hold = s.new_group("_protos", design, s.find_go("Utensils")[0])
-    proto = {
-        "stub": s.copy_subtree(s, s.find_go("Counter")[0], hold),
-        "board": s.copy_subtree(s, [g for g in s.gameobjects() if s.tt(g)["m_Name"] == "ChoppingCounter"][0], hold),
-        "crate": s.copy_subtree(s, go_with("PseudoPrefabDispenserStub"), hold),
-        "utensil": s.copy_subtree(s, go_with("PseudoPrefabCookingUtensilStub"), hold),
-        "serving": s.copy_subtree(s, go_with("PseudoPrefabServingStationStub"), hold),
-        "return": s.copy_subtree(s, go_with("PseudoPrefabPlateReturnStub"), hold),
-        "plates": s.copy_subtree(s, go_with("PseudoPrefabCleanPlateStackStub"), hold),
-        "colfloor": s.copy_subtree(s, s.find_go("Col_Floor")[0], hold),
-        "wall": s.copy_subtree(s, s.find_go("wall1")[0], hold),  # before Collision is cleared
-    }
-    for grp in ("Counters", "Utensils", "Collision", "Ground"):
-        for ch in s.children(s.find_go(grp)[0]):
-            s.delete_subtree(ch)
-    for name in ("Art", "Design", "Collision", "Counters", "Utensils", "Ground", "Chefs"):
-        s.tt(s.transform_of(s.find_go(name)[0]))["m_LocalPosition"] = {"x": 0.0, "y": 0.0, "z": 0.0}
-    markers = s.new_group("LF_Markers", design, s.find_go("Utensils")[0])
-    return dict(s=s, proto=proto, hold=hold, markers=markers, n={}, kill=s.find_go("KillPlane")[0])
+    """The cleared template scene with the prototypes build() copies (lvgen.scene.Stage)."""
+    from lvgen.scene import Stage  # needs UnityPy
+    st = Stage(bl.L)
+    s = st.s
+    markers = s.new_group("LF_Markers", st.design, s.find_go("Utensils")[0])
+    return dict(stage=st, s=s, markers=markers, kill=s.find_go("KillPlane")[0])
 
 
 def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
@@ -422,51 +395,19 @@ def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
     ctx from prepare() and each place's centre as origin, and only the Homestead (at the origin) sets the chefs and camera."""
     alone = ctx is None
     ctx = ctx or prepare()
-    s, proto, markers = ctx["s"], ctx["proto"], ctx["markers"]
+    s, stage, markers = ctx["s"], ctx["stage"], ctx["markers"]
     main = alone or lay.lv["key"] == "homestead"
     lv, H, W = lay.lv, lay.H, lay.W
     at = lay.at
     oc, orow = W // 2, H // 2
     pos = lambda c, r: ((c - oc) * T + origin[0], -(r - orow) * T + origin[1])
-    counters, utensils = s.find_go("Counters")[0], s.find_go("Utensils")[0]
-    collision, ground = s.find_go("Collision")[0], s.find_go("Ground")[0]
-
-    def ptr(cab, pid):
-        """PPtr to an SO in any common bundle, adding the external the first time (map-levels.md 3.6)."""
-        path = f"archive:/{cab}/{cab}"
-        for i, e in enumerate(s.scene.externals, 1):
-            if e.path == path:
-                return {"m_FileID": i, "m_PathID": pid}
-        e = copy.copy([e for e in s.scene.externals if e.path.endswith(C01)][0])
-        e.path = path
-        s.scene.externals.append(e)
-        return {"m_FileID": len(s.scene.externals), "m_PathID": pid}
-
-    so = lambda key: ptr(C01, bl.SO[key])
-
-    def stub_of(g):
-        for c in s.components(g):
-            if s.objs[c].type.name == "MonoBehaviour" and s.class_name(c).endswith("Stub"):
-                return c
-        raise KeyError(g)
-
-    def place(kind, sop, name, x, y, z, yaw=0, parent=None, scale=None, rot=None):
-        g = s.copy_subtree(s, proto[kind], parent or counters)
-        s.tt(g)["m_Name"] = name
-        t = s.tt(s.transform_of(g))
-        t["m_LocalPosition"] = {"x": round(x, 4), "y": y, "z": round(z, 4)}
-        t["m_LocalRotation"] = rot or bl.yaw_quat(yaw)
-        t["m_LocalScale"] = scale or {"x": 1.0, "y": 1.0, "z": 1.0}
-        st = stub_of(g)
-        if sop is not None:
-            s.tt(st)["pseudoPrefabSO"] = sop
-        return g, st
+    utensils, collision, ground = stage.utensils, stage.collision, stage.ground
+    ptr, place, nm = stage.ptr, stage.place, stage.name
+    so = lambda key: (C01, bl.SO[key])
 
     def marker(name, x, z, yaw=0):
         g = s.new_group(name, markers, s.find_go("Utensils")[0])
-        t = s.tt(s.transform_of(g))
-        t["m_LocalPosition"] = {"x": round(x, 4), "y": 0.0, "z": round(z, 4)}
-        t["m_LocalRotation"] = bl.yaw_quat(yaw)
+        stage.move(g, x, 0.0, z, yaw)
         return g
 
     def facing(c, r):
@@ -483,12 +424,6 @@ def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
             return x + 0.5 * T, z, (ok or [0])[0]
         ok = [f for f in (facing(c, r), facing(c, r + 1)) if f in (90, 270)]
         return x, z - 0.5 * T, (ok or [0])[0]
-
-    n = ctx["n"]
-
-    def nm(base):
-        n[base] = n.get(base, 0) + 1
-        return f"{base} ({n[base]})"
 
     returns, servings = [], []
     for r in range(H):
@@ -565,19 +500,13 @@ def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
     land = [[lay.cls(c, r) != "water" for c in range(W)] for r in range(H)]
     for i, rc in enumerate(bl.rectangles(land)):
         cx, cz, w, h = rect_centre(*rc)
-        g = s.copy_subtree(s, proto["colfloor"], collision)
-        s.tt(g)["m_Name"] = f"Col_Floor ({i + 1})"
-        s.tt(s.transform_of(g))["m_LocalPosition"] = {"x": cx, "y": 0.0, "z": cz}
-        for comp in s.components(g):
-            if s.objs[comp].type.name == "BoxCollider":
-                s.tt(comp)["m_Size"] = {"x": w * T, "y": 0.4, "z": h * T}
-                s.tt(comp)["m_Center"] = {"x": 0.0, "y": -0.2, "z": 0.0}
+        stage.box("colfloor", f"Col_Floor ({i + 1})", cx, cz, (w * T, 0.4, h * T), (0.0, -0.2, 0.0))
     gtype = [[lay.ground(c, r) if land[r][c] else None for c in range(W)] for r in range(H)]
     for kind in sorted(FLOOR):
         for rc in bl.rectangles([[gtype[r][c] == kind for c in range(W)] for r in range(H)]):
             cx, cz, w, h = rect_centre(*rc)
             marker(f"LF|ground|{kind}|{w}x{h}", cx, cz)
-            place("stub", ptr(*FLOOR[kind]), nm("floor_" + kind), cx, -0.06, cz, parent=ground,
+            place("stub", FLOOR[kind], nm("floor_" + kind), cx, -0.06, cz, parent=ground,
                   rot={"x": 0.70710677, "y": 0.0, "z": 0.0, "w": 0.70710677}, scale={"x": w + 0.02, "y": h + 0.02, "z": 1.0})
     for rc in bl.rectangles([[lay.cls(c, r) == "water" for c in range(W)] for r in range(H)]):
         cx, cz, w, h = rect_centre(*rc)
@@ -588,16 +517,7 @@ def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
 
     # ---- invisible walls: blocked tiles (merged) and a ring just outside the map
     def wall(x, z, sx, sz, parent=collision, yaw=0):
-        g = s.copy_subtree(s, proto["wall"], parent)
-        s.tt(g)["m_Name"] = nm("Col_Wall")
-        t = s.tt(s.transform_of(g))
-        t["m_LocalPosition"] = {"x": round(x, 4), "y": 0.0, "z": round(z, 4)}
-        t["m_LocalRotation"] = bl.yaw_quat(yaw)
-        t["m_LocalScale"] = {"x": 1.0, "y": 1.0, "z": 1.0}
-        for comp in s.components(g):
-            if s.objs[comp].type.name == "BoxCollider":
-                s.tt(comp)["m_Size"] = {"x": round(sx, 4), "y": 3.0, "z": round(sz, 4)}
-                s.tt(comp)["m_Center"] = {"x": 0.0, "y": 1.1, "z": 0.0}  # -0.4 .. 2.6 m
+        stage.box("wall", nm("Col_Wall"), x, z, (round(sx, 4), 3.0, round(sz, 4)), (0.0, 1.1, 0.0), parent, yaw)  # -0.4 .. 2.6 m
     for rc in bl.rectangles([[lay.cls(c, r) == "blocked" and (c, r) not in lay.grouped for c in range(W)] for r in range(H)]):  # not on supply crates: they spawn items
         cx, cz, w, h = rect_centre(*rc)
         wall(cx, cz, w * T, h * T)
@@ -657,7 +577,7 @@ def build(lay, no_cr, ctx=None, origin=(0.0, 0.0)):
                 s.tt(comp).update(m_minDistance=near, m_maxDistance=far, m_maxUDistance=max_u, m_maxRDistance=max_r)
 
     if alone:
-        s.delete_subtree(ctx["hold"])
+        s.delete_subtree(stage.hold)
     return s, dict(half=half, kill=k, cam=(near, far, max_u, max_r), size=(W, H))
 
 
@@ -722,32 +642,13 @@ def recipe_list(lv, no_cr):
     return ["DLC07_Soup_onioncarrotpotatosoup" if no_cr and r == "Soup_Mushroom" else r for r in lv["recipes"]]
 
 
-def audio_roots(template):
-    """The sound SOs info.build_info copies from the first level's template LevelInfo to every level. The loader reads
-    them from their bundles at scene start (PseudoPrefabManager.SetAssetRef), so their bundles must be dependencies:
-    a missing one throws there and the level intro never finishes."""
-    import UnityPy
-    import lvgen.info as info
-    sf = list(UnityPy.load(bl.L + "test_level/info_test_level").files.values())[0].files[info.TEMPLATE_CAB]
-    assert sf.externals[0].path.lower().endswith(C01), sf.externals[0].path  # FileID 1 = common01
-    for o in sf.objects.values():
-        if o.type.name != "MonoBehaviour":
-            continue
-        t = o.read_typetree()
-        if t.get("m_Name") == template:
-            ptrs = [t["inLevelMusicSO"], t["onDeathEffectSO"]] + list(t["audioDirectorySOs"])
-            assert all(q["m_FileID"] in (0, 1) for q in ptrs), ptrs
-            return {(C01, q["m_PathID"]) for q in ptrs if q["m_FileID"] == 1 and q["m_PathID"]}
-    raise AssertionError("no template LevelInfo " + template)
-
-
 def build_world(lays, no_cr):
     """All places in one scene at their PLACES centres; facts gain the grid half covering them all."""
     assert set(FESTIVAL_RECIPES) <= set(HUB_RECIPES), "the festival cooks from the one level's recipe list"
     ctx = prepare()
     facts = {lay.lv["key"]: build(lay, no_cr, ctx, PLACES[lay.lv["key"]])[1] for lay in lays}
     s = ctx["s"]
-    s.delete_subtree(ctx["hold"])
+    s.delete_subtree(ctx["stage"].hold)
     half = {a: max(f["half"][a] for f in facts.values()) for a in "XZ"}
     for comp in s.components(s.find_go("GridManager")[0]):
         if "m_gridHalfSize" in s.tt(comp):
@@ -756,7 +657,6 @@ def build_world(lays, no_cr):
 
 
 def build_all(no_cr):
-    import UnityPy
     import lvgen.info as info
     from lvgen.scene import relink, rebuild_preload
     from lvgen.deps import bundles_for, scene_roots
@@ -769,25 +669,8 @@ def build_all(no_cr):
     for name in os.listdir(out):  # the five scenes of the old set: the one-world level replaces them
         if name.startswith("s_lf_") and name != WORLD["scene"]:
             os.remove(os.path.join(out, name))
-    info_ext = {C01: 1}
-    if no_cr:  # the DLC07 soup lives in common03: give the info template that external before build_info reads it
-        path3 = f"archive:/{C03}/{C03}"
-
-        class _UnityPy:
-            @staticmethod
-            def load(p):
-                env = UnityPy.load(p)
-                sf = list(env.files.values())[0].files[info.TEMPLATE_CAB]
-                if not any(e.path == path3 for e in sf.externals):
-                    e = copy.copy(sf.externals[0])
-                    e.path = path3
-                    sf.externals.append(e)
-                info_ext[C03] = [i for i, e in enumerate(sf.externals, 1) if e.path == path3][0]
-                return env
-        info.UnityPy = _UnityPy
-        info_ext[C03] = 4  # the template has 3 externals; checked again after build_info
     built, infos, facts = [], [], {}
-    sound = audio_roots(LEVELS[0]["template"])  # SHARED sound fields come from the first level
+    sound = info.sound_roots(bl.L + "test_level/info_test_level", LEVELS[0]["template"])  # SHARED sound fields come from the first level
     for lay in lays:
         picture(lay, os.path.join(HERE, f"picture_{lay.lv['key']}.png"))
         if lay.lv["key"] == "homestead":  # only the hub has a layout mode (Game/Rearrange.cs); build.sh embeds the file
@@ -805,15 +688,13 @@ def build_all(no_cr):
         pic = os.path.join(HERE, "picture_homestead.png")
         built.append(s)
         infos.append(dict(template=lv["template"], key=lv["info_key"], name=lv["name"], name_zh=lv["name_zh"],
-                          scene=lv["scene"], recipes=[(info_ext[RECIPES[r][0]], RECIPES[r][1]) for r in recipes],
+                          scene=lv["scene"], recipes=[(RECIPES[r][0], RECIPES[r][1]) for r in recipes],
                           configs={f"{n}p": dict(CONFIG) for n in (1, 2, 3, 4)}, dependencies=sorted(deps),
                           max_orders=4, picture=pic))
         print(lv["scene"], "deps", f["deps"])
     pids = info.build_info(bl.L + "test_level/info_test_level", os.path.join(out, "info_" + SET), cab=CAB, set_key=SET,
                            set_name="The Last Frontier", set_name_zh="最后的边疆", author="ManhLong",
                            uid=str(uuid.uuid5(uuid.NAMESPACE_URL, SET)), version=VERSION, levels=infos)
-    if no_cr:
-        assert info_ext[C03] == 4, info_ext
     for (lv, _, _), s in zip(scenes, built):
         relink(s, template_scene="s_dmm_1", scene_name=lv["scene"], set_key=SET,
                template_info_cab="cab-5532a29ff4f336d166080004ecfe83a7", info_cab=CAB, levelinfo_pid=pids[lv["info_key"]])
