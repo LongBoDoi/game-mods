@@ -52,7 +52,10 @@ chooses this. Changes apply at once; open windows move straight away:
 
 - **Player 1** keeps the keyboard, the mouse, and every controller nobody else has taken.
 - **Every other player** needs a controller (tested with Xbox-style XInput controllers). Their window
-  never takes the keyboard from Player 1, even when clicked, and stays on top of other apps.
+  never takes the keyboard from Player 1, even when clicked. It follows Player 1's window: it goes behind
+  other apps, comes back to the front, hides when it is minimized and closes together with it.
+- The mouse stays inside Player 1's window while that window is in front. Alt+Tab or the Windows key
+  takes you to other apps.
 - Player 1 hosts for the other windows by themselves (on this PC only). To have online friends join
   as well, use **F8 → Host online (Steam)** as usual: the other windows rejoin the new session.
 - Only Player 1's window plays sound (`Local.GuestSound` turns it on for the others). Rumble goes to

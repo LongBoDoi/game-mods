@@ -12,7 +12,9 @@ namespace RelayCoop
 {
     // Puts this copy's window where Player 1 said (layout.txt): borderless, at an exact screen
     // rectangle. Guest windows also never take focus, so the keyboard stays with Player 1 even
-    // when someone clicks a guest window.
+    // when someone clicks a guest window. Instead they follow Player 1's window: in front, behind
+    // other apps and hidden together with it.
+    // The mouse stays inside Player 1's window while that window is in front.
     // While windows are laid out, the game must not re-apply its own resolution setting (it does at start,
     // on scene loads and when a window gets focus back), or the windows would jump back to its size.
     internal static class WindowLayout
@@ -113,7 +115,11 @@ namespace RelayCoop
                 }
             }
 
-            if (s_target == null || s_applyStage == 0) return;
+            LockMouse();
+            if (s_target == null) return;
+            if (LocalCoop.IsGuest) FollowHost();
+            // Minimized or hidden: leave it, and check its place once it is back.
+            if (s_applyStage == 0 || Away(Hwnd())) return;
             Rect r = s_target.Value;
             // Every step waits a few frames for Unity to finish the window change before it.
             if (s_applyStage != Verify && Time.frameCount - s_stageFrame < 3) return;
@@ -147,6 +153,73 @@ namespace RelayCoop
                     Begin(r);
                     return;
             }
+        }
+
+        /// <summary>Minimized or hidden. Unity runs a frame in the middle of minimizing, when the window is already
+        /// parked at -32000 but Windows does not call it minimized yet.</summary>
+        private static bool Away(IntPtr hwnd) =>
+            IsIconic(hwnd) || !IsWindowVisible(hwnd) || GetWindowRect(hwnd, out RECT r) && r.Left <= -32000;
+
+        private static RECT? s_clip;
+
+        /// <summary>Player 1, while windows are laid out: the mouse can't leave this window as long as it is in front.</summary>
+        private static void LockMouse()
+        {
+            if (LocalCoop.IsGuest) return;
+            GetClipCursor(out RECT now);
+            IntPtr hwnd = Hwnd();
+            if (s_target != null && hwnd != IntPtr.Zero && GetForegroundWindow() == hwnd && !Away(hwnd) && GetWindowRect(hwnd, out RECT w))
+            {
+                // Checked every frame: Unity frees the mouse whenever the game shows its cursor. A smaller area inside
+                // the window is Unity's own lock while the player looks around; leave that one.
+                if (now.Left >= w.Left && now.Top >= w.Top && now.Right <= w.Right && now.Bottom <= w.Bottom) return;
+                if (Cursor.lockState == CursorLockMode.Locked)
+                {
+                    // Windows dropped Unity's lock (another window was in front for a moment) and Unity does not renew it.
+                    w.Left = w.Right = (w.Left + w.Right) / 2;
+                    w.Top = w.Bottom = (w.Top + w.Bottom) / 2;
+                }
+                if (ClipCursor(ref w)) s_clip = w;
+            }
+            else if (s_clip != null)
+            {
+                // Only our own lock: the app now in front may have set one too.
+                if (now.Equals(s_clip.Value)) ClipCursor(IntPtr.Zero);
+                s_clip = null;
+            }
+        }
+
+        private static IntPtr s_host;
+        private static bool s_hostInFront;
+
+        /// <summary>Guests: hidden while Player 1's window is minimized, brought to the front together with it, never in focus.</summary>
+        private static void FollowHost()
+        {
+            IntPtr me = Hwnd();
+            if (s_host == IntPtr.Zero || !IsWindow(s_host)) s_host = FindUnityWindow((uint)LocalCoop.HostPid);
+            if (me == IntPtr.Zero || s_host == IntPtr.Zero) return;
+
+            if (IsIconic(s_host))
+            {
+                // Hidden, not minimized: with no taskbar button, a minimized window leaves its title bar on the desktop.
+                if (IsWindowVisible(me)) ShowWindow(me, SW_HIDE);
+                s_hostInFront = false;
+                return;
+            }
+            bool back = IsIconic(me) || !IsWindowVisible(me);
+            if (back) ShowWindow(me, SW_SHOWNOACTIVATE);
+            // Checked every frame: Unity can take the focus long after the window opened, and then holds the
+            // keyboard and locks the mouse in this window. Only the window in front may hand it over.
+            IntPtr front = GetForegroundWindow();
+            if (front == me && SetForegroundWindow(s_host))
+            {
+                Log.Info("Local co-op: gave the keyboard back to Player 1's window.");
+                front = s_host;
+            }
+            bool hostInFront = front == s_host;
+            if (back || hostInFront && !s_hostInFront)
+                SetWindowPos(me, s_host, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            s_hostInFront = hostInFront;
         }
 
         private const int PartialPlace = 1, Verify = 2;
@@ -211,26 +284,19 @@ namespace RelayCoop
             if (hwnd == IntPtr.Zero) return;
             long ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
             if ((ex & WS_EX_NOACTIVATE) == 0) SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex | WS_EX_NOACTIVATE));
-            // A new window comes up in front and takes the keyboard; while we are in front we may hand it back.
-            if (GetForegroundWindow() == hwnd)
-            {
-                IntPtr host = FindUnityWindow((uint)LocalCoop.HostPid);
-                if (host != IntPtr.Zero && SetForegroundWindow(host)) Log.Info("Local co-op: gave the keyboard back to Player 1's window.");
-            }
         }
 
         private static void Place(Rect r)
         {
             IntPtr hwnd = Hwnd();
             if (hwnd == IntPtr.Zero) return;
-            if (IsIconic(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);   // minimized (Win+D...): bring it back without taking focus
             long style = GetWindowLongPtr(hwnd, GWL_STYLE).ToInt64();
-            style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_MAXIMIZE);
-            style |= WS_POPUP | WS_VISIBLE;
+            style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MAXIMIZEBOX | WS_MAXIMIZE);
+            style |= WS_POPUP | WS_VISIBLE | WS_MINIMIZEBOX;   // the minimize box lets the taskbar button minimize it
             SetWindowLongPtr(hwnd, GWL_STYLE, new IntPtr(style));
             MarkNoActivate();
-            // Guests stay on top: they never take focus, so once another app covered one, clicking would not bring it back.
-            if (LocalCoop.IsGuest) SetWindowPos(hwnd, HWND_TOPMOST, r.X, r.Y, r.W, r.H, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+            // Guests go right behind Player 1's window, see FollowHost.
+            if (LocalCoop.IsGuest && s_host != IntPtr.Zero) SetWindowPos(hwnd, s_host, r.X, r.Y, r.W, r.H, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
             else SetWindowPos(hwnd, IntPtr.Zero, r.X, r.Y, r.W, r.H, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         }
 
@@ -467,7 +533,7 @@ namespace RelayCoop
         private const long WS_POPUP = 0x80000000L, WS_VISIBLE = 0x10000000L, WS_CAPTION = 0x00C00000L,
             WS_THICKFRAME = 0x00040000L, WS_SYSMENU = 0x00080000L, WS_MINIMIZEBOX = 0x00020000L,
             WS_MAXIMIZEBOX = 0x00010000L, WS_MAXIMIZE = 0x01000000L, WS_EX_NOACTIVATE = 0x08000000L;
-        private const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020, SWP_SHOWWINDOW = 0x0040;
+        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020, SWP_SHOWWINDOW = 0x0040;
         private const uint MONITOR_DEFAULTTOPRIMARY = 1, MONITOR_DEFAULTTONEAREST = 2;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -495,7 +561,9 @@ namespace RelayCoop
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
-        private const int SW_SHOWNOACTIVATE = 4;
-        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        [DllImport("user32.dll")] private static extern bool GetClipCursor(out RECT rect);
+        [DllImport("user32.dll")] private static extern bool ClipCursor(ref RECT rect);
+        [DllImport("user32.dll")] private static extern bool ClipCursor(IntPtr none);
+        private const int SW_SHOWNOACTIVATE = 4, SW_HIDE = 0;
     }
 }

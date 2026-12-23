@@ -27,7 +27,7 @@ namespace RelayCoop
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.manhl.cookingsim.relaycoop";
-        public const string Version = "1.4.0";
+        public const string Version = "1.4.1";
 
         internal static Plugin Instance;
         internal static ConfigFile Cfg;
