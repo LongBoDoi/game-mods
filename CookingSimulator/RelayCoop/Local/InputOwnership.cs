@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CS.GUI.TV;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,6 +25,9 @@ namespace RelayCoop
     // the press is shared.
     //
     // Rumble: the game always rumbles XInput controller #1; in co-op it goes to this window's controller.
+    //
+    // The kitchen's TV is aimed at with the mouse position, controller or not: alone, the locked mouse always sits in the
+    // middle of the window. Player 1 has the only mouse, so the TV takes the middle of the window itself.
     internal static class InputOwnership
     {
         private const double MatchWindowSeconds = 0.4;
@@ -67,6 +71,8 @@ namespace RelayCoop
             InputSystem.onEvent += OnEvent;
             harmony.Patch(AccessTools.Method(typeof(ForceFeedback), "SetXInputVibration"),
                 prefix: new HarmonyMethod(typeof(InputOwnership), nameof(VibrationPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(TVUI), "CastMouseOnPlane"),
+                prefix: new HarmonyMethod(typeof(InputOwnership), nameof(TvAimPrefix)));
         }
 
         public static bool IsMine(InputDevice device)
@@ -255,6 +261,16 @@ namespace RelayCoop
             {
                 try { pad.SetMotorSpeeds(heavy, light); } catch { }
             }
+            return false;
+        }
+
+        // TVUI.CastMouseOnPlane with the middle of the window for the mouse (it aims 20 px below it).
+        private static bool TvAimPrefix(Plane ___aimingPlane, ref Vector3 __result)
+        {
+            if (!LocalCoop.Active || (!LocalCoop.IsGuest && Cursor.lockState != CursorLockMode.Locked)) return true;
+            Ray ray = FpsCamera.Me.normalCamera.ScreenPointToRay(new Vector3(Screen.width / 2f, Screen.height / 2f - 20f));
+            ___aimingPlane.Raycast(ray, out float enter);
+            __result = ray.GetPoint(enter);
             return false;
         }
 
