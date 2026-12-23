@@ -19,7 +19,7 @@ OURS = dict(  # the names are functions in lvgen.looks
     pho_bo=("pot", "Noodles", "Meat", "Onion"), pho_ga=("pot", "Noodles", "Chicken", "Onion"), hu_tieu=("pot", "Noodles", "Prawn", "Meat"),
     bun_ca=("pot", "Noodles", "Fish", "Tomato"), bun_rieu=("pot", "Noodles", "Prawn", "Tomato"), mi_trung=("pot", "Noodles", "Egg", "BokChoy"),
     bun_nam=("pot", "Noodles", "Mushroom", "BokChoy"), mien_ga=("pot", "Noodles", "Chicken", "Mushroom"), mi_hai_san=("pot", "Noodles", "Prawn", "Fish"),
-    bun_bo_hue=("pot", "Noodles", "Meat", "Pineapple"), chao_ga=("pot", "Rice", "Chicken", "Onion"), chao_ca=("pot", "Rice", "Fish", "Carrot"),
+    bun_bo_hue=("pot", "Noodles", "Meat", "Pineapple"), chao_ga=("pot", "Rice", "Chicken", "Carrot"), chao_ca=("pot", "Rice", "Fish", "Carrot"),
     canh_chua=("pot", "Fish", "Tomato", "Pineapple"), canh_cai=("pot", "BokChoy", "Meat"), canh_khoai=("pot", "Potato", "Carrot", "Meat"),
     canh_nam=("pot", "Mushroom", "Chicken", "Carrot"), bo_kho=("pot", "Meat", "Carrot", "Onion"), ca_ri_ga=("pot", "Chicken", "Potato", "Carrot"),
     thit_kho=("pot", "Meat", "Egg", "Honey"), ca_kho=("pot", "Fish", "Onion", "Honey"), sup_bap=("pot", "Corn", "Egg", "Chicken"),
@@ -28,24 +28,25 @@ OURS = dict(  # the names are functions in lvgen.looks
     com_tam=("plate", RICE, ("pan", "Meat"), "Cucumber"), com_trung=("plate", RICE, ("pan", "Egg"), "Tomato"), com_ga=("plate", RICE, ("pan", "Chicken"), "Cucumber"),
     com_ca=("plate", RICE, ("pan", "Fish"), "Tomato"), com_tom=("plate", RICE, ("pan", "Prawn"), "Carrot"), com_dac_biet=("plate", RICE, ("pan", "Meat"), ("pan", "Egg"), "Cucumber"),
     bun_cha=("plate", NOODLES, ("pan", "Meat"), "Lettuce"), bun_tom=("plate", NOODLES, ("pan", "Prawn"), "Lettuce"), bun_ga=("plate", NOODLES, ("pan", "Chicken"), "Cucumber"),
-    mi_xao=("plate", NOODLES, ("pan", "Meat"), "BokChoy"), goi_cuon_tom=("plate", NOODLES, ("pot", "Prawn"), "Lettuce"), goi_cuon_thit=("plate", NOODLES, ("pot", "Meat"), "Lettuce"),
-    goi_cuon_chay=("plate", NOODLES, "Lettuce", "Carrot", "Cucumber"),
-    banh_mi=LOAF, banh_mi_thit=("plate", LOAF, ("pan", "Meat"), "Cucumber"), banh_mi_trung=("plate", LOAF, ("pan", "Egg"), "Tomato"),
-    banh_mi_ga=("plate", LOAF, ("pan", "Chicken"), "Carrot"), banh_mi_ca=("plate", LOAF, ("fry", "Fish"), "Lettuce"), banh_mi_tom=("plate", LOAF, ("pan", "Prawn"), "Lettuce"),
-    banh_mi_nam=("plate", LOAF, ("pan", "Mushroom"), "Carrot"),
+    mi_xao=("plate", NOODLES, ("pan", "Meat"), "BokChoy"), goi_cuon_tom=("plate", NOODLES, ("pan", "Prawn"), "Cucumber"), goi_cuon_thit=("plate", NOODLES, ("pan", "Meat"), "Carrot"),
+    goi_cuon_trung=("plate", NOODLES, ("pan", "Egg"), "Lettuce", "Carrot"),
+    banh_mi=LOAF, banh_mi_thit=("plate", LOAF, ("fry", "Meat"), "Cucumber"), banh_mi_trung=("plate", LOAF, ("fry", "Egg"), "Tomato"),
+    banh_mi_ga=("plate", LOAF, ("fry", "Chicken"), "Carrot"), banh_mi_ca=("plate", LOAF, ("fry", "Fish"), "Cucumber"), banh_mi_tom=("plate", LOAF, ("fry", "Prawn"), "Tomato"),
+    banh_mi_nam=("plate", LOAF, ("fry", "Mushroom"), "Carrot"),
     # pan, fryer, steamer, oven
     banh_xeo=("pan", ("mix", "Flour", "Egg", "Prawn")), trung_chien=("pan", ("mix", "Egg", "Meat", "Onion")), bot_chien=("pan", ("mix", "Flour", "Egg", "Onion")),
     bap_xao=("pan", ("mix", "Corn", "Prawn", "Onion")), cha_gio=("fry", ("mix", "Meat", "Carrot", "Mushroom")), cha_ca=("fry", ("mix", "Fish", "Egg", "Onion")),
-    banh_tom=("fry", ("mix", "Flour", "Prawn", "Potato")), chuoi_chien=("fry", ("mix", "Flour", "Egg", "Banana")), banh_bao=("steam", ("mix", "Flour", "Meat", "Egg")),
-    banh_flan=("steam", ("mix", "Egg", "Milk", "Honey")), xoi_ga=("steam", "Rice", "Chicken"), xoi_bap=("steam", "Rice", "Corn"), ca_hap=("steam", "Fish", "Onion"),
+    banh_tom=("fry", ("mix", "Flour", "Prawn", "Potato")), chuoi_chien=("fry", ("mix", "Flour", "Banana", "Milk")), banh_bao=("steam", ("mix", "Flour", "Meat", "Egg")),
+    banh_flan=("steam", ("mix", "Egg", "Honey")), xoi_ga=("steam", "Rice", "Chicken"), xoi_bap=("steam", "Rice", "Corn"), ca_hap=("steam", "Fish", "Onion"),
     banh_trang_nuong=("bake", ("mix", "Flour", "Egg", "Onion")), banh_chuoi=("bake", ("mix", "Flour", "Banana", "Milk")),
     # salads and fruit
-    bo_luc_lac=("plate", ("pan", "Meat"), "Tomato", "Lettuce"), goi_ga=("plate", ("pot", "Chicken"), "Lettuce", "Carrot"), goi_tom=("plate", ("pot", "Prawn"), "Cucumber", "Carrot"),
+    bo_luc_lac=("plate", ("pan", "Meat"), "Tomato", "Lettuce"), goi_ga=("plate", ("pan", "Chicken"), "Lettuce", "Carrot"), goi_tom=("plate", ("pan", "Prawn"), "Cucumber", "Carrot"),
     goi_bo=("plate", ("pan", "Meat"), "Onion", "Cucumber"), trai_cay=("plate", "Melon", "Pineapple", "Banana"), che_thai=("plate", "Melon", "Strawberry", "Ice"),
     # drinks
     nuoc_cam=("blend", "Orange", "Ice"), nuoc_dua_hau=("blend", "Melon", "Ice"), tra_dao=("blend", "Peach", "Orange", "Ice"), ep_ca_rot=("blend", "Carrot", "Orange"),
     cacao_sua=("blend", "Chocolate", "Milk", "Ice"), sinh_to_dua=("blend", "Pineapple", "Milk", "Ice"), sinh_to_dau=("blend", "Strawberry", "Milk", "Ice"),
-    sinh_to_chuoi=("blend", "Banana", "Milk", "Honey"), sua_bap=("blend", "Corn", "Milk"), sua_mat_ong=("blend", "Milk", "Honey", "Ice"),
+    sinh_to_chuoi=("blend", "Banana", "Milk", "Honey"), sua_bap=("blend", "Corn", "Milk", "Ice"), sua_mat_ong=("blend", "Milk", "Honey", "Ice"),
+    sinh_to_chuoi_dau=("blend", "Banana", "Strawberry", "Ice"),  # not the game's smoothie of three bananas: the bowl for banana cakes makes that too
 )
 READY = dict(  # dishes of the game and of the pack: the SO, and what it is made of
     Soup_Mushroom=((C01, -8286950848758818611), ("pot", "Mushroom", "Mushroom", "Mushroom")), Soup_Onion=((C01, 3303820936667467688), ("pot", "Onion", "Onion", "Onion")),
@@ -59,12 +60,30 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
     Steamed_Prawns=((C01, 2269723711679987294), ("steam", ("mix", "Flour", "Prawn"))), Steamed_Fish=((C01, 3468093859367167677), ("steam", "Fish")),
     Donut_Plain=((C03, -7222427255913440828), ("fry", ("mix", "Flour", "Egg", "Honey"))), Donut_Chocolate=((C03, -8973491968562202757), ("fry", ("mix", "Flour", "Egg", "Chocolate"))),
     Fruit_OrangePeach=((C03, 1688160972360329989), ("plate", "Orange", "Peach")),
-    Smoothie_Banana=((C02, 4859797496232124584), ("blend", "Banana", "Banana", "Banana")), Smoothie_Melon=((C02, -1057998225106096662), ("blend", "Melon", "Melon", "Melon")),
+    Smoothie_Melon=((C02, -1057998225106096662), ("blend", "Melon", "Melon", "Melon")),
     Smoothie_Strawberry=((C02, -6146103725169005753), ("blend", "Strawberry", "Strawberry", "Strawberry")),
     Smoothie_BananaPineapple=((C02, -7163097886532287931), ("blend", "Banana", "Banana", "Pineapple", "Pineapple")),
     Smoothie_Mega=((C02, -2253700215006988202), ("blend", "Banana", "Melon", "Pineapple", "Strawberry")),
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
+ZONES = (  # where each dish is cooked: the zones of market.txt, 1 to 6. Every dish has one place
+    # everything made of a batter: cakes, pancakes, dumplings
+    ("banh_xeo trung_chien bot_chien bap_xao cha_gio cha_ca banh_tom banh_bao banh_flan banh_trang_nuong Fry_Chips Cake_Plain Cake_Chocolate Cake_Honey "
+     "Cake_HoneyCarrot Cake_HoneyChocolate Donut_Plain Donut_Chocolate Steamed_Meat Steamed_Carrot Steamed_Prawns").split(),
+    # bread and what goes into it
+    "banh_mi banh_mi_thit banh_mi_trung banh_mi_ga banh_mi_ca banh_mi_tom banh_mi_nam banh_chuoi chuoi_chien".split(),
+    # soups of fish, prawns, tomato and corn, and the steamer for fish and rice
+    ("hu_tieu bun_ca bun_rieu mi_hai_san bun_bo_hue canh_chua sup_bap che_chuoi che_bap bap_luoc xoi_ga xoi_bap ca_hap Soup_Tomato Soup_TomatoEgg "
+     "Steamed_Fish").split(),
+    # fruit and drinks
+    ("trai_cay che_thai nuoc_cam nuoc_dua_hau tra_dao ep_ca_rot cacao_sua sinh_to_dua sinh_to_dau sinh_to_chuoi sua_bap sua_mat_ong Fruit_OrangePeach "
+     "sinh_to_chuoi_dau Smoothie_Melon Smoothie_Strawberry Smoothie_BananaPineapple Smoothie_Mega").split(),
+    # everything with something from the pan on a plate: rice, cold noodles, salads
+    ("chao_ga chao_ca com_tam com_trung com_ga com_ca com_tom com_dac_biet bun_cha bun_tom bun_ga mi_xao goi_cuon_tom goi_cuon_thit goi_cuon_trung bo_luc_lac "
+     "goi_ga goi_tom goi_bo Salad_Plain Salad_Tomato Salad_Cucumber").split(),
+    # noodle soups and stews of meat, chicken, mushrooms and greens
+    "pho_bo pho_ga mi_trung bun_nam mien_ga canh_cai canh_khoai canh_nam bo_kho ca_ri_ga thit_kho ca_kho Soup_Mushroom Soup_Onion".split(),
+)
 
 
 def key(food):
@@ -103,24 +122,45 @@ TIP = 24  # of 32: 8 for a quick dish, times 4 when they go out from left to rig
 COOKING = dict(pot=12, pan=12, steam=12, fry=10, bake=10, mix=12, blend=12)  # seconds
 
 
-def stars(seconds, stations, foods):
+def stars(seconds, zones):
     """{players: scores for 1-4 stars} for a round, almost out of reach on purpose. Bots of ChefBots are players too.
-    stations: how many there are for each step. Needs a board that is always full (min_orders = max_orders)."""
+    zones: for each part of the kitchen, how many stations it has for each step and the foods made there. Needs a board that is
+    always full (min_orders = max_orders)."""
+    foods = [f for _, cooked in zones for f in cooked]
     size, worth = (sum(map(f, foods)) / len(foods) for f in (lambda x: len(leaves(x)), score))
     out = {}
     for n, pace in PACE.items():
         dishes = n * seconds / (pace * size)
-        for step, time in COOKING.items():
-            busy = dishes * sum(x[0] == step for f in foods for x in nodes(f)) / len(foods) * (time + 4)  # 4 to fill and empty it
-            assert busy <= 0.8 * seconds * stations.get(step, 0), f"{n} players: too few stations to {step} for the fourth star"
+        for i, (stations, cooked) in enumerate(zones):
+            for step, time in COOKING.items():
+                busy = dishes * sum(x[0] == step for f in cooked for x in nodes(f)) / len(foods) * (time + 4)  # 4 to fill and empty it
+                assert busy <= 0.8 * seconds * stations.get(step, 0), f"{n} players: too few stations to {step} in zone {i + 1} for the fourth star"
         out[n] = tuple(round(dishes * (worth + TIP) * part / 50) * 50 for part in SHARE)
     return out
 
 
-def takes(step):
-    """What goes into the utensil that does this step, over the whole menu: {label: food}, and the most of it at once."""
-    used = [n for f in FOODS.values() for n in nodes(f) if n[0] == step]
-    return {label(p): p for n in used for p in n[1:]}, max(len(n) - 1 for n in used)
+def takes(step, dishes=FOODS):
+    """What goes into the utensil that does this step, for these dishes: {label: food}, and the most of it at once."""
+    used = [n for d in dishes for n in nodes(FOODS[d]) if n[0] == step]
+    return {label(p): p for n in used for p in n[1:]}, max((len(n) - 1 for n in used), default=0)
+
+
+def elsewhere(zones):
+    """What could be cooked outside its zone, also with ingredients carried there: {dish: [its parts that could]}, and the dishes
+    that could be made without their zone at all. zones: the ingredients that lie in each zone of ZONES."""
+    into = [{step: {key(p) for p in takes(step, z)[0].values()} for step in COOKING} for z in ZONES]
+    for i in into:
+        i["mix"] = i["blend"] = i["mix"] | i["blend"]  # the game takes a mixing bowl and a blender for the same
+    parts, whole = {}, []
+    for own, dishes in enumerate(ZONES):
+        for d in dishes:
+            cooked = [n for n in nodes(FOODS[d]) if n[0] not in ("plate", "bake")]  # an oven takes any bowl: what counts is who can mix it
+            can = [n for n in cooked if any({key(p) for p in n[1:]} <= i[n[0]] for z, i in enumerate(into) if z != own)]
+            if can:
+                parts[d] = can
+            if len(can) == len(cooked) and (cooked or any(set(leaves(FOODS[d])) <= set(z) for i, z in enumerate(zones) if i != own)):
+                whole.append(d)
+    return parts, whole
 
 
 def unfinished():
@@ -137,6 +177,7 @@ def unfinished():
 
 
 def check():
+    assert sorted(d for zone in ZONES for d in zone) == sorted(FOODS), "each dish belongs in one zone"
     keys = {}
     for name, food in FOODS.items():
         assert key(food) not in keys, f"{name} is made of the same as {keys[key(food)]}: the game would keep only one"
@@ -147,4 +188,4 @@ def check():
     assert not mixes & {key(f) for f in FOODS.values()}, "a batter that is also a drink"
     assert key(("plate", "Egg")) == "Egg" and key(("blend", "Milk", "Ice")) == key(("mix", "Ice", "Milk")) and key(("pot", "Egg")) != key(("pan", "Egg"))
     assert score(("pot", "Rice")) == 40 and score(("plate", "Egg")) == 20 and score(OURS["banh_mi_thit"]) == 120
-    assert stars(460, dict(pot=9), [("pot", "Rice", "Rice")])[4] == (10900, 13100, 15100, 16800)  # 200 dishes of 60 + 24
+    assert stars(460, [(dict(pot=9), [("pot", "Rice", "Rice")])])[4] == (10900, 13100, 15100, 16800)  # 200 dishes of 60 + 24

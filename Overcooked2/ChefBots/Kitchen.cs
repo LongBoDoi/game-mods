@@ -637,19 +637,35 @@ namespace ChefBots
         /// <summary>A vessel or bowl whose raw contents fit the cooked or mixed part, and that makes that kind of part.</summary>
         internal static bool CanMake(Thing v, AssembledDefinitionNode part)
         {
-            if (v.Ruined) return false;
+            if (v.Ruined || !Does(v, part)) return false;
             if (v.Prep != null && v.Progress >= 1f) return false;   // a baked base takes nothing more (ServerCookablePreparationContainer.CanAddIngredient)
-            CookedCompositeAssembledNode cooked = part as CookedCompositeAssembledNode;
-            if (cooked != null)
-            {
-                if (v.Cook == null || cooked.m_cookingStep == null || v.Cook.AccessCookingType == null) return false;
-                if (v.Cook.AccessCookingType.m_uID != cooked.m_cookingStep.m_uID) return false;
-            }
-            else if (!(part is MixedCompositeAssembledNode) || v.Mix == null) return false;
             AssembledDefinitionNode[] have = Contents(v), slots = Slots(part);
             if (Fits(have, slots, false)) return true;
             // a tin that mixes its own batter holds the batter's parts
             return v.Mix != null && slots.Length == 1 && slots[0] is MixedCompositeAssembledNode && Fits(have, Slots(slots[0]), false);
+        }
+
+        /// <summary>The vessel or bowl does the part's step: it cooks that way, or it mixes.</summary>
+        internal static bool Does(Thing v, AssembledDefinitionNode part)
+        {
+            CookedCompositeAssembledNode cooked = part as CookedCompositeAssembledNode;
+            if (cooked == null) return part is MixedCompositeAssembledNode && v.Mix != null;
+            return v.Cook != null && cooked.m_cookingStep != null && v.Cook.AccessCookingType != null && v.Cook.AccessCookingType.m_uID == cooked.m_cookingStep.m_uID;
+        }
+
+        /// <summary>Does the pot or bowl let in all that the cooked or mixed part is made of? A level can give each its own list.</summary>
+        internal static bool LetsIn(Thing v, AssembledDefinitionNode part)
+        {
+            MixableContainer bowl = v.Go.GetComponent<MixableContainer>();
+            CookableContainer pot = v.Go.GetComponent<CookableContainer>();
+            AssembledDefinitionNode[] slots = Slots(part);
+            if (bowl != null && slots.Length == 1 && slots[0] is MixedCompositeAssembledNode) slots = Slots(slots[0]);   // it mixes its own batter
+            foreach (AssembledDefinitionNode n in slots)
+            {
+                if (bowl != null) { if (bowl.m_ApprovedIngredients != null && !Array.Exists(bowl.m_ApprovedIngredients, a => a != null && AssembledDefinitionNode.Matching(n, a))) return false; }
+                else if (pot != null && pot.m_approvedContentsList != null && pot.m_approvedContentsList.GetPrefabForNode(n) == null) return false;
+            }
+            return true;
         }
 
         /// <summary>Would the plate take this item now (the game's own test, third-party rule patches included)?</summary>

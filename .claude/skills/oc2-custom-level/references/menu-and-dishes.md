@@ -17,11 +17,11 @@ com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 ## Rules the game sets (`menu.check()` tests the first three)
 
 1. **No two dishes of the same content.** Only content and steps count, not order or name; the second one would be ordered and never shown. Compare with `READY` too.
-2. A mixer and a blender give the same result, so a batter can't also be a drink.
+2. A mixer and a blender give the same result, so a batter can't also be a drink, and a drink can be made in any mixing bowl that takes its parts (the game's smoothie of three bananas in the bowl for banana cakes): `menu.elsewhere` counts that as a second place for the dish. Ice in the drink prevents it.
 3. Only a mix goes on into another utensil. Boiling something and then frying it is not possible.
 4. One part alone on a plate *is* that part.
 5. Every half-filled plate needs its own look, or it shows as sludge. `unfinished()` lists them; `looks.PIECES` needs a model for every part that can lie on a plate.
-6. Pan contents need a look before and after cooking: `PAN` in the build script. The game itself knows meat, prawns, fish and mushrooms.
+6. Pan contents need a look before and after cooking: `PAN` in the build script. The pan's floor is 0.10 above its underside and 0.35 wide each way: `inside.in_pan` puts the model there, otherwise it lies hidden under the metal. Every other utensil gets its models from `lvgen/inside.py`, see below.
 7. A cooked part inside our dish must be our own recipe, never the game's (`BoiledRice` and others give an empty ticket tile). `Adder.recipe` does that.
 8. A dish scores at most 1023. Rule used: 20 per ingredient, +20 for the first cooking or mixing, +10 for each more.
 9. The same ingredient exists several times in the pack (egg, lettuce, strawberry...). Crate and recipe must name the same one; with `INGREDIENTS` they do.
@@ -53,5 +53,7 @@ Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts 
 - All models share one palette texture and one material with the shader `Legacy Shaders/Diffuse`, the only one that works on both Mac and Windows. It ignores vertex colours. Never use a material with a shader from the pack's bundles: it has no Mac code.
 - The root's position and rotation are ignored, its scale is kept. Drinks stand in the game's own glass (`food.SHELL` draws a glass for the ticket only).
 - White leaves or tips in the game mean normals of length zero where a shape narrows to a point. `Clay.add` repairs that; keep it.
+
+**Inside the utensils** the user wants every dish to have its own model too. The loader can only do that for the pan: in a pot, fryer basket, mixing bowl or blender the game shows a coloured liquid, in a steamer nothing. So `lvgen/inside.py` makes the models (soups without their bowl, batters, raw and fried, baked in the bowl), `build()` puts them behind the utensil's own models in the scene, and a small plugin, `FoodInside.cs`, shows the one named after what is in the utensil. `build_market.py --dll` compiles it into the set's folder, where BepInEx finds it and the installer copies it along; compile it again only after a change to the source. A half-filled utensil still shows the liquid. The plugin works for any level whose utensils carry `inside/...` models. A new dish needs nothing if it is a soup, a drink or a mix from known foods; otherwise `inside.check()` stops and says which model is missing or too wide.
 
 To see them all at once, write `clay.picture(getattr(looks, name)())` for every dish into one sheet in the scratch folder and look at it. `picture()` gives 256 px with a transparent background.

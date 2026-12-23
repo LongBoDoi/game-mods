@@ -1,4 +1,5 @@
 """What each of our own dishes looks like, put together from lvgen.food. x is right, z is away from the chef."""
+from lvgen import food
 from lvgen.clay import TAU, Clay, mix
 from lvgen.food import *  # noqa: F401,F403  the parts
 
@@ -64,7 +65,7 @@ def congee(*parts, body="#8a4b2c"):                         # white on white say
 
 
 def chao_ga():
-    return congee((shredded(18, 0.10, "#eec98d", 6, 0.014, 0.1), 0, 0, 0, 0.004), (scallion(12, 0.2, 3), 0, 0, 0, 0.012), (chilli(), 0.13, -0.1, 25, 0.004), (herbs(3, 0.08, 6), -0.01, 0.05, 0, 0.04))
+    return congee((shredded(18, 0.10, "#eec98d", 6, 0.014, 0.1), 0, 0, 0, 0.004), (scallion(12, 0.2, 3), 0, 0, 0, 0.012), (carrot(), 0.12, -0.09, 0, 0.006), (carrot(0.034), -0.14, -0.06, 0, 0.006), (carrot(0.034), 0.06, 0.13, 0, 0.006), (herbs(3, 0.08, 6), -0.01, 0.05, 0, 0.04))
 
 
 def chao_ca():
@@ -178,11 +179,11 @@ def banh_mi_ga():
 
 
 def banh_mi_ca():
-    return filled((lettuce(4, 0.12, 3, spread=170), -0.10, -0.03, 180, 0.075), (lettuce(4, 0.12, 4, spread=170), 0.10, -0.03, 180, 0.075), (fish_fillet("#e8a13f", 0.115, 0.055, 5), -0.10, -0.045, 4, 0.085), (fish_fillet("#e8a13f", 0.115, 0.055, 6), 0.12, -0.045, -4, 0.085))
+    return filled((fish_fillet("#e8a13f", 0.115, 0.055, 5), -0.10, -0.04, 4, 0.075), (fish_fillet("#e8a13f", 0.115, 0.055, 6), 0.12, -0.04, -4, 0.075), *[(cucumber(0.042), -0.19 + 0.095 * i, -0.095, 0, 0.09) for i in range(5)])
 
 
 def banh_mi_tom():
-    return filled((lettuce(4, 0.12, 5, spread=170), -0.10, -0.03, 180, 0.075), (lettuce(4, 0.12, 6, spread=170), 0.10, -0.03, 180, 0.075), *[(prawn(size=1.0), -0.165 + 0.11 * i, -0.06, 60, 0.095) for i in range(4)])
+    return filled(*[(tomato(0.045), -0.20 + 0.10 * i, -0.05, 0, 0.078) for i in range(5)], *[(prawn(size=1.0, colour="#e39a3c"), -0.165 + 0.11 * i, -0.07, 60, 0.097) for i in range(4)])
 
 
 def banh_mi_nam():
@@ -195,15 +196,15 @@ def rolls(make, sauce, extra=()):
 
 
 def goi_cuon_tom():
-    return rolls(lambda i: roll(0.30, 0.046, "#eef3e4", ("#7cc04f", "#fff6e0", "#f58a53", "#fff6e0"), [(-0.26, "#f58a53", 0.10), (0.02, "#f79a68", 0.10), (0.28, "#f58a53", 0.10)], seed=i), "#c8621f", [(herbs(3, 0.09, 19), 0.20, 0.06, 20)])
+    return rolls(lambda i: roll(0.30, 0.046, "#eef3e4", ("#c4e88c", "#fff6e0", "#e8683a", "#fff6e0"), [(-0.26, "#e8683a", 0.10), (0.02, "#f0824c", 0.10), (0.28, "#e8683a", 0.10)], seed=i), "#c8621f", [(cucumber(0.045), 0.20, 0.06, 0, 0), (cucumber(0.042), 0.14, 0.11, 0, 0.006)])
 
 
 def goi_cuon_thit():
-    return rolls(lambda i: roll(0.30, 0.046, "#eef3e4", ("#7cc04f", "#a9573c", "#fff6e0"), [(-0.22, "#b8654a", 0.15), (0.17, "#b8654a", 0.15)], seed=i), "#8a4a1c", [(lettuce(3, 0.12, 8, spread=110), 0.20, 0.03, 20)])
+    return rolls(lambda i: roll(0.30, 0.046, "#eef3e4", ("#ff9430", "#7c3a22", "#fff6e0"), [(-0.22, "#9a4524", 0.15), (0.17, "#9a4524", 0.15)], seed=i), "#8a4a1c", [(carrot(0.045), 0.20, 0.06, 0, 0), (carrot(0.04), 0.14, 0.10, 0, 0.006)])
 
 
-def goi_cuon_chay():
-    return rolls(lambda i: roll(0.30, 0.046, "#f1f5e6", ("#7cc04f", "#ff9430", "#c4e88c", "#fff6e0"), [(-0.24, "#6db84a", 0.13), (0.03, "#ff9a3c", 0.10), (0.28, "#6db84a", 0.11)], seed=i), "#c8431f", [(cucumber(0.045), 0.20, 0.06, 0, 0), (carrot(0.04), 0.14, 0.10, 0, 0.006)])
+def goi_cuon_trung():
+    return rolls(lambda i: roll(0.30, 0.046, "#f1f5e6", ("#7cc04f", "#ff9430", "#ffc93c", "#fff6e0"), [(-0.24, "#6db84a", 0.13), (0.03, "#ffc93c", 0.13), (0.28, "#ff9a3c", 0.10)], seed=i), "#c8431f", [(lettuce(3, 0.11, 8, spread=110), 0.20, 0.03, 20), (carrot(0.04), 0.14, 0.12, 0, 0.012)])
 
 
 def cha_gio():
@@ -285,7 +286,7 @@ def goi_tom():
 # ---- drinks
 def drink(colour, *top, rim=None, **kw):
     c = lay(glass(colour, **kw), *top, y=cup_top())
-    return c.put(rim, (0.125, 0.335, -0.03), pitch=-62, yaw=-18) if rim else c
+    return c.put(rim, (0.125, 0.335, -0.03), pitch=-62, yaw=-18) if rim and food.DISHES else c
 
 
 def nuoc_cam():
@@ -425,6 +426,10 @@ def ep_ca_rot():
     return drink("#ff7414", (ice(3, 0.05, 6), 0, 0, 0, -0.02), straw="#3aa655", rim=carrot(0.065, 0.02))
 
 
+def sinh_to_chuoi_dau():
+    return drink("#ffb3a0", (banana(0.04), -0.04, 0.01, 0, 0.0), (strawberry(0.042), 0.04, -0.02, 160, 0.004), foam="#fff0c2", layers=[(0.45, "#ffe48a")], straw="#ff5f57")
+
+
 def sua_mat_ong():
     return drink("#fffaf0", (ice(4, 0.05, 7), 0, 0, 0, -0.02), (drizzle(0.07, "#f0a01c", 4, 0.006), 0, 0, 0, 0.03), layers=[(0.22, "#f0a01c"), (0.34, "#f9d08a")], straw="#ffb21c")
 
@@ -435,17 +440,16 @@ PIECES = {
     "pot(Prawn)": lambda: prawns(3, 0.075, size=1.05), "pot(Meat)": lambda: meat_slices(4, "#b8654a", "#e2a78f", 0.08, 0.05), "pot(Chicken)": lambda: shredded(20, 0.10, "#fbe3bb", 16, 0.013, 0.1),
     "pan(Meat)": lambda: meat_slices(4, "#9a4524", grill=True, size=0.085, spread=0.05), "pan(Egg)": lambda: fried_egg(0.125), "pan(Chicken)": lambda: chicken_bits(7, 0.095, "#dc8f36", 5),
     "pan(Fish)": lambda: fish("#dc8f36", 0.32), "pan(Prawn)": lambda: prawns(3, 0.075, colour="#e8683a", size=1.1), "pan(Mushroom)": lambda: lay(Clay(), *[(mushroom(0.055), 0.085 * math.sin(a), 0.085 * math.cos(a), a * 57) for a in (0.3, 1.6, 2.8, 4.1, 5.3)]),
-    "fry(Fish)": lambda: fish_fillet("#e8a13f", 0.13, 0.07), "bake(mix(Flour+Milk))": lambda: Clay().put(baguette(0.32)).put(baguette_lid(0.32), (0, 0.055, 0)),
+    "raw(Meat)": lambda: meat_slices(4, "#c4474a", "#eab0a8", 0.085, 0.05), "raw(Fish)": lambda: fish("#b9c6cf", 0.32, "#eef2f0", False), "raw(Prawn)": lambda: prawns(3, 0.075, colour="#93a7b3", size=1.1),
+    "raw(Mushroom)": lambda: lay(Clay(), *[(mushroom(0.055, "#ecd9bd"), 0.085 * math.sin(a), 0.085 * math.cos(a), a * 57) for a in (0.3, 1.6, 2.8, 4.1, 5.3)]),
+    "fry(Fish)": lambda: fish_fillet("#e8a13f", 0.13, 0.07), "fry(Meat)": lambda: meat_slices(4, "#a8553d", "#dd9a80", 0.08, 0.05), "fry(Egg)": lambda: fried_egg(0.125, 4), "fry(Chicken)": lambda: chicken_bits(7, 0.095, "#e0a13f", 7),
+    "fry(Prawn)": lambda: prawns(3, 0.075, colour="#e39a3c", size=1.1), "fry(Mushroom)": lambda: lay(Clay(), *[(mushroom(0.055, "#d99a4c"), 0.085 * math.sin(a), 0.085 * math.cos(a), a * 57) for a in (0.3, 1.6, 2.8, 4.1, 5.3)]),
+ "bake(mix(Flour+Milk))": lambda: Clay().put(baguette(0.32)).put(baguette_lid(0.32), (0, 0.055, 0)),
     "Cucumber": lambda: slices(cucumber(0.055)), "Tomato": lambda: slices(tomato(0.058)), "Carrot": lambda: slices(carrot(0.05)), "Banana": lambda: slices(banana(0.05, 0.02)),
     "Lettuce": lambda: lettuce(5, 0.14, 11, spread=330), "BokChoy": lambda: lay(Clay(), (bok_choy(0.16), 0, -0.08)), "Onion": lambda: onion_rings(6, 0.045, 3, spread=0.09),
     "Melon": lambda: lay(Clay(), (melon(0.13), -0.05, -0.06, -25), (melon(0.13), 0.06, -0.05, 25, 0.02)), "Pineapple": lambda: lay(Clay(), (pineapple(0.075, 0.02), -0.05, 0.02), (pineapple(0.075, 0.02), 0.05, -0.02, 0, 0.018)),
     "Strawberry": lambda: lay(Clay(), (strawberry(0.05), -0.06, 0.03, 20), (strawberry(0.05), 0.06, 0.04, -40), (strawberry(0.05), 0.0, -0.06, 170)), "Ice": lambda: ice(5, 0.09, 5, 0.042),
 }
-
-
-def batter():
-    """Any batter just poured into a pan."""
-    return pancake("#efdca4", "#f6e8bd", "#faf0cf")
 
 
 def pancake(edge="#d9932f", rim="#efb95a", top="#d98f3a"):

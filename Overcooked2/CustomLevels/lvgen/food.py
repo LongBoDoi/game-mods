@@ -9,6 +9,7 @@ from lvgen.clay import Clay, TAU, mix, rgb
 
 HERB, HERB2 = "#4fae3a", "#2f8a35"
 SHELL = True  # draw a drink's glass: for the ticket only, in the kitchen the drink stands in the game's own glass
+DISHES = True  # draw the bowl, steamer tray, leaf and dip a dish is served with, and a drink's straw: not when it still is in the pot
 
 
 def scatter(n, r, seed=0, y=0.0, inner=0.0):
@@ -34,6 +35,8 @@ def ring(n, r, y=0.0, start=0.0, arc=360.0):
 # ---- dishes to put it in
 def bowl(soup, trim="#2f6fb0", body="#f6f3ec"):
     c = Clay()
+    if not DISHES:
+        return c.lathe([(0.293, 0.166), (0.27, 0.170), (0.0, 0.170)], [mix(soup, "#ffffff", 0.22), rgb(soup)], 28, gloss=1.0)
     c.lathe([(0.0, 0.0), (0.13, 0.0), (0.14, 0.02), (0.235, 0.065), (0.30, 0.135), (0.33, 0.19), (0.322, 0.2), (0.30, 0.182), (0.286, 0.16)], [body] * 6 + [trim, mix(body, "#8fa0b5", 0.25)], 28, gloss=0.7)
     c.lathe([(0.302, 0.136), (0.329, 0.186)], trim, 28, gloss=0.7)
     if soup:
@@ -47,6 +50,8 @@ SOUP_Y = 0.168
 def basket():
     """A bamboo steamer tray."""
     c = Clay()
+    if not DISHES:
+        return c
     c.lathe([(0.0, 0.0), (0.33, 0.0), (0.335, 0.012), (0.335, 0.10), (0.325, 0.112), (0.305, 0.112), (0.30, 0.10), (0.30, 0.03), (0.0, 0.03)],
             ["#b98a4a", "#c99a56", "#d9ad68", "#e6c07c", "#e6c07c", "#c99a56", "#a9793d", "#d8b47a"], 28, gloss=0.2)
     for y in (0.028, 0.078):
@@ -60,6 +65,8 @@ def basket():
 def leaf_mat(r=0.33, colour="#3d9440"):
     """A piece of banana leaf to serve on."""
     c = Clay()
+    if not DISHES:
+        return c
     for yaw in (0, 62, 121):
         c.leaf((-r * math.sin(math.radians(yaw)), 0.002, -r * math.cos(math.radians(yaw))), 2 * r, r * 0.95, mix(colour, "#7cc04f", 0.2 * (yaw > 0)), "#8fd05f", yaw=yaw, curl=0.02)
     return c
@@ -394,6 +401,8 @@ def roll(length=0.2, r=0.036, skin="#e9f1df", ends=("#7cc04f", "#ff9a62", "#fff6
 
 def dip(colour="#c8431f", r=0.075, bits="#ffd27a"):
     """A little dish of dipping sauce."""
+    if not DISHES:
+        return Clay()
     c = Clay().lathe([(0, 0), (r * 0.6, 0), (r, 0.03), (r * 1.02, 0.036), (r * 0.9, 0.034), (r * 0.82, 0.026)], "#ffffff", 18, gloss=0.8)
     c.lathe([(r * 0.86, 0.028), (0, 0.029)], colour, 18, gloss=1.0)
     for x, _, z, _ in scatter(5, r * 0.6, 3):
@@ -428,7 +437,7 @@ def glass(drink, h=0.34, r=0.14, foam=None, layers=(), straw="#ff5f57"):
     if SHELL:                                                                    # a thick foot and a rim
         c.lathe([(0, 0), (rad(0), 0.0), (rad(0) * 1.0, 0.02)], "#e4f3f8", 20, gloss=1.0)
         c.lathe([(rad(0.86), top - 0.004), (rad(1), h), (rad(1) * 0.93, h + 0.004), (rad(0.86) * 0.93, top)], "#e9f6fb", 20, gloss=1.0)
-    if straw:
+    if straw and DISHES:
         c.tube([(0.02, top - 0.01, 0.0), (0.075, h * 1.32, 0.03)], 0.0105, straw, 7, 0.6)
     return c
 

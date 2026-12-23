@@ -128,10 +128,13 @@ public class LevelProbe : BaseUnityPlugin
         else if (a == "HUDOFF") foreach (Canvas c in FindObjectsOfType<Canvas>()) c.enabled = false;
         else if (a == "GRID") Grid();
         else if (a == "MENU") Menu();
-        else if (a == "COOK") Cook();
+        else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0);
+        else if (a == "INSIDE") { var all = Utensils(); var sum = new[] { 0, 0, all.Length }; foreach (var box in all) StartCoroutine(Inside(box, sum)); }
         else if (a == "SERVE") Serve();
         else if (a == "PLATES") Plates();
         else if (a == "HAND") Hand();
+        else if (a == "POUR") Pour();
+        else if (a == "PLACES") Places();
         else if (a == "STACKS") foreach (ServerPlateStackBase t in FindObjectsOfType<ServerPlateStackBase>()) Logger.LogInfo("STACKS " + t.GetType().Name + " " + t.GetPlatingStep().name + " x" + t.GetSize() + " at " + t.transform.position);
         else if (a.StartsWith("POS:")) foreach (Transform t in FindObjectsOfType<Transform>().Where(t => t.name.StartsWith(a.Substring(4)))) Logger.LogInfo("POS " + t.name + " " + t.position + " " + t.eulerAngles);
         else if (a == "RENDER") RenderTime();
@@ -266,23 +269,72 @@ public class LevelProbe : BaseUnityPlugin
         }
     }
 
-    // COOK: fill every pot, pan... with what one of the dishes needs.
-    private void Cook()
+    // What one of the dishes needs made in this utensil, of what it takes.
+    private static CompositeOrderNode[] Jobs(ServerIngredientContainer box)
     {
         var all = new System.Collections.Generic.List<OrderDefinitionNode>();
         Action<OrderDefinitionNode> walk = null;
         walk = n => { all.Add(n); var c = n as CompositeOrderNode; if (c != null) foreach (var x in c.m_composition) walk(x); };
         foreach (var d in Dishes()) walk(d);
-        int k = 0;
-        foreach (ServerCookingHandler h in FindObjectsOfType<ServerCookingHandler>())
+        var cook = box.GetComponent<CookableContainer>(); var mix = box.GetComponent<MixableContainer>(); var hob = box.GetComponent<ServerCookingHandler>();
+        Func<OrderDefinitionNode, bool> takes = f => mix != null ? mix.m_ApprovedIngredients.Any(a => AssembledDefinitionNode.Matching(a, f)) : cook.m_approvedContentsList.GetPrefabForNode(f.Convert()) != null;
+        return all.OfType<CompositeOrderNode>().Where(n => (n is CookedCompositeOrderNode ? hob != null && ((CookedCompositeOrderNode)n).m_cookingStep == hob.AccessCookingType : n is MixedCompositeOrderNode && mix != null)
+            && Raw(n, mix != null).All(takes)).GroupBy(n => n.name).Select(g => g.First()).ToArray();
+    }
+
+    // A mixing bowl holds its ingredients, also while it stands in the oven.
+    private static OrderDefinitionNode[] Raw(CompositeOrderNode job, bool bowl)
+    {
+        return bowl && job is CookedCompositeOrderNode ? ((CompositeOrderNode)job.m_composition[0]).m_composition : job.m_composition;
+    }
+
+    private static void Fill(ServerIngredientContainer box, CompositeOrderNode job, bool done)
+    {
+        var mix = box.GetComponent<ServerMixingHandler>(); var hob = box.GetComponent<ServerCookingHandler>();
+        box.Empty();
+        bool baked = job is CookedCompositeOrderNode;
+        if (mix != null) mix.SetMixingProgress(done || baked ? mix.AccessMixingTime : 0f);
+        if (hob != null) hob.SetCookingProgress(done && baked ? hob.AccessCookingTime : 0f);
+        foreach (var c in Raw(job, mix != null)) box.AddIngredient(c.Convert());
+    }
+
+    private static ServerIngredientContainer[] Utensils()
+    {
+        return FindObjectsOfType<ServerIngredientContainer>().Where(b => b.GetComponent<ServerCookingHandler>() != null || b.GetComponent<ServerMixingHandler>() != null)
+            .OrderBy(b => b.transform.position.x + 100 * b.transform.position.z).ToArray();
+    }
+
+    // COOK, COOK:3: fill every pot, pan... with the first or the fourth thing that is made in it, ready to serve.
+    private void Cook(int which)
+    {
+        foreach (ServerIngredientContainer box in Utensils())
         {
-            var box = h.GetComponent<ServerIngredientContainer>();
-            var fit = all.OfType<CookedCompositeOrderNode>().Where(n => n.m_cookingStep == h.AccessCookingType).ToArray();
-            if (box == null || fit.Length == 0) continue;
-            var pick = fit[(k++ * 7) % fit.Length];
-            foreach (var c in pick.m_composition) box.AddIngredient(c.Convert());
-            Logger.LogInfo("COOK " + h.name + " " + h.transform.position + " " + pick.name);
+            var jobs = Jobs(box);
+            if (jobs.Length == 0) continue;
+            var pick = jobs[(which + (int)Mathf.Abs(box.transform.position.x * 7f)) % jobs.Length];
+            Fill(box, pick, true);
+            Logger.LogInfo("COOK " + box.name + " " + box.transform.position + " " + pick.name);
         }
+    }
+
+    // INSIDE: does everything that is made in a utensil show a model of the level in it, before and after it is cooked?
+    private IEnumerator Inside(ServerIngredientContainer box, int[] sum)
+    {
+        foreach (CompositeOrderNode job in Jobs(box))
+            foreach (bool done in new[] { false, true })
+            {
+                Fill(box, job, done);
+                for (int i = 0; i < 3; i++) yield return null;
+                sum[0]++;
+                var seen = box.GetComponentsInChildren<Renderer>().Where(r => r.enabled).Select(r => r.transform).ToArray();
+                var own = seen.FirstOrDefault(t => t.name.StartsWith("in")) ?? seen.Select(t => t.parent).FirstOrDefault(t => t != null && t.name.StartsWith("in"));
+                var game = seen.Where(t => t.name.Contains("Surface") || t.name.Contains("sauce") || t.name.Contains("Fill") || t.name.Contains("_fill_")).ToArray();
+                if (own != null && game.Length == 0) continue;
+                sum[1]++;
+                Logger.LogInfo("INSIDE bad " + box.name + " " + box.transform.position + " " + job.name + (done ? " done" : "") + ": " + (own != null ? own.name : "no model") + "; the game shows " + string.Join(", ", seen.Select(t => t.parent.name + "/" + t.name).ToArray()));
+            }
+        box.Empty();
+        if (--sum[2] == 0) Logger.LogInfo("INSIDE looks=" + sum[0] + " bad=" + sum[1]);
     }
 
     // SERVE: hand in the oldest order at the pass.
@@ -313,6 +365,62 @@ public class LevelProbe : BaseUnityPlugin
                 pass.GetComponent<ServerAttachStation>().AddItem(plate, Vector2.up);
                 Logger.LogInfo("HAND " + dish.name + " on " + kind.name + " at the pass " + pass.transform.position + " back to " + pass.GetReturnStation(kind).transform.position);
             }
+    }
+
+    // POUR: which finished pot, pan, blender... may be emptied onto a clean plate or glass, by the game's own test. A dish that
+    // none may fill can't be served; one that two kinds of utensil may fill has two places to make it.
+    private void Pour()
+    {
+        ICarrier carrier = FindObjectsOfType<PlayerControls>().SelectMany(p => p.GetComponents<MonoBehaviour>()).OfType<ICarrier>().First(c => c is ICarrierPlacement);
+        foreach (PlatingStepData kind in Dishes().Select(d => d.m_platingStep).Distinct())
+        {
+            ServerCleanPlateStack pile = FindObjectsOfType<ServerCleanPlateStack>().Where(t => t.GetPlatingStep() == kind).OrderByDescending(t => t.GetSize()).First();
+            pile.HandlePickup(carrier, Vector2.zero);
+            GameObject plate = ((ICarrierPlacement)carrier).TakeItem();
+            foreach (ServerIngredientContainer box in Utensils())
+            {
+                foreach (CompositeOrderNode job in Jobs(box))
+                {
+                    OrderDefinitionNode dish = Dishes().FirstOrDefault(d => d.m_platingStep == kind && AssembledDefinitionNode.Matching(d, job));
+                    if (dish == null) continue;
+                    Fill(box, job, true);
+                    var empty = new ServerPlate.IngredientContainerAdapter(plate.GetComponent<ServerIngredientContainer>());  // the test puts the food in it
+                    Logger.LogInfo("POUR " + dish.name + " " + box.name + " " + box.transform.position + " " + kind.name + " " + plate.GetComponent<Plate>().CanPlaceOnPlate(box.gameObject, empty));
+                }
+                box.Empty();
+            }
+            Destroy(plate);
+        }
+    }
+
+    // PLACES: at how many rows of cookers could each dish be made, by what the game's utensils take, wherever the food comes from?
+    // A dish is fine if at least one of its cooked parts can only be made at one row. Utensils up to one tile apart are one row.
+    private void Places()
+    {
+        var left = Utensils().ToList(); var rows = new System.Collections.Generic.List<System.Collections.Generic.HashSet<string>>();
+        while (left.Count > 0)
+        {
+            var row = new System.Collections.Generic.List<ServerIngredientContainer> { left[0] }; left.RemoveAt(0);
+            for (int i = 0; i < row.Count; i++)
+                foreach (var near in left.Where(b => Vector3.Distance(b.transform.position, row[i].transform.position) < 2.6f).ToArray()) { row.Add(near); left.Remove(near); }
+            rows.Add(new System.Collections.Generic.HashSet<string>(row.SelectMany(b => Jobs(b)).Select(j => j.name)));
+            Logger.LogInfo("PLACES row " + rows.Count + ": " + string.Join(", ", row.Select(b => b.name + " " + b.transform.position).ToArray()));
+        }
+        int cooked = 0, bad = 0;
+        foreach (OrderDefinitionNode dish in Dishes())
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            Action<OrderDefinitionNode> walk = null;
+            walk = n => { var c = n as CompositeOrderNode; if (c == null) return; if (n is CookedCompositeOrderNode || n is MixedCompositeOrderNode) parts.Add(n.name); foreach (var x in c.m_composition) walk(x); };
+            walk(dish);
+            if (parts.Count == 0) continue;
+            cooked++;
+            var at = parts.Select(n => rows.Count(row => row.Contains(n))).ToArray();
+            if (at.Contains(1) && !at.Contains(0)) { if (at.Any(n => n > 1)) Logger.LogInfo("PLACES part " + dish.name + ": " + string.Join(", ", parts.Where((n, i) => at[i] > 1).ToArray())); continue; }
+            bad++;
+            Logger.LogInfo("PLACES bad " + dish.name + ": " + string.Join(", ", parts.Select((n, i) => n + " x" + at[i]).ToArray()));
+        }
+        Logger.LogInfo("PLACES rows=" + rows.Count + " cooked dishes=" + cooked + " bad=" + bad);
     }
 
     // RENDER: how long the level's camera takes for a 1080p frame. A photo in the same step comes out without the HUD.

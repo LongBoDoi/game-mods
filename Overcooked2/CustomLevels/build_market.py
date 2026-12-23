@@ -1,16 +1,20 @@
 """Generate the Floating Market level set (OC2DIYLevel): one big kitchen on a deck in the river, a market round it, and
-100 dishes, 75 of them our own (recipe, model and ticket picture).
+100 dishes, 76 of them our own (recipe, model and ticket picture). Each dish is cooked in one of its six zones (menu.ZONES).
 
-Uses build_level.py for the layout file and its reach check, and lvgen: menu.py (what each dish is made of), looks.py and
-food.py (how it looks), market.py (boats, houses, plants, the deck), own.py (puts all of that into the info bundle).
-Output: floatingmarket/{info_floatingmarket, s_floatingmarket_1} next to this file.
+Uses build_level.py for the layout file and its reach check, and lvgen: menu.py (what each dish is made of), looks.py,
+food.py and inside.py (how it looks, on a plate and while it cooks), market.py (boats, houses, plants, the deck), own.py (puts all of that into the info bundle).
+Output: floatingmarket/{info_floatingmarket, s_floatingmarket_1} next to this file, beside FoodInside.dll: the little plugin that
+shows the dishes inside the utensils.
   python build_market.py            build, then re-open the bundles and check them
-  python build_market.py --check    only check the layout and the menu and print their numbers
+  python build_market.py --check    only check the layout, the menu and the models inside the utensils, and print the numbers
+  python build_market.py --dll      compile FoodInside.cs, after a change to it
 Python with UnityPy 1.25, Pillow and numpy; on Windows run it with -X utf8 (setup: .claude/skills/oc2-custom-level/SKILL.md).
 """
 import collections
+import functools
 import hashlib
 import os
+import subprocess
 import sys
 import uuid
 from concurrent.futures import ProcessPoolExecutor
@@ -18,27 +22,28 @@ from concurrent.futures import ProcessPoolExecutor
 import UnityPy
 
 import build_level as bl
-from lvgen import clay, food, looks, market, menu, motion
+from lvgen import clay, food, inside, looks, market, menu, motion
 from lvgen.deps import bundles_for, scene_roots
 from lvgen.engine import Bundle, _ptrs
 from lvgen.info import build_info, sound_roots
 from lvgen.own import C01, C02, PLATES, STEPS, label, local, pid_of
 from lvgen.scene import Stage, rebuild_preload, relink
 
-SET, VERSION = "floatingmarket", "1.0.0"
+SET, VERSION = "floatingmarket", "1.1.0"
 CAB = "CAB-" + hashlib.md5(b"floatingmarket-info-v1").hexdigest()
 OWN = "cab-5532a29ff4f336d166080004ecfe83a7"  # the template scene's info bundle: relink() turns this name into our CAB
-OUT = os.path.join(bl.HERE, SET)
+OUT, LAYOUT = os.path.join(bl.HERE, SET), os.path.join(bl.HERE, "market.txt")
 T = bl.T
 PLATES_AT_START, GLASSES_AT_START = 9, 6  # on each of the piles; glasses stack high
 DISH, DRINK = 1.3, 2.25  # our models are drawn smaller than the game's plate and glass
 
 # ---- what lies on a plate until the dish is whole: where its parts lie
 SPOTS = {1: [(0, 0)], 2: [(-0.13, 0), (0.13, 0)], 3: [(-0.13, 0.09), (0.13, 0.09), (0, -0.13)]}
-# In a pan the game knows meat, prawns, fish and mushrooms; the rest need a look before and after: food -> (raw, done) mesh
-PAN = {"Egg": ("piece/pan(Egg)", "piece/pan(Egg)"), "Chicken": ("piece/pot(Chicken)", "piece/pan(Chicken)"),
-       ("mix", "Flour", "Egg"): ("batter", "pancake"), ("mix", "Flour", "Egg", "Chocolate"): ("batter", "pancake/chocolate"),
-       **{f[1]: ("batter", "dish/" + name) for name, f in menu.OURS.items() if f[0] == "pan"}}
+# How food looks in a pan before and after: food -> (raw, done), each a function that makes it
+PAN = {**{f: (looks.PIECES[f"raw({f})"], looks.PIECES[f"pan({f})"]) for f in ("Meat", "Fish", "Prawn", "Mushroom")},
+       "Egg": (looks.PIECES["pan(Egg)"],) * 2, "Chicken": (looks.PIECES["pot(Chicken)"], looks.PIECES["pan(Chicken)"]),
+       menu.FOODS["Cake_Plain"][1]: (None, looks.pancake), menu.FOODS["Cake_Chocolate"][1]: (None, lambda: looks.pancake("#4a2513", "#6b3a1e", "#5a2f18")),
+       **{f[1]: (None, getattr(looks, name)) for name, f in menu.OURS.items() if f[0] == "pan"}}  # None: the mixture
 
 # ---- the river round the deck. North is up; the camera sees about 24 m to each side, 20 m north and 13 m south of the middle
 WATERLINE = -0.65
@@ -86,6 +91,19 @@ def ticket(name):
     return clay.picture(getattr(looks, name)())
 
 
+@functools.lru_cache(None)
+def so_names():
+    """{(cab, path ID): name} of the pack's objects that stand for the ingredients."""
+    files = [next(iter(next(iter(UnityPy.load(bl.L + "../" + n).files.values())).files.items())) for n in ("common01", "common02", "common03")]
+    by_cab = {cab.lower(): f.objects for cab, f in files}
+    return {(cab, pid): by_cab[cab][pid].read_typetree()["m_Name"] for cab, pid in menu.INGREDIENTS.values()}
+
+
+def inside_name(f, turn=""):
+    """The model that FoodInside.cs shows in a utensil: the step, then the names of the objects that stand for what is in it."""
+    return f"inside/{f[0]}/" + "+".join(sorted(so_names()[menu.INGREDIENTS[p]] if isinstance(p, str) else label(p) for p in f[1:])) + turn
+
+
 def own(adder):
     """The dishes with their models and ticket pictures, and the meshes of the scenery, for the info bundle. Returns the
     names of what the scene uses."""
@@ -95,18 +113,14 @@ def own(adder):
             adder.icon("icon/" + name, img)
     clay.LOD, food.SHELL = 1, False  # from here on models: small on screen, and drinks stand in the game's own glass
     palette = clay.Palette()
-    adder.mesh("batter", looks.batter(), palette)
-    adder.mesh("pancake", looks.pancake(), palette)
-    adder.mesh("pancake/chocolate", looks.pancake("#4a2513", "#6b3a1e", "#5a2f18"), palette)
     for name in menu.OURS:
         adder.mesh("dish/" + name, getattr(looks, name)(), palette)
     for part, make in looks.PIECES.items():
-        adder.mesh("piece/" + part, make(), palette)
+        if not part.startswith("raw("):  # these are only for the pan, below
+            adder.mesh("piece/" + part, make(), palette)
     for name, make in SCENERY.items():
         adder.mesh("scenery/" + name, make(), palette)
         used.append(f"scenery/{name}/mesh")
-    adder.texture("palette", palette.image(), point=True)
-    adder.material("clay", "palette")
 
     for state in sorted(menu.unfinished(), key=len):  # single parts first: the dishes made of them find them here by name
         parts = state[1:]
@@ -122,11 +136,21 @@ def own(adder):
             if not isinstance(f, str):
                 used.append(adder.recipe(f, menu.INGREDIENTS))
     for f, (raw, done) in PAN.items():
-        for state, mesh in ((f, raw), (("pan", f), done)):
-            adder.model("in a pan/" + label(state), "clay", (mesh, 0, 0, 0, 0))
-            used.append("in a pan/" + label(state))
+        for state, make in ((f, raw or (lambda: inside.mixture(f))), (("pan", f), done)):
+            model = "in a pan/" + label(state)
+            adder.mesh(model, inside.in_pan(make), palette)
+            adder.model(model, "clay", (model, 0, 0, 0, 0))
+            used.append(model)
         used.append(adder.recipe(("pan", f), menu.INGREDIENTS))
+    for (step, _), (f, name) in inside.states().items():  # FoodInside.cs finds them by these names
+        for turn, shape in inside.look(f, name).items():
+            model = inside_name(f, turn)
+            adder.mesh(model, shape, palette)
+            adder.model(model, "clay", (model, 0, 0, 0, 0))
+            used.append(model)
     common = list(list(UnityPy.load(bl.L + "../common01").files.values())[0].files.values())[0].objects
+    adder.texture("palette", palette.image(), point=True)
+    adder.material("clay", "palette")
     clip, ctrl = common[motion.CLIP], common[motion.CONTROLLER]
     adder.copied("round", clip, motion.path_clip(clip.read_typetree(), "round", ROUND, ROUND_SECONDS, 180))
     for i in range(len(TRAFFIC)):
@@ -156,9 +180,78 @@ DISHES = {  # letter of the return -> (the return, its name, what is served on, 
 }
 
 
+def zones(grid):
+    """Which of menu.ZONES each tile belongs to, from the layout's "#!zones" map: {(c, r): index}. Not in it: what everybody uses."""
+    rows = [line.split()[1] for line in open(LAYOUT, encoding="utf-8") if line.startswith("#!zones")]
+    assert list(map(len, rows)) == list(map(len, grid)), "the zones' map must be as large as the kitchen's"
+    return {(c, r): int(ch) - 1 for r, row in enumerate(rows) for c, ch in enumerate(row) if ch != "."}
+
+
+FAR = 6  # steps at most between two crates or cookers of the same dish
+COOKERS = {**{ch: step for ch, (_, _, step) in UTENSILS.items()}, "O": "bake"}
+
+
+def zone_stations(grid, crates):
+    """For each zone: its crates {ingredient: how many}, how many stations it has for each step, its boards and its cookers' tiles."""
+    out = [(collections.Counter(), collections.Counter(), [], []) for _ in menu.ZONES]
+    for (c, r), zone in zones(grid).items():
+        ch, (food, does, boards, cookers) = grid[r][c], out[zone]
+        food.update([crates[ch]] if ch in crates else [])
+        does.update([COOKERS[ch]] if ch in COOKERS else [])
+        boards += [(c, r)] if ch == "B" else []
+        cookers += [(c, r)] if ch in COOKERS else []
+    return out
+
+
+def one_place(grid, crates):
+    """Each dish has all it needs in its own zone and can't be cooked in another, not even with ingredients carried there; a zone's
+    cookers stand side by side, no ingredient lies in it twice, and nothing a dish needs is far from the rest."""
+    of, places = zones(grid), zone_stations(grid, crates)
+    _, whole = menu.elsewhere([food for food, *_ in places])
+    bad = [((c, r), ch, "belongs to no zone") for r, row in enumerate(grid) for c, ch in enumerate(row) if (ch in crates or ch in COOKERS) and (c, r) not in of]
+    bad += [((0, 0), " ", f"{d} can be cooked outside its zone too") for d in whole]
+    for i, (food, does, boards, cookers) in enumerate(places):
+        has = lambda f: set(menu.leaves(f)) <= set(food) and {n[0] for n in menu.nodes(f)} <= set(does) | {"plate"}
+        bad += [((0, 0), " ", f"{d} can't be cooked in zone {i + 1}") for d in menu.ZONES[i] if not has(menu.FOODS[d]) or not boards]
+        bad += [((0, 0), " ", f"{n} crates of {f} in zone {i + 1}") for f, n in food.items() if n > 1]
+        run = {cookers[0]}
+        for _ in cookers:
+            run |= {(c, r) for c, r in cookers if any((c + dc, r + dr) in run for dc, dr in bl.N4)}
+        bad += [((c, r), grid[r][c], f"stands apart from the other cookers of zone {i + 1}") for c, r in cookers if (c, r) not in run]
+    for i, (_, most) in enumerate(reach(grid, crates) if not bad else ()):
+        bad += [((0, 0), " ", f"a dish of zone {i + 1} has its things {most} steps apart")] if most > FAR else []
+    return bad
+
+
+def reach(grid, crates):
+    """For each zone, the steps between the two crates or cookers of a dish that are farthest apart: the mean over its dishes, and the most."""
+    steps, of = {step: ch for ch, step in COOKERS.items()}, zones(grid)
+    letter = {name: ch for ch, name in crates.items()}
+    beside = lambda p: [(p[0] + dc, p[1] + dr) for dc, dr in bl.N4 if 0 <= p[0] + dc < len(grid[0]) and 0 <= p[1] + dr < len(grid) and grid[p[1] + dr][p[0] + dc] in bl.STAND]
+
+    def walk(a, b):
+        seen, edge, n = set(), set(beside(a)), 0
+        while not edge & set(beside(b)):
+            seen, edge, n = seen | edge, {q for p in edge for q in beside(p)} - seen, n + 1
+        return n
+    out = []
+    for i, dishes in enumerate(menu.ZONES):
+        at = collections.defaultdict(list)
+        for (c, r), zone in of.items():
+            if zone == i:
+                at[grid[r][c]].append((c, r))
+        far = []
+        for d in dishes:
+            f = menu.FOODS[d]
+            need = [at[letter[x]] for x in set(menu.leaves(f))] + [at[steps[n[0]]] for n in menu.nodes(f) if n[0] != "plate"]
+            far.append(max((min(walk(a, b) for a in x for b in y) for x in need for y in need), default=0))
+        out.append((sum(far) / len(far), max(far)))
+    return out
+
+
 def problems(grid, crates):
     """build_level's reach check plus what build() relies on: known tiles, one start for each chef, a crate for every
-    ingredient, a utensil for every step, and a place to serve from and to get plates and glasses back."""
+    ingredient, a utensil for every step, one place for every dish, and a place to serve from and to get plates and glasses back."""
     count = collections.Counter(ch for row in grid for ch in row)
     known = set(STATIONS) | set(UTENSILS) | set(DISHES) | set(crates) | set(bl.STAND) | set("BXxNnq")
     bad = [((c, r), ch, "unknown tile") for r, row in enumerate(grid) for c, ch in enumerate(row) if ch not in known]
@@ -166,15 +259,16 @@ def problems(grid, crates):
     bad += [((0, 0), k, "missing") for k in [*UTENSILS, *DISHES, *"BXOQqTE"] if not count[k]]
     bad += [((0, 0), ch, f"unknown ingredient {name}") for ch, name in crates.items() if name not in menu.INGREDIENTS]
     bad += [((0, 0), " ", f"no crate gives {name}") for name in menu.INGREDIENTS if not any(crates.get(ch) == name for ch in count)]
-    return bad + bl.check_reach([row.replace("N", "X").replace("n", "x") for row in grid])
+    return bad + one_place(grid, crates) + bl.check_reach([row.replace("N", "X").replace("n", "x") for row in grid])
 
 
 def build():
     """The scene. What it takes from our info bundle is named by own.pid_of."""
-    grid, crates = bl.load_layout(os.path.join(bl.HERE, "market.txt"))
+    grid, crates = bl.load_layout(LAYOUT)
     bad = problems(grid, crates)
     assert not bad, "market.txt problems:\n" + "\n".join(f"col {c} row {r} {ch!r}: {why}" for (c, r), ch, why in bad)
     H, W = len(grid), len(grid[0])
+    zone = zones(grid)
     pos = lambda c, r: ((c - W // 2) * T, (H // 2 - r) * T)
     stage = Stage(bl.L)
     s, place, nm = stage.s, stage.place, stage.name
@@ -191,17 +285,21 @@ def build():
             if ch in UTENSILS:
                 so, name, step = UTENSILS[ch]
                 _, st = place("utensil", so, nm(name), x, 0.6, z, 0, stage.utensils)
-                foods, most = menu.takes(step)
+                foods, most = menu.takes(step, menu.ZONES[zone[c, r]])  # only what its own zone cooks, so no dish can be made elsewhere
                 t = s.tt(st)
                 t.update(capacity=most, allowedIngredientSOs=[asset(f) for f in foods.values()], models=[], modelSOs=[])
                 if step == "pan":  # a second entry for each of our foods: how it looks when it is done
-                    t["models"] = [mine("in a pan/" + k) if f in PAN else {"m_FileID": 0, "m_PathID": 0} for k, f in foods.items()]
-                    t["models"] += [mine("in a pan/" + label(("pan", f))) for f in PAN]
-                    t["allowedIngredientSOs"] += [mine(label(("pan", f))) for f in PAN]
+                    t["models"] = [mine("in a pan/" + k) for k in foods]
+                    t["models"] += [mine("in a pan/" + label(("pan", f))) for f in PAN if f in foods.values()]
+                    t["allowedIngredientSOs"] += [mine(label(("pan", f))) for f in PAN if f in foods.values()]
+                else:  # behind the entries the loader knows: what FoodInside.cs shows. A mixing bowl goes into the oven too
+                    t["models"] = [{"m_FileID": 0, "m_PathID": 0}] * len(foods)
+                    fits = lambda f: f[0] == step and set(map(menu.key, f[1:])) <= set(map(menu.key, foods.values())) or step == "mix" and f[0] == "bake" and fits(f[1])
+                    t["models"] += [mine(inside_name(f, turn)) for f, _ in inside.states().values() if fits(f) for turn in inside.turns(f)]
             if ch == "B":
                 place("board", BOARD, nm("ChoppingCounter"), x, 0.0, z, yaw)
             elif ch in crates:
-                _, st = place("crate", CRATE, nm("Dispenser"), x, 0.0, z, yaw)
+                _, st = place("crate", CRATE, nm("Dispenser"), x, 0.0, z)  # never turned: its picture stands upright, and it gives from every side
                 s.tt(st)["spawnerItemPrefabSO"] = stage.ptr(*menu.INGREDIENTS[crates[ch]])
             elif ch == "E":
                 place("stub", EXTINGUISHER, nm("FireExtinguisher"), x, 1.0, z, 0, stage.utensils)
@@ -304,9 +402,8 @@ BACK = {1: 7, 2: 7, 3: 6, 4: 6}  # seconds until a plate comes back
 
 
 def stars():
-    grid, _ = bl.load_layout(os.path.join(bl.HERE, "market.txt"))
-    count = lambda ch: sum(row.count(ch) for row in grid)
-    return menu.stars(ROUND_TIME, {**{step: count(ch) for ch, (_, _, step) in UTENSILS.items()}, "bake": count("O")}, list(menu.FOODS.values()))
+    grid, crates = bl.load_layout(LAYOUT)
+    return menu.stars(ROUND_TIME, [(does, [menu.FOODS[d] for d in dishes]) for dishes, (_, does, *_) in zip(menu.ZONES, zone_stations(grid, crates))])
 
 
 def configs():
@@ -317,20 +414,23 @@ def configs():
 KEY, SCENE, TEMPLATE = "FloatingMarket_1", "s_floatingmarket_1", "LevelInfo_Test_3"  # Test_3: river music and sound, a splash
 MIX_STEPS = [(C02, -385554659717171633), (C02, 7346109304571033487)]  # mixing bowl, blender: known to the game only if the level lists them
 
+SOUNDS = [*((C01, p) for p in (-747193475163104145, -8158697709655165683, 1318073991826287110, 7250502473146543171, -6455938983516773760)),  # the template's: shared, steps, voices, menu, rapids
+          (C02, 2962611713216748509)]  # beach: the blender's. Without it the game reports an error each time one starts
+
 
 def build_all():
     s = build()
     steps = [step for _, step, _ in STEPS.values() if step] + MIX_STEPS
     dishes = list(menu.OURS) + [so for so, _ in menu.READY.values()]
     half = [label(f[1] if len(f) == 2 and not isinstance(f[1], str) else f) for f in menu.unfinished()]
-    roots = scene_roots(s) | sound_roots(bl.L + "test_level/info_test_level", TEMPLATE) | {so for so, _ in menu.READY.values()} | set(menu.INGREDIENTS.values()) | set(steps)
+    roots = scene_roots(s) | sound_roots(bl.L + "test_level/info_test_level", TEMPLATE) | {so for so, _ in menu.READY.values()} | set(menu.INGREDIENTS.values()) | set(steps) | set(SOUNDS)
     deps, missing = bundles_for(roots | {r for _, a, b in STEPS.values() for r in (a, b) if r} | set(PLATES.values()))
     missing = [m for m in missing if m[0] != OWN]
     assert not missing, ("unresolved SOs", missing)
     os.makedirs(OUT, exist_ok=True)
     level = dict(template=TEMPLATE, key=KEY, name="Floating Market", name_zh="水上市场", scene=SCENE, recipes=dishes, configs=configs(), dependencies=sorted(deps | {"bundle47", "bundle18", "bundle158"}),
                  min_orders=OPEN, max_orders=OPEN, picture=os.path.join(bl.HERE, "picture_market.png"),
-                 fields=dict(allIngredients=list(menu.INGREDIENTS.values()), optionalRecipeMatchListItems=half, allCookingSteps=steps, inLevelAmbiences=[20]))  # 20: rapids
+                 fields=dict(audioDirectorySOs=SOUNDS, allIngredients=list(menu.INGREDIENTS.values()), optionalRecipeMatchListItems=half, allCookingSteps=steps, inLevelAmbiences=[20]))  # 20: rapids
     pids = build_info(bl.L + "test_level/info_test_level", os.path.join(OUT, "info_" + SET), cab=CAB, set_key=SET, set_name="Floating Market", set_name_zh="水上市场", author="ManhLong",
                       uid=str(uuid.uuid5(uuid.NAMESPACE_URL, SET)), version=VERSION, levels=[level], own=(bl.L + "test_mao_v0.22/info_test_mao", own))
     relink(s, template_scene="s_dmm_1", scene_name=SCENE, set_key=SET, template_info_cab=OWN, info_cab=CAB, levelinfo_pid=pids[KEY])
@@ -362,16 +462,34 @@ def verify(half):
     print(f"OK: {len(level['recipes'])} dishes, {len(uids)} own recipes, {len(half)} unfinished plates, {len(used)} own assets in the scene")
 
 
+def compile_dll():
+    game = os.path.normpath(bl.L + "../../../..")
+    data = "Overcooked2_Data" if sys.platform == "win32" else "Overcooked2.app/Contents/Resources/Data"
+    managed, plugins = os.path.join(game, data, "Managed"), os.path.join(game, "BepInEx")
+    refs = [os.path.join(managed, f) for f in os.listdir(managed) if f.endswith(".dll") and f not in ("Mono.Security.dll", "GalaxyCSharp.dll")]
+    refs += [os.path.join(plugins, *p) for p in (("core", "BepInEx.dll"), ("core", "0Harmony.dll"), ("plugins", "OC2DIYLevel", "OC2DIYLevel.dll"), ("plugins", "OC2DIYLevel", "LevelEditorStub.dll"))]
+    csc = [os.path.join(os.environ["WINDIR"], "Microsoft.NET/Framework/v4.0.30319/csc.exe"), "/noconfig"] if sys.platform == "win32" else ["mcs"]
+    subprocess.run([*csc, "/nologo", "/nostdlib+", "/target:library", "/optimize+", "/langversion:5", "/out:" + os.path.join(OUT, "FoodInside.dll"), *["/r:" + f for f in refs], os.path.join(bl.HERE, "FoodInside.cs")], check=True)
+    print("compiled", os.path.join(OUT, "FoodInside.dll"))
+
+
 def main():
     menu.check()
+    inside.check()
     if sys.argv[1:] == ["--check"]:
-        grid, crates = bl.load_layout(os.path.join(bl.HERE, "market.txt"))
+        grid, crates = bl.load_layout(LAYOUT)
         bad = problems(grid, crates)
         bl.report(grid, crates)
+        for i, (mean, most) in enumerate(reach(grid, crates)):
+            print(f"zone {i + 1}: {len(menu.ZONES[i])} dishes, farthest crate or cooker of a dish {mean:.1f} steps on average, {most} at most")
+        parts, _ = menu.elsewhere([food for food, *_ in zone_stations(grid, crates)])
+        print("a part could also be cooked in another zone, the dish could not:", *(f"{d} ({', '.join(map(menu.key, p))})" for d, p in parts.items()))
         for n, s in stars().items():
             print(f"stars, {n} players:", *s)
         print(len(menu.FOODS), "dishes;", bad or "OK")
         sys.exit(bool(bad))
+    if sys.argv[1:] == ["--dll"]:
+        return compile_dll()
     build_all()
 
 

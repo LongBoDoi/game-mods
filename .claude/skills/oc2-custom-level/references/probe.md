@@ -18,9 +18,9 @@ It plays in a copy of the game in `.tools/oc2-probe-game`, which the ChefBots pr
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File Overcooked2/installer/Install.ps1 -Only CustomLevels
 
-with the game closed. If `Overcooked2/dist/levels` exists from an earlier release build, the installer takes the sets from there, not the new one. The level part of `run.ps1` was written on a Mac and tried only with a pretend game: expect to fix something small on its first real run, and then delete this sentence.
+with the game closed. If `Overcooked2/dist/levels` exists from an earlier release build, the installer takes the sets from there, not the new one.
 
-**What keeps it light**, on both: no window and no sound, 10 frames a second once a level runs, and a priority below everything the user does (`taskpolicy -b` on the Mac, below normal on Windows). Leave that in. If the computer is busy the game loads slowly; the step after a LOAD therefore starts counting when the level is there. Give waits more seconds rather than the game more power. On the Mac a whole run with one level took about four minutes that way. The same settings have not yet run on a real Windows computer.
+**What keeps it light**, on both: no window and no sound, 10 frames a second once a level runs, and a priority below everything the user does (`taskpolicy -b` on the Mac, below normal on Windows). Leave that in. If the computer is busy the game loads slowly; the step after a LOAD therefore starts counting when the level is there. Give waits more seconds rather than the game more power. On the Mac a whole run with one level took about four minutes that way. On Windows a run with one level took under two minutes.
 
 ## Steps
 
@@ -29,11 +29,14 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 ```
 1|PLAIN;ENGAGE:One|
 25|LOAD:s_<scene>|
-30|GRID;MENU;COOK;SERVE;STACKS;HAND|
+30|GRID;MENU;SERVE;STACKS;HAND|
 9|STACKS;POS:traffic|hud
 1|RENDER|
 1|FALL:17.9,-6|
 7|CHEFS;HUDOFF|plain
+1|INSIDE|
+20|COOK;TOP:0,8,3.5,60|
+1||cookers
 1|QUIT|
 ```
 
@@ -42,8 +45,11 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 | PLAIN | switches off mods that change camera or start (always first) |
 | GRID | stations nobody could use: `bad=0` |
 | MENU | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
-| COOK | fills the utensils, for a photo |
+| COOK, COOK:3 | fills every utensil with the first or the fourth thing made in it, for a photo in the next step |
+| INSIDE (wait 20 s) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
 | SERVE | hands in the oldest order: score goes up |
+| POUR | for each finished pot, pan, blender... whether the game lets it be emptied onto a clean plate or glass: every one `True` |
+| PLACES | at how many rows of cookers each dish could be made, by what the utensils in the game take: `bad=0` |
 | HAND, then STACKS some seconds later | a plate and a glass through every pass, and where they came back |
 | POS:name | where objects are; twice, to see that they move |
 | FALL:x,z, then CHEFS | a chef dropped there comes back on the floor |

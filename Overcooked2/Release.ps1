@@ -353,7 +353,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
                         $rows += [pscustomobject]@{ Name = $dll.Name; Result = $(if (Test-SameBytes $a $b) { 'same' } else { 'CHANGED' }) }
                     }
                     foreach ($e in $z.Entries) {
-                        if ($e.Name -like '*.dll' -and -not ($built | Where-Object Name -eq $e.Name)) {
+                        if ($e.Name -like '*.dll' -and $e.FullName -notmatch '[\\/]levels[\\/]' -and -not ($built | Where-Object Name -eq $e.Name)) {   # a level set's own DLL is compared below
                             $rows += [pscustomobject]@{ Name = $e.Name; Result = 'REMOVED' }
                         }
                     }

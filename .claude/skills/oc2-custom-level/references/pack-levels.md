@@ -47,4 +47,6 @@ Columns that need a word: `own` = dishes made by the set itself; `rooms` = separ
 | cross with four arms | `pear_9` |
 | four corners, one per player, food must be handed over | `patrick_14`, `rw_7` |
 
+**The 13 levels new on 23 December 2026** (`mianhua_23`, `paopao1-3`, `star_1_1` to `star_9`, `s_hh_level`): seven of them have 50 dishes or more, in one to three rooms, mostly with boards one step from the crates and 8-10 orders open at most. `paopao1` keeps islands of crates round a board (a small zone each), `s_hh_level` makes 52 dishes from 17 foods with equal cookers in the walls.
+
 **Mechanics**, if the user wants one (told by names and parts, so look first): belt round the whole kitchen `young_4-7`, `yizhijuan_2`, `rw_10`; belt as a wall between halves `mianhua_20`, `liushuixian`, `rw_2`; belts in the middle `patrick_8`, `young_18`; teleporters `mianhua_3`, `rw_4`, `young_9`; cannons `young_8`; turntable `rw_3`; platforms that change place `rw_8`; wind `rw_9`; pressure plates `tutu_10`, `tutu_11`, `tutu_16`, `young_13`; rafts `patrick_3-6`; two floors joined by a way `patrick_12`, `rw_6`. Lively places: `patrick_7-13` (camp, circus, river town), `oc1_story_*`, `nono_1`, `nono_2`, `young_16`.

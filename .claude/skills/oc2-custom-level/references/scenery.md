@@ -51,4 +51,6 @@ Music, ambience, footsteps and the splash come from the template LevelInfo. When
 
 Test_1, 2 and 4 come with `disableDynamicParenting=1`: set it to 0 through `fields` if chefs must ride on something that moves. Each level of a set needs a different template.
 
+Stations from a DLC need its sounds: a blender without the beach list in `audioDirectorySOs` (`SOUNDS` in `build_market.py`) is silent, and the game reports `ArgumentOutOfRangeException` in `ClientMixingStation` each time it starts.
+
 The user's Music Sync mod stops music from looping in every level, so silence after the track's end is not the level's fault.

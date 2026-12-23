@@ -696,8 +696,8 @@ namespace ChefBots
 
         private static Thing Maker(AssembledDefinitionNode part)
         {
-            Thing best = null;
-            int bestCount = -1;
+            Thing best = null, shut = null;
+            int bestCount = -1, shutCount = -1;
             foreach (Thing t in s_things)
             {
                 if ((t.Kind != Kind.Vessel && t.Kind != Kind.Bowl) || s_used.Contains(t.Go)) continue;
@@ -708,8 +708,12 @@ namespace ChefBots
                 // a tin that has started to bake takes nothing more: only a part its contents already make may claim it
                 if (t.Mix != null && t.Progress > 0f && Kitchen.Missing(Slots(t, part), Kitchen.Contents(t)).Count > 0) continue;
                 int count = t.Count * 10 + Rank(t);
-                if (count > bestCount) { bestCount = count; best = t; }
+                if (count <= bestCount) continue;
+                if (Kitchen.LetsIn(t, part)) { bestCount = count; best = t; }
+                else if (count > shutCount) { shutCount = count; shut = t; }
             }
+            // a pot whose list lacks the part is no pot for it, as long as the level has one that takes it
+            if (best == null && shut != null && !s_things.Exists(t => (t.Kind == Kind.Vessel || t.Kind == Kind.Bowl) && Kitchen.Does(t, part) && Kitchen.LetsIn(t, part))) best = shut;
             if (best != null && s_ticket >= AheadId && best.Count == 0 && !Spare(best)) best = null;   // a guessed order leaves the last empty pot of a kind to the real ones
             if (best != null) s_potNow[best.Go] = s_ticket;
             return best;
