@@ -222,7 +222,7 @@ namespace ModUpdater
         private void ShowNews(List<News.Change> news, int page, string time)
         {
             News.Change change = news[page];
-            string title = Lang.F("New in {0}", "Mới ở bản {0}", change.Release);
+            string title = Lang.F("New in {0}", "Bản mới {0}", change.Release);
             if (news.Count > 1) title += " (" + (page + 1) + "/" + news.Count + ")";
             bool end = page + 1 == news.Count;
             // The game puts the focus on Next (or Close) before Back, so Select goes through the pages.
