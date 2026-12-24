@@ -88,8 +88,8 @@ def terraces(part, parts=3):
             into = (-n[i, 0], 0.35, -n[i, 1])
             crop = crops[k][i]
             if crop == "fall":  # white water over the wall
-                quad(i, low - 0.10, low - 0.02, flat(y0), flat(y1), (0, 1, 0), "#e4f4f9" if i % 2 else "#dcf0f7")  # lit from above, not in shade
-                quad(i, low - 0.02, high - 0.10, flat(y1), flat(y1), (0, 1, 0), "#b0dbea" if i % 2 else "#bce1ed")
+                quad(i, low - 0.10, low - 0.02, flat(y0), flat(y1), (0, 1, 0), "#cce8f2" if i % 2 else "#c4e4f0")  # lit from above, not in shade: no stripes next to the kitchen
+                quad(i, low - 0.02, high - 0.10, flat(y1), flat(y1), (0, 1, 0), "#c4e4f0" if i % 2 else "#cce8f2")
                 continue
             quad(i, low, low + 0.06, flat(y0), flat(y1 + 0.05), into, shades[EARTH if (i + k) % 3 else "#7d5530"][rnd.randrange(3)])
             quad(i, low + 0.06, low + 0.26, flat(y1 + 0.05), flat(y1 + 0.05), (0, 1, 0), shades[GRASS][rnd.randrange(3)])
@@ -201,19 +201,6 @@ def tuft(c, x, y, z, rnd, bloom=True):
         colour = rnd.choice((PINK, "#ffd54a", "#ffffff", "#b071d6"))
         for k in range(3):
             c.ball((x + rnd.uniform(-0.09, 0.09), y + rnd.uniform(0.12, 0.2), z + rnd.uniform(-0.09, 0.09)), 0.035, colour, 0)
-    return c
-
-
-def flower_field(w, d, seed=0):
-    """Buckwheat in rows along x."""
-    c, rnd = Clay(), random.Random(seed)
-    for j in range(max(1, int(d / 0.34))):
-        z = -d / 2 + (j + 0.5) * d / max(1, int(d / 0.34))
-        for i in range(int(w / 0.3)):
-            x = -w / 2 + (i + 0.5) * 0.3 + rnd.uniform(-0.06, 0.06)
-            h = rnd.uniform(0.2, 0.32)
-            c.ball((x, h * 0.5, z), (0.13, h * 0.55, 0.12), rnd.choice(("#7fae4a", "#93a850")), 0)
-            c.ball((x + rnd.uniform(-0.03, 0.03), h, z), (0.13, 0.07, 0.12), rnd.choice(("#f4b6d2", "#e893bd", "#fbd9e8", "#d978ab")), 0)
     return c
 
 

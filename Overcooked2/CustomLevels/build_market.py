@@ -197,7 +197,7 @@ def one_place(lv, grid, crates):
         kinds = {grid[r][c] for c, r in cookers}
         for row, what in ((cookers, "the other cookers"), *(([t for t in cookers if grid[t[1]][t[0]] == ch], "those of its kind") for ch in kinds)):
             bad += [((c, r), grid[r][c], f"stands apart from {what} of zone {i + 1}") for c, r in apart(row)]
-    for i, (_, most) in enumerate(reach(lv, grid, crates) if not bad else ()):
+    for i, (_, most, _) in enumerate(reach(lv, grid, crates) if not bad else ()):
         bad += [((0, 0), " ", f"a dish of zone {i + 1} has its things {most} steps apart")] if most > FAR else []
     return bad
 
@@ -228,7 +228,8 @@ def fair(lv, grid):
 
 
 def reach(lv, grid, crates):
-    """For each zone, the steps between the two crates or cookers of a dish that are farthest apart: the mean over its dishes, and the most."""
+    """For each zone, the steps between the two crates or cookers of a dish that are farthest apart: the mean over its dishes, and the most.
+    And from each crate to the nearest board of its zone, the farthest first: [(steps, ingredient)]."""
     steps, of = {step: ch for ch, step in COOKERS.items()}, zones(lv, grid)
     letter = {name: ch for ch, name in crates.items()}
     beside = lambda p: [(p[0] + dc, p[1] + dr) for dc, dr in bl.N4 if 0 <= p[0] + dc < len(grid[0]) and 0 <= p[1] + dr < len(grid) and grid[p[1] + dr][p[0] + dc] in bl.STAND]
@@ -249,7 +250,8 @@ def reach(lv, grid, crates):
             f = lv.FOODS[d]
             need = [at[letter[x]] for x in set(menu.leaves(f))] + [at[steps[n[0]]] for n in menu.nodes(f) if n[0] != "plate"]
             far.append(max((min(walk(a, b) for a in x for b in y) for x in need for y in need), default=0))
-        out.append((sum(far) / len(far), max(far)))
+        boards = sorted(((min((walk(t, b) for b in at["B"]), default=99), crates[ch]) for ch in at if ch in crates for t in at[ch]), reverse=True)
+        out.append((sum(far) / len(far), max(far), boards))
     return out
 
 
@@ -500,8 +502,8 @@ def report(lv):
     bad = problems(lv, grid, crates)
     print("----", lv.NAME)
     bl.report(grid, crates)
-    for i, (mean, most) in enumerate(reach(lv, grid, crates)):
-        print(f"zone {i + 1}: {len(lv.ZONES[i])} dishes, farthest crate or cooker of a dish {mean:.1f} steps on average, {most} at most")
+    for i, (mean, most, boards) in enumerate(reach(lv, grid, crates)):
+        print(f"zone {i + 1}: {len(lv.ZONES[i])} dishes, farthest crate or cooker of a dish {mean:.1f} steps on average, {most} at most; from a board:", *(f"{food} {n}," for n, food in boards[:4]))
     print("to do west and east:", *work(lv, grid))
     parts, _ = menu.elsewhere(lv, [food for food, *_ in zone_stations(lv, grid, crates)])
     print("a part could also be cooked in another zone, the dish could not:", *(f"{d} ({', '.join(map(menu.key, p))})" for d, p in parts.items()))

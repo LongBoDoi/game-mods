@@ -11,33 +11,33 @@
 #!crates J=Strawberry 8=Sausage p=Bacon b=Beans z=Noodles j=Corn c=BokChoy D=Orange I=Peach U=Grapes 5=Apple 6=Cherry 7=Blackberry w=Milk W=Ice
 # The zone of each tile, as in the map below: 1 cakes and breads  2 fruit and drinks  3 rice, breakfasts, salads
 # 4 everything fried  5 hotpots, soups, congee  6 skewers and sticky rice  . everybody's
-#!zones ...11.111111.444444.44...
+#!zones ...44.444444.111111.11...
 #!zones .........................
-#!zones 2.......................5
-#!zones ....111111.....444444....
-#!zones 2...2....1.....4....5...5
-#!zones 2...2....1.....4....5...5
-#!zones 2...2....1.....4....5...5
-#!zones 2...2....1.....4....5...5
-#!zones 2...2....3.....6....5...5
-#!zones 2...2...............5...5
-#!zones 2...2....3.....6....5...5
-#!zones .....33333.....66666....5
-#!zones ........................6
+#!zones 5.......................2
+#!zones ....444444.....111111....
+#!zones 5...5....4.....1....2...2
+#!zones 5...5....4.....1....2...2
+#!zones 5...5....4.....1....2...2
+#!zones 5...5....4.....1....2...2
+#!zones 5...5....6.....3....2...2
+#!zones 5...5...............2...2
+#!zones 5...5....6.....3....2...2
+#!zones 5....66666.....33333.....
+#!zones 6........................
 #!zones .........................
-#!zones ...333333333.666666666...
-KXx8dQAwoe6yEyheofaQAkXxK
+#!zones ...666666666.333333333...
+KXxkfQBaoejmE76eowBQdAXxK
 R.......................R
 B.......................B
-T...JOOOMM.....MMFFFj...T
-D...6    5.....m    f...i
-I...5    7.1.2.b    z...k
-U...B    B.3.4.B    B...c
-W...w    B.....B    h...m
-J...L    B.....B    H...j
-7...L    T.....T    H...b
-y...L    f.....8    H...w
-q...QPPPGG.....GGYYYQ...a
-r.......................a
+T...yFFFMM.....MMOOOJ...T
+i...f    A.....y    6...D
+k...z    h.2.1.5    5...I
+c...B    B.4.3.B    B...U
+m...h    B.....B    w...W
+j...H    B.....B    L...J
+b...H    T.....T    L...7
+w...H    8.....f    L...y
+a...QYYYGG.....GGPPPQ...q
+a.......................r
 R.......................R
-KXxp8eBltiumEmbijhBgkeXxK
+KXxekgBhjibmEmuitlBe8pXxK

@@ -73,10 +73,10 @@ def banh_mi_pho_mai():
     return lay(c, *[(melted(0.062, seed=i), (i - 1.5) * 0.105, 0.02 + (1.5 - i) * 0.018, 0, 0.108) for i in range(4)], (cheese(0.11), -0.12, -0.19, 20), (cheese(0.1), 0.08, -0.2, -25))
 
 
-def banh_mi_xuc_xich():
+def banh_sua_man():
     def one(k):
-        c = Clay().ball((0, 0.042, 0), (0.2, 0.046, 0.066), "#dd9a45", 3, 0.02, k, 0.85, gloss=0.4).ball((0, 0.06, 0), (0.185, 0.036, 0.046), "#fff0cf", 2, 0.02, k, 0.85)
-        return lay(c, (sausage(0.4, 0.034, "#b5432c", 5, 0.03), 0, 0, 0, 0.066), (drizzle(0.15, "#ffc21c", 5, 0.005), 0, 0.0, 0, 0.128, 0.92))
+        c = Clay().ball((0, 0.042, 0), (0.2, 0.046, 0.066), "#dd9a45", 3, 0.02, k, 0.85, gloss=0.4).ball((0, 0.06, 0), (0.185, 0.04, 0.05), "#fffaf0", 2, 0.05, k, 0.85)
+        return lay(c, *[(cherry(0.031, 1), (i - 1.5) * 0.092, 0, 70 * i, 0.076) for i in range(4)])
     return lay(Clay(), (one(1), 0, 0.09, 6), (one(2), 0, -0.09, -4))
 
 
@@ -288,16 +288,15 @@ def cha_ca_hoi():
     return lay(leaf_mat(0.31), *around(5, 0.145, one, 0.4, 0.006), (one(6), 0, 0, 0, 0.045), (herbs(4, 0.1, 68), 0, 0.01, 0, 0.102), (scallion(12, 0.2, 69), 0, 0, 0, 0.06))
 
 
-def banh_ran():
-    def sesame(i):
-        c = Clay().ball((0, 0.068, 0), 0.07, "#d98f36", 3, 0.02, i, gloss=0.4)
-        for k in range(34):
-            y = 1 - 1.5 * (k + 0.5) / 34
-            q, a = math.sqrt(1 - y * y), k * 2.4
-            c.ball((0.069 * q * math.cos(a), 0.068 + 0.069 * y, 0.069 * q * math.sin(a)), (0.0075, 0.005, 0.0075), "#fff3d2", 0)
+def ga_mat_ong():
+    def bite(i):
+        c = Clay().ball((0, 0.05, 0), (0.07, 0.05, 0.058), "#c4681a", 3, 0.10, i, gloss=0.9)
+        for k in range(14):
+            y, a = 1 - 0.9 * (k + 0.5) / 14, k * 2.4
+            q = math.sqrt(1 - y * y)
+            c.ball((0.068 * q * math.cos(a), 0.05 + 0.052 * y, 0.057 * q * math.sin(a)), (0.0075, 0.005, 0.0075), "#fff3d2", 0)
         return c
-    half = Clay().lathe([(0, 0), (0.05, 0.012), (0.07, 0.055), (0.07, 0.066), (0.058, 0.066), (0.046, 0.067), (0, 0.072)], ["#d98f36", "#d98f36", "#c67a24", "#fff3da", "#7a3a1c", "#8f4a26"], 20, gloss=0.5)
-    return lay(leaf_mat(0.31), *around(4, 0.13, sesame, 0.8, 0.006), (sesame(5), 0, 0.02, 0, 0.09), (half, 0.02, -0.21, 0, 0.004), (drizzle(0.09, "#f2a81e", 3, 0.006), 0.0, 0.02, 0, 0.16))
+    return lay(leaf_mat(0.31), *around(5, 0.14, bite, 0.4, 0.006), (drumstick("#b85a14"), 0.02, 0.05, 150, 0.075, 1.15), (drizzle(0.16, "#ffb52e", 4, 0.007), 0, 0, 20, 0.115), (dip("#f0a01c", 0.075), 0.2, -0.2), (herbs(3, 0.09, 66), -0.2, -0.13, -50))
 
 
 def khoai_lang_ken():

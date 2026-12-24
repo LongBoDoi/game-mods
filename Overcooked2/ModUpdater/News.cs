@@ -35,14 +35,29 @@ namespace ModUpdater
             return new[]
             {
                 new Change("5.7.21", "CustomLevels", "highland-market", Lang.T(
-                    "New level: Highland Market, a village yard among rice terraces, with 100 dishes, grilled skewers among them. It shares a set with Floating Market in More Levels: Markets of Vietnam.",
-                    "Màn mới: Chợ vùng cao (Highland Market), sân làng giữa ruộng bậc thang, 100 món, có cả món xiên nướng. Màn này chung bộ với Chợ nổi (Floating Market) trong Thêm màn chơi (More Levels): Chợ Việt Nam (Markets of Vietnam).")),
+                    "New level: Highland Market, a village yard with two carp ponds among rice terraces, and 100 dishes, grilled skewers among them. It shares a set with Floating Market in More Levels: Markets of Vietnam.",
+                    "Màn mới: Chợ vùng cao (Highland Market), sân làng có hai ao cá chép giữa ruộng bậc thang, 100 món, có cả món xiên nướng. Màn này chung bộ với Chợ nổi (Floating Market) trong Thêm màn chơi (More Levels): Chợ Việt Nam (Markets of Vietnam).")),
                 new Change("5.7.21", "CustomLevels", "market-halves", Lang.T(
-                    "The two halves of Floating Market now mirror each other: the same boards, bins and plates, and as much to cook on each side.",
-                    "Hai nửa bếp của Chợ nổi (Floating Market) giờ đối xứng nhau: thớt, thùng rác, đĩa như nhau, và mỗi bên nấu nhiều như nhau.")),
+                    "Floating Market is rearranged: each dish has all its crates and cookers together in one part of the kitchen. The two halves mirror each other, with equally much to cook on both sides. Some recipes have changed.",
+                    "Chợ nổi (Floating Market) được sắp xếp lại: thùng nguyên liệu và bếp nấu của mỗi món nằm gọn ở một góc. Hai nửa bếp đối xứng nhau, mỗi bên nấu nhiều như nhau. Một số công thức đã đổi.")),
                 new Change("5.7.21", "CustomLevels", "market-inside", Lang.T(
                     "In Floating Market you now see each dish while it cooks: its own look inside the pot, pan, fryer or blender.",
                     "Ở Chợ nổi (Floating Market), giờ bạn thấy từng món khi đang nấu: mỗi món có hình riêng trong nồi, chảo, nồi chiên hay máy xay.")),
+                new Change("5.7.21", "ChefBots", "bot-chefs", Lang.T(
+                    "Bot chefs are much faster: they dash most of the way, throw food straight into pots and pans, and serve about twice as many dishes in Floating Market as before. They can make every dish of both markets, drinks included.",
+                    "Đầu bếp máy nhanh hơn hẳn: lướt gần suốt đường đi, ném thẳng đồ ăn vào nồi, chảo, và ở Chợ nổi (Floating Market) làm được khoảng gấp đôi số món so với trước. Món nào của hai khu chợ cũng nấu được, kể cả đồ uống.")),
+                new Change("5.7.21", "EmoteSync", "emotes", Lang.T(
+                    "Emote Sync works with Arcade MOD 2.1.2 again, and other players' emotes show at once instead of seconds late. Everyone in the room needs this version, the host above all.",
+                    "Emote Sync lại chạy được với Arcade MOD 2.1.2, và biểu cảm của người khác hiện ra ngay thay vì trễ vài giây. Cả phòng đều cần bản này, nhất là chủ phòng.")),
+                new Change("5.7.21", "TiengViet", "languages", Lang.T(
+                    "The other mods you have installed now follow the language you pick too: English, Vietnamese, Simplified or Traditional Chinese. Arcade MOD 2.1.2 and MOD Settings 1.4.1 show Vietnamese again.",
+                    "Các mod khác bạn đã cài giờ cũng theo ngôn ngữ bạn chọn: tiếng Anh, tiếng Việt, tiếng Trung giản thể hay phồn thể. Arcade MOD 2.1.2 và MOD Settings 1.4.1 lại hiện tiếng Việt.")),
+                new Change("5.7.21", "TiengViet", "vietnamese", Lang.T(
+                    "The Vietnamese of the game and of these mods reads more naturally, about 60 Chinese texts are corrected, and Last Frontier's settings have proper names. A font error that kept the HUD editor from opening in Vietnamese is fixed.",
+                    "Tiếng Việt của game và các mod này đọc tự nhiên hơn, khoảng 60 câu tiếng Trung được sửa lại, và cài đặt của Last Frontier đã có tên rõ ràng. Đã sửa lỗi phông chữ khiến phần chỉnh HUD không mở được khi dùng tiếng Việt.")),
+                new Change("5.7.21", "ModUpdater", null, Lang.T(
+                    "This window is new too: after each update it shows what changed.",
+                    "Cửa sổ này cũng mới: sau mỗi lần cập nhật, nó cho bạn xem có gì thay đổi.")),
             };
         }
 

@@ -31,7 +31,7 @@ OURS = dict(  # the names are functions in lvgen/looks_highland.py
     # cakes and breads
     banh_dau_tay=baked("Flour", "Strawberry", "Milk"), banh_pho_mai=baked("Cheese", "Egg", "Milk"), banh_pho_mai_dau=baked("Cheese", "Strawberry", "Milk"),
     banh_sua=baked("Flour", "Milk", "Honey"), banh_tam_giac_mach=baked("Flour", "Blackberry", "Honey"), banh_mi_pho_mai=baked("Flour", "Milk", "Cheese"),
-    banh_mi_xuc_xich=baked("Flour", "Milk", "Sausage"), banh_tao_mat_ong=baked("Flour", "Apple", "Honey"), banh_rung_den=baked("Flour", "Egg", "Chocolate", "Cherry"),
+    banh_sua_man=baked("Flour", "Milk", "Cherry"), banh_tao_mat_ong=baked("Flour", "Apple", "Honey"), banh_rung_den=baked("Flour", "Egg", "Chocolate", "Cherry"),
     banh_socola=baked("Flour", "Milk", "Chocolate"), banh_trung_sua=baked("Flour", "Egg", "Milk", "Honey"), banh_man_mat_ong=baked("Flour", "Cherry", "Honey"),
     # drinks and fruit
     nuoc_tao=("blend", "Apple", "Ice"), nuoc_nho=("blend", "Grapes", "Ice"), tra_dao_mat_ong=("blend", "Peach", "Honey", "Ice"), dau_lac=("blend", "Strawberry", "Honey", "Ice"),
@@ -48,7 +48,7 @@ OURS = dict(  # the names are functions in lvgen/looks_highland.py
     # from the fryer
     cha_khoai=fritter("Flour", "Egg", "Potato"), khoai_vien_pho_mai=fritter("Potato", "Cheese", "Egg"), cha_ngo=fritter("Flour", "Egg", "Corn"), ga_ran=fritter("Flour", "Egg", "Chicken"),
     ca_hoi_chien_xu=fritter("Flour", "Egg", "Salmon"), nam_chien_gion=fritter("Flour", "Egg", "Mushroom"), banh_goi=fritter("Flour", "Meat", "Mushroom"), nem_ran=fritter("Meat", "Mushroom", "Egg"),
-    cha_ca_hoi=fritter("Salmon", "Potato", "Egg"), banh_ran=fritter("Flour", "Beans", "Honey"), khoai_lang_ken=fritter("Flour", "Potato", "Honey"),
+    cha_ca_hoi=fritter("Salmon", "Potato", "Egg"), ga_mat_ong=fritter("Flour", "Chicken", "Honey"), khoai_lang_ken=fritter("Flour", "Potato", "Honey"),
     ga_khoai_chien=("plate", ("fry", "Chicken"), ("fry", "Potato")), ca_hoi_khoai=("plate", ("fry", "Salmon"), ("fry", "Potato")), ngo_chien_bo=("fry", "Corn"),
     banh_khoai_pho_mai=fritter("Flour", "Potato", "Cheese"), banh_ngo_pho_mai=fritter("Flour", "Corn", "Cheese"),
     # from the pot
@@ -75,22 +75,22 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
 ZONES = (  # where each dish is cooked: the zones of highland.txt, 1 to 6. Every dish has one place, and each side of the kitchen has 50
-    # north-west, mixer and oven: cakes, breads and pies
-    ("banh_dau_tay banh_pho_mai banh_pho_mai_dau banh_sua banh_tam_giac_mach banh_mi_pho_mai banh_mi_xuc_xich banh_tao_mat_ong banh_rung_den banh_socola "
+    # north-east, mixer and oven: cakes, breads and pies
+    ("banh_dau_tay banh_pho_mai banh_pho_mai_dau banh_sua banh_tam_giac_mach banh_mi_pho_mai banh_sua_man banh_tao_mat_ong banh_rung_den banh_socola "
      "banh_trung_sua banh_man_mat_ong FruitPie_Apple FruitPie_Cherry FruitPie_Blackberry FruitPie_AppleCherry FruitPie_AppleBlackberry").split(),
-    # west, blender: fruit and drinks
+    # east, blender: fruit and drinks
     ("nuoc_tao nuoc_nho tra_dao_mat_ong dau_lac cam_mat_ong sinh_to_dau_tam sinh_to_man sinh_to_dao sua_chua_nho nuoc_tao_nho sinh_to_rung dia_trai_cay_rung "
      "dia_tao_dao da_bao_dau Fruit_GrapesPeach Fruit_OrangeGrapes Fruit_OrangePeach").split(),
-    # south-west, pan and steamer: rice, breakfasts and salads
+    # south-east, pan and steamer: rice, breakfasts and salads
     ("com_ca_hoi com_ba_chi com_trung_ba_chi com_xuc_xich com_trau com_trau_trung op_la_xuc_xich op_la_ba_chi bua_sang ca_hoi_ap_chao trau_xao ca_hoi_hap "
      "cha_trung_hap Salad_Plain Salad_Tomato Salad_Cucumber").split(),
-    # north-east, mixer and fryer: everything fried
-    ("cha_khoai khoai_vien_pho_mai cha_ngo ga_ran ca_hoi_chien_xu nam_chien_gion banh_goi nem_ran cha_ca_hoi banh_ran khoai_lang_ken ga_khoai_chien ca_hoi_khoai "
+    # north-west, mixer and fryer: everything fried
+    ("cha_khoai khoai_vien_pho_mai cha_ngo ga_ran ca_hoi_chien_xu nam_chien_gion banh_goi nem_ran cha_ca_hoi ga_mat_ong khoai_lang_ken ga_khoai_chien ca_hoi_khoai "
      "banh_khoai_pho_mai banh_ngo_pho_mai ngo_chien_bo Fry_Chips").split(),
-    # east, pot: hotpots, noodle soups, congee, sweet soups
+    # west, pot: hotpots, noodle soups, congee, sweet soups
     ("thang_co lau_ca_hoi lau_ga lau_nam pho_tay_bac mi_ca_hoi mi_ga_ngo chao_thit_nam chao_ca_hoi chao_ga_dau ham_ngo_khoai dau_ham sup_khoai_sua sup_ngo_sua "
      "che_dau che_ngo_dau Soup_Mushroom").split(),
-    # south-east, skewers and steamer: from the coals, sticky rice
+    # south-west, skewers and steamer: from the coals, sticky rice
     ("thit_xien ga_xien xuc_xich_xien nam_xien xien_thap_cam ga_ngo_xien ngo_nuong khoai_nuong trung_nuong xoi_ngu_sac banh_chung com_lam xoi_ga_ban men_men "
      "xoi_thit_nuong xoi_ga_nuong").split(),
 )
@@ -110,7 +110,7 @@ kitchen = lambda: bl.load_layout(os.path.join(bl.HERE, LAYOUT))[0]
 SCENERY = {  # mesh name -> its shape
     "yard": lambda: hills.yard(kitchen()), "valley": lambda: hills.valley(ROUND, kitchen()), **{f"terraces {i}": lambda i=i: hills.terraces(i) for i in range(3)},
     "stilt house": lambda: market.house(4.4, 3.0, "#b98a5a", thatch=True, seed=5), "mud house": hills.mud_house, "stall": hills.stall, "footbridge": hills.footbridge,
-    "cedar": hills.cedar, "peach tree": hills.blossom_tree, "rocks": hills.rocks, "flower field": lambda: hills.flower_field(6.0, 1.7),
+    "cedar": hills.cedar, "peach tree": hills.blossom_tree, "rocks": hills.rocks,
     "corn rack": hills.rack, "haystack": hills.haystack, "firewood": hills.firewood, "jars": hills.jars, "motorbike": hills.motorbike,
     "flag pole": hills.pole, "flags": lambda: hills.flags((0, 0, -3.0), (0, 0, 3.0), 11), "flags north": lambda: hills.flags((-3.6, 0, 0), (3.6, 0, 0), 13, seed=2),
     "hen": lambda: hills.hen(chicks=4), "pig": hills.pig, "duck": hills.duck, "drake": lambda: hills.duck("#a8835a"), "ploughing": hills.ploughing, "carp": hills.carp,
@@ -134,7 +134,6 @@ ON_DECK = [  # mesh, x, y, z, yaw, and a scale if it isn't 1: the floor first
     *[("flag pole", x, 0, z, 40 * z) for x in (-15.45, 15.45) for z in (-6.0, 0.0, 6.0)], *[("flags", x, 2.95, z, 0) for x in (-15.45, 15.45) for z in (-3.0, 3.0)],
     *[("flag pole", x, 0, 9.45, 30 * x) for x in (-10.8, -3.6, 3.6, 10.8)], *[("flags north", x, 2.95, 9.45, 0) for x in (-7.2, 0.0, 7.2)],
     grass("corn rack", -15.6, 7.45, 90, 0.85), grass("firewood", 15.6, 7.6, 90), grass("jars", -19.6, 3.4, 20), grass("hen", -19.2, -1.2, 200), grass("motorbike", 21.4, 2.6, 150), grass("pig", 20.7, 1.0, 100),
-    *[grass("flower field", x, -12.6, 0) for x in (-9.5, -3.2, 3.1, 9.4)],
     up("stilt house", -8.2, 15.0, 4), up("mud house", 7.6, 15.2, -5), up("haystack", -2.4, 14.6), up("haystack", 13.2, 14.4, 60, 0.85), up("haystack", -22.6, -2.2, 30, 0.8),
     *[up("cedar", x, z, 50 * i, s) for i, (x, z, s) in enumerate(((-25.2, 11.8, 1), (-27.0, 15.5, 1.15), (-22.6, 16.6, 1.1), (-16.4, 17.6, 1), (-13.0, 18.6, 1.1), (1.0, 18.2, 1.05), (3.2, 17.2, 0.85), (14.5, 18.2, 1.1), (18.0, 17.0, 0.9), (22.2, 16.4, 1.15), (26.2, 14.4, 1.05), (27.0, 10.8, 1)))],
 ]

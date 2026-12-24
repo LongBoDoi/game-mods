@@ -6,6 +6,7 @@ dist/
 *.user
 .vs/
 __pycache__/
+.DS_Store
 
 # Local toolchains and downloaded dependencies (build scripts fetch these on demand)
 .tools/
