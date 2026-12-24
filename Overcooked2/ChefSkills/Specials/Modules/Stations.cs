@@ -735,7 +735,7 @@ namespace ChefSkills.Specials
             }
             else if (message.Topic == TopicEcho)
             {
-                if (board != null) SpecialFx.Mark(board, ColourOf(Special.EchoKnife), 0.9f, Lang.T("ECHO", "BÓNG"), 0f);
+                if (board != null) SpecialFx.Mark(board, ColourOf(Special.EchoKnife), 0.9f, Lang.T("ECHO", "DAO BÓNG"), 0f);
             }
             else if (message.Topic == TopicDash)
             {
@@ -854,7 +854,7 @@ namespace ChefSkills.Specials
             Mine mine = Of(chef);
             if (HexLeft(mine) <= 0) return true;
             mine.HexClient--;
-            SpecialFx.Text(board.gameObject, mine.HexClient > 0 ? Lang.F("HEXED x{0}", "BỊ NGUYỀN x{0}", mine.HexClient) : Lang.T("HEX BROKEN", "GIẢI NGUYỀN"), ColourOf(Special.Hex));
+            SpecialFx.Text(board.gameObject, mine.HexClient > 0 ? Lang.F("HEXED x{0}", "BỊ NGUYỀN x{0}", mine.HexClient) : Lang.T("HEX BROKEN", "HẾT BỊ NGUYỀN"), ColourOf(Special.Hex));
             return false;
         }
 
@@ -2286,19 +2286,19 @@ namespace ChefSkills.Specials
                     counter = station;
                     bestDistance = distance;
                 }
-                if (counter == null) return state.Refuse(Lang.Both("NO FREE COUNTER NEARBY", "KHÔNG CÓ BÀN TRỐNG GẦN ĐÂY"));
+                if (counter == null) return state.Refuse(Lang.Both("NO FREE COUNTER NEARBY", "GẦN ĐÂY KHÔNG CÓ QUẦY TRỐNG"));
             }
 
             GameObject template = EnsureTemplate(pan);
-            if (template == null) return state.Refuse(Lang.Both("CAN'T COPY THIS PAN", "KHÔNG CHÉP ĐƯỢC CHẢO NÀY"));
+            if (template == null) return state.Refuse(Lang.Both("CAN'T COPY THIS PAN", "KHÔNG NHÂN BẢN ĐƯỢC CHẢO NÀY"));
             GameObject copy = NetworkUtils.ServerSpawnPrefab(pan, template, pan.transform.position + Vector3.up * 0.3f, pan.transform.rotation);
-            if (copy == null) return state.Refuse(Lang.Both("CAN'T COPY THIS PAN", "KHÔNG CHÉP ĐƯỢC CHẢO NÀY"));
+            if (copy == null) return state.Refuse(Lang.Both("CAN'T COPY THIS PAN", "KHÔNG NHÂN BẢN ĐƯỢC CHẢO NÀY"));
             if (toHands) carrier.CarryItem(copy);
             else counter.AddItem(copy, Vector2.up, new PlacementContext(PlacementContext.Source.Game));
             Vector3 to = toHands ? state.Position : counter.transform.position;
             SpecialFx.BeamAll(pan.transform.position, to, Special.SparePan, 0.6f);
             SpecialFx.BurstAll(to, Special.SparePan);
-            SpecialFx.TextAll(pan, Lang.Both("COPIED!", "ĐÃ CHÉP!"), Special.SparePan);
+            SpecialFx.TextAll(pan, Lang.Both("COPIED!", "ĐÃ NHÂN BẢN!"), Special.SparePan);
             mine.Spare = EntityIdOf(copy);
             AnySpare = true;
             Plugin.Log.LogInfo("SPARE PAN: đã sao chép " + pan.name + " (mã " + mine.Spare + ")");

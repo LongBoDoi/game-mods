@@ -1065,7 +1065,7 @@ namespace LastFrontier.Game
             {
                 case "mill": return Lang.T("wheat", "lúa mì");   // lower case: it sits mid-sentence
                 case "dairy": return Lang.T("2 milk", "2 sữa");
-                case "coop": return Lang.T("feed or grain", "thức ăn hoặc thóc");
+                case "coop": return Lang.T("feed or grain", "thức ăn hoặc lúa mì");
                 case "barn": return Lang.T("2 feed", "2 thức ăn");
                 case "bakery": return Lang.T("flour", "bột mì");
                 case "buns": return Lang.T("flour", "bột mì");
@@ -1093,7 +1093,7 @@ namespace LastFrontier.Game
                 case "oven": return Lang.T("Pizza oven", "Lò nướng pizza");
                 case "mill2": return Lang.T("Better mill", "Cối xay tốt hơn");
                 case "dairy2": return Lang.T("Better dairy", "Xưởng sữa tốt hơn");
-                case "preserve2": return Lang.T("Bigger preserving station", "Trạm bảo quản lớn hơn");
+                case "preserve2": return Lang.T("Bigger preserving station", "Góc muối mứt lớn hơn");
                 case "pigpen": return Lang.T("Pig pen", "Chuồng heo");
                 default: return id ?? "";
             }
@@ -1374,10 +1374,10 @@ namespace LastFrontier.Game
                         : Lang.T("Catering orders come once the restaurant is known (chapter 4).", "Nhà hàng có tiếng rồi mới có đơn đặt tiệc (chương 4)."));
                 else if (c.accepted)
                     Toasts.Push(Lang.F("Catering plates come in as tickets while the restaurant is open. Due by the end of day {0}.",
-                        "Khi nhà hàng mở cửa, các đĩa đặt tiệc sẽ tới thành phiếu món. Hạn chót: hết ngày {0}.", c.due));
+                        "Cứ mở cửa nhà hàng là món đặt tiệc sẽ hiện thành phiếu gọi món. Hạn chót: hết ngày {0}.", c.due));
                 else
                     Prompt.Ask(seat, Lang.F("A catering order: {0} plates within {1} days, {2} coins in all: each plate pays its price at the pass, the last one the rest. Missing it costs reputation. Accept?",
-                        "Đơn đặt tiệc: {0} đĩa trong {1} ngày, tổng cộng {2} xu. Mỗi đĩa giao xong được trả giá món, đĩa cuối nhận nốt phần còn lại. Trễ hạn sẽ mất danh tiếng. Nhận đơn không?",
+                        "Đơn đặt tiệc: {0} đĩa trong {1} ngày, tổng cộng {2} xu. Giao đĩa nào nhận tiền đĩa đó, đĩa cuối nhận nốt phần còn lại. Trễ hạn sẽ mất danh tiếng. Nhận đơn không?",
                         CateringPlates(c), Defs.CateringDays + 1, c.reward), yes, no, delegate(bool ok)
                     {
                         Answer(ok, new Op { kind = "catering", who = who });
@@ -1393,7 +1393,7 @@ namespace LastFrontier.Game
                 else if (Events.Broken(w, d.id))
                 {
                     if (Stocks.Count(w, "yard", "wood") < Defs.RepairWood)
-                        Toasts.Push(Lang.F("The {0} needs {1} wood from the woodpile to be repaired.", "Cần {1} gỗ từ đống gỗ để sửa {0}.", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood));
+                        Toasts.Push(Lang.F("The {0} needs {1} wood from the woodpile to be repaired.", "Muốn sửa {0} thì đống gỗ phải có đủ {1} gỗ.", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood));
                     else
                         Prompt.Ask(seat, Lang.F("Repair the {0} with {1} wood?", "Sửa {0} bằng {1} gỗ?", WorkName(d.id).ToLowerInvariant(), Defs.RepairWood), yes, no, delegate(bool ok)
                         {
@@ -1456,7 +1456,7 @@ namespace LastFrontier.Game
             {
                 if (w.layoutMode)
                 {
-                    Toasts.Push(Lang.T("Finish rearranging at the builder first.", "Ra chỗ thợ xây để xong việc sắp xếp trước đã."));
+                    Toasts.Push(Lang.T("Finish rearranging at the builder first.", "Ra chỗ thợ xây bấm Xong sắp xếp trước đã."));
                     return;
                 }
                 bool open = !w.restaurantOpen;

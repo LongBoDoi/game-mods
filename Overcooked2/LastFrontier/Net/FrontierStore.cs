@@ -69,7 +69,7 @@ namespace LastFrontier.Net
                     {
                         s_blocked = true;
                         status = Lang.F("This save comes from a newer Last Frontier (format {0}). Update the mod; the save is left untouched.",
-                            "Bản lưu này của Last Frontier bản mới hơn (định dạng {0}). Hãy cập nhật mod; bản lưu vẫn để nguyên.", w.version);
+                            "Bản lưu này là của Last Frontier bản mới hơn (kiểu {0}). Hãy cập nhật mod; bản lưu vẫn còn nguyên.", w.version);
                         Plugin.Log.LogWarning("Last Frontier: " + Path.GetFileName(order[i]) + " có định dạng " + w.version + " mới hơn " + Current + "; không đọc và không ghi đè.");
                         return null;
                     }

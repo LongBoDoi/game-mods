@@ -1276,8 +1276,8 @@ namespace ChefSkills
             // An active says which key fires it; the rest say why they can't be picked.
             string text = mine ? (_group == Actives ? ActiveLabel(mineAt) : null)
                 : badge == BadgeTaken ? Lang.T("TAKEN", "CÓ NGƯỜI LẤY")
-                : badge == BadgeOff ? Lang.T("NOT HERE", "KHÔNG DÙNG")
-                : badge == BadgeNeeds ? Lang.F("NEEDS {0}", "CẦN {0}", SpecialCatalog.LevelOf(tile.Special))
+                : badge == BadgeOff ? Lang.T("NOT HERE", "KHÔNG HỢP")
+                : badge == BadgeNeeds ? Lang.F("NEEDS {0}", "CẦN {0} CẤP", SpecialCatalog.LevelOf(tile.Special))
                 : badge == BadgeClash ? Lang.T("CLASH", "KỴ NHAU") : null;
             if (text != null && tile.BadgeBack == null) MakeBadge(tile);
             if (tile.BadgeBack == null) return;
@@ -1358,7 +1358,7 @@ namespace ChefSkills
             {
                 status = "";
             }
-            else if (SlotHolding(loadout, special) >= 0) status = Lang.T("YOUR CURRENT PICK: SELECT AGAIN TO REMOVE IT", "ĐANG CHỌN: SELECT LẦN NỮA ĐỂ BỎ");
+            else if (SlotHolding(loadout, special) >= 0) status = Lang.T("YOUR CURRENT PICK: SELECT AGAIN TO REMOVE IT", "BẠN ĐANG MANG: BẤM CHỌN LẦN NỮA ĐỂ BỎ");
             else if (taken != null && taken.Contains(special))
             {
                 status = Lang.T("ANOTHER PLAYER HAS IT: ONE PER KITCHEN", "NGƯỜI KHÁC ĐÃ CHỌN: MỖI BẾP MỘT NGƯỜI");
@@ -1367,8 +1367,8 @@ namespace ChefSkills
             else if (target < 0)
             {
                 status = _group == Actives
-                    ? Lang.T("BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ HAI KỸ NĂNG CHỦ ĐỘNG: SELECT MỘT CÁI ĐỂ BỎ")
-                    : Lang.T("ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ BA KỸ NĂNG BỊ ĐỘNG: SELECT MỘT CÁI ĐỂ BỎ");
+                    ? Lang.T("BOTH ACTIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ HAI KỸ NĂNG CHỦ ĐỘNG: BẤM CHỌN MỘT CÁI ĐỂ BỎ")
+                    : Lang.T("ALL THREE PASSIVES PICKED: SELECT ONE OF THEM TO REMOVE IT", "ĐÃ ĐỦ BA KỸ NĂNG BỊ ĐỘNG: BẤM CHỌN MỘT CÁI ĐỂ BỎ");
                 colour = BlockedColour;
             }
             else if (LevelQuirks.Off(special))
@@ -1391,10 +1391,10 @@ namespace ChefSkills
             }
             else
             {
-                status = _group == Actives ? Lang.F("SELECT TO ADD AS {0}", "SELECT ĐỂ THÊM VÀO {0}", SpecialCatalog.SlotNames[target])
-                    : _group == Quirks && current != Special.None ? Lang.F("SELECT TO SWAP {0} FOR IT", "SELECT ĐỂ ĐỔI {0} LẤY TẬT NÀY", SpecialCatalog.NameOf(current))
-                    : _group == Quirks ? Lang.T("SELECT TO PICK", "SELECT ĐỂ CHỌN")
-                    : Lang.T("SELECT TO ADD", "SELECT ĐỂ THÊM");
+                status = _group == Actives ? Lang.F("SELECT TO ADD AS {0}", "BẤM CHỌN ĐỂ THÊM VÀO {0}", SpecialCatalog.SlotNames[target])
+                    : _group == Quirks && current != Special.None ? Lang.F("SELECT TO SWAP {0} FOR IT", "BẤM CHỌN ĐỂ ĐỔI {0} LẤY TẬT NÀY", SpecialCatalog.NameOf(current))
+                    : _group == Quirks ? Lang.T("SELECT TO PICK", "BẤM CHỌN ĐỂ LẤY")
+                    : Lang.T("SELECT TO ADD", "BẤM CHỌN ĐỂ THÊM");
                 colour = MutedColour;
             }
             _footStatus.text = status;
@@ -1631,10 +1631,10 @@ namespace ChefSkills
             GameArt.AddTabIcon(legend, Player, true, 36f, Header);
             AddLabel(legend, Lang.T("GROUPS", "NHÓM"));
             AddGap(legend, 26f);
-            AddButton(legend, PlayerInputLookup.LogicalButtonID.UISelectNotStart, "SELECT");
+            AddButton(legend, PlayerInputLookup.LogicalButtonID.UISelectNotStart, Lang.T("SELECT", "CHỌN"));
             AddLabel(legend, Lang.T("ADD / REMOVE", "THÊM / BỎ"));
             AddGap(legend, 26f);
-            AddButton(legend, PlayerInputLookup.LogicalButtonID.UICancel, "BACK");
+            AddButton(legend, PlayerInputLookup.LogicalButtonID.UICancel, Lang.T("BACK", "QUAY LẠI"));
             AddLabel(legend, Lang.T("CLOSE", "ĐÓNG"));
             return legend;
         }

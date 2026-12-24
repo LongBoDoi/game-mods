@@ -6,7 +6,7 @@ from lvgen.engine import _ptrs
 from lvgen.own import Adder, pid_of
 
 TEMPLATE_CAB = "CAB-e98a7d4b56f85d56ea2216bc86218ac9"
-# Every level gets the first level's sound and settings, whichever template LevelInfo it was copied from:
+# Every level gets the first level's sound and settings, whichever template LevelInfo it was copied from, except what its own fields say:
 # LevelInfo_Test_5's music, ambience and death effect suit the void (Test_4 also has disableDynamicParenting=1).
 SHARED = ("inLevelMusicSO", "inLevelMusic", "inLevelAmbiences", "audioDirectorySOs", "onDeathEffectSO",
           "disableDynamicParenting", "enableRespawnBounds")
@@ -35,7 +35,7 @@ def sound_roots(template_path, template):
 def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, author, uid, version, levels, own=None):
     """levels: dicts with template (the test_level LevelInfo object to reuse, e.g. 'LevelInfo_Test_5'), key, name,
     name_zh, scene, recipes [(cab, pathID) or the name of an own recipe], configs {'1p': {...}, ...}, dependencies,
-    max_orders, picture (PNG path or None), and optionally min_orders (as many are always open; 2) and fields {LevelInfoSO field: value or list of such refs}.
+    max_orders, picture (PNG path or None), and optionally min_orders (as many are always open; 2) and fields {LevelInfoSO field: value, such a ref, or a list of them}.
     own: (path of the info bundle to take object types from, function that adds our own recipes to an own.Adder and
     returns the names of what the scenes use besides the recipes: that is kept and gets a container entry too).
     Returns {key: LevelInfo pathID}."""
@@ -81,9 +81,9 @@ def build_info(template_path, out_path, *, cab, set_key, set_name, set_name_zh, 
         li["recipes"] = [adder.ref(r) for r in lv["recipes"]]
         for k, v in lv.get("fields", {}).items():
             assert k in li, "LevelInfoSO has no " + k
-            li[k] = [r if isinstance(r, int) else adder.ref(r) for r in v] if isinstance(v, list) else v
+            li[k] = [r if isinstance(r, int) else adder.ref(r) for r in v] if isinstance(v, list) else adder.ref(v) if v is None or isinstance(v, tuple) else v
         if li is not first:
-            li.update({k: copy.deepcopy(first[k]) for k in SHARED if k in first})
+            li.update({k: copy.deepcopy(first[k]) for k in SHARED if k in first and k not in lv.get("fields", {})})
         for n in ("1p", "2p", "3p", "4p"):
             c = tt(li["config_" + n]["m_PathID"])
             c.update(lv["configs"][n])

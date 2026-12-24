@@ -15,27 +15,39 @@ Full study with maps of 14 levels of the pack: `.tools/level-work/feast/layouts.
 
 ## Letters
 
-`.` floor, `1-4` chefs, `C` counter, `K` corner, `B` board, `H` pot, `P` pan, `G` steamer, `F` fryer, `M` mixer, `O` oven, `Xx` pass, `R` plate return, `Q` clean plates, `T` bin, `E` extinguisher. Crates are any free letters, named in `#!crates a=Flour ...` lines.
-- Only `build_market.py`: `L` blender, `Nn` pass from both sides, `r` glass return, `q` clean glasses.
+`.` floor, `1-4` chefs, `C` counter, `K` corner, `B` board, `H` pot, `P` pan, `G` steamer, `F` fryer, `M` mixer, `O` oven, `Xx` pass, `R` plate return, `Q` clean plates, `T` bin, `E` extinguisher. Crates are any free letters or the digits 5-9, named in `#!crates a=Flour ...` lines.
+- Only `build_market.py`: `L` blender, `Y` skewer on a hob, `Nn` pass from both sides, `r` glass return, `q` clean glasses, space = outside a cut-off corner, or a pond if stations close it in (`hills.ponds()`; what is thrown in sinks). The letters below can't name a crate there either.
 - Only `build_level.py`: `Ss` sink, `@ & % $` teleporter pairs, `> < ^ v` belts, space = void.
+
+## Floor plans so far
+
+A new level looks and plays unlike these (rule 12). Compare the three columns and look at the plans side by side; a count of equal tiles tells nothing (73 % with Floating Market for the plan the user turned down, 75 % for the one that replaced it).
+
+| Level | What stands free | Middle | Passes |
+|---|---|---|---|
+| Floating Market | four blocks of two rows, west to east | open, with a short row in each half | in the middle of the four walls |
+| Highland Market | two rings of stations round ponds of 4 x 7 tiles, north to south | an open lane 5 wide; aisles 3 wide at the sides, 2 north and south | in the four corners |
 
 ## What makes a kitchen good
 
-- Proven size: 25 x 15 tiles with 224 floor tiles for four players. 25 x 13 suits one or two.
+- Proven size: 25 x 15 tiles with 190-230 floor tiles for four players. 25 x 13 suits one or two.
 - **Aisles 2 tiles wide**, no choke tiles, every island can be walked round.
-- What shortens walks most, in this order: a pass every 27-60 floor tiles (so 4-5 passes, in all four walls and the middle), cookers 2-3 steps from a pass, common foods (egg, flour, onion) in several places, boards inside the crate runs.
-- Cookers far in the corners cost about half again as much walking. Corners are for bins, extinguishers and rare foods.
+- What shortens walks most, in this order: a pass every 27-60 floor tiles (so 4-5 passes, in the walls or the corners; the user wants none in the middle), cookers 2-3 steps from a pass, common foods (egg, flour, onion) in several places, boards inside the crate runs.
+- Cookers far in the corners cost about half again as much walking. Corners are for bins, extinguishers and rare foods, or for the passes with cookers near them.
 - Equal stations stand in runs of 2-6. Mixer beside oven, and beside pans or fryers for batter; blenders beside the fruit and glasses.
 - Stations per 10 % of the dishes that need them: pots 2.4, pans 2.5, steamers 2.8, fryers 2.9, ovens 3.1, mixers 1.9, blenders 2.4, boards 1.7 (the pack's). Below that is possible if the dish takes little time, but expect a queue.
-- A menu grows by combining the same 25-45 foods, not by adding foods. 100 dishes from 27 foods needed 58 crates.
-- **One place for each dish** (what the user wants, December 2026): all its crates and cookers in one zone, and no second zone where it can be cooked, **not even with ingredients carried there** (the user found those at once), so two players don't cook the same dish side by side. Zones are parts of **one open kitchen**, not rooms: the user turned down a plan of six bays with thick walls between them as "separate isolated areas". Floating Market keeps its ring, four islands and middle row; its six zones are drawn in the layout's `#!zones` map and their dishes are in `menu.ZONES` (9-22 each).
-- **The cookers of a zone stand in one unbroken row**, equal ones side by side (`MMFFPO`, `HHHH`, `GGHHPM`), the crates facing them across an aisle 2 wide: a wall stretch with the island row in front of it, or the middle row between two island rows. The user wants no cooker standing alone. `build_market.py --check` refuses a cooker apart from its row and a dish that can be made in two zones, and one whose crates and cookers are more than `FAR` = 6 steps apart; it prints the distances (3-4 steps on average). The user called 9-11 steps too far.
-- What makes that possible: a utensil only takes what the dishes of its own zone need (`menu.takes(step, dishes)`), so pancake batter doesn't go into the pan of the bread zone. An oven and a board take everything. So **sort the menu by what is cooked, not by theme**: all dishes with a plain part from the pan on a plate share one zone, everything made of batter another, everything with lettuce one. Where two zones still share a plain part (grilled meat on rice and in bread), change the step in one of them (the breads' fillings are fried). `menu.elsewhere()` finds what is left; a part may be possible elsewhere (boiled noodles) as long as another part of the dish is not.
-- Place the tiles with a search over the whole room, not zone by zone: swap tiles, count for each dish the farthest two of its crates and cookers, add a large cost for a split row of cookers. Three or four minutes on 14 cores took the farthest dish from 11 steps to 6.
-- A zone needs 17-23 stations round its aisle.
+- A menu grows by combining the same 25-45 foods, not by adding foods. 100 dishes from 27 foods needed 75 crates in Floating Market, from 30 foods 62 in Highland Market.
+- **One place for each dish** (what the user wants, December 2026): all its crates and cookers in one zone, and no second zone where it can be cooked, **not even with ingredients carried there** (the user found those at once), so two players don't cook the same dish side by side. Zones are parts of **one open kitchen**, not rooms: the user turned down a plan of six bays with thick walls between them as "separate isolated areas". Floating Market keeps its ring, four islands and a short row in the middle of each half; its six zones are drawn in the layout's `#!zones` map and their dishes are in the module's `ZONES` (14-19 each).
+- **The cookers of a zone stand in one unbroken row**, equal ones side by side (`OOOMMFF`, `HHH`, `GGPP`), the crates facing them across an aisle 2 wide: a wall stretch with the island row in front of it, the middle row between two island rows, or a row from north to south with the crates 3 tiles across (Highland Market's blenders and pots). The user wants no cooker standing alone. `build_market.py --check` refuses a cooker apart from its row or from its kind, a dish that can be made in two zones, and one whose crates and cookers are more than `FAR` = 6 steps apart; it prints the distances (3-5 steps on average). The user called 9-11 steps too far.
+- What makes that possible: a utensil only takes what the dishes of its own zone need (`menu.takes(level, step, dishes)`), so pancake batter doesn't go into the pan of the bread zone. An oven and a board take everything. So **sort the menu by what is cooked, not by theme**: all dishes with a plain part from the pan on a plate share one zone, everything made of batter another, everything with lettuce one. Where two zones still share a plain part (meat fried for cold noodles and for bread), change the step in one of them (the breads' fillings are baked in the dough). `menu.elsewhere()` finds what is left; a part may be possible elsewhere (boiled noodles) as long as another part of the dish is not.
+- **Mirror the halves** (the user's rules 8 to 11): draw one corner area and one middle area with fixed tiles for cookers, boards, bin, plates and extinguisher, and mirror them. Only the crates differ. The two areas that need mixers go in opposite halves, since they are the most work. `build_market.py --check` (`fair()`) refuses a station without its like on the mirrored tile, fewer than 2 cookers of a kind or more than 2 between the most and the fewest, and halves whose dishes, ingredients, mixing or cooking steps differ by more than 5 % of both together (or 4). Floating Market has 50/50, 150/136, 16/12 and 67/69, Highland Market 50/50, 145/134, 17/13 and 70/67.
+- An area on both sides of a row of cookers needs open floor at the ends of that row, or its two sides are too far apart: 3 cookers under an island of 8 tiles work, 4 did not.
+- With the stations fixed, search the crates zone by zone: swap tiles, count for each dish the farthest two of its crates and cookers, add a large cost above 6 steps, and try each place for the boards. That takes half a minute. A dish that stays too far has to change its recipe.
+- A zone needs 15-21 stations round its aisle (crates, cookers, boards).
 - **Crates are never turned** (yaw 0): their picture stands upright for the player, and they give from every side.
+- Mixers, ovens and blenders face the camera even where the chefs stand behind them (`build()` does it): from behind, an oven is a blank grey box. A chef can use them from every side.
 
-Target: 5-6 steps from crate to pass per ingredient (the pack's levels have 5-10). `--check` prints distances. That is enough to place crates by hand. Where the notes exist there is also the crate search used for Floating Market, `.tools/level-work/feast/layouts-work/market.py [layout.txt]`: it has fixed paths of the Mac it was written on, takes the menu from `lvgen/menu.py` and prints its own crate plan and the mean steps beside yours. An ingredient new to the menu must be added to `SO` in that file.
+Target: 5-6 steps from crate to pass per ingredient (the pack's levels have 5-10). `--check` prints distances. That is enough to place crates by hand. Where the notes exist, `.tools/level-work/plans/kit.py` does it: it searches the crates of a layout with a `#!zones` map in half a minute and draws the plan beside our other levels and as the player sees it. It was written for Highland Market: give it a copy of `CustomLevels` (`crates` writes into the layout file) and put the new level's module where it says `highland`. `BRIEF.md` beside it explains the use; `drafts/` holds plans that were tried.
 
 ## Numbers of the round
 
@@ -46,7 +58,7 @@ Taken from the pack's levels with 60-90 dishes:
 | seconds between orders (only while fewer orders are open than `max_orders`) | 10 | 8 | 6 | 6 |
 | plate return, seconds | 7 | 7 | 6 | 6 |
 
-Order life 300 s, round 600 s, always 8 open orders, 9 plates on each of 4 piles, 6 glasses (more on one pile is too tall to see past). `returnClean=1` means no washing up. An expired order costs 30 points and **stays**, so short order lives punish slow teams again and again. For a small menu of base-game dishes see the numbers in `build_level.py` (300 s rounds, 100-160 s order life).
+Order life 300 s, round 600 s, always 8 open orders, 9 plates on each of 4 piles (more on one is too tall to see past), 5 glasses: with 6 the middle of the pile is above the counter's box, and the game takes the counter for empty. `returnClean=1` means no washing up. An expired order costs 30 points and **stays**, so short order lives punish slow teams again and again. For a small menu of base-game dishes see the numbers in `build_level.py` (300 s rounds, 100-160 s order life).
 
 ## Stars
 

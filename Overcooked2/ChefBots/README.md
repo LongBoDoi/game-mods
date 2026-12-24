@@ -38,12 +38,14 @@ fires with the chefs' own controls, like a player with a pad.
 - **Cooking**: the oldest ticket first, then the next; one not yet started that can no longer be made before it
   runs out (or the round ends) waits behind the others. For every part a dish still needs, a bot takes the
   most advanced source there is: a finished part, a pot already cooking it, a raw item to chop, or a crate.
-  Plates are picked (or fetched from a clean stack) near the pass or, while a dish's pan or pot is not yet done,
-  by that pan or pot (the pan comes to the plate and goes back, the plate goes to the pass once), sooner for a
-  dish with a part that is ready, in a full pot or needs no cooking, and a clean stack is plated on where it
-  stands when no free counter is nearer where the plate waits; pots go on a
-  free hob of their kind, bowls
-  on a free mixer, chopped food on a free board. A pizza base is chopped from dough, topped on a counter and
+  Every dish gets one place, the pot (or board) with the shortest ways to all it needs, and takes the crates, boards,
+  pots and plates nearest to there, by the way a chef walks. Pots, pans, baskets and bowls stay where they are: once all
+  a dish still needs is in them, a bot takes a clean plate round, gets to each about when it is done, takes the food (the
+  pot stays on its heat, free for the next dish) and goes straight on to the pass. The pot goes to the plate and back
+  only where that can't work: no bot walks to both, the pot would take in what is already on the plate, or the dish
+  bakes in its bowl or on its base. A plate for chopped or raw parts waits on a counter by that place, or a clean stack
+  is plated on where it stands when no free counter is nearer; pots go on a free hob of their
+  kind, bowls on a free mixer, chopped food on a free board. A pizza base is chopped from dough, topped on a counter and
   only then baked whole; a burrito's tortilla goes on its plate and is filled there. The nearest free bot sets off for a pot or mixer so it gets there
   about when it is done, and takes it on the moment it is; until then it keeps working. Bots with nothing more to do for the tickets work ahead: while every pot or
   bowl is busy they chop and fetch the next dish's ingredients to a counter by the mixer or hob, and while the
@@ -57,10 +59,12 @@ fires with the chefs' own controls, like a player with a pad.
   runs out. A leftmost dish that is still being made, however slowly, is waited for.
 - **Clearing up**: pots and pans come off the heat (bowls off the mixer) at the last moment the nearest bot can
   still get there before they burn (over-mix), and food isn't put on to cook when no plate can come for it;
-  burnt food goes in the bin; dirty plates go to the sink and get washed, sooner when clean plates run low or a
-  dish waits for one; a bot with nothing left to do with what it holds puts it down, or bins it when no dish on
-  the menu uses it. A part that waits for its plate or pot is moved off its board for the next chop,
-  right away when that chop has no other free board.
+  burnt food goes in the bin, and so does what no ticket has a use for when one waits for that kind of pot;
+  dirty plates go to the sink and get washed, sooner when clean plates run low or a dish waits for one; a bot
+  with nothing left to do with what it holds puts it down (with every counter taken or meant for something, on
+  the empty counter or board that matters least), or bins it when no dish on the menu uses it. A part that
+  waits for its plate or pot is moved off its board for the next chop, right away when that chop has no other
+  free board.
 - **Fire**: a bot puts down what it holds, takes the extinguisher and sprays until the fire is out. Fires a
   level lights that burn out on their own are walked around, not fought (what they spread to is).
 - **Around you**: a dish, pot or ingredient in your hands is your work, and a board or sink you are using is
@@ -75,13 +79,18 @@ fires with the chefs' own controls, like a player with a pad.
   station's other sides when one side is a fast walkway. Walkways that turn round during a level are read
   again every frame. A bot counts itself stuck only when its way's walking time stops coming down, so a ride
   round a walkway loop that first goes away from the station is not mistaken for one.
+- **Dashing**: a bot dashes again as soon as the game allows it and 1.2 m of its way are left, round corners too (a chef
+  turns as fast in a dash as at a run). It doesn't where the dash would pass within 2 m of a player or 1.2 m of another
+  bot, or end past a spot on open floor. Near drops it dashes only straight on, with room to stop.
 - **Throwing**: when the station a part goes to is across water or a gap no bot can walk, a bot throws it
   over: onto a free counter or board, into a pot, or (raw food only) onto open floor
-  where a bot on the other side picks it up. On its own side it throws into a pot only when that is clearly
-  quicker than walking up to it. Where to stand and where to aim come from the game's own throw (the chef's
-  throw force and angle, the item's drag, step by step against the kitchen's colliders and catch zones), and
-  right before letting go the bot checks again: the game allows the throw, it lands where planned (not on a
-  counter's edge), and no chef is near the path. The game gives a thrown item its velocity outright, so a
+  where a bot on the other side picks it up. On its own side it throws food into its pot, pan, basket, bowl or
+  blender from the first spot on the way that it flies in from, 2 m off or more, at either side of the pot that
+  faces the bot, without touching a wall or the pot next to it first (that one would have it). Where to stand and
+  where to aim come from the game's own throw (the chef's throw force and angle, the item's drag and shape, step
+  by step against the kitchen's colliders and catch zones), and right before letting go the bot checks again: the
+  game allows the throw, it lands where planned (not on a counter's edge), and no chef is near the path or would
+  catch it. The game gives a thrown item its velocity outright, so a
   thrower riding a raft throws while it moves; a target on a moving raft is watched while the bot aims, the
   flight is worked out against the target as it moves and the aim led to match, and the bot waits only while
   that floor starts, stops or is about to move. A throw given up three times in a row waits a few seconds, so
@@ -210,7 +219,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   (a platform up to 1.3 m higher, up steps, counts as the floor below it).
   A few cells are probed again every frame, so moving floors and doors stay right, and every belt's and
   wind's push is read again every frame. Routes are Dijkstra searches with extra cost around chefs (wide around
-  players) and near drops (more beside fast belts and strong wind).
+  players) and near drops (more beside fast belts and strong wind). The ways between stations are measured on the same
+  grid and kept, one station's again at each think.
 - **What moves on its own** (`Moves.cs`): wind volumes, and floors and stations that the level's own timed
   animations move, with when each moves next, read from the game's timers.
 - **Floors that carry chefs** (`Pieces.cs`): each such floor's own cells, kept in its own frame and placed
@@ -265,27 +275,44 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
 
 ## Test
 
-`probe/run.sh` (Mac) installs Chef Bots, this folder's ChefCam and a test driver, starts a kitchen with
-`BOTS` bots (`SCENE`, default `s_sushi_1_1`; `SECONDS`), and logs every chef's job, the score and the
-deliveries every five seconds, with screenshots. It loads the kitchen twice: the second load goes through the
-game session, as a story or arcade start does, so the round plays the variant for the whole team (an error is
-logged if not). `FIRE=60` sets a counter alight 60 seconds in and logs how long the bots take to put it out.
-`MAP=2,90` logs the bots' walking grid at those seconds, and `RAYS=x1,z1,x2,z2` every surface straight down
-along that line. A chef that falls off the kitchen logs where it went in its last two seconds; walkways that
-turn round, and each fire with what it started on, are logged too. `CHEFBOTS_TRACE=1` logs every job a
-bot takes and, every five seconds, why parts get no job. The result line also gives how much the bots turn
-and weave per metre walked. `AWAY=1` has a bot play for
-the probe's player: chosen on the spot screen, taken back with a key, handed over again from the pause menu.
-The game runs in the background without a window or sound, vsync or App Nap, so a locked screen doesn't slow it down.
-The saves, preferences, configs and installed mods are always put back afterwards.
+`probe/run.sh [limitSeconds]` (Mac, Steam running) lets the bots play a kitchen in a private copy of the
+game, `.tools/oc2-probe-game`, made anew each run: without a window or sound, at the priority of a backup,
+under its own name. The installed game, its saves and settings are only read. A test driver starts the
+kitchen (`SCENE`, default `s_sushi_1_1`; `SECONDS`) with `BOTS` bots and logs every chef's job, the score and
+the deliveries every five seconds; the log and `trace.tsv` go to `.tools/chefbots-work/probe-out/`. It loads
+the kitchen twice (a level of OC2DIYLevel once: its loader sets the session up itself): the second load goes
+through the game session, as a story or arcade start does, so the round plays the variant for the whole team
+(an error is logged if not). `SHOTS=1` draws the game and takes screenshots.
+
+To measure the bots: `HUMAN=bot` hands the probe's own chef to a bot too, `ORDERS=<number>` deals the same
+orders in every run with that number, `ONLY=<dish,dish>` deals just those (not where the menu changes during
+the round), `ROUND=<seconds>` sets the round's length and `SET=<folder>` plays one of our level sets.
+`probe/report.py [before.tsv] after.tsv` says what the trace shows, two runs side by side: the score, the
+dishes that did not go out, where the chefs' time went, dashes and throws (and what became of them), and how
+long each kind of job took against its estimate. The bots were tuned on Floating Market this way:
+`SET=<its folder> SCENE=s_floatingmarket_1 BOTS=3 HUMAN=bot ORDERS=1 ROUND=600 SECONDS=630 probe/run.sh 9000`.
+
+`probe/sim/run.sh` tries the planner without the game, in about a minute: its own files in an offline kitchen
+with the map and dishes of one of our levels (`LEVEL`). It has one bot make each dish alone, ends in an error
+when one can't be made, and plays rounds with one to four bots on the same orders each time, for the scores
+before and after a change.
+
+`FIRE=60` sets a counter alight 60 seconds in and logs how long the bots take to put it out. `MAP=2,90` logs
+the bots' walking grid at those seconds, and `RAYS=x1,z1,x2,z2` every surface straight down along that line.
+A chef that falls off the kitchen logs where it went in its last two seconds; walkways that turn round, and
+each fire with what it started on, are logged too. `CHEFBOTS_TRACE=1` (always set by the probe) logs every
+job a bot takes and, every five seconds, why parts get no job. The result line also gives how much the bots
+turn and weave per metre walked. `AWAY=1` has a bot play for the probe's player: chosen on the spot screen,
+taken back with a key, handed over again from the pause menu.
 
 `probe/run.ps1 [limitSeconds]` does the same on Windows (Steam running; the game is found through Steam's
 library folders, or `GAME_DIR`), but in a copy of the game of its own: `.tools\oc2-probe-game` in the main
-checkout (`-2` and `-3` when runs overlap), refreshed from the installed game each run and started on a hidden
-desktop, muted, in a small window, under its own name so its saves and settings are its own. The installed
-game, its saves and settings are only read, so you can play while a probe runs (start the game from its folder
-then: Steam counts it as running). The log goes to `.tools\chefbots-work\probe-out\`.
-With `-Set <level set> [-Steps <file>]` it tries one of our CustomLevels sets in that copy instead of the bots.
+checkout (`-2` and `-3` when runs overlap), refreshed from the installed game each run and started on a
+hidden desktop, muted, in a small window, under its own name so its saves and settings are its own. The
+installed game, its saves and settings are only read, so you can play while a probe runs (start the game from
+its folder then: Steam counts it as running). The log and `trace.tsv` go to
+`.tools\chefbots-work\probe-out\`; `SET=` works on the Mac only. With `-Set <level set> [-Steps <file>]` it
+tries one of our CustomLevels sets in that copy instead of the bots.
 
 `SCENE` also takes a community level's scene (with OC2DIYLevel installed); `LIST=1` logs every kitchen and
 community level there is.

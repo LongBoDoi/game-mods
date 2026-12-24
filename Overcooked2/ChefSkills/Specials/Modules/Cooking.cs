@@ -753,7 +753,7 @@ namespace ChefSkills.Specials
                 SpecialFx.MarkAll(pot.gameObject, Special.Simmer, SimmerHold, null);
                 count++;
             }
-            if (count == 0) return state.Refuse(Lang.Both("NOTHING COOKING TO HOLD NEAR YOU", "KHÔNG CÓ GÌ ĐANG NẤU GẦN BẠN"));
+            if (count == 0) return state.Refuse(Lang.Both("NOTHING COOKING TO HOLD NEAR YOU", "GẦN ĐÂY KHÔNG CÓ GÌ ĐANG NẤU"));
             // Its reach on every screen, so the cooks nearby see why their pots stopped.
             SpecialFx.BurstAll(from, SpecialFx.ColourOf(Special.Simmer), SimmerReach, 0.6f);
             if (s_holds.Count > 16) ExpireHolds();

@@ -465,20 +465,20 @@ namespace LastFrontier.Game
                         "Tìm ra đường mòn cũ tới đồng cỏ Sunridge! Giờ biển chỉ đường ở nhà dẫn tới đó, và bánh mật ong đã lên được thực đơn.");
                     return Lang.F("Discovery: {0}! Word spreads: your name grows.", "Phát hiện mới: {0}! Tiếng lành đồn xa, danh tiếng tăng.", DiscoveryName(f.a));
                 case "catering":
-                    if (f.b == "accepted") return Lang.T("Catering accepted: its tickets come in while the restaurant is open.", "Đã nhận đơn đặt tiệc: phiếu món sẽ tới khi nhà hàng mở cửa.");
+                    if (f.b == "accepted") return Lang.T("Catering accepted: its tickets come in while the restaurant is open.", "Đã nhận đơn đặt tiệc: cứ mở cửa nhà hàng là có phiếu gọi món.");
                     if (f.b == "done") return Lang.F("Catering filled: +{0} coins and a better name.", "Xong đơn đặt tiệc: +{0} xu, danh tiếng tăng.", f.n);
                     if (f.b == "failed") return Lang.T("The catering order ran out. Reputation lost.", "Đơn đặt tiệc quá hạn rồi. Danh tiếng giảm.");
                     return null;
                 case "layout":
                     return f.n != 0
                         ? Lang.T("Rearranging: with empty hands, PICK UP a station to lift it, then PICK UP again to put it down on a green tile. Finish at the builder.",
-                            "Đang sắp xếp: để tay không, bấm NHẶT ở một trạm để nhấc lên, bấm NHẶT lần nữa để đặt xuống ô xanh. Xong thì quay lại chỗ thợ xây.")
+                            "Đang sắp xếp: để tay không, bấm NHẶT để nhấc một món đồ bếp lên, bấm NHẶT lần nữa để đặt xuống ô xanh. Xong thì quay lại chỗ thợ xây.")
                         : Lang.T("Rearranging done.", "Đã sắp xếp xong.");
                 case "fish_away": return Lang.T("The fish got away.", "Cá sổng mất rồi!");
                 case "travel_failed": return Lang.T("Travel failed. Leave the level from the pause menu.",
                     "Không đi được. Hãy thoát màn từ menu tạm dừng.");
                 case "no_loader": return Lang.T("Travel is not possible: the level loader was not found.",
-                    "Không đi được: không tìm thấy trình tải màn của game.");
+                    "Không đi được: game không tải được màn.");
                 default: return null;
             }
         }

@@ -24,7 +24,7 @@ namespace ChefBots
             if (t.How == Catch) return t.By.Chef.transform.position;
             if (t.How == Floor) return t.Spot >= 0 ? Nav.Pos(t.Spot) : t.To;
             Bounds box;
-            if (t.How == Pot && CatchBox(t.Land, out box)) return box.center;
+            if (t.How == Pot && CatchBox(t.Land, out box)) return Mouth(box, Chef.transform.position, t.X);
             return Live(t.Land);
         }
 
@@ -53,6 +53,7 @@ namespace ChefBots
         // null when the target's motion over the flight is known: moving steadily, or still and staying so
         private string Motion(Toss t)
         {
+            if (t.Land != null && t.Land.Clock < 0 && t.Land.Deck < 0 && Time.time > aimSampled && aimVel.sqrMagnitude < 0.0025f && Flat(Target(t), aimWas) < 0.02f) { aimVel = Vector3.zero; return null; }   // nothing moves it (a button's animation has no clock): no need to watch it stand still
             if (aimSamples < 2 || !aimSteady) return "chờ đứng yên";
             if (aimVel.sqrMagnitude > 0.0025f) return null;
             aimVel = Vector3.zero;

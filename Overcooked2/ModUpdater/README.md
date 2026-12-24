@@ -9,7 +9,7 @@ Keeps this repo's Overcooked! 2 mods on the newest GitHub release, and lets play
 1. **When the game starts**, BepInEx runs Mod Updater's launch step (`BepInEx\patchers\ModUpdater.Preloader.dll`) before it loads any mod. That step runs `ModUpdater.ps1` hidden and waits for it.
 2. **The script asks GitHub** for the newest `Overcooked2-v<version>` release and compares it with the release you installed. The installer records that version in `BepInEx\config\com.manhl.overcooked2.package.txt`.
 3. **If the release is newer**, the script downloads its zip into a temporary folder (`BepInEx\cache\ModUpdater\download\`). It runs that release's own `Install.ps1 -Update`, then deletes the folder. **An update installs every mod of the collection**, new mods included, Mod Updater too. Only the mods you uninstalled stay out: uninstalling (on the MOD Settings page or with `Install.cmd`) puts a mod in `BepInEx\config\com.manhl.overcooked2.uninstalled.txt`, and installing it again takes it off. A mod that needs OC2DIYLevel is skipped while that pack is missing.
-4. **The game carries on loading**, now with the new versions. On the main menu, a dialog says once what was installed or removed, or what went wrong.
+4. **The game carries on loading**, now with the new versions. On the main menu, a dialog shows once **what the new version changed**, one picture and a short text at a time (**Next**, **Back**). **Close** is only on the last one: a player who quits the game before that sees them again at the next launch. If you skipped releases, it goes through all of them. Changes to a mod you don't have are left out. Mods that were added or removed, and anything that went wrong, are said there too.
 
 Checking takes a second or two. A download adds the time a 15 MB zip takes. Offline, the check gives up after 15 seconds and the game starts with what you have.
 
@@ -64,5 +64,7 @@ Without MOD Settings, the switch is `CheckOnStart` in `BepInEx\config\com.manhl.
 ```
 build.cmd           build ModUpdater.dll and ModUpdater.Preloader.dll and install them into the game
 ```
+
+**What's new.** Before a release, add what players will notice to `All` in `News.cs`: the coming version, the mod, one or two short sentences in English and Vietnamese, and a picture from the game, `News\<name>.jpg` (640x360). Then run `Overcooked2\tools\langtable.py sync ModUpdater` and fill in the Chinese in `lang.tsv`. The pictures are built into the DLL, so the dialog needs no internet. `Release.ps1` warns when a release has nothing there. It also keeps only the last 5 releases in the list: older rows go out with their pictures and Chinese, and it commits that. `tests\CheckNews.ps1` checks the rows and pictures of the built DLL.
 
 `Release.ps1` writes `version.txt` into every release zip. The installer copies that version into the game, and ModUpdater compares it with GitHub. The installer puts `ModUpdater.Preloader.dll` in `BepInEx\patchers`. When an update changes it, the old copy is still loaded, so it is renamed aside (`*.old`) and deleted at a later update.

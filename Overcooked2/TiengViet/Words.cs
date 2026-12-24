@@ -82,6 +82,14 @@ namespace TiengViet
             return words[index < 0 ? 0 : index];
         }
 
+        /// <summary>The words of another mod's text for the language <paramref name="code"/>; null
+        /// when there are none, so that mod's own stay (also for a null code, Default (Steam)).</summary>
+        internal static string Own(string[] words, string code)
+        {
+            int index = Array.IndexOf(Plugin.Codes, code);
+            return index < 0 || string.IsNullOrEmpty(words[index]) ? null : words[index];
+        }
+
         /// <summary>
         /// One of this mod's setting names or descriptions, in any language, in the language
         /// <paramref name="code"/>; null for any other text. Left in the same AppDomain list as

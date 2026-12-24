@@ -10,37 +10,33 @@ using UnityEngine;
 namespace TiengViet
 {
     /// <summary>
-    /// Vietnamese for other mods that keep their own text tables rather than the game's, built
-    /// into the DLL from mods.tsv (<c>Source TAB Key TAB English TAB Vietnamese</c>):
+    /// Other mods' own texts in the language chosen, built into the DLL from mods.tsv
+    /// (<c>Source TAB Key TAB English TAB Vietnamese TAB zh-CN TAB zh-TW</c>):
     ///
     /// - <b>ModSettings</b>: MOD Settings (OC2ModSettings) labels its page from a table of 12
     ///   languages keyed by its UiText names (Title, Close, Refresh...).
-    /// - <b>HostTools</b>: Arcade MOD (HostTools) looks every text up by key in its own
-    ///   Chinese/English/Korean/Japanese table, for its settings, panels and dialogs alike.
-    /// - <b>Setting</b>: the names, sections and descriptions other mods give their settings,
-    ///   matched by their exact English text (the Key column is empty), as MOD Settings shows them.
+    /// - <b>HostTools</b>: Arcade MOD (HostTools) looks every text up by key in its own table,
+    ///   for its settings, panels and dialogs alike.
+    /// - <b>Setting</b>: the names, sections and descriptions other mods give their settings, as
+    ///   MOD Settings shows them, matched by their exact text.
+    /// - <b>Text</b>: words mods put on screen themselves (<see cref="ShownTexts"/>).
     ///
-    /// Texts are in C# escape form (<c>\n</c>, <c>\"</c>), as the mods' own sources write them.
-    /// Every hook finds its target by name; a mod that is not installed, or that changed, is
-    /// skipped and keeps its own words.
+    /// An empty Chinese cell means the mod has its own Chinese, which stays. Texts are in C# escape
+    /// form (<c>\n</c>, <c>\"</c>), as the mods' own sources write them. A mod that is not
+    /// installed, or that changed, is skipped and keeps its own words.
     /// </summary>
     internal static class ModTexts
     {
-        private static readonly Dictionary<string, string> modSettings = new Dictionary<string, string>();
-        private static readonly Dictionary<string, string> hostTools = new Dictionary<string, string>();
-        private static readonly Dictionary<string, string> settings = new Dictionary<string, string>();
-        /// <summary>The Setting rows the other way round, Vietnamese to English: this collection's
-        /// mods word their settings in the language in use when they load, so after a switch to
-        /// English a Vietnamese wording is turned back.</summary>
-        private static readonly Dictionary<string, string> settingsEnglish = new Dictionary<string, string>();
-        private static readonly HashSet<string> vietnamese = new HashSet<string>();
+        // Each text in every language, by the codes of Plugin.Codes.
+        private static readonly Dictionary<string, string[]> modSettings = new Dictionary<string, string[]>();
+        private static readonly Dictionary<string, string[]> hostTools = new Dictionary<string, string[]>();
+
+        /// <summary>Setting rows by the wording the mod shows, and by the English and Chinese.</summary>
+        private static readonly Dictionary<string, string[]> settings = new Dictionary<string, string[]>();
         private static readonly HashSet<string> missed = new HashSet<string>();
+        private static int settingRows;
 
-        /// <summary>Settings a mod words only in another language (Chinese), by that wording, to
-        /// their English: the Key column of their Setting row.</summary>
-        private static readonly Dictionary<string, string> settingsShownEnglish = new Dictionary<string, string>();
-
-        internal static int Count { get { return modSettings.Count + hostTools.Count + settings.Count + ShownTexts.Count; } }
+        internal static int Count { get { return modSettings.Count + hostTools.Count + settingRows + ShownTexts.Count; } }
 
         internal static void Load()
         {
@@ -55,48 +51,32 @@ namespace TiengViet
                     number++;
                     if (line.Length == 0 || line[0] == '#') continue;
                     string[] cells = line.Split('\t');
-                    if (cells.Length != 4 || cells[3].Length == 0)
+                    if (cells.Length != 6 || cells[3].Length == 0)
                     {
-                        Plugin.Log.LogWarning("mods.tsv line " + number + " is not Source<TAB>Key<TAB>English<TAB>Vietnamese; skipped.");
+                        Plugin.Log.LogWarning("mods.tsv line " + number + " is not Source<TAB>Key<TAB>English<TAB>Vietnamese<TAB>zh-CN<TAB>zh-TW; skipped.");
                         continue;
                     }
-                    string text = Unescape(cells[3]);
-                    vietnamese.Add(text);
+                    var words = new[] { Unescape(cells[2]), Unescape(cells[4]), Unescape(cells[5]), Unescape(cells[3]) };   // as Plugin.Codes
+                    string shown = cells[1].Length > 0 ? Unescape(cells[1]) : words[0];
                     switch (cells[0])
                     {
-                        case "ModSettings": modSettings[cells[1]] = text; break;
-                        case "HostTools": hostTools[cells[1]] = text; break;
-                        case "Setting": AddSetting(cells, text, false); break;
-                        case "OwnSetting": AddSetting(cells, text, true); break;
-                        case "Text":
-                        {
-                            string english = Unescape(cells[2]);
-                            ShownTexts.Add(cells[1].Length > 0 ? Unescape(cells[1]) : english, english, text, number);
+                        case "ModSettings": modSettings[cells[1]] = words; break;
+                        case "HostTools": hostTools[cells[1]] = words; break;
+                        case "Setting":
+                            settingRows++;
+                            settings[shown] = words;
+                            foreach (string wording in new[] { words[0], words[1] })
+                                if (wording.Length > 0 && !settings.ContainsKey(wording)) settings[wording] = words;
                             break;
-                        }
+                        case "Text": ShownTexts.Add(shown, words, number); break;
                     }
                 }
             }
+            // Arcade MOD's settings also show its texts by their English or by their bare key (its sounds).
+            foreach (KeyValuePair<string, string[]> row in hostTools)
+                foreach (string wording in new[] { row.Key, row.Value[0] })
+                    if (!settings.ContainsKey(wording)) settings[wording] = row.Value;
         }
-
-        /// <summary>
-        /// A setting's name, section or description: Key is the wording the mod shows when it is
-        /// not the English (a Chinese-only setting), else empty. OwnSetting rows are this
-        /// collection's mods, which word their settings in the language in use when they load
-        /// (Lang.T), so they are turned either way after a switch, also to Steam's language on
-        /// Default (Steam); other mods' settings are left alone there.
-        /// </summary>
-        private static void AddSetting(string[] cells, string vietnamese, bool own)
-        {
-            string english = Unescape(cells[2]);
-            string shown = cells[1].Length > 0 ? Unescape(cells[1]) : english;
-            settings[shown] = vietnamese;
-            if (shown != english) settingsShownEnglish[shown] = english;
-            if (!settingsEnglish.ContainsKey(vietnamese)) settingsEnglish[vietnamese] = english;
-            if (own) { ownWordings.Add(english); ownWordings.Add(vietnamese); }
-        }
-
-        private static readonly HashSet<string> ownWordings = new HashSet<string>();
 
         private static string Unescape(string text)
         {
@@ -120,37 +100,42 @@ namespace TiengViet
 
         // ---- Hooks -------------------------------------------------------------------------
 
-        private static Type pageType, pluginType, languageType;
+        private static Type pageType, pluginType;
 
         /// <summary>Every plugin has loaded by now, so the other mods' types can be found.</summary>
         internal static void Patch(Harmony harmony)
         {
-            Type texts = AccessTools.TypeByName("OC2ModSettings.Texts");
-            Hook(harmony, texts, "Resolve", null, "ModSettingsText");
-            Type metadata = AccessTools.TypeByName("OC2ModSettings.EntryMetadata");
-            Hook(harmony, metadata, "Read", null, "SettingNames");
-            Hook(harmony, AccessTools.TypeByName("OC2ModSettings.RegisteredAction"), "Metadata", null, "SettingNames");
+            Hook(harmony, AccessTools.TypeByName("OC2ModSettings.Texts"), "Resolve", "ModSettingsText");
+            Type catalog = AccessTools.TypeByName("OC2ModSettings.TranslationCatalog");
+            if (catalog != null)
+            {
+                // MOD Settings 1.4 and later: every name, section and description it shows goes
+                // through here, after the languages the mods registered with it.
+                Hook(harmony, catalog, "Resolve", "SettingText");
+                MethodInfo label = AccessTools.Method(AccessTools.TypeByName("OC2ModSettings.NativeUi"), "Label");
+                if (label != null) harmony.Patch(label, prefix: new HarmonyMethod(typeof(ModTexts), "ChoiceText"));
+            }
+            else
+            {
+                Type metadata = AccessTools.TypeByName("OC2ModSettings.EntryMetadata");
+                Hook(harmony, metadata, "Read", "SettingNames");
+                Hook(harmony, AccessTools.TypeByName("OC2ModSettings.RegisteredAction"), "Metadata", "SettingNames");
+                if (metadata != null)
+                    settingFields = new[] { AccessTools.Field(metadata, "Name"), AccessTools.Field(metadata, "Category"), AccessTools.Field(metadata, "Description") };
+            }
             pageType = AccessTools.TypeByName("OC2ModSettings.NativePage");
             pluginType = AccessTools.TypeByName("OC2ModSettings.ModSettingsPlugin");
-            if (metadata != null)
-            {
-                nameField = AccessTools.Field(metadata, "Name");
-                categoryField = AccessTools.Field(metadata, "Category");
-                descriptionField = AccessTools.Field(metadata, "Description");
-            }
+            FindHostTools();
 
-            languageType = AccessTools.TypeByName("HostUtilities.Language");
-            Hook(harmony, languageType, "GetText", new[] { typeof(string), typeof(string) }, "HostToolsText");
-
-            // Arcade MOD handed its setting names to MOD Settings while loading, before these
-            // hooks were in place, so both are asked to look them up again.
-            if (Plugin.ModsVietnamese) Relabel();
+            // Arcade MOD handed its setting names to MOD Settings while loading, before the
+            // texts here were in place, so both are asked to look them up again.
+            if (Plugin.ModsCode != "en") Relabel();
         }
 
-        private static void Hook(Harmony harmony, Type type, string method, Type[] parameters, string postfix)
+        private static void Hook(Harmony harmony, Type type, string method, string postfix)
         {
             if (type == null) return;
-            MethodInfo target = AccessTools.Method(type, method, parameters);
+            MethodInfo target = AccessTools.Method(type, method);
             if (target == null)
             {
                 Plugin.Log.LogWarning(type.FullName + "." + method + " not found; that mod keeps its own words.");
@@ -162,36 +147,38 @@ namespace TiengViet
         /// <summary>MOD Settings: <c>Texts.Resolve(UiText key, SupportedLanguages language)</c>.</summary>
         private static void ModSettingsText(object[] __args, ref string __result)
         {
-            if (!Plugin.Vietnamese || __args == null || __args.Length == 0 || __args[0] == null) return;
-            string text;
-            if (modSettings.TryGetValue(__args[0].ToString(), out text)) __result = text;
+            if (__args == null || __args.Length == 0 || __args[0] == null) return;
+            string[] words;
+            if (modSettings.TryGetValue(__args[0].ToString(), out words)) __result = Words.Own(words, Plugin.Code) ?? __result;
         }
 
-        private static FieldInfo nameField, categoryField, descriptionField;
+        /// <summary>MOD Settings 1.4: <c>TranslationCatalog.Resolve(owner, key, fallback, allowEmpty)</c>.</summary>
+        private static void SettingText(ref string __result) { __result = Setting(__result); }
 
-        /// <summary>
-        /// MOD Settings reads each setting's name, section and description from its mod. They are
-        /// shown in the language this collection's mods are in (<see cref="Plugin.ModsCode"/>),
-        /// which on Default (Steam) is the game's: the mods word their settings once, when they
-        /// load, so after a switch each of them is asked to reword its own (<see cref="Reword"/>).
-        /// Other mods' settings get Vietnamese from the Setting rows; in any other language a
-        /// Vietnamese wording goes back to the English, and a Chinese-only one to the English
-        /// unless Chinese is chosen.
-        /// </summary>
+        /// <summary>MOD Settings 1.4: a setting's value on its button or in its list, "Throw ▾" or "✓ Throw".</summary>
+        private static void ChoiceText(ref string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            int from = value.StartsWith("✓ ", StringComparison.Ordinal) ? 2 : 0;
+            int to = value.EndsWith(" ▾", StringComparison.Ordinal) ? value.Length - 2 : value.Length;
+            if (to > from) value = value.Substring(0, from) + Setting(value.Substring(from, to - from)) + value.Substring(to);
+        }
+
+        private static FieldInfo[] settingFields;
+
+        /// <summary>MOD Settings before 1.4: what it read about a setting from its mod.</summary>
         private static void SettingNames(object __result)
         {
-            if (Plugin.Language == null || __result == null || nameField == null) return;
-            string code = Plugin.ModsCode;
-            Translate(__result, nameField, code);
-            Translate(__result, categoryField, code);
-            Translate(__result, descriptionField, code);
+            if (__result == null || settingFields == null) return;
+            foreach (FieldInfo field in settingFields)
+                if (field != null) field.SetValue(__result, Setting(field.GetValue(__result) as string));
         }
 
         /// <summary>Where each mod of the collection leaves its Lang.Reword (see a mod's Lang.cs).</summary>
         internal const string RewordSlot = "com.manhl.overcooked2.reword";
 
         /// <summary>A wording of one of this collection's mods in the language <paramref name="code"/>,
-        /// from the mod itself; null when no mod (of a version that can) knows the text.</summary>
+        /// from the mod itself; null when no mod knows the text.</summary>
         private static string Reword(string text, string code)
         {
             var mods = AppDomain.CurrentDomain.GetData(RewordSlot) as List<Func<string, string, string>>;
@@ -208,93 +195,128 @@ namespace TiengViet
             return null;
         }
 
-        private static void Translate(object metadata, FieldInfo field, string code)
+        /// <summary>
+        /// A setting's name, section or description in the language in use. This collection's mods
+        /// word theirs once, when they load, so each is asked to reword its own (in the language
+        /// they are in, <see cref="Plugin.ModsCode"/>, also on Default (Steam)); other mods' come
+        /// from the Setting rows, and are left alone on Default (Steam).
+        /// </summary>
+        private static string Setting(string shown)
         {
-            if (field == null) return;
-            var shown = field.GetValue(metadata) as string;
-            if (string.IsNullOrEmpty(shown)) return;
-            string text = Reword(shown, code);
-            if (text != null)
-            {
-                if (text != shown) field.SetValue(metadata, text);
-                return;
-            }
-            if (Plugin.Off && !ownWordings.Contains(shown)) return;
-            bool vi = code == "vi";
-            if (!vi)
-            {
-                if (settingsEnglish.TryGetValue(shown, out text) ||
-                    (!Plugin.OthersOwnWords || Plugin.Off) && settingsShownEnglish.TryGetValue(shown, out text))
-                    field.SetValue(metadata, text);
-                return;
-            }
-            if (settings.TryGetValue(shown, out text)) field.SetValue(metadata, text);
-            else if (!vietnamese.Contains(shown) && !LooksVietnamese(shown) && missed.Add(shown))
-                Plugin.Log.LogDebug("No Vietnamese for MOD Settings text: " + shown.Replace("\n", "\\n"));
+            if (Plugin.Language == null || string.IsNullOrEmpty(shown)) return shown;
+            string text = Reword(shown, Plugin.ModsCode);
+            if (text != null) return text;
+            string[] words;
+            if (settings.TryGetValue(shown, out words)) return Words.Own(words, Plugin.Code) ?? shown;
+            text = ShownTexts.Translate(shown);
+            if (text == shown && !Plugin.Off && missed.Add(shown))
+                Plugin.Log.LogDebug("No row for MOD Settings text: " + shown.Replace("\n", "\\n"));
+            return text;
         }
 
-        /// <summary>Mods in this collection already write some of their settings in Vietnamese.</summary>
-        private static bool LooksVietnamese(string text)
-        {
-            foreach (char c in text)
-                if (HeaderFont.Missing(c) || c == 'đ' || c == 'Đ' || c == 'ă' || c == 'Ă') return true;
-            return false;
-        }
+        // ---- Arcade MOD ----------------------------------------------------------------------
 
-        /// <summary>Arcade MOD: <c>Language.GetText(string key, string language)</c>.</summary>
-        private static void HostToolsText(string key, ref string __result)
-        {
-            if (!Plugin.Vietnamese || key == null) return;
-            string text;
-            if (!hostTools.TryGetValue(key, out text)) return;
-            __result = text;
-            if (!taught) Teach();
-        }
+        private const string HostToolsId = "com.ch3ngyz.plugin.HostUtilities";
+        private static Dictionary<string, Dictionary<string, string>> hostTable;
+        private static readonly List<FieldInfo> hostLanguages = new List<FieldInfo>();
 
-        private static bool taught;
+        /// <summary>The codes its table has English and both kinds of Chinese under; before 2.1 en-us, zh-cn, zh-tw.</summary>
+        private static string[] hostSlots = { "en", "zh-CN", "zh-TW" };
 
         /// <summary>
-        /// Arcade MOD also matches texts back to keys: a choice setting accepts any language's
-        /// name for a choice, and a setting's shown name leads back to its section. The Vietnamese
-        /// texts are added to its table under their own language code so those still match.
+        /// Arcade MOD's text table (key → language code → text). Its class and member names change
+        /// with each build (from 2.1 on they are scrambled), so the table is found by its type, and
+        /// each language's words are written into it instead of hooking its lookup.
         /// </summary>
-        private static void Teach()
+        private static void FindHostTools()
         {
-            taught = true;
-            try
+            BepInEx.PluginInfo info;
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(HostToolsId, out info) || info.Instance == null) return;
+            const BindingFlags own = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            foreach (Type type in AccessTools.GetTypesFromAssembly(info.Instance.GetType().Assembly))
             {
-                var table = AccessTools.Field(languageType, "languageDict").GetValue(null) as Dictionary<string, Dictionary<string, string>>;
-                var configKeys = AccessTools.Field(languageType, "configTranslationKeys").GetValue(null) as HashSet<string>;
-                var keyByText = AccessTools.Field(languageType, "configTranslationKeyByText").GetValue(null) as Dictionary<string, string>;
-                if (table == null) { taught = false; return; }
-                foreach (KeyValuePair<string, string> row in hostTools)
+                if (type.ContainsGenericParameters) continue;
+                foreach (FieldInfo field in type.GetFields(own))
                 {
-                    Dictionary<string, string> texts;
-                    if (!table.TryGetValue(row.Key, out texts)) continue;
-                    texts["vi-vn"] = row.Value;
-                    if (configKeys != null && keyByText != null && configKeys.Contains(row.Key) && !keyByText.ContainsKey(row.Value))
-                        keyByText[row.Value] = row.Key;
+                    if (field.FieldType != typeof(Dictionary<string, Dictionary<string, string>>)) continue;
+                    var table = field.GetValue(null) as Dictionary<string, Dictionary<string, string>>;
+                    if (table == null || !table.ContainsKey("MOD_Settings")) continue;
+                    hostTable = table;
+                    if (table["MOD_Settings"].ContainsKey("en-us")) hostSlots = new[] { "en-us", "zh-cn", "zh-tw" };
+                    foreach (FieldInfo other in type.GetFields(own))
+                    {
+                        if (other.FieldType == typeof(string) && !other.IsLiteral && !other.IsInitOnly) hostLanguages.Add(other);
+                        var keys = other.FieldType == typeof(Dictionary<string, string>) ? other.GetValue(null) as Dictionary<string, string> : null;
+                        if (keys != null) LearnKeys(keys);
+                    }
+                    return;
                 }
             }
-            catch (Exception error)
+            Plugin.Log.LogWarning("Arcade MOD's text table not found; it keeps its own words.");
+        }
+
+        /// <summary>Arcade MOD also leads a setting's shown name back to its key, so the names in
+        /// the other languages are added where its English one is.</summary>
+        private static void LearnKeys(Dictionary<string, string> keyByText)
+        {
+            foreach (KeyValuePair<string, string[]> row in hostTools)
             {
-                Plugin.Log.LogWarning("Could not add Vietnamese to Arcade MOD's table: " + error.Message);
+                Dictionary<string, string> texts;
+                string english, key;
+                if (!hostTable.TryGetValue(row.Key, out texts) || !texts.TryGetValue(hostSlots[0], out english) ||
+                    !keyByText.TryGetValue(english, out key) || key != row.Key) continue;
+                foreach (string code in new[] { "vi", "zh-TW" })
+                {
+                    string text = Words.Own(row.Value, code);
+                    if (text != null && !keyByText.ContainsKey(text)) keyByText[text] = key;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Writes the words of the language chosen where Arcade MOD looks: under English for
+        /// Vietnamese (the game answers English then), and under both Chinese codes for Traditional
+        /// Chinese. Its own words are kept beside them, under a code it never asks for, and put
+        /// back for any other language.
+        /// </summary>
+        private static void WordHostTools()
+        {
+            string code = Plugin.Code;
+            foreach (KeyValuePair<string, string[]> row in hostTools)
+            {
+                Dictionary<string, string> texts;
+                if (!hostTable.TryGetValue(row.Key, out texts)) continue;
+                foreach (string slot in hostSlots)
+                {
+                    string kept = "own-" + slot, original;
+                    if (!texts.TryGetValue(kept, out original))
+                    {
+                        texts.TryGetValue(slot, out original);
+                        texts[kept] = original;   // null: it has none
+                    }
+                    string text = (code == (slot == hostSlots[0] ? "vi" : "zh-TW") ? Words.Own(row.Value, code) : null) ?? original;
+                    if (text != null) texts[slot] = text; else texts.Remove(slot);
+                }
+            }
+            // It relabels everything when the game's language changes, so it is told it was in another one.
+            foreach (FieldInfo field in hostLanguages)
+            {
+                var now = field.GetValue(null) as string;
+                if (now == "en-us") field.SetValue(null, "zh-cn");
+                else if (now == "zh-cn" || now == "zh-tw") field.SetValue(null, "en-us");
             }
         }
 
         /// <summary>
         /// The language changed. Both mods relabel themselves when the game's language changes,
-        /// which this mod does not touch, so each is told its language is out of date.
+        /// which it does not between English and Vietnamese, so each is told its language is out
+        /// of date.
         /// </summary>
         internal static void Relabel()
         {
             try
             {
-                if (languageType != null)
-                {
-                    FieldInfo published = AccessTools.Field(languageType, "publishedGameLanguageCode");
-                    if (published != null) published.SetValue(null, null);
-                }
+                if (hostTable != null) WordHostTools();
                 if (pluginType != null)
                 {
                     object plugin = AccessTools.Field(pluginType, "Instance").GetValue(null);

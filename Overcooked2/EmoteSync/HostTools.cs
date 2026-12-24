@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -7,8 +9,10 @@ using UnityEngine;
 namespace EmoteSync
 {
     /// <summary>
-    /// Reads the emote settings of Arcade MOD (HostTools). Its classes are internal and the DLL
-    /// updates itself, so everything is looked up by name once at start and checked before use.
+    /// Reads the emote settings of Arcade MOD (HostTools). The DLL updates itself and from 2.1 on its
+    /// members' names are scrambled anew in each build, so the settings are read from its config
+    /// (the section and setting names players see in its .cfg), and the two methods needed are found
+    /// by their signature in the classes whose names it keeps.
     /// </summary>
     internal static class HostTools
     {
@@ -18,16 +22,18 @@ namespace EmoteSync
 
         /// <summary>HostTools' UpdateEmoteWheel postfix, which rewrites bubbles with local settings.</summary>
         internal static MethodInfo TextPostfix;
+        internal static readonly MethodInfo UpdateWheel = AccessTools.Method(typeof(ClientEmoteWheel), "UpdateEmoteWheel");
+        /// <summary>HostTools rewrites bubbles at all (it leaves its emote text off in score mode).</summary>
+        internal static bool TextOn;
 
-        private static string[] s_settingNames;   // HostTools' EmoteConfigTags
-        private static string[] s_defaultTexts;   // HostTools' DefaultTexts (what it matches bubbles on)
-        private static GameOneShotAudioTag[] s_sounds;
-        private static FieldInfo s_modes, s_texts, s_fontSize, s_fontColour;
-        private static MethodInfo s_matchesChoice, s_voiceName;
+        private const string WheelSection = "Config_Range_Emote_Wheel";
+        private const string TextSection = "Config_Range_Emote_Custom_Text";
 
-        // Slot in HostTools' arrays for each emote's setting, and for the OK bubble's Chinese one.
-        private static readonly int[] s_slots = new int[Emotes.Count];
-        private static int s_chineseOKSlot = -1;
+        private static ConfigFile s_config;
+        private static MethodInfo s_voiceName;
+        // HostTools' words for each setting value, by its name and language: a config written by an
+        // older HostTools can hold the shown words instead of the name.
+        private static Dictionary<string, Dictionary<string, string>> s_words;
 
         internal static bool Init()
         {
@@ -35,40 +41,24 @@ namespace EmoteSync
             {
                 Type text = AccessTools.TypeByName("HostUtilities.CustomizationEmoteText");
                 Type audio = AccessTools.TypeByName("HostUtilities.CustomizationAudioPack");
-                Type language = AccessTools.TypeByName("HostUtilities.Language");
-                if (text == null || audio == null || language == null) return false;
+                BepInEx.PluginInfo info;
+                if (text == null || audio == null ||
+                    !BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out info) || info.Instance == null) return false;
 
-                TextPostfix = AccessTools.Method(text, "ClientEmoteWheel_StartEmote_Postfix");
-                s_modes = AccessTools.Field(text, "emoteConfigs");
-                s_texts = AccessTools.Field(text, "emoteCustomTexts");
-                s_fontSize = AccessTools.Field(text, "defaultEmoteFontSize");
-                s_fontColour = AccessTools.Field(text, "defaultEmoteFontColor");
-                s_matchesChoice = AccessTools.Method(language, "MatchesChoice", new[] { typeof(string), typeof(string) });
-                s_voiceName = AccessTools.Method(audio, "TryGetEmoteFileName");
-                FieldInfo names = AccessTools.Field(text, "EmoteConfigTags");
-                FieldInfo defaults = AccessTools.Field(text, "DefaultTexts");
-                FieldInfo sounds = AccessTools.Field(text, "EmoteTags");
-                if (TextPostfix == null || s_modes == null || s_texts == null || s_fontSize == null ||
-                    s_fontColour == null || s_matchesChoice == null || s_voiceName == null ||
-                    names == null || defaults == null || sounds == null) return false;
+                s_config = info.Instance.Config;
+                TextPostfix = OnlyMethod(text, typeof(void), typeof(ClientEmoteWheel).MakeByRefType());
+                s_voiceName = OnlyMethod(audio, typeof(bool), typeof(GameOneShotAudioTag), typeof(string).MakeByRefType());
+                if (TextPostfix == null || s_voiceName == null) return false;
+                s_words = FindWords(text.Assembly);
 
-                s_settingNames = names.GetValue(null) as string[];
-                s_defaultTexts = defaults.GetValue(null) as string[];
-                s_sounds = sounds.GetValue(null) as GameOneShotAudioTag[];
-                if (s_settingNames == null || s_defaultTexts == null || s_sounds == null ||
-                    s_defaultTexts.Length != s_settingNames.Length || s_sounds.Length != s_settingNames.Length)
-                    return false;
-
-                for (int e = 0; e < Emotes.Count; e++)
+                Patches patches = Harmony.GetPatchInfo(UpdateWheel);
+                TextOn = patches != null && patches.Postfixes.Any(p => p.PatchMethod == TextPostfix);
+                foreach (string setting in Emotes.Settings)   // it has none of them when its emote text is off
                 {
-                    s_slots[e] = Array.IndexOf(s_settingNames, Emotes.Settings[e]);
-                    if (s_slots[e] < 0)
-                    {
-                        Plugin.Log.LogWarning("Arcade MOD (HostTools) không có mục " + Emotes.Settings[e] + ".");
-                        return false;
-                    }
+                    if (!TextOn || (Entry(WheelSection, setting) != null && Entry(TextSection, setting) != null)) continue;
+                    Plugin.Log.LogWarning("Arcade MOD (HostTools) không có mục " + setting + ".");
+                    return false;
                 }
-                s_chineseOKSlot = Array.IndexOf(s_settingNames, Emotes.ChineseOKSetting);
                 return true;
             }
             catch (Exception error)
@@ -78,34 +68,58 @@ namespace EmoteSync
             }
         }
 
+        /// <summary>The one static method of a class with this signature, or null when none or several have it.</summary>
+        private static MethodInfo OnlyMethod(Type type, Type returns, params Type[] parameters)
+        {
+            MethodInfo[] found = AccessTools.GetDeclaredMethods(type).Where(m => m.IsStatic && m.ReturnType == returns &&
+                m.GetParameters().Select(p => p.ParameterType).SequenceEqual(parameters)).ToArray();
+            return found.Length == 1 ? found[0] : null;
+        }
+
+        private static Dictionary<string, Dictionary<string, string>> FindWords(Assembly assembly)
+        {
+            foreach (Type type in AccessTools.GetTypesFromAssembly(assembly))
+            {
+                if (type.ContainsGenericParameters) continue;
+                foreach (FieldInfo field in type.GetFields(AccessTools.allDeclared))
+                {
+                    if (!field.IsStatic || field.FieldType != typeof(Dictionary<string, Dictionary<string, string>>)) continue;
+                    var words = field.GetValue(null) as Dictionary<string, Dictionary<string, string>>;
+                    if (words != null && words.ContainsKey("Use_Custom_Text")) return words;
+                }
+            }
+            return null;
+        }
+
+        private static ConfigEntry<string> Entry(string section, string setting)
+        {
+            ConfigEntry<string> entry;
+            return s_config.TryGetEntry(section, setting, out entry) ? entry : null;
+        }
+
         /// <summary>
-        /// HostTools' setting slot that applies to an emote on this machine. The OK bubble follows
+        /// HostTools' setting that applies to an emote on this machine. The OK bubble follows
         /// Emote_Good when this game runs in Chinese (where the bubble reads "好！", which is what
         /// HostTools matches Emote_Good on) and Emote_OK otherwise.
         /// </summary>
-        internal static int SlotFor(int emote)
+        private static string SettingFor(int emote)
         {
-            if (emote == Emotes.OK && s_chineseOKSlot >= 0 && GameIsChinese()) return s_chineseOKSlot;
-            return s_slots[emote];
+            return emote == Emotes.OK && GameIsChinese() ? Emotes.ChineseOKSetting : Emotes.Settings[emote];
         }
 
-        /// <summary>The emote whose bubble HostTools recognises by this exact text, or -1.</summary>
+        /// <summary>The emote whose bubble HostTools recognises by this exact text (its custom text's
+        /// default), or -1.</summary>
         internal static int EmoteForDefaultText(string shown)
         {
-            int slot = Array.IndexOf(s_defaultTexts, shown);
-            if (slot < 0) return Emotes.None;
-            if (slot == s_chineseOKSlot) return Emotes.OK;
-            return Array.IndexOf(s_slots, slot);
+            for (int e = 0; e < Emotes.Count; e++)
+                if (IsDefaultText(Emotes.Settings[e], shown)) return e;
+            return IsDefaultText(Emotes.ChineseOKSetting, shown) ? Emotes.OK : Emotes.None;
         }
 
-        internal static GameOneShotAudioTag Sound(int emote)
+        private static bool IsDefaultText(string setting, string shown)
         {
-            return s_sounds[s_slots[emote]];
-        }
-
-        internal static bool IsEmoteSound(GameOneShotAudioTag tag)
-        {
-            return Array.IndexOf(s_sounds, tag) >= 0;
+            ConfigEntry<string> entry = Entry(TextSection, setting);
+            return entry != null && shown.Equals(entry.DefaultValue);
         }
 
         /// <summary>
@@ -114,24 +128,22 @@ namespace EmoteSync
         /// </summary>
         internal static EmoteProfile ReadLocal()
         {
-            var modes = s_modes.GetValue(null) as ConfigEntry<string>[];
-            if (modes == null) return null;
-            var texts = s_texts.GetValue(null) as ConfigEntry<string>[];
-            var size = s_fontSize.GetValue(null) as ConfigEntry<int>;
-            var colour = s_fontColour.GetValue(null) as ConfigEntry<Color>;
+            if (Entry(WheelSection, Emotes.Settings[0]) == null) return null;
+            ConfigEntry<int> size;
+            ConfigEntry<Color> colour;
 
             var profile = new EmoteProfile();
-            if (size != null) profile.FontSize = size.Value;
-            if (colour != null) profile.Colour = colour.Value;
+            if (s_config.TryGetEntry(WheelSection, "Emote_Font_Size", out size)) profile.FontSize = size.Value;
+            if (s_config.TryGetEntry(WheelSection, "Emote_Font_Color", out colour)) profile.Colour = colour.Value;
             for (int e = 0; e < Emotes.Count; e++)
             {
-                int slot = SlotFor(e);
-                string mode = slot < modes.Length && modes[slot] != null ? modes[slot].Value : null;
-                if (Matches(mode, "Use_Custom_Text")) profile.Modes[e] = Mode.CustomText;
-                else if (Matches(mode, "Use_Voice_Pack_File_Name")) profile.Modes[e] = Mode.VoicePackName;
+                string setting = SettingFor(e);
+                ConfigEntry<string> mode = Entry(WheelSection, setting), custom = Entry(TextSection, setting);
+                if (mode == null) profile.Modes[e] = Mode.Keep;
+                else if (Matches(mode.Value, "Use_Custom_Text")) profile.Modes[e] = Mode.CustomText;
+                else if (Matches(mode.Value, "Use_Voice_Pack_File_Name")) profile.Modes[e] = Mode.VoicePackName;
                 else profile.Modes[e] = Mode.Keep;
-                string custom = texts != null && slot < texts.Length && texts[slot] != null ? texts[slot].Value : null;
-                profile.Texts[e] = custom ?? "";
+                profile.Texts[e] = custom != null ? custom.Value ?? "" : "";
             }
             return profile;
         }
@@ -160,7 +172,8 @@ namespace EmoteSync
 
         private static bool Matches(string value, string choice)
         {
-            return (bool)s_matchesChoice.Invoke(null, new object[] { value, choice });
+            Dictionary<string, string> words;
+            return value == choice || (s_words != null && s_words.TryGetValue(choice, out words) && words.ContainsValue(value));
         }
     }
 }

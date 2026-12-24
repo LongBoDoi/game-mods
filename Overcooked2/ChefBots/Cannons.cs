@@ -197,6 +197,8 @@ namespace ChefBots
 
         internal Cannon Gun { get { return gun; } }
         internal Cannon Boarding { get { return hop != null ? hop.Gun : null; } }
+        // shortcut: first come, first served; where plates and pass both lie across, two bots (one after a plate, one with a dish) leave each
+        // other without a gunner in turn. No level is like that; if one comes, the more urgent job rides first
         internal bool BoardsBefore(Bot o) { return hopSince < o.hopSince || (hopSince == o.hopSince && Index < o.Index); }
 
         // in a cannon or flying from one the game has the chef: wait for the gunner, and climb out (Dash) when none fires in time

@@ -63,12 +63,15 @@ namespace LastFrontier
             string general = Lang.Key("General", "Chung");
             s_dayMinutes = Config.Bind(general, "DayMinutes", 16f,
                 new ConfigDescription(Lang.T("Real minutes in one day of the campaign (4 to 120).",
-                    "Một ngày trong chiến dịch dài bao nhiêu phút ngoài đời (4 đến 120)."), new AcceptableValueRange<float>(4f, 120f)));
+                    "Một ngày trong chiến dịch dài bao nhiêu phút ngoài đời (4 đến 120)."), new AcceptableValueRange<float>(4f, 120f),
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Day length (minutes)", "Độ dài một ngày (phút)") }));
             s_relaxedClock = Config.Bind(general, "RelaxedClock", false,
-                Lang.T("Relaxed clock: each day lasts 1.75 times longer.",
-                    "Đồng hồ thong thả: mỗi ngày dài gấp 1,75 lần."));
+                new ConfigDescription(Lang.T("Relaxed clock: each day lasts 1.75 times longer.",
+                    "Đồng hồ thong thả: mỗi ngày dài gấp 1,75 lần."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Relaxed clock", "Đồng hồ thong thả") }));
             s_debug = Config.Bind(general, "Debug", false,
-                Lang.T("Writes more details to the log.", "Ghi thêm chi tiết vào log."));
+                new ConfigDescription(Lang.T("Writes more details to the log.", "Ghi thêm chi tiết vào log."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Detailed log", "Ghi log chi tiết") }));
 
             Harmony = new Harmony(Id);
             int total = 0, failed = 0;
@@ -165,5 +168,11 @@ namespace LastFrontier
         {
             if (Debug && Log != null) Log.LogInfo(text);
         }
+    }
+
+    /// <summary>MOD Settings (OC2ModSettings) reads these fields by name from a setting's tags.</summary>
+    internal sealed class ConfigurationManagerAttributes
+    {
+        public string DispName;
     }
 }

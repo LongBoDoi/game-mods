@@ -1318,7 +1318,7 @@ namespace ChefSkills
                     card.EditBudget = budget;
                     card.EditText = picks != null ? picks + ". " + Lang.F("PASSIVES {0}/{1}", "BỊ ĐỘNG {0}/{1}", used, budget)
                         : Lang.T("No special skills yet. SELECT to choose your actives, passives and quirk",
-                            "Chưa có kỹ năng đặc biệt. SELECT để chọn kỹ năng chủ động, bị động và tật");
+                            "Chưa có kỹ năng đặc biệt nào. Bấm CHỌN để lấy kỹ năng chủ động, bị động và tật");
                 }
                 return card.EditText;
             }
@@ -1334,16 +1334,16 @@ namespace ChefSkills
                     of[2] = info.DetailsKeyName;
                     of[3] = info.Skill2KeyName;
                     card.SettingsText = Lang.F("Skill key {0}, skill 2 key {3}, switch key {1}, info key {2}. SELECT to change",
-                        "Phím kỹ năng {0}, phím kỹ năng 2 {3}, phím đổi {1}, phím xem {2}. SELECT để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName, info.Skill2KeyName);
+                        "Phím kỹ năng {0}, phím kỹ năng 2 {3}, phím đổi {1}, phím xem {2}. Bấm CHỌN để đổi", info.KeyName, info.SwitchKeyName, info.DetailsKeyName, info.Skill2KeyName);
                 }
                 return card.SettingsText;
             }
             if (selected == SetsRow)
                 return info.SetCount > 0
                     ? Lang.F("Load one of your {0} saved sets, or save this build as a new one. SELECT to open",
-                        "Dùng một trong {0} bộ đã lưu, hoặc lưu lựa chọn này thành bộ mới. SELECT để mở", info.SetCount)
+                        "Lấy một trong {0} bộ đã lưu, hoặc lưu lựa chọn này thành bộ mới. Bấm CHỌN để mở", info.SetCount)
                     : Lang.T("Save this build as a set, to load it again later. SELECT to open",
-                        "Lưu lựa chọn này thành một bộ để lần sau dùng lại. SELECT để mở");
+                        "Lưu lựa chọn này thành một bộ để lần sau dùng lại. Bấm CHỌN để mở");
             return "";
         }
 
@@ -1358,21 +1358,21 @@ namespace ChefSkills
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: back to emote)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: về phím biểu cảm)")
                             : Lang.T("Press any button now: shoulders, triggers, d-pad... (Start: cancel, Y: back to emote)", "Bấm một nút bất kỳ: vai, cò, d-pad... (Start: hủy, Y: về nút biểu cảm)"))
                         : Lang.T("The key or button that uses the skill in your ACTIVE 1 slot. SELECT to change it",
-                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 1. SELECT để đổi");
+                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 1. Bấm CHỌN để đổi");
                 case SwitchSetting:
                     return info.Capturing
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: automatic)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: tự động)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : Lang.T("With two actives, the key or button that swaps the skills in your ACTIVE 1 and ACTIVE 2 slots. SELECT to change it",
-                            "Khi có hai kỹ năng chủ động: phím hoặc nút đổi chỗ ô CHỦ ĐỘNG 1 và CHỦ ĐỘNG 2. SELECT để đổi");
+                            "Khi có hai kỹ năng chủ động: phím hoặc nút đổi chỗ ô CHỦ ĐỘNG 1 và CHỦ ĐỘNG 2. Bấm CHỌN để đổi");
                 case Skill2Setting:
                     return info.Capturing
                         ? (info.Keyboard
                             ? Lang.T("Press any key now (Esc: cancel, Backspace: no key)", "Bấm một phím bất kỳ (Esc: hủy, Backspace: bỏ phím)")
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : Lang.T("The key or button that uses the skill in your ACTIVE 2 slot. SELECT to change it",
-                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 2. SELECT để đổi");
+                            "Phím hoặc nút dùng kỹ năng ở ô CHỦ ĐỘNG 2. Bấm CHỌN để đổi");
                 case DetailsSetting:
                     string detailsKey = info.DetailsKeyName;
                     return info.Capturing
@@ -1381,21 +1381,21 @@ namespace ChefSkills
                             : Lang.T("Press any button now (Start: cancel, the same button again: none)", "Bấm một nút bất kỳ (Start: hủy, bấm lại nút cũ: bỏ nút)"))
                         : detailsKey == null || detailsKey == "NONE" || detailsKey == Lang.T("NONE", "KHÔNG CÓ")
                             ? Lang.T("In the kitchen, a key shows or hides your skills' details. SELECT to change it",
-                                "Trong bếp, đặt một phím để hiện/ẩn chi tiết kỹ năng. SELECT để đổi")
+                                "Đặt một phím để hiện/ẩn chi tiết kỹ năng khi đang nấu. Bấm CHỌN để đổi")
                             : Lang.F("In the kitchen, {0} shows or hides your skills' details. SELECT to change it",
-                                "Trong bếp, bấm {0} để hiện/ẩn chi tiết kỹ năng. SELECT để đổi", detailsKey);
+                                "Khi đang nấu, bấm {0} để hiện/ẩn chi tiết kỹ năng. Bấm CHỌN để đổi", detailsKey);
                 case BarSetting:
                     return Lang.T("Your skill bar in the kitchen: on screen, over your chef or hidden. LEFT / RIGHT to change",
-                        "Thanh kỹ năng khi nấu: trên màn hình, trên đầu bạn hoặc ẩn đi. TRÁI / PHẢI để đổi");
+                        "Thanh kỹ năng khi nấu: trên màn hình, trên đầu đầu bếp hoặc ẩn đi. TRÁI / PHẢI để đổi");
                 case SizeSetting:
                     return Lang.T("How big your skill bar is, on screen and over your head. LEFT / RIGHT to change",
                         "Thanh kỹ năng to hay nhỏ (trên màn hình lẫn trên đầu). TRÁI / PHẢI để đổi");
                 default:
                     return info.Placing
                         ? Lang.T("Move the bar with the directions. SELECT: done, BACK: cancel, HIDE: back to automatic",
-                            "Di chuyển thanh bằng phím hướng. SELECT: xong, BACK: hủy, ẨN: về tự động")
+                            "Dời thanh bằng các phím hướng. CHỌN: xong, QUAY LẠI: hủy, ẨN: về tự động")
                         : Lang.T("Where your bar sits on screen: automatic, or anywhere you put it. SELECT to move it",
-                            "Thanh nằm đâu trên màn hình: tự động, hoặc chỗ bạn tự đặt. SELECT để dời");
+                            "Thanh nằm đâu trên màn hình: tự động, hoặc chỗ bạn tự đặt. Bấm CHỌN để dời");
             }
         }
 
@@ -1424,7 +1424,7 @@ namespace ChefSkills
             AddLockInIcon(row.transform, player);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("LOCK IN", "CHỐT"));
             Spacer(row.transform, 18f);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 42f, "BACK", _art.Header);
+            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 42f, Lang.T("BACK", "QUAY LẠI"), _art.Header);
             AddLabel(row.transform, _art.Header, 28, TitleColour, Lang.T("UNDO", "BỎ CHỐT"));
             Spacer(row.transform, 18f);
             GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UIChangeMode, player, 42f, "TAB", _art.Header);
@@ -1434,7 +1434,7 @@ namespace ChefSkills
             if (SpecialInput.IsKeyboard(player))
                 GameArt.AddIcon(row.transform, GameArt.KeySprite("Escape"), 42f, GameArt.KeyLabel("Escape"), _art.Header);
             else
-                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 42f, "SKIP", _art.Header);
+                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 42f, Lang.T("SKIP", "BỎ QUA"), _art.Header);
             Text skip = AddLabel(row.transform, _art.Header, 28, TitleColour, skipLabel);
 
             // Shown instead of everything else while the screen is hidden to look at the kitchen.
@@ -2029,7 +2029,7 @@ namespace ChefSkills
             values[DetailsSetting] = capturingDetails ? pressKey : info.DetailsKeyName;
             values[BarSetting] = info.BarMode;
             values[SizeSetting] = info.BarSize;
-            values[SpotSetting] = info.Placing ? Lang.T("MOVING...", "ĐANG DI CHUYỂN...") : info.BarSpot;
+            values[SpotSetting] = info.Placing ? Lang.T("MOVING...", "ĐANG DỜI...") : info.BarSpot;
             waiting[KeySetting] = capturingSkill;
             waiting[Skill2Setting] = capturingSkill2;
             waiting[SwitchSetting] = capturingSwitch;
@@ -2215,7 +2215,7 @@ namespace ChefSkills
                     case SizeSetting:
                         return Lang.T("CHANGE", "ĐỔI");
                     default:
-                        return info.Placing ? Lang.T("DONE", "XONG") : Lang.T("MOVE", "DI CHUYỂN");
+                        return info.Placing ? Lang.T("DONE", "XONG") : Lang.T("MOVE", "DỜI");
                 }
             }
             if (selected < SkillStats.Count) return null;

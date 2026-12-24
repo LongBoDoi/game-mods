@@ -44,7 +44,7 @@ namespace ChefSkills
     ///     delegate
     ///     {
     ///         ApplyHex(chef, target);                // the old instant code
-    ///         Telegraph.Struck(target, Special.Hex, HexSeconds, Lang.Both("HEXED!", "BỊ YỂM!"));
+    ///         Telegraph.Struck(target, Special.Hex, HexSeconds, Lang.Both("HEXED!", "BỊ NGUYỀN!"));
     ///     });
     /// return true;
     /// </code>

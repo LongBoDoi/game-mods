@@ -189,7 +189,7 @@ public static class ProbeDesktop   // starts the game on a desktop of its own: n
     $Out = Join-Path $Work 'probe-out'
     if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
     New-Item -ItemType Directory $Out | Out-Null
-    Copy-Item (Join-Path $Probe '*.png') $Out -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $Probe '*') $Out -ErrorAction SilentlyContinue
     Copy-Item $log (Join-Path $Out 'LogOutput.log')
     Select-String -LiteralPath (Join-Path $Out 'LogOutput.log') -Pattern 'PROBE|RESULT|STATE|  CHEF|SCENE |Chef Bots|ChefBots|^\[(Error|Fatal)|Exception' |
         ForEach-Object { $_.Line } | Set-Content (Join-Path $Out 'summary.txt') -Encoding UTF8

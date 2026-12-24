@@ -12,9 +12,12 @@ Sharper image, shadows and lighting. Set it in Settings and in the pause menu.	�
 More Levels sets as a grid of level pictures, and random DIY levels: F8 skips, Continue plays the next random level.	More Levels 关卡集以带图片的网格显示，并可随机游玩 DIY 关卡：F8 跳过，“继续”游玩下一个随机关卡。	More Levels 關卡集以帶圖片的網格顯示，並可隨機遊玩 DIY 關卡：F8 跳過，繼續遊戲則進入下一個隨機關卡。
 Each player on this PC gets back the chef they last picked when the game starts, custom chefs included.	游戏启动时，本机每位玩家都会恢复上次选择的厨师，自定义厨师也一样。	遊戲啟動時，本機每位玩家都會恢復上次選擇的廚師，自訂廚師也一樣。
 Computer chefs cook with you: press an empty player slot in the lobby, Add bot chef (offline or hosting online, up to 3). Busy? Pause menu: a bot plays for you until you press any key.	电脑厨师和你一起做菜：在大厅点击空的玩家位，选择“添加电脑厨师”（离线或作为线上房主，最多 3 名）。忙？在暂停菜单里让电脑替你玩，直到你按任意键。	電腦廚師和你一起做菜：在大廳點選空的玩家位，選擇「新增電腦廚師」（離線或作為線上房主，最多 3 名）。忙？在暫停選單裡讓電腦替你玩，直到你按任意鍵。
-Our own DIY levels (Orbit Galley, Floating Market) in More Levels. Everyone in the room needs them.	我们自制的 DIY 关卡（Orbit Galley、Floating Market），在 More Levels 中。房间里所有人都需要安装。	我們自製的 DIY 關卡（Orbit Galley、Floating Market），在 More Levels 中。房間裡所有人都需要安裝。
+Our own DIY levels (Orbit Galley, Markets of Vietnam) in More Levels. Everyone in the room needs them.	我们自制的 DIY 关卡，在更多关卡（More Levels）中：轨道厨房（Orbit Galley）、越南市集（Markets of Vietnam）。房间里所有人都需要安装。	我們自製的 DIY 關卡，在更多關卡（More Levels）中：軌道廚房（Orbit Galley）、越南市集（Markets of Vietnam）。房間裡所有人都需要安裝。
 Its own game mode: farm, run a restaurant and travel for goods together. Story > LAST FRONTIER. Everyone in the room needs it.	独立的游戏模式：一起种田、经营餐厅、远行采货。故事模式 > 最后的边疆。房间里所有人都需要安装。	獨立的遊戲模式：一起種田、經營餐廳、遠行採貨。故事模式 > 最後的邊疆。房間裡所有人都需要安裝。
 Vietnamese and a language choice for the game and these mods: Settings > Game Settings > LANGUAGE.	为游戏和这些模组提供越南语及语言选择：设定 > 游戏设定 > 语言。	為遊戲與這些模組加入越南文及語言選項：設定 > 遊戲設定 > 語言。
+New level: Highland Market, a village yard among rice terraces, with 100 dishes, grilled skewers among them. It shares a set with Floating Market in More Levels: Markets of Vietnam.	新关卡：高原集市（Highland Market），梯田间的村中院子，有 100 道菜，其中还有烤串。它和水上市场（Floating Market）都在更多关卡（More Levels）的越南市集（Markets of Vietnam）里。	新關卡：高原集市（Highland Market），梯田間的村中院子，有 100 道菜，其中還有烤串。它和水上市場（Floating Market）都在更多關卡（More Levels）的越南市集（Markets of Vietnam）裡。
+The two halves of Floating Market now mirror each other: the same boards, bins and plates, and as much to cook on each side.	水上市场（Floating Market）的左右两半现在互相对称：砧板、垃圾桶和盘子都一样，两边要做的菜也一样多。	水上市場（Floating Market）的左右兩半現在互相對稱：砧板、垃圾桶和盤子都一樣，兩邊要做的菜也一樣多。
+In Floating Market you now see each dish while it cooks: its own look inside the pot, pan, fryer or blender.	在水上市场（Floating Market）里，现在能看到每道菜烹饪时的样子：锅、平底锅、炸锅或搅拌机里都有各自的外观。	在水上市場（Floating Market）裡，現在能看到每道菜烹飪時的樣子：鍋、平底鍋、炸鍋或攪拌機裡都有各自的外觀。
 Update when the game starts	启动游戏时更新	啟動遊戲時更新
 Each time the game starts, ask GitHub for a new version and install it before the mods load. Takes effect the next time the game starts.	每次启动游戏时向 GitHub 查询新版本，并在加载模组前安装。下次启动游戏时生效。	每次啟動遊戲時向 GitHub 查詢新版本，並在載入模組前安裝。下次啟動遊戲時生效。
 Status	状态	狀態
@@ -74,6 +77,10 @@ Your mod changes are installed when the game starts again.	你的模组更改会
 Update failed	更新失败	更新失敗
 Mods updated	模组已更新	模組已更新
 Mods changed	模组已更改	模組已變更
+New in {0}	{0} 版新内容	{0} 版新內容
+Back	上一页	上一頁
+Next	下一页	下一頁
+Close	关闭	關閉
 OK	确定	確定
 Checking for updates	正在检查更新	正在檢查更新
 Asking GitHub for a new version...	正在向 GitHub 查询新版本……	正在向 GitHub 查詢新版本……

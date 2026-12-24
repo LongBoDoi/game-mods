@@ -4,7 +4,7 @@ Full notes, only on some computers (see SKILL.md): `.tools/level-work/feast/matc
 
 ## A food
 
-An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake mix blend plate`.
+An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake grill mix blend plate`; `grill` is a skewer on a normal hob (the game's own barbecue only heats with bellows).
 
 ```python
 pho_bo=("pot", "Noodles", "Meat", "Onion")
@@ -12,7 +12,7 @@ banh_xeo=("pan", ("mix", "Flour", "Egg", "Prawn"))
 com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 ```
 
-`OURS` has our dishes (each name is a function in `lvgen/looks.py`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
+All of it is in the level's module (`lvgen/floating.py`, `lvgen/highland.py`): `OURS` has our dishes (each name is a function in the module it calls `LOOKS`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
 
 ## Rules the game sets (`menu.check()` tests the first three)
 
@@ -20,8 +20,9 @@ com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 2. A mixer and a blender give the same result, so a batter can't also be a drink, and a drink can be made in any mixing bowl that takes its parts (the game's smoothie of three bananas in the bowl for banana cakes): `menu.elsewhere` counts that as a second place for the dish. Ice in the drink prevents it.
 3. Only a mix goes on into another utensil. Boiling something and then frying it is not possible.
 4. One part alone on a plate *is* that part.
-5. Every half-filled plate needs its own look, or it shows as sludge. `unfinished()` lists them; `looks.PIECES` needs a model for every part that can lie on a plate.
-6. Pan contents need a look before and after cooking: `PAN` in the build script. The pan's floor is 0.10 above its underside and 0.35 wide each way: `inside.in_pan` puts the model there, otherwise it lies hidden under the metal. Every other utensil gets its models from `lvgen/inside.py`, see below.
+   No two ingredients of a level with the same picture either: `RiceSO` and `SushiRiceSO` look the same as crate, food and ticket symbol, so nobody understands why a steamer takes one and not the other.
+5. Every half-filled plate needs its own look, or it shows as sludge. For a platter of the game with three parts, each pair of them must be a dish of the level too (the probe's MENU says `bad plate` if not). `unfinished()` lists ours; `looks.PIECES` needs a model for every part that can lie on a plate.
+6. What a pan or a skewer holds needs a look before and after cooking: `RAW_DONE` in the level's module. The pan's floor is 0.10 above its underside and 0.35 wide each way: `inside.in_pan` puts the model there, otherwise it lies hidden under the metal. A skewer's rod runs through the food at x = 0, y = 0.05: `inside.on_skewer` makes the food thick enough to hide it. Every other utensil gets its models from `lvgen/inside.py`, see below.
 7. A cooked part inside our dish must be our own recipe, never the game's (`BoiledRice` and others give an empty ticket tile). `Adder.recipe` does that.
 8. A dish scores at most 1023. Rule used: 20 per ingredient, +20 for the first cooking or mixing, +10 for each more.
 9. The same ingredient exists several times in the pack (egg, lettuce, strawberry...). Crate and recipe must name the same one; with `INGREDIENTS` they do.
@@ -34,7 +35,7 @@ com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 
 | Block | Set |
 |---|---|
-| 770000000 | floatingmarket |
+| 770000000 | floatingmarket (both its levels, 354 used) |
 
 ## Path IDs
 
@@ -45,7 +46,7 @@ com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 
 ## Models and ticket pictures
 
-Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/food.py`, dishes from `lvgen/looks.py`. 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. x is right, z is away from the chef.
+Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/food.py`, dishes from `lvgen/looks.py` and `looks_highland.py`. 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. x is right, z is away from the chef.
 
 - Reuse the parts in `food.py`; most new dishes are one line of `lay(...)`, `soup(...)` or `rice_plate(...)`.
 - A dish shows what is in it, so that a player can tell it from its neighbours: change broth, bowl trim and topping, not just the name. Herbs, scallions and chilli are free decoration.
@@ -54,6 +55,6 @@ Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts 
 - The root's position and rotation are ignored, its scale is kept. Drinks stand in the game's own glass (`food.SHELL` draws a glass for the ticket only).
 - White leaves or tips in the game mean normals of length zero where a shape narrows to a point. `Clay.add` repairs that; keep it.
 
-**Inside the utensils** the user wants every dish to have its own model too. The loader can only do that for the pan: in a pot, fryer basket, mixing bowl or blender the game shows a coloured liquid, in a steamer nothing. So `lvgen/inside.py` makes the models (soups without their bowl, batters, raw and fried, baked in the bowl), `build()` puts them behind the utensil's own models in the scene, and a small plugin, `FoodInside.cs`, shows the one named after what is in the utensil. `build_market.py --dll` compiles it into the set's folder, where BepInEx finds it and the installer copies it along; compile it again only after a change to the source. A half-filled utensil still shows the liquid. The plugin works for any level whose utensils carry `inside/...` models. A new dish needs nothing if it is a soup, a drink or a mix from known foods; otherwise `inside.check()` stops and says which model is missing or too wide.
+**Inside the utensils** the user wants every dish to have its own model too. The loader can only do that for the pan and the skewer: in a pot, fryer basket, mixing bowl or blender the game shows a coloured liquid, in a steamer nothing. So `lvgen/inside.py` makes the models (soups without their bowl, batters, raw and fried, baked in the bowl), `build()` puts them behind the utensil's own models in the scene, and a small plugin, `FoodInside.cs`, shows the one named after what is in the utensil. `build_market.py --dll` compiles it into the set's folder, where BepInEx finds it and the installer copies it along; compile it again only after a change to the source. A half-filled utensil still shows the liquid. The plugin works for any level whose utensils carry `inside/...` models. A new dish needs nothing if it is a soup, a drink or a mix from known foods; otherwise `inside.check()` stops and says which model is missing or too wide.
 
-To see them all at once, write `clay.picture(getattr(looks, name)())` for every dish into one sheet in the scratch folder and look at it. `picture()` gives 256 px with a transparent background.
+To see them all at once, write `clay.picture(getattr(lv.LOOKS, name)())` for every dish into one sheet in the scratch folder and look at it. `picture()` gives 256 px with a transparent background.

@@ -47,7 +47,7 @@ namespace GraphicsPlus
         /// <summary>Why the button can't be used now, or null.</summary>
         internal static string Blocked()
         {
-            if (Active) return Lang.T("The benchmark is already running.", "Đo hiệu năng đang chạy.");
+            if (Active) return Lang.T("The benchmark is already running.", "Đang đo hiệu năng rồi.");
             try
             {
                 if (InSession())
@@ -56,7 +56,7 @@ namespace GraphicsPlus
                     return Lang.T("Only when you are playing alone: other players would be dropped.", "Chỉ chạy được khi bạn chơi một mình, không thì người chơi khác sẽ bị văng ra.");
                 MetaGameProgress progress = GameUtils.GetMetaGameProgress();
                 if (progress != null && progress.AccessOptionsData != null && progress.AccessOptionsData.AnyChangesToCommit())
-                    return Lang.T("Save or cancel your Game Settings changes first.", "Hãy lưu hoặc hủy thay đổi trong Game Settings trước đã.");
+                    return Lang.T("Save or cancel your Game Settings changes first.", "Hãy lưu hoặc hủy thay đổi trong Cài đặt trò chơi trước đã.");
             }
             catch (Exception error) { Plugin.Log.LogWarning("Graphics Plus (benchmark check): " + error.Message); }
             return null;
@@ -90,7 +90,7 @@ namespace GraphicsPlus
                 Dialogs.Ask(Lang.T("Benchmark", "Đo hiệu năng"), why, Lang.T("OK", "OK"), "", "", null, null, null);
                 return;
             }
-            Dialogs.Ask(Lang.T("Run benchmark?", "Chạy đo hiệu năng?"),
+            Dialogs.Ask(Lang.T("Run benchmark?", "Đo hiệu năng nhé?"),
                 Lang.T("The game plays two demo kitchens for 2 to 3 minutes with your other mods paused, then comes back here. Back stops it with nothing changed.",
                        "Game tự chơi thử hai căn bếp trong 2 đến 3 phút, tạm dừng các mod khác, rồi quay lại đây. Nhấn Quay lại để dừng, không có gì thay đổi."),
                 Lang.T("Start", "Bắt đầu"), "", Lang.T("Cancel", "Hủy"),

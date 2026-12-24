@@ -11,14 +11,14 @@ namespace EmoteSync
     /// text, and the bubble font size and colour.
     ///
     /// Written to Steam lobby member data as
-    /// "2|fontSize|RRGGBBAA|mode,mode,...|base64,base64,..." with one mode and one text per
-    /// emote in <see cref="Emotes.Keys"/> order ("3|off" when HostTools' emote text is off). Texts
+    /// "4|fontSize|RRGGBBAA|mode,mode,...|base64,base64,..." with one mode and one text per
+    /// emote in <see cref="Emotes.Keys"/> order ("4|off" when HostTools' emote text is off). Texts
     /// are UTF-8 in base64 so any character, including | and comma, survives.
     /// </summary>
     internal sealed class EmoteProfile
     {
-        // 3: emotes go over the game's own connection (EmoteNet), which version 2 can't read.
-        internal const string Version = "3";
+        // 4: the host passes the clients' emotes on to each other (EmoteNet), which version 3 doesn't.
+        internal const string Version = "4";
         internal const string Off = Version + "|off";
         private const int MaxTextLength = 200;
 
@@ -129,7 +129,8 @@ namespace EmoteSync
 
     /// <summary>
     /// An emote a player on another machine started, with exactly what its bubble shows there:
-    /// "2|seq|wheel|option|emote|mode|base64text". The wheel is a lobby card ("u" + player slot)
+    /// "4|seq|wheel|option|emote|mode|base64text|origin". The origin is the sender's Steam ID when the
+    /// host passes the emote on, 0 when it comes from the sender. The wheel is a lobby card ("u" + player slot)
     /// or a chef ("e" + network entity ID), both the same on every machine.
     /// </summary>
     internal sealed class SentEmote
@@ -140,23 +141,26 @@ namespace EmoteSync
         public int Emote;
         public HostTools.Mode Mode;
         public string Text = "";
+        public ulong Origin;
 
         public string Format()
         {
             return EmoteProfile.Version + "|" + Seq.ToString(CultureInfo.InvariantCulture) + "|" + Wheel + "|" +
                 Option.ToString(CultureInfo.InvariantCulture) + "|" + Emote.ToString(CultureInfo.InvariantCulture) + "|" +
-                ((int)Mode).ToString(CultureInfo.InvariantCulture) + "|" + EmoteProfile.Encode(Text);
+                ((int)Mode).ToString(CultureInfo.InvariantCulture) + "|" + EmoteProfile.Encode(Text) + "|" +
+                Origin.ToString(CultureInfo.InvariantCulture);
         }
 
         public static SentEmote Parse(string value)
         {
             if (!EmoteProfile.IsOurs(value)) return null;
             string[] parts = value.Split('|');
-            if (parts.Length < 7 || string.IsNullOrEmpty(parts[2])) return null;
+            if (parts.Length < 8 || string.IsNullOrEmpty(parts[2])) return null;
             var sent = new SentEmote { Wheel = parts[2], Mode = EmoteProfile.ParseMode(parts[5]), Text = EmoteProfile.Decode(parts[6]) };
             if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out sent.Seq) ||
                 !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out sent.Option) ||
                 !int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out sent.Emote) ||
+                !ulong.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out sent.Origin) ||
                 sent.Emote < 0 || sent.Emote >= Emotes.Count || sent.Option < 0)
                 return null;
             return sent;

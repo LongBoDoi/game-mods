@@ -117,7 +117,7 @@ namespace LastFrontier.Game
                 ids.Add("layout");
                 if (mode)
                 {
-                    cards.Add(new Card { Icon = "undo", Row = 0, Tint = KindTints[0], Detail = Lang.T("Put everything back", "Đưa mọi thứ về chỗ cũ") });
+                    cards.Add(new Card { Icon = "undo", Row = 0, Tint = KindTints[0], Detail = Lang.T("Put everything back", "Đưa hết về chỗ cũ") });
                     ids.Add("relayout");
                 }
             }
@@ -161,7 +161,7 @@ namespace LastFrontier.Game
                 if (ids[i] == "layout")
                     FrontierSync.Request(new Op { kind = "layout", n = mode ? 0 : 1, who = who });
                 else if (ids[i] == "relayout")
-                    Prompt.Ask(seat, Lang.T("Put every station back where it first stood?", "Đưa mọi trạm về chỗ ban đầu?"), Lang.T("Yes", "Có"), Lang.T("No", "Không"), delegate(bool ok)
+                    Prompt.Ask(seat, Lang.T("Put every station back where it first stood?", "Đưa mọi đồ bếp về chỗ ban đầu?"), Lang.T("Yes", "Có"), Lang.T("No", "Không"), delegate(bool ok)
                     {
                         if (ok && Frontier.Active) FrontierSync.Request(new Op { kind = "relayout", who = who });
                     });

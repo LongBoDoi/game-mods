@@ -147,7 +147,7 @@ namespace LastFrontier.UI
             int net = y.income - y.expense;
             RectTransform money = Ui.Row(s_card, "LF_Money", 44f);
             Tile(money, "coin", "+" + Num(y.income), Green, 40, Lang.T("Earned", "Thu"));
-            Tile(money, "coin", "−" + Num(y.expense), Red, 40, Lang.F("Spent (upkeep {0})", "Chi (phí duy trì {0})", Num(y.upkeep)));
+            Tile(money, "coin", "−" + Num(y.expense), Red, 40, Lang.F("Spent (upkeep {0})", "Chi (tiền duy trì {0})", Num(y.upkeep)));
             Tile(money, "coin", Signed(net), net >= 0 ? Green : Red, 56, Lang.T("Net", "Lãi/lỗ"));
 
             Image rule = Ui.AddImage(s_card, "LF_Rule", null, new Color(Ui.Ink.r, Ui.Ink.g, Ui.Ink.b, 0.18f));

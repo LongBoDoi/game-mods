@@ -60,7 +60,7 @@ Render scale (supersampling)	渲染比例（超采样）	渲染比例（超取�
 Draws the kitchen at this many times your screen resolution, then shrinks it to fit. The biggest single improvement: edges and thin details stop shimmering. 1 = off, 2 = sharpest per cost (4x the pixels, so it needs the most graphics card). The menus and on-screen icons are not affected.	以屏幕分辨率的此倍数绘制厨房，再缩小到屏幕大小。这是效果最显著的一项：边缘和细小细节不再闪烁。1 = 关，2 = 性价比最高的清晰度（像素为 4 倍，对显卡要求最高）。菜单和屏幕图标不受影响。	以螢幕解析度的此倍數繪製廚房，再縮小至畫面大小。這是效果最大的單項改進：邊緣與細節不再閃爍。1 = 關閉，2 = 最划算的清晰度（像素為 4 倍，顯示卡負擔最重）。選單與畫面圖示不受影響。
 Anti-aliasing	抗锯齿	反鋸齒
 How edges are smoothed. MSAA: clean, sharp edges on every object (4x recommended). TAA: smooths everything including textures, slightly soft, can leave faint trails behind fast chefs. FXAA: cheap, slightly blurry; it is what the game uses (Game).	边缘的平滑方式。MSAA：所有物体边缘干净锐利（推荐 4x）。TAA：平滑包括纹理在内的一切，略微柔和，快速移动的厨师身后可能留下淡淡拖影。FXAA：开销小，略有模糊；游戏默认使用这一项（游戏）。	邊緣平滑的方式。MSAA：每個物體都有乾淨銳利的邊緣（建議 4x）。TAA：平滑所有東西（包括材質），稍微偏柔，快速移動的廚師後方可能留下淡淡殘影。FXAA：負擔低，稍微模糊；就是遊戲使用的方式（遊戲預設）。
-Textures	纹理	紋理
+Textures	纹理	材質
 Full-resolution textures	全分辨率纹理	全解析度材質
 Always loads textures at full size, whatever the game's Quality setting.	无论游戏质量设置如何，始终加载完整尺寸的纹理。	無論遊戲品質設定為何，一律載入完整尺寸的材質。
 Anisotropic filtering	各向异性过滤	各向異性過濾
@@ -135,7 +135,7 @@ BENCHMARK	性能测试	效能測試
 Back / Esc: stop (nothing changes)	返回 / Esc：停止（不做任何更改）	返回 / Esc：停止（不做任何變更）
 {0} served	已上菜 {0}	已上菜 {0}
 RUN BENCHMARK	运行性能测试	執行效能測試
-Finds the best settings your computer can run at 60 fps. The game plays two demo kitchens for 2 to 3 minutes, starting from the highest settings and lowering them until the frame rate holds, then comes back here and shows the result. You choose whether to apply it. Back stops it with nothing changed.	找出你的电脑能以 60 fps 运行的最佳设置。游戏会自动试玩两个演示厨房 2 到 3 分钟，从最高设置开始逐步降低，直到帧率稳定，然后回到这里显示结果。是否应用由你决定。按返回可停止，不做任何更改。	找出你的電腦能以 60 fps 執行的最佳設定。遊戲會自動試玩兩個示範廚房 2 到 3 分鐘，從最高設定開始逐步降低，直到幀率穩定，然後回到這裡顯示結果。是否套用由你決定。按返回可停止，不做任何變更。
+Finds the best settings your computer can run at 60 fps. The game plays two demo kitchens for 2 to 3 minutes, starting from the highest settings and lowering them until the frame rate holds, then comes back here and shows the result. You choose whether to apply it. Back stops it with nothing changed.	找出你的电脑能以 60 fps 运行的最佳设置。游戏会自动试玩两个演示厨房 2 到 3 分钟，从最高设置开始逐步降低，直到帧率稳定，然后回到这里显示结果。是否应用由你决定。按返回可停止，不做任何更改。	找出你的電腦能以 60 fps 執行的最佳設定。遊戲會自動試玩兩個示範廚房 2 到 3 分鐘，從最高設定開始逐步降低，直到影格率穩定，然後回到這裡顯示結果。是否套用由你決定。按返回可停止，不做任何變更。
 The benchmark is already running.	性能测试已在运行。	效能測試已在執行。
 Leave the online game first.	请先离开在线游戏。	請先離開線上遊戲。
 Only when you are playing alone: other players would be dropped.	仅限单人时使用：其他玩家会被断开。	僅限單人時使用：其他玩家會被中斷連線。

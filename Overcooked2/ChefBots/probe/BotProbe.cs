@@ -20,6 +20,8 @@ using UnityEngine.SceneManagement;
 // taken out (removed.png), added again, then confirmed. LOBBYUI=2: a lobby bot added and removed with its slot's
 // Remove button (lobby-bot.png, lobby-removed.png). LOBBYUI=1:
 // the lobby chalkboard's empty-slot menu, a layout dump and a screenshot, then quits.
+// To measure the bots: HUMAN=bot hands the probe's own chef to a bot too; ORDERS=<number> deals the same orders in every run
+// with that number; ONLY=<dish,dish> deals just those; ROUND=<seconds> sets the round's length. Every run writes trace.tsv.
 [BepInPlugin("zz.probe.chefbots", "BotProbe", "0.1.0")]
 public class BotProbe : BaseUnityPlugin
 {
@@ -30,6 +32,7 @@ public class BotProbe : BaseUnityPlugin
 
     private int mapAt;
     private float[] mapTimes = Env("MAP", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => float.Parse(x)).ToArray();   // MAP=2,90: grid dumps at those seconds
+    private Travelator[] belts;
     private readonly Dictionary<Travelator, Vector3> beltWas = new Dictionary<Travelator, Vector3>();
     private bool rayed;
     private readonly HashSet<ServerFlammable> fires = new HashSet<ServerFlammable>();
@@ -74,7 +77,8 @@ public class BotProbe : BaseUnityPlugin
     {
         int changed = 0;
         string sample = "";
-        foreach (Travelator b in FindObjectsOfType<Travelator>())
+        if (belts == null) belts = FindObjectsOfType<Travelator>();
+        foreach (Travelator b in belts)
         {
             Vector3 v = b.enabled ? b.CalculateVelocityAtPoint(b.transform.position, null) : Vector3.zero, was;
             if (beltWas.TryGetValue(b, out was) && (was - v).sqrMagnitude > 0.5f)
@@ -97,8 +101,9 @@ public class BotProbe : BaseUnityPlugin
     {
         if (!playing) return;
         float now = Time.time;
-        foreach (PlayerControls c in FindObjectsOfType<PlayerControls>())
+        foreach (PlayerControls c in chefs)
         {
+            if (c == null) continue;
             Gait g;
             if (!gaits.TryGetValue(c, out g)) gaits[c] = g = new Gait();
             Rigidbody rb = c.GetComponent<Rigidbody>();
@@ -186,11 +191,12 @@ public class BotProbe : BaseUnityPlugin
     // where a chef went in its last two seconds before it fell off the kitchen
     private void Falls(float t)
     {
-        foreach (PlayerControls c in FindObjectsOfType<PlayerControls>())
+        foreach (PlayerControls c in chefs)
         {
+            if (c == null) continue;
             List<KeyValuePair<float, Vector3>> list;
             if (!trail.TryGetValue(c, out list)) trail[c] = list = new List<KeyValuePair<float, Vector3>>();
-            if (lowest == float.MaxValue) lowest = FindObjectsOfType<PlayerControls>().Min(x => x.transform.position.y);
+            if (lowest == float.MaxValue) lowest = chefs.Min(x => x.transform.position.y);
             if (c.m_bRespawning || c.transform.position.y < lowest - 1f)
             {
                 if (falling.Add(c))
@@ -205,6 +211,80 @@ public class BotProbe : BaseUnityPlugin
     }
     private string dir;
 
+    // --- the game's own clock, the same orders each run, and trace.tsv ---
+
+    private const int Fps = 60;   // of the game's clock, however slow the Mac: a run at background priority plays the same game
+
+    // the game's network clock (pick-up delays, belts, timed floors) counts real seconds: here it counts the frames'
+    private static IEnumerable<CodeInstruction> FrameClock(IEnumerable<CodeInstruction> code)
+    {
+        MethodInfo real = AccessTools.Property(typeof(Time), "realtimeSinceStartup").GetGetMethod(), game = AccessTools.Property(typeof(Time), "time").GetGetMethod();
+        foreach (CodeInstruction c in code)
+        {
+            if (Equals(c.operand, real)) c.operand = game;
+            yield return c;
+        }
+    }
+
+    private static readonly int s_orders = int.Parse(Env("ORDERS", "0"));
+    private static readonly string[] s_only = Env("ONLY", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+    private static void Deal(uint ___m_nextOrderID, ref UnityEngine.Random.State __state)
+    {
+        __state = UnityEngine.Random.state;
+        if (s_orders != 0) UnityEngine.Random.InitState(s_orders + (int)___m_nextOrderID - 1);   // the first order is number 1
+    }
+    private static void Dealt(UnityEngine.Random.State __state) { if (s_orders != 0) UnityEngine.Random.state = __state; }
+    private static void Added(RecipeList.Entry _entry) { Row("O", "dealt", _entry.m_order.name); }
+    private static void Only(RoundData __instance)
+    {
+        if (s_only.Length > 0) __instance.m_recipes.m_recipes = __instance.m_recipes.m_recipes.Where(e => s_only.Contains(e.m_order.name)).ToArray();
+    }
+
+    // real milliseconds the bots' planner took since the last S row, its longest think, and all the time that went by
+    private static readonly System.Diagnostics.Stopwatch s_think = new System.Diagnostics.Stopwatch();
+    private static double s_thinkFrom, s_thinkMost;
+    private static float s_thinkRow;
+    private static void ThinkStarts() { s_thinkFrom = s_think.Elapsed.TotalMilliseconds; s_think.Start(); }
+    private static void ThinkEnds() { s_think.Stop(); s_thinkMost = Math.Max(s_thinkMost, s_think.Elapsed.TotalMilliseconds - s_thinkFrom); }
+    private static void Longer(ref float ___m_timeLimit) { ___m_timeLimit = float.Parse(Env("ROUND", "0")); }
+    private static void Served(RecipeList.Entry _entry, float _timePropRemainingPercentage, bool _wasCombo)
+    {
+        Row("O", "served", _entry.m_order.name, _timePropRemainingPercentage.ToString("F2"), _wasCombo ? "combo" : "");
+    }
+
+    // rows: kind, game time, fields. C: a chef, ten times a second; O: an order; L: a line Chef Bots logs; S: the score
+    private static StreamWriter s_trace;
+    private static float s_start;
+    private static void Row(string kind, params string[] fields)
+    {
+        if (s_trace != null) s_trace.WriteLine(kind + "\t" + (Time.time - s_start).ToString("F2") + "\t" + string.Join("\t", fields));
+    }
+
+    private sealed class Lines : BepInEx.Logging.ILogListener
+    {
+        public void LogEvent(object sender, BepInEx.Logging.LogEventArgs e) { if (e.Source.SourceName == "Chef Bots") Row("L", e.Data.ToString().Replace('\n', ' ')); }
+        public void Dispose() { }
+    }
+
+    private PlayerControls[] chefs = new PlayerControls[0];
+    private float traceAt;
+    private static readonly FieldInfo s_dashTimer = AccessTools.Field(typeof(ClientPlayerControlsImpl_Default), "m_dashTimer");
+    private void Chefs()
+    {
+        if (Time.time < traceAt) return;
+        traceAt = Time.time + 0.1f;
+        foreach (PlayerControls c in chefs)
+        {
+            if (c == null) continue;
+            ServerPlayerAttachmentCarrier carrier = c.GetComponent<ServerPlayerAttachmentCarrier>();
+            GameObject held = carrier != null ? carrier.InspectCarriedItem() : null;
+            Vector3 p = c.transform.position, v = c.GetComponent<Rigidbody>().velocity, f = c.transform.forward;
+            ClientPlayerControlsImpl_Default impl = c.GetComponent<ClientPlayerControlsImpl_Default>();
+            Row("C", c.PlayerIDProvider.GetID().ToString(), p.x.ToString("F2"), p.z.ToString("F2"), new Vector2(v.x, v.z).magnitude.ToString("F1"), Mathf.Atan2(f.x, f.z).ToString("F2"),
+                held != null ? held.name : "-", impl != null && (float)s_dashTimer.GetValue(impl) > 0f ? "dash" : c.GetCurrentlyInteracting() != null ? "work" : "");
+        }
+    }
+
     private static string Env(string name, string fallback)
     {
         string v = Environment.GetEnvironmentVariable(name);
@@ -214,11 +294,21 @@ public class BotProbe : BaseUnityPlugin
     private void Awake()
     {
         if (Env("CHEFBOTS_PROBE", "") != "1") return;   // only run.sh and run.ps1 set it: a probe a killed run left installed never takes over another launch
+        System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;   // report.py reads the numbers
         s_log = Logger;
         dir = Path.Combine(Paths.BepInExRootPath, "probe");
         Directory.CreateDirectory(dir);
         SceneManager.sceneLoaded += (s, m) => Logger.LogInfo("SCENE " + s.name);
         var h = new Harmony("zz.probe.chefbots");
+        foreach (MethodInfo m in new[] { AccessTools.Method(typeof(ClientTime), "Time"), AccessTools.Method(typeof(ClientTime), "Update"), AccessTools.Method(typeof(ClientTime), "OnTimeSyncReceived"), AccessTools.Method(typeof(ServerTime), "Update") })
+            h.Patch(m, transpiler: new HarmonyMethod(typeof(BotProbe), "FrameClock"));
+        h.Patch(AccessTools.Method(typeof(RoundData), "InitialiseRound"), prefix: new HarmonyMethod(typeof(BotProbe), "Only"));
+        h.Patch(AccessTools.Method(typeof(ServerOrderControllerBase), "AddNewOrder", Type.EmptyTypes), prefix: new HarmonyMethod(typeof(BotProbe), "Deal"), postfix: new HarmonyMethod(typeof(BotProbe), "Dealt"));
+        h.Patch(AccessTools.Method(typeof(ServerOrderControllerBase), "AddNewOrder", new[] { typeof(RecipeList.Entry) }), postfix: new HarmonyMethod(typeof(BotProbe), "Added"));
+        if (Env("ROUND", "0") != "0") h.Patch(AccessTools.Method(typeof(ServerRoundTimer), "Initialise"), postfix: new HarmonyMethod(typeof(BotProbe), "Longer"));
+        h.Patch(AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "OnSuccessfulDelivery"), postfix: new HarmonyMethod(typeof(BotProbe), "Served"));
+        BepInEx.Logging.Logger.Listeners.Add(new Lines());
+        h.Patch(AccessTools.Method(AccessTools.TypeByName("ChefBots.Brain"), "Think"), prefix: new HarmonyMethod(typeof(BotProbe), "ThinkStarts"), postfix: new HarmonyMethod(typeof(BotProbe), "ThinkEnds"));
         if (Away)
         {
             h.Patch(AccessTools.Method(AccessTools.TypeByName("SlotPicker.SlotScreen"), "HandleInput"), prefix: new HarmonyMethod(typeof(BotProbe), "AwayScreen"));
@@ -458,6 +548,7 @@ public class BotProbe : BaseUnityPlugin
     // cameras into a texture instead, then the HUD through a camera of its own, far from the scene.
     private static void Shot(string file)
     {
+        if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;   // run.sh without SHOTS=1
         var rt = new RenderTexture(1280, 720, 24);
         foreach (Camera c in Camera.allCameras.Where(x => x.targetTexture == null).OrderBy(x => x.depth)) { c.targetTexture = rt; c.Render(); c.targetTexture = null; }
         var ui = new GameObject("probe ui").AddComponent<Camera>();
@@ -526,8 +617,16 @@ public class BotProbe : BaseUnityPlugin
                     what += " " + (i != null && i.m_ingriedientOrderNode != null ? i.m_ingriedientOrderNode.name : leaf.GetType().Name);
                 }
         s_log.LogWarning("PROBE failed delivery:" + what);
+        Row("O", "failed", what.Trim());
     }
-    private static void Expired() { s_expired++; s_log.LogWarning("PROBE order expired"); }
+    private static void Expired(ServerKitchenFlowControllerBase __instance, TeamID _teamID, OrderController.OrderID _orderID)
+    {
+        s_expired++;
+        IList active = (IList)AccessTools.Field(typeof(ServerOrderControllerBase), "m_activeOrders").GetValue(__instance.GetMonitorForTeam(_teamID).OrdersController);
+        string name = active.Cast<OrderController.ServerOrderData>().Where(o => o.ID == _orderID).Select(o => o.RecipeListEntry.m_order.name).FirstOrDefault();
+        s_log.LogWarning("PROBE order expired: " + name);
+        Row("O", "expired", name);
+    }
 
     private IEnumerator Run()
     {
@@ -590,13 +689,13 @@ public class BotProbe : BaseUnityPlugin
         ServerKitchenFlowControllerBase flow = null;
         // The first load (no game session yet) plays the level's 1-player variant; the second goes through the
         // session's scene directory, as a story or arcade start does, so the bots' variant patch picks the kitchen.
-        for (int load = 0; load < 2; load++)
+        for (int load = isDiy ? 1 : 0; load < 2; load++)   // OC2DIYLevel's loader sets the session up itself: once is enough
         {
             if (isDiy) diy.GetMethod("LoadLevelServer", All).Invoke(null, new object[] { scene });
             else messenger.GetMethod("LoadLevel", All, null, new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) }, null)
                 .Invoke(null, new object[] { scene, GameState.LoadKitchen, true, GameState.RunKitchen });
             Logger.LogInfo("PROBE load " + (load + 1) + " " + scene + " with " + bots + " bots");
-            float until = Time.realtimeSinceStartup + 150f;
+            float until = Time.realtimeSinceStartup + 900f;
             ServerKitchenFlowControllerBase old = flow;   // the same scene again: wait for its new kitchen
             flow = null;
             while (Time.realtimeSinceStartup < until)
@@ -657,16 +756,27 @@ public class BotProbe : BaseUnityPlugin
                         + " of " + string.Join(",", e.SceneVarients.Select(v => v.PlayerCount.ToString()).ToArray()));
                 }
             }
+        chefs = FindObjectsOfType<PlayerControls>();
+        PlayerControls any = chefs.FirstOrDefault(c => c.PlayerIDProvider.GetID() != PlayerInputLookup.Player.One) ?? chefs[0];
+        PlayerControls.MovementData mv = any.Movement;
+        Logger.LogInfo("PROBE chef: run=" + mv.RunSpeed + " dash=" + mv.DashSpeed + " for=" + mv.DashTime + " cooldown=" + mv.DashCooldown + " max=" + mv.MaxSpeed + " turn=" + mv.TurnSpeed
+            + " bump=" + mv.DashImpactData.Multiplier + "x" + mv.DashImpactData.Time + "s pickupDelay=" + any.m_pickupDelay + " fixed=" + Time.fixedDeltaTime);
+        if (Env("HUMAN", "") == "bot") AccessTools.Method(AccessTools.TypeByName("ChefBots.Takeover"), "Leave").Invoke(null, new object[] { PlayerInputLookup.Player.One });
+        Time.captureFramerate = Fps;
+        Application.targetFrameRate = 2 * Fps;   // at most twice as fast as life
         playing = true;
-        float start = Time.realtimeSinceStartup, next = 0f;
+        float real = Time.realtimeSinceStartup, watched = 0f, hidden = 0f;
+        float start = s_start = Time.time, next = 0f;
+        s_trace = new StreamWriter(Path.Combine(dir, "trace.tsv"));
         float[] shots = { 8f, 30f, 60f, 100f, 140f };
         int shot = 0;
         float fireAt = float.Parse(Env("FIRE", "0"));   // seconds into the round to set a counter on fire (0: never)
         ServerFlammable burning = null;
         float fireStart = 0f;
-        while (flow != null && flow.InRound && Time.realtimeSinceStartup - start < seconds)
+        while (flow != null && flow.InRound && Time.time - start < seconds)
         {
-            float t = Time.realtimeSinceStartup - start;
+            float t = Time.time - start;
+            Chefs();
             if (t >= next) { next += 5f; State(flow, t); }
             if (fireAt > 0f && t >= fireAt && burning == null)
             {
@@ -687,19 +797,18 @@ public class BotProbe : BaseUnityPlugin
             }
             if (Away) AwayStep(t);
             if (t > 3f && !rayed) { rayed = true; Rays(); }
-            Fires(t);
-            Falls(t);
+            if (t >= watched) { watched = t + 0.2f; Fires(t); Falls(t); BeltWatch(t); }
             if (mapAt < mapTimes.Length && t > mapTimes[mapAt]) { mapAt++; Logger.LogInfo("PROBE map at t=" + Mathf.RoundToInt(t)); Map(); }
-            BeltWatch(t);
-            HideRejoin();
+            if (t >= hidden) { hidden = t + 2f; HideRejoin(); }
             yield return null;
         }
+        Time.captureFramerate = 0;
         if (flow != null)
         {
-            State(flow, Time.realtimeSinceStartup - start);
+            State(flow, Time.time - start);
             TeamMonitor.TeamScoreStats s = flow.GetMonitorForTeam(TeamID.One).Score;
             Logger.LogInfo("RESULT score=" + s.GetTotalScore() + " delivered=" + s.TotalSuccessfulDeliveries + " failed=" + s_failed + " expired=" + s_expired
-                + " stars=" + (variant != null ? variant.GetStarForPoints(s.GetTotalScore(), false) : -1) + " secs=" + Mathf.RoundToInt(Time.realtimeSinceStartup - start));
+                + " stars=" + (variant != null ? variant.GetStarForPoints(s.GetTotalScore(), false) : -1) + " secs=" + Mathf.RoundToInt(Time.time - start) + " fps=" + Mathf.RoundToInt((Time.time - start) * Fps / (Time.realtimeSinceStartup - real)));
             Logger.LogInfo("RESULT gait " + GaitLine(gaits.Where(e => e.Key != null && (int)e.Key.PlayerIDProvider.GetID() != 0).Select(e => e.Value)));
         }
         if (levelBots)   // the level's end with a player added mid-level, then what a scene other than this level does to its bots
@@ -719,7 +828,7 @@ public class BotProbe : BaseUnityPlugin
             messenger.GetMethod("LoadLevel", All, null, new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) }, null)
                 .Invoke(null, new object[] { scene, GameState.LoadKitchen, true, GameState.RunKitchen });
             ServerKitchenFlowControllerBase again = null;
-            for (float until = Time.realtimeSinceStartup + 150f; Time.realtimeSinceStartup < until && (again == null || again == left || !again.InRound); )
+            for (float until = Time.realtimeSinceStartup + 900f; Time.realtimeSinceStartup < until && (again == null || again == left || !again.InRound); )
             {
                 yield return new WaitForSecondsRealtime(0.25f);
                 again = FindObjectOfType<ServerKitchenFlowControllerBase>();
@@ -748,6 +857,11 @@ public class BotProbe : BaseUnityPlugin
             }
         T17InGameFlow game = T17InGameFlow.Instance;   // the bots' pads are dead while a dialog or menu is open: such a run is no measure
         object menu = game != null && game.m_Rootmenu != null ? game.m_Rootmenu.GetCurrentOpenMenu() : null;
+        Row("S", s.GetTotalScore().ToString(), s.TotalSuccessfulDeliveries.ToString(), s.TotalMultiplier.ToString(), tickets.Trim(),
+            s_think.ElapsedMilliseconds.ToString(), s_thinkMost.ToString("F0"), (1000f * (Time.realtimeSinceStartup - s_thinkRow)).ToString("F0"));
+        s_think.Reset();
+        s_thinkMost = 0.0;
+        s_thinkRow = Time.realtimeSinceStartup;
         Logger.LogInfo("STATE t=" + Mathf.RoundToInt(t) + " score=" + s.GetTotalScore() + " delivered=" + s.TotalSuccessfulDeliveries + " x" + s.TotalMultiplier
             + " failed=" + s_failed + " expired=" + s_expired + (T17DialogBoxManager.HasAnyOpenDialogs() ? " DIALOG-OPEN" : "") + (menu != null ? " MENU-OPEN=" + menu : "")
             + (Application.isFocused ? " FOCUSED" : "") + " tickets:" + tickets);   // focused, the game would read the player's gamepads
@@ -820,6 +934,7 @@ public class BotProbe : BaseUnityPlugin
 
     private void Done()
     {
+        if (s_trace != null) s_trace.Dispose();
         Logger.LogInfo("PROBE DONE");
         Application.Quit();
     }

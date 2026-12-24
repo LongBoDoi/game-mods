@@ -961,7 +961,7 @@ namespace ChefSkills.Specials
             if (group != null) group.alpha = 0.68f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.5f);
 
             if (s_ghostMark[t] == null)
-                s_ghostMark[t] = MakeMark(widget, "ChefSkillsFortuneMark", SpecialFx.ColourOf(Special.FortuneTeller), false, Lang.T("NEXT ORDER", "MÓN TIẾP THEO"), new Color(0.06f, 0.06f, 0.08f, 1f));
+                s_ghostMark[t] = MakeMark(widget, "ChefSkillsFortuneMark", SpecialFx.ColourOf(Special.FortuneTeller), false, Lang.T("NEXT ORDER", "ĐƠN KẾ TIẾP"), new Color(0.06f, 0.06f, 0.08f, 1f));
             if (s_ghostMark[t] != null) PlaceMark(s_ghostMark[t], menu);
         }
 
@@ -1298,7 +1298,7 @@ namespace ChefSkills.Specials
                     int id = ShortIdOf(orders[i]);
                     if (id < 0 || s_rerollSeen[t].Contains(id)) continue;
                     // Its tiles may not be built yet: then next frame.
-                    if (Flash(TeamAt(t), id, Special.Reroll, Lang.T("NEW ORDER!", "MÓN MỚI!"), 1.6f, false)) s_rerollNewUntil[t] = 0f;
+                    if (Flash(TeamAt(t), id, Special.Reroll, Lang.T("NEW ORDER!", "ĐƠN MỚI!"), 1.6f, false)) s_rerollNewUntil[t] = 0f;
                     break;
                 }
             }
@@ -1321,7 +1321,7 @@ namespace ChefSkills.Specials
             // Until the removal can still come (a full bar waits for nothing more: it removes first).
             s_rerollCardUntil[t] = SpecialRuntime.Now + RerollWarnSeconds + 2f;
             s_rerollNewUntil[t] = 0f;
-            Flash(team, s_rerollCard[t], Special.Reroll, Lang.T("REROLL!", "ĐỔI MÓN!"), RerollWarnSeconds + 2f, true);
+            Flash(team, s_rerollCard[t], Special.Reroll, Lang.T("REROLL!", "ĐỔI ĐƠN!"), RerollWarnSeconds + 2f, true);
         }
 
         /// <summary>Every machine: the warned card is going; it stops shaking, and its replacement is looked for.</summary>
@@ -1442,7 +1442,7 @@ namespace ChefSkills.Specials
             ServerOrderControllerBase controller = ServerController(team);
             List<ServerOrderData> orders = ServerOrders(controller);
             if (orders == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
-            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "KHÔNG CÓ MÓN"));
+            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "CHƯA CÓ ĐƠN NÀO"));
             // The oldest order (first on the bar): a fresh order takes its place, so the team loses
             // nothing. One just added may still be on its way to the clients; the list is in the
             // order they came in, so the oldest is safe once any order has been out for a moment
@@ -1450,7 +1450,7 @@ namespace ChefSkills.Specials
             ServerOrderData target = null;
             for (int i = 0; i < orders.Count && target == null; i++)
                 if (orders[i].Lifetime - orders[i].Remaining >= RerollMinAge) target = orders[0];
-            if (target == null) return chef.Refuse(Lang.Both("WAIT FOR THE ORDER", "ĐỢI CÓ MÓN ĐÃ"));
+            if (target == null) return chef.Refuse(Lang.Both("WAIT FOR THE ORDER", "ĐỢI CÓ ĐƠN ĐÃ"));
 
             // A moment's warning first: the card shakes on every bar (OnRerollActivated), its dish
             // charges over the pass, and the game's own next order waits so the next card is the
@@ -1546,7 +1546,7 @@ namespace ChefSkills.Specials
             if (s_serverFlow == null) FindFlowsSoon();
             List<ServerOrderData> orders = ServerOrders(ServerController(TeamOf(chef)));
             if (orders == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
-            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "KHÔNG CÓ MÓN"));
+            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "CHƯA CÓ ĐƠN NÀO"));
             if (TimeOutActive(TeamOf(chef))) return chef.Refuse(Lang.Both("CLOCK ALREADY STOPPED", "ĐỒNG HỒ ĐÃ DỪNG RỒI"));
             // Order timers read the end of the Time Out slot's effect (set on every machine once
             // confirmed); no other active of the chef can move it.
@@ -1571,7 +1571,7 @@ namespace ChefSkills.Specials
             int t = Idx(team);
             List<ServerOrderData> orders = ServerOrders(ServerController(team));
             if (orders == null) return chef.Refuse(Lang.Both("NOT READY YET", "CHƯA SẴN SÀNG"));
-            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "KHÔNG CÓ MÓN"));
+            if (orders.Count == 0) return chef.Refuse(Lang.Both("NO ORDERS", "CHƯA CÓ ĐƠN NÀO"));
             ServerOrderData best = null;
             for (int i = 0; i < orders.Count; i++)
             {
@@ -1816,7 +1816,7 @@ namespace ChefSkills.Specials
             RoundInstanceDataBase instance = ServerRoundInstance != null ? ServerRoundInstance.GetValue(controller) as RoundInstanceDataBase : null;
             if (round == null || instance == null) return chef.Refuse(Lang.Both("NOT AVAILABLE", "KHÔNG DÙNG ĐƯỢC"));
             RecipeList.Entry[] entries = round.GetNextRecipe(instance);
-            if (entries == null || entries.Length == 0 || entries[0] == null) return chef.Refuse(Lang.Both("NO ORDERS LEFT", "HẾT MÓN RỒI"));
+            if (entries == null || entries.Length == 0 || entries[0] == null) return chef.Refuse(Lang.Both("NO ORDERS LEFT", "HẾT ĐƠN RỒI"));
 
             ServerOrderData added;
             AddingDecoy = true;
@@ -1933,7 +1933,7 @@ namespace ChefSkills.Specials
                 s_bountyServer[t] = 0;
                 s_bountyPauseUntil[t] = SpecialRuntime.Now + BountyPause;
                 SendBounty(t);
-                PassText(at, ref line, Lang.Both("BOUNTY! x1.5", "TIỀN THƯỞNG! x1.5"), Special.BountyHunter);
+                PassText(at, ref line, Lang.Both("BOUNTY! x1.5", "THƯỞNG! x1.5"), Special.BountyHunter);
                 if (first == Special.None) first = Special.BountyHunter;
             }
             if (first != Special.None) SpecialFx.BurstAll(at, first);
@@ -2106,10 +2106,10 @@ namespace ChefSkills.Specials
             if (fortune)
             {
                 int extra = Mathf.RoundToInt((FortuneLifetime - 1f) * 100f);
-                SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("FORETOLD ORDER +{0}% TIME", "MÓN BÁO TRƯỚC +{0}% THỜI GIAN", extra.ToString()), Special.FortuneTeller);
+                SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("FORETOLD ORDER +{0}% TIME", "ĐƠN BÁO TRƯỚC +{0}% THỜI GIAN", extra.ToString()), Special.FortuneTeller);
                 return;
             }
-            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("NEW ORDER +{0}% TIME", "MÓN MỚI +{0}% THỜI GIAN", Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f).ToString()), Special.MaitreD);
+            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("NEW ORDER +{0}% TIME", "ĐƠN MỚI +{0}% THỜI GIAN", Mathf.RoundToInt((MaitreDLifetime - 1f) * 100f).ToString()), Special.MaitreD);
         }
 
         /// <summary>Host: Fresh Delivery's ring on a plate while its food is fresh.</summary>

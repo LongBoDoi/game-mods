@@ -59,14 +59,12 @@ What changes:
   Default (Steam).
 - **Other mods' dialog texts**: a few texts that third-party mods show on the game's dialogs are
   translated too, such as DIYChef's "Invalid default chef" warning (see the end of `vi.tsv`).
-- **MOD Settings and Arcade MOD (HostTools)**: MOD Settings' own buttons, every Arcade MOD text
-  (its settings, panels and dialogs: 580 texts), and the setting names and descriptions of the
-  other installed mods, from `mods.tsv` (see below).
+- **MOD Settings, Arcade MOD (HostTools) and the other installed mods**: their buttons, panels,
+  dialogs, setting names and descriptions, from `mods.tsv` (see below).
 
-Other mods' own texts (the last two points) have Vietnamese only. In Chinese and English those
-mods show their own words, in the languages they have (MOD Settings and Arcade MOD follow the
-game's language themselves); a mod worded only in Chinese shows the English from `mods.tsv` in
-English.
+Other mods' own texts follow the language too, in English, Vietnamese, Simplified and Traditional
+Chinese: where a mod has its own words in the language they stay, and `mods.tsv` fills in the
+languages it lacks (many have only English, or English and Simplified Chinese).
 
 It only changes what you see on your own PC. Other players can use any language, with or without
 the mod.
@@ -123,9 +121,9 @@ Carlito, 1.104, has the same fault). A text in that font with one of those lette
 `tools/carlito.py` makes it (it needs fontTools); Carlito's licence reserves its name, so the
 repaired copy is called TiengViet Body.
 
-MOD Settings (OC2ModSettings) copies its font from the game's titles and stops working if that
-font isn't the game's own. TiengViet gives it the game's title font, so its pages keep working
-and are fixed up like any other text.
+MOD Settings (OC2ModSettings) and the HUD editor (OC2HudCustomization) copy their fonts from the
+game's titles and stop working if those fonts aren't the game's own. TiengViet gives them the
+game's fonts, so they keep working and are fixed up like any other text.
 
 The game asks Steam for its language each time it looks up a text (`Localization.GetLanguage`),
 and keeps every language's text loaded. TiengViet answers with the language chosen, so it is that
@@ -178,8 +176,7 @@ file whatever the language, so write it as `Lang.Key("General", "Chung")`, which
 English and keeps the Vietnamese. MOD Settings then shows all three in the new language after a
 switch: TiengViet asks each mod of the collection to reword its own (`Lang.Reword`, which every
 mod leaves in the AppDomain slot `com.manhl.overcooked2.reword`), and TiengViet's own two
-settings the same way. The `OwnSetting` rows in `mods.tsv` (below) do the same between English
-and Vietnamese for older versions of the mods.
+settings the same way.
 
 ## The translation table
 
@@ -199,21 +196,18 @@ translated, and placeholders that no longer match.
 
 ### Other mods' texts
 
-`mods.tsv` holds `Source<TAB>Key<TAB>English<TAB>Vietnamese`, in C# escape form (`\n` is a line
-break):
+`mods.tsv` holds `Source<TAB>Key<TAB>English<TAB>Vietnamese<TAB>zh-CN<TAB>zh-TW`, in C# escape
+form (`\n` is a line break). An empty Chinese cell means the mod has its own Chinese, which stays.
 
 - `ModSettings`: MOD Settings' labels, by the name of its own text (Title, Close, Refresh…).
-- `HostTools`: Arcade MOD's texts, by the key of its own table (its `Language.cs`). It has its
-  own Chinese/English/Korean/Japanese table and follows the game's language; TiengViet answers
-  its lookups in Vietnamese and adds the Vietnamese to its table, so choice settings still
-  match.
-- `Setting`: names, sections and descriptions of other mods' settings as MOD Settings shows
-  them, matched by their exact words: the Key column when the mod words a setting only in
+- `HostTools`: Arcade MOD's texts, by the key of its own table (key → language → text). From 2.1
+  on its class names are scrambled and change with every build, so TiengViet finds the table by
+  its type and writes its words into it: the Vietnamese where the English is, and the Traditional
+  Chinese it lacks. Its own words are kept beside them and put back for any other language.
+- `Setting`: names, sections, descriptions and choices of other mods' settings as MOD Settings
+  shows them, matched by their exact words: the Key column when the mod words a setting only in
   another language (Chinese), so English shows the English column, else the English column
-  (Key empty). Left alone on Default (Steam).
-- `OwnSetting`: the same for this collection's mods. They word their settings with `Lang.T`
-  when they load, so these work both ways: after a switch a Vietnamese wording turns back into
-  the English, and on Default (Steam) they follow Steam's language like the mods do.
+  (Key empty). The Simplified Chinese words are matched too. Left alone on Default (Steam).
 - `Text`: words other mods put on screen themselves, with no text table to hook (DIY level and
   chef tools, the recipe viewer, plugin names in MOD Settings…). Each string is matched where
   every text reaches the screen: uGUI `Text.text` (the game's `T17Text` too, but not what the
@@ -232,7 +226,8 @@ section keys), DIYLevel and its Ingredient Splitter module, DIYLevel FastInit, D
 Experience Optimization, DIYLevel Search, Long Message Fix, the W and Young level loaders, DIYChef
 FastInit, Throw Any, Recipe Viewer, HUD Customization (its settings and in-game HUD editor), and
 the plugin names of Clean Plates, Music Sync, Plate Partial Plating, Skip Loading, XH Horde Door
-Menu and the W loader's DebugLog (which show nothing else). HUD Customization hands MOD Settings
+Menu, XH Horde Score Sync, Horde Repair Inflation, Max Order Count Fix and the W loader's DebugLog
+(which show little else), and the names of this collection's own level sets. HUD Customization hands MOD Settings
 its own English labels, which take the place of the setting names TiengViet gives MOD Settings, so
 its settings are `Text` rows, matched where MOD Settings draws them.
 Not covered: player and level-pack content (names, authors), text a mod truncates to fit before
@@ -240,7 +235,7 @@ showing it, and messages shaped like `{0}: {1}` (a name and a .NET error), which
 tell apart.
 
 With BepInEx's disk log at `Debug`, each text MOD Settings shows that has no row is logged once
-as `No Vietnamese for MOD Settings text`.
+as `No row for MOD Settings text`.
 
 MOD Settings and Arcade MOD relabel themselves only when the game's language changes, so
 TiengViet tells them to look again when you switch. A mod that is not installed, or changed its code, keeps its own

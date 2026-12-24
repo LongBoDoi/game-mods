@@ -11,7 +11,7 @@ namespace ChefBots
     /// </summary>
     internal sealed partial class Nav
     {
-        internal const byte Walk = 1, Deadly = 2, Slip = 4, Fire = 8, Portal = 16, Belt = 32, Ramp = 64;
+        internal const byte Walk = 1, Deadly = 2, Slip = 4, Fire = 8, Portal = 16, Belt = 32, Ramp = 64, Ice = 128;
 
         internal readonly GridManager Grid;
         internal readonly int W, H;
@@ -292,6 +292,8 @@ namespace ChefBots
             }
             f = Walk;
             if (hit.collider.gameObject.layer == LayerMask.NameToLayer("SlopedGround")) f |= Ramp;
+            PlayerPhysicsSurface sheet = hit.collider.GetComponent<PlayerPhysicsSurface>();
+            if (sheet != null && sheet.Properties != null && sheet.Properties.Slippiness >= 0.5f) f |= Ice;   // as Bot.Icy
             n = Physics.OverlapCapsuleNonAlloc(foot + Vector3.up * 0.3f, foot + Vector3.up * 1.2f, 0.25f, Hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
@@ -484,12 +486,12 @@ namespace ChefBots
         private static readonly int[] DZ = { 0, 0, 1, -1, 1, -1, 1, -1 };
 
         /// <summary>Walking cost from <paramref name="from"/> to every cell (no corner cutting, max step height).
-        /// A start inside a blocked cell (brushing a counter) still spreads out.</summary>
-        internal void Fill(Field f, Vector3 from)
+        /// A start inside a blocked cell (brushing a counter) still spreads out. Or from a station's <paramref name="stand"/> cells.</summary>
+        internal void Fill(Field f, Vector3 from, List<int> stand = null)
         {
-            int start = Index(from);
+            int start = stand == null ? Index(from) : stand.Count > 0 ? stand[0] : -1;
             // a chef pressed into a counter's edge, or at a floor's edge (by height, not level: on stairs the two straddle a level's line)
-            if (!Open(start) || Mathf.Abs(floorY[start] - from.y) > 0.65f) start = NearestOpen(from);
+            if (stand == null && (!Open(start) || Mathf.Abs(floorY[start] - from.y) > 0.65f)) start = NearestOpen(from);
             for (int i = 0; i < f.Dist.Length; i++) { f.Dist[i] = float.MaxValue; f.Time[i] = float.MaxValue; f.Parent[i] = -1; }
             f.Start = start;
             if (start < 0) return;
@@ -497,6 +499,7 @@ namespace ChefBots
             f.Dist[start] = 0f;
             f.Time[start] = 0f;
             f.Push(start, 0f);
+            for (int i = 1; stand != null && i < stand.Count; i++) { f.Dist[stand[i]] = f.Time[stand[i]] = 0f; f.Push(stand[i], 0f); }
             while (!f.Empty)
             {
                 float k;
@@ -519,6 +522,60 @@ namespace ChefBots
                 if (jumpAt != null && jumpAt[cur] != null) Ride(f, cur, k);
                 if (linkHead != null && linkHead[cur] >= 0) Hop(f, cur, k);   // on to or off a carrying floor where the two meet
             }
+        }
+
+        // --- from station to station ---------------------------------------------------------------------------
+
+        private readonly Dictionary<Station, float[]> ways = new Dictionary<Station, float[]>();   // from a station asked about to every cell, as Field.Time
+        private readonly Queue<Station> wayTurn = new Queue<Station>();
+        private Field wayField;
+
+        /// <summary>Metres to walk from one station to another, or float.MaxValue: no way there. The way back is taken to be as long as
+        /// the way there; with walkways it isn't, and <paramref name="there"/> measures from a.</summary>
+        internal float Between(Station a, Station b, bool there = false)
+        {
+            float[] way;
+            if (there && belts.Count > 0 && !ways.ContainsKey(a)) { wayTurn.Enqueue(a); Measure(a); }
+            if (ways.TryGetValue(a, out way)) a = b;
+            else if (!ways.TryGetValue(b, out way)) { wayTurn.Enqueue(b); way = Measure(b); }
+            float best = float.MaxValue;
+            for (int i = 0; i < a.Stand.Count; i++) best = Mathf.Min(best, way[a.Stand[i]]);
+            return best < float.MaxValue ? best * Cell : best;
+        }
+
+        private float[] Measure(Station s)
+        {
+            if (wayField == null) wayField = NewField();
+            Fill(wayField, s.Pos, s.Stand);
+            float[] way;
+            if (!ways.TryGetValue(s, out way)) ways[s] = way = new float[Cost.Length];
+            wayField.Time.CopyTo(way, 0);
+            return way;
+        }
+
+        /// <summary>One station's ways measured again, each think the next one's: doors, tides and moving counters change them.</summary>
+        internal void Remeasure()
+        {
+            if (wayTurn.Count == 0) return;
+            Station s = wayTurn.Dequeue();
+            if (s.Go == null) { ways.Remove(s); return; }
+            Measure(s);
+            wayTurn.Enqueue(s);
+        }
+
+        /// <summary>Plain floor on the route's next <paramref name="n"/> cells and 1.2 m around them: no drop, slope, ice or push there.</summary>
+        internal bool Calm(List<int> path, int from, int n)
+        {
+            for (int i = from; i < Mathf.Min(path.Count, from + n); i++)
+            {
+                int c = path[i], x = c % W, z = c / W;
+                if (Cost[c] != 1f || (Flags[c] & Ramp) != 0 || c >= WH || OnPiece(c)) return false;
+                for (int nz = z - 3; nz <= z + 3; nz++)
+                    for (int nx = x - 3; nx <= x + 3; nx++)
+                        if (nx < 0 || nz < 0 || nx >= W || nz >= Hw || (Flags[nz * W + nx] & ~Walk) != 0
+                            || ((Flags[nz * W + nx] & Walk) != 0 && Drop(c, nz * W + nx))) return false;
+            }
+            return true;
         }
 
         // a step's real walking time in plain steps: Along without its prices (Walk runs with a fast walkway where the route

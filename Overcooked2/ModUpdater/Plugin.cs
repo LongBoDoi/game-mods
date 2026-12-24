@@ -6,8 +6,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("3.1.10.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.1.10.0")]
+[assembly: System.Reflection.AssemblyVersion("3.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.2.0.0")]
 
 namespace ModUpdater
 {
@@ -21,7 +21,7 @@ namespace ModUpdater
     /// download. So the new versions run in that same launch. The mods chosen with Install and
     /// Uninstall are installed or removed at the same moment, the next time the game starts. Restart
     /// closes the game and the helper starts it again through Steam. On the main menu a note says
-    /// what was installed (see <see cref="UpdateDialog"/>).
+    /// what was installed, or shows what the new version changed (see <see cref="UpdateDialog"/>).
     ///
     /// Its page in MOD Settings (OC2ModSettings, if installed) shows the status and holds the
     /// update-at-launch switch, the Check and Restart buttons, and a row per mod of the collection
@@ -35,7 +35,7 @@ namespace ModUpdater
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.modupdater";
-        public const string Version = "3.1.10";
+        public const string Version = "3.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CheckOnStart;

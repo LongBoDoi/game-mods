@@ -18,7 +18,7 @@ namespace GraphicsPlus
         /// <summary>The game's orange "go" colour, from its confirm buttons.</summary>
         private static readonly Color Bar = new Color(0.96f, 0.55f, 0.13f, 1f);
 
-        internal static string Title { get { return "▶  " + Lang.T("RUN BENCHMARK", "CHẠY ĐO HIỆU NĂNG"); } }
+        internal static string Title { get { return "▶  " + Lang.T("RUN BENCHMARK", "ĐO HIỆU NĂNG"); } }
 
         internal static string Description
         {

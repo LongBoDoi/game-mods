@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -77,6 +78,7 @@ namespace EmoteSync
         }
 
         private static readonly FieldInfo DialogField = AccessTools.Field(typeof(ClientEmoteWheel), "m_emoteDialog");
+        private static readonly FieldInfo RoutineField = AccessTools.Field(typeof(ClientEmoteWheel), "m_emoteRoutine");
         private static readonly FieldInfo WheelField = AccessTools.Field(typeof(ClientEmoteWheel), "m_emoteWheel");
 
         private static readonly Dictionary<ClientEmoteWheel, Wheel> s_wheels = new Dictionary<ClientEmoteWheel, Wheel>();
@@ -97,7 +99,7 @@ namespace EmoteSync
         /// <summary>A one-shot sound was looked up; remember the file HostTools picked for emote sounds.</summary>
         internal static void SoundPicked(GameOneShotAudioTag tag)
         {
-            if (!HostTools.IsEmoteSound(tag)) return;
+            if (Array.IndexOf(Emotes.Sounds, tag) < 0) return;
             s_picks[tag] = new Pick { Frame = Time.frameCount, Name = HostTools.VoiceName(tag) };
         }
 
@@ -145,7 +147,10 @@ namespace EmoteSync
                 if (sent.Mode == HostTools.Mode.CustomText) sent.Text = profile.Texts[emote];
             }
             if (sent.Mode == HostTools.Mode.VoicePackName)
+            {
                 StateOf(wheel).Unsent = sent;   // sent by LocalName once the sound has picked a file
+                ShowNow(wheel);
+            }
             else
                 EmoteNet.Publish(sent);
         }
@@ -168,7 +173,7 @@ namespace EmoteSync
             state.News = sent;
             state.NewsAt = now;
 
-            if (state.Option == sent.Option && now - state.StartedAt < SameEmoteWindow)
+            if (!state.StartedByNews && state.Option == sent.Option && now - state.StartedAt < SameEmoteWindow)
             {
                 // The game already started it: that bubble is this emote (if it hasn't been drawn
                 // yet, Begin picks this news up from the wheel).
@@ -186,6 +191,17 @@ namespace EmoteSync
             {
                 s_startingFromNews = false;
             }
+            ShowNow(wheel);
+        }
+
+        /// <summary>Brings up the bubble (and its sound) of the emote just started in this frame
+        /// instead of the wheel's next update.</summary>
+        private static void ShowNow(ClientEmoteWheel wheel)
+        {
+            var routine = RoutineField.GetValue(wheel) as IEnumerator;
+            if (routine == null) return;
+            routine.MoveNext();
+            Update(wheel);
         }
 
         /// <summary>After ClientEmoteWheel.UpdateEmoteWheel: restyle the wheel's bubble, if any.</summary>
@@ -317,7 +333,7 @@ namespace EmoteSync
         {
             if (bubble.Name == null)
             {
-                GameOneShotAudioTag tag = HostTools.Sound(bubble.Emote);
+                GameOneShotAudioTag tag = Emotes.Sounds[bubble.Emote];
                 Pick pick;
                 if (s_picks.TryGetValue(tag, out pick) && pick.Frame >= bubble.StartFrame - 2)
                     bubble.Name = pick.Name ?? "";

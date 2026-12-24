@@ -1,6 +1,6 @@
 # EmoteSync
 
-A companion plugin for the third-party **Arcade MOD (HostTools)** (`com.ch3ngyz.plugin.HostUtilities`, tested with v2.0.2). It makes HostTools' emote settings belong to each player, and makes every one of them actually apply.
+A companion plugin for the third-party **Arcade MOD (HostTools)** (`com.ch3ngyz.plugin.HostUtilities`, tested with v2.1.2). It makes HostTools' emote settings belong to each player, and makes every one of them actually apply.
 
 ## The problems
 
@@ -18,9 +18,10 @@ On its own, HostTools has two problems:
 
 - **Emotes are recognised by their localisation key** (`Text.Emote.Cooking`, …), which is the same in every language. Every emote works whatever language each player's game uses.
 - **Settings are shared.** Each machine resolves its HostTools settings per emote and shares them in its **Steam lobby member data** (key `emotesync.profile`). It rewrites them whenever you change a setting, even mid-game.
-- **Every emote is shared.** When you emote, your machine shares which lobby card or chef it was, which emote, and exactly what your bubble shows, including the voice-pack file name your game picked. That goes over the game's own connection (so with RelayNet, the same relay), arriving together with the game's own emote message. When it can't (the connection isn't open yet, or the text is too long for one game packet), it goes in Steam lobby member data instead (key `emotesync.emote`), which is slower. Every other screen shows that same bubble over that same card or chef, in your font size and colour.
-- **In-kitchen emotes always show over the right chef.** The game's own emote message names a player by their number on their own PC, so in a kitchen it can't tell chefs from different PCs apart. When everyone in the lobby has EmoteSync 1.1.0, in-kitchen emotes from other PCs are shown from EmoteSync's news instead, over the chef of the player who sent them.
-- **Lobby emotes arrive as before.** The game's own message usually arrives first. Until the sender's news follows, the bubble uses the sender's shared settings, so it's right straight away. The only exception is a voice-pack name, which stays blank for a moment.
+- **Every emote is shared at once.** The moment you emote, your machine shares which lobby card or chef it was, which emote, and exactly what your bubble shows, including the voice-pack file name your game picked. That goes over the game's own connection (so with RelayNet, the same relay) to the host, whose Emote Sync passes it straight on to the other players. It takes the same path as the game's own emote message, so the only wait is the ping. Every other screen shows that same bubble over that same card or chef, in your font size and colour.
+- **Fallback.** Steam lobby member data (key `emotesync.emote`) is used as well when the game's connection can't reach everyone: someone has just joined, or doesn't have this version. It is slower, but players who do have this version still get the emote at once. If the host is the one without it, emotes between the other players can take a few seconds.
+- **In-kitchen emotes always show over the right chef.** The game's own emote message names a player by their number on their own PC, so in a kitchen it can't tell chefs from different PCs apart. When everyone in the lobby has this EmoteSync, in-kitchen emotes from other PCs are shown from EmoteSync's news instead, over the chef of the player who sent them.
+- **Lobby emotes** come with the game's own message too. If that one gets there first, the bubble uses the sender's shared settings until the sender's news follows, and a voice-pack name stays blank for that moment.
 - **Players on the same PC (split pad) share that PC's settings.** Offline, everything uses the local settings.
 
 ### Emote_Good and Emote_OK
@@ -30,7 +31,7 @@ These two HostTools settings are the **same** in-game emote: the OK bubble reads
 ## Requirements
 
 - Arcade MOD (HostTools) installed. EmoteSync won't load without it.
-- **Everyone in the lobby needs EmoteSync 1.1.0.** If someone doesn't have it, their bubbles show the game's own text on other screens, and in-kitchen emotes fall back to the game's own delivery for everyone.
+- **Everyone in the lobby needs EmoteSync 1.2.0** (older versions count as not having it). If someone doesn't have it, their bubbles show the game's own text on other screens, and in-kitchen emotes fall back to the game's own delivery for everyone.
 - Only the text is synced. Each machine still plays the emote **sound** from its own voice pack, because the audio files live on each PC.
 - Set `Enabled = false` in `BepInEx\config\com.manhl.overcooked2.emotesync.cfg` to turn EmoteSync off and get HostTools' own behaviour back.
 
@@ -41,4 +42,6 @@ build.cmd           build and install into the game
 build.cmd deploy    also copy into the game's BepInEx\plugins\EmoteSync (game closed)
 ```
 
-It finds HostTools' emote settings by type, member and setting name. If a HostTools update renames those, EmoteSync logs an error and stays off, which leaves HostTools' own behaviour unchanged.
+From 2.1 on, HostTools scrambles the names in its code, differently in each build. So EmoteSync reads the emote settings from HostTools' config (section and setting names), and finds the two methods it needs by their signature. If a HostTools update changes those, EmoteSync logs an error and stays off, which leaves HostTools' own behaviour unchanged.
+
+`probe/run.sh` runs the online part as three machines over a pretend Steam and checks who sees each emote and how fast (needs mono, not the game). `tests\CheckEmoteSync.ps1` checks the installed HostTools for what EmoteSync looks up.

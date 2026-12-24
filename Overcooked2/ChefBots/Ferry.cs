@@ -190,7 +190,7 @@ namespace ChefBots
                     {
                         if (!s_toOk[i]) continue;
                         float r = ReachOf(i, hop.At);
-                        if (r < float.MaxValue && r + 0.3f <= c1 + hop.Out) at = Mathf.Min(at, Mathf.Max(r, c1 + hop.In));
+                        if (r < float.MaxValue && r * 1.3f + 0.3f <= c1 + hop.Out) at = Mathf.Min(at, Mathf.Max(r, c1 + hop.In));
                     }
                     if (at == float.MaxValue) continue;
                     if (a == keep) { best = at; return a; }   // the cell a bot already takes it to

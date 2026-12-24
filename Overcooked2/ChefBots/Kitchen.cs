@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using OrderController;
+using Team17.Online.Multiplayer.Messaging;
 using UnityEngine;
 
 namespace ChefBots
@@ -41,6 +42,7 @@ namespace ChefBots
 
         // per tick
         internal GameObject Item;
+        internal GameObject Pile;     // Item is a clean pile the counter never took up: a press takes from the pile itself
         internal bool Fire;
         internal PlayerControls BusyBy;           // a chef working it (chop, wash) or a player who just turned to it
         internal bool Shut;                       // a player stands in front of every spot it has (set by the planner)
@@ -173,13 +175,16 @@ namespace ChefBots
             foreach (Station s in Stations) if (s.Go != null) old[s.Go] = s;
             Stations.Clear();
             var racks = new HashSet<GameObject>();
-            foreach (WashingStation w in UnityEngine.Object.FindObjectsOfType<WashingStation>())
-                if (w.m_dryingStation != null) racks.Add(w.m_dryingStation.gameObject);
+            foreach (ServerWashingStation w in Synced<ServerWashingStation>())
+            {
+                WashingStation sink = w.GetComponent<WashingStation>();
+                if (sink != null && sink.m_dryingStation != null) racks.Add(sink.m_dryingStation.gameObject);
+            }
             var done = new HashSet<GameObject>();
-            foreach (ServerAttachStation a in UnityEngine.Object.FindObjectsOfType<ServerAttachStation>())
+            foreach (ServerAttachStation a in Synced<ServerAttachStation>())
             {
                 GameObject go = a.gameObject;
-                if (!a.isActiveAndEnabled || !done.Add(go)) continue;
+                if (!done.Add(go)) continue;
                 Transform up = go.transform.parent;
                 if (up != null && up.GetComponentInParent<ServerCarryableItem>() != null) continue;   // a tray's slot
                 if (go.GetComponent<ServerCarryableItem>() != null) continue;
@@ -255,6 +260,7 @@ namespace ChefBots
                 if (s.Go == null || s.Attach == null || !s.Attach.isActiveAndEnabled) { Stations.RemoveAt(i); continue; }
                 if (s.Clock >= 0 || s.Deck >= 0) Follow(s);   // a steered floor's counters move with no clock
                 s.Item = s.Attach.InspectItem();
+                s.Pile = null;
                 s.Fire = s.Flammable != null && s.Flammable.OnFire();
                 s.BusyBy = null;
                 if (s.Item != null) s_byItem[s.Item] = s;
@@ -266,6 +272,13 @@ namespace ChefBots
                     s.GivesBase = s.GivesChop && prefab.GetComponent<WorkableItem>().GetNextPrefab().GetComponent<CookablePreparationContainer>() != null;
                     s.Gives = PrefabNode(prefab);
                 }
+            }
+            // a counter takes up, at the start, only what has its middle inside the counter's own box (ServerAttachStation.AttachInitialObjects):
+            // a pile of 6 glasses is too high for that, and its counter reads as empty
+            foreach (ServerCleanPlateStack pile in Synced<ServerCleanPlateStack>())
+            {
+                Station under = pile.GetSize() > 0 ? Stations.Find(s => s.Item == null && Brain.Flat(s.Pos, pile.transform.position) < 0.4f) : null;
+                if (under != null) under.Item = under.Pile = pile.gameObject;
             }
             // a chef working a board or sink, or (a human) standing at a station, keeps it
             var chefs = new List<PlayerControls>(Humans);
@@ -322,11 +335,29 @@ namespace ChefBots
 
         // --- chefs and things -----------------------------------------------------------------------------
 
+        // from the game's own list of what it syncs: FindObjectsOfType goes through every script in memory, some 20 ms each time in a big kitchen
+        private static IEnumerable<T> Synced<T>() where T : MonoBehaviour
+        {
+            FastList<EntitySerialisationEntry> all = EntitySerialisationRegistry.m_EntitiesList;
+            for (int i = 0; i < all.Count; i++)
+            {
+                FastList<ServerSynchroniser> parts = all._items[i].m_ServerSynchronisedComponents;
+                for (int k = 0; k < parts.Count; k++)
+                {
+                    T part = parts._items[k] as T;
+                    if (part != null && part.isActiveAndEnabled) yield return part;
+                }
+            }
+        }
+
         private static void ReadHumans()
         {
             Humans.Clear();
-            foreach (PlayerControls c in UnityEngine.Object.FindObjectsOfType<PlayerControls>())
+            for (int i = 0; i < PlayerIDProvider.s_AllProviders.Count; i++)
+            {
+                PlayerControls c = PlayerIDProvider.s_AllProviders._items[i].GetComponent<PlayerControls>();
                 if (c != null && c.isActiveAndEnabled && c.CompareTag("Player") && !Team.IsBot(c.gameObject)) Humans.Add(c);   // untagged: a chef SlotPicker keeps hidden
+            }
         }
 
         private static void ReadThings()
@@ -336,10 +367,9 @@ namespace ChefBots
             for (int i = 0; i < Humans.Count; i++) Hold(Humans[i]);
             for (int i = 0; i < Team.Bots.Count; i++) if (Team.Bots[i].Chef != null) Hold(Team.Bots[i].Chef);
             CleanPlates = 0;
-            foreach (ServerCarryableItem c in UnityEngine.Object.FindObjectsOfType<ServerCarryableItem>())
+            foreach (ServerCarryableItem c in Synced<ServerCarryableItem>())
             {
                 GameObject go = c.gameObject;
-                if (!c.isActiveAndEnabled) continue;
                 Kind kind = KindOf(go);
                 Station on = null;
                 if (kind == Kind.Plate && go.transform.parent != null && go.transform.parent.GetComponentInParent<ServerPlateStackBase>() != null)
@@ -712,6 +742,17 @@ namespace ChefBots
             if (i == null || target == null) return false;
             GameObject g = i.gameObject;
             return g == target || g.transform.IsChildOf(target.transform) || target.transform.IsChildOf(g.transform);
+        }
+
+        private static readonly MethodInfo CanCombineM = AccessTools.Method(typeof(ServerPlacementContainer), "CanCombine");
+
+        /// <summary>A press at this pot with this plate in hand puts the plate's food into the pot: the game tries that first, and
+        /// only when the pot refuses does the pot's food go onto the plate (ServerPlacementContainer.HandlePlacement).</summary>
+        internal static bool PoursInto(Thing plate, Thing pot)
+        {
+            ServerPlacementContainer box = pot.Go.GetComponent<ServerPlacementContainer>();
+            try { return box != null && (bool)CanCombineM.Invoke(box, new object[] { plate.Go, new PlacementContext(PlacementContext.Source.Player) }); }
+            catch (Exception) { return true; }
         }
 
         internal static bool WouldPlace(PlayerControls chef, GameObject target)

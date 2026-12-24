@@ -262,7 +262,7 @@ namespace ChefSkills
                     slot.Levels = levels;
                     slot.SetsOpen = false;
                     s_lastSet[slot.Player] = set;
-                    SetNotice(slot, Lang.F("LOADED {0}", "ĐÃ DÙNG {0}", set.Name));
+                    SetNotice(slot, Lang.F("LOADED {0}", "ĐÃ ĐỔI SANG {0}", set.Name));
                     PlaySound(GameOneShotAudioTag.UISelect);
                     break;
                 case SaveOverSet:
@@ -590,22 +590,22 @@ namespace ChefSkills
                 return SpecialInput.IsKeyboard(slot.Player)
                     ? Lang.T("Type a name. Enter: keep it, Esc: cancel", "Gõ tên. Enter: lưu, Esc: hủy")
                     : Lang.T("Type it on the keyboard, or UP / DOWN: letter, RIGHT: add, LEFT: remove. SELECT: keep it, BACK: cancel",
-                        "Gõ bằng bàn phím, hoặc LÊN / XUỐNG: đổi chữ, PHẢI: thêm, TRÁI: xóa. SELECT: lưu, BACK: hủy");
+                        "Gõ bằng bàn phím, hoặc LÊN / XUỐNG: đổi chữ, PHẢI: thêm, TRÁI: xóa. CHỌN: lưu, QUAY LẠI: hủy");
             if (slot.SetFocus == 0)
                 return Lang.T("Save your card as a new set, for any player on this PC to load later",
                     "Lưu lựa chọn trên thẻ thành một bộ mới, mọi người chơi trên máy này đều dùng lại được");
-            if (slot.DeleteArmed) return Lang.T("SELECT again to delete this set, BACK to keep it", "SELECT lần nữa để xóa bộ này, BACK để giữ lại");
+            if (slot.DeleteArmed) return Lang.T("SELECT again to delete this set, BACK to keep it", "Bấm CHỌN lần nữa để xóa bộ này, QUAY LẠI để giữ");
             switch (slot.SetAction)
             {
                 case LoadSet:
                     return Lang.T("SELECT puts this set on your card. RIGHT: save over, rename or delete it",
-                        "SELECT để dùng bộ này. PHẢI: lưu đè, đổi tên hoặc xóa");
+                        "Bấm CHỌN để dùng bộ này. PHẢI: lưu đè, đổi tên hoặc xóa");
                 case SaveOverSet:
-                    return Lang.T("SELECT replaces this set with your card. LEFT: back", "SELECT để thay bộ này bằng lựa chọn trên thẻ. TRÁI: quay lại");
+                    return Lang.T("SELECT replaces this set with your card. LEFT: back", "Bấm CHỌN để thay bộ này bằng lựa chọn trên thẻ. TRÁI: quay lại");
                 case RenameSet:
-                    return Lang.T("SELECT to give this set a new name. LEFT: back", "SELECT để đặt tên mới cho bộ này. TRÁI: quay lại");
+                    return Lang.T("SELECT to give this set a new name. LEFT: back", "Bấm CHỌN để đặt tên mới cho bộ này. TRÁI: quay lại");
                 default:
-                    return Lang.T("SELECT to delete this set. LEFT: back", "SELECT để xóa bộ này. TRÁI: quay lại");
+                    return Lang.T("SELECT to delete this set. LEFT: back", "Bấm CHỌN để xóa bộ này. TRÁI: quay lại");
             }
         }
     }

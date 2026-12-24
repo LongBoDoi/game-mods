@@ -629,7 +629,7 @@ namespace LastFrontier.UI
                         + Line("snow clock", Lang.T("Food ages; the cold room keeps it longer", "Đồ ăn để lâu sẽ hỏng; kho lạnh giữ được lâu hơn"));
                 case "farm":
                     return Line("good:lettuce sprout", Lang.T("A seed or vegetable on an empty plot", "Gieo hạt hoặc trồng rau củ vào ô đất trống"))
-                        + Line("drop rain", Lang.T("USE beside a plot waters it; so does rain", "DÙNG cạnh ô để tưới; mưa cũng tưới"))
+                        + Line("drop rain", Lang.T("USE beside a plot waters it; so does rain", "Bấm DÙNG cạnh ô đất để tưới; trời mưa khỏi tưới"))
                         + Line("sack", Lang.T("Tired soil? Compost from the bin", "Đất bạc màu? Bón phân ủ từ thùng ủ phân"));
                 case "market":
                     return Line("crate coin", Lang.T("Market stall: sell at today's price", "Sạp chợ: bán theo giá hôm nay"))
@@ -638,7 +638,7 @@ namespace LastFrontier.UI
                 case "workshop":
                     return Line("good:wheat good:flour", Lang.T("Input on the counter, the product appears there", "Đặt nguyên liệu lên quầy, thành phẩm sẽ ra ở đó"))
                         + Line("lock", Lang.T("A full shelf stops the work", "Kệ đầy thì xưởng dừng"))
-                        + Line("pig drop", Lang.T("Animals: food on the counter, USE to water and clean", "Vật nuôi: bỏ thức ăn lên quầy, DÙNG để cho uống nước và dọn chuồng"));
+                        + Line("pig drop", Lang.T("Animals: food on the counter, USE to water and clean", "Vật nuôi: để thức ăn lên quầy, bấm DÙNG để cho uống nước và dọn chuồng"));
                 case "trips":
                     return Line("map", Lang.T("Road signs and the map board: the team travels", "Biển chỉ đường và bảng bản đồ: cả đội cùng đi"))
                         + Line("good:mushroom good:fish wood", Lang.T("Forage, fish and cut wood", "Hái lượm, câu cá và chặt gỗ"))
@@ -649,10 +649,10 @@ namespace LastFrontier.UI
                         + Line("house", Lang.T("The builder also rearranges the homestead", "Thợ xây cũng sắp xếp lại trang trại"));
                 case "deals":
                     return Line("crate coin", Lang.T("Merchant: a contract a day, goods on the board", "Thương lái: mỗi ngày một hợp đồng, đặt hàng lên bảng"))
-                        + Line("cloche", Lang.T("Chapter 4: catering, big batches of tickets", "Chương 4: đặt tiệc, nhiều phiếu cùng lúc"))
+                        + Line("cloche", Lang.T("Chapter 4: catering, big batches of tickets", "Chương 4: đặt tiệc, một lúc cả đống phiếu"))
                         + Line("trophy", Lang.T("Chapter 5: the Grand Culinary Festival", "Chương 5: Đại hội ẩm thực"));
                 case "days":
-                    return Line("clock coin", Lang.T("Midnight: the day's summary and a small upkeep", "Nửa đêm: tổng kết ngày, trừ chút phí duy trì"))
+                    return Line("clock coin", Lang.T("Midnight: the day's summary and a small upkeep", "Nửa đêm: tổng kết ngày, trừ chút tiền duy trì"))
                         + Line("rain", Lang.T("Rain waters the farm and floods the Greenvale bridge", "Mưa tưới nông trại và làm ngập cầu ở rừng Greenvale"))
                         + Line("bee", Lang.T("From chapter 2: events are announced a day ahead", "Từ chương 2: sự kiện được báo trước một ngày"));
             }
@@ -871,7 +871,7 @@ namespace LastFrontier.UI
             s_countText.text = s_count;
             s_countText.gameObject.SetActive(s_count != "");
             s_footText.text = Touring && s_look == ""
-                ? Lang.T("Guide and skip: USE at the goals board", "Sổ tay và bỏ qua: DÙNG ở bảng mục tiêu")
+                ? Lang.T("Guide and skip: USE at the goals board", "Xem sổ tay, bỏ qua: bấm DÙNG ở bảng mục tiêu")
                 : Lang.T("More in the guide at the goals board", "Xem thêm trong sổ tay ở bảng mục tiêu");
         }
 

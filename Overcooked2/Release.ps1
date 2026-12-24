@@ -7,7 +7,8 @@
     Run it with no arguments for the menu, or with options for a one-shot run.
 
     1. Checks the mod sources are committed and pushed (so the tag matches what was built) and that
-       the saved GitHub login works.
+       the saved GitHub login works. Takes the changes of all but the last 5 releases out of Mod
+       Updater's what's new (ModUpdater\News.cs) and commits that.
     2. Builds every <Mod>\build.cmd into a temporary folder (OC2_BUILD_OUT).
     3. Downloads the newest release and compares each DLL with it (ignoring compile timestamps and
        GUIDs). All the same = nothing is released.
@@ -243,6 +244,38 @@ function Step-ModVersion([string] $ModName, [version] $Current) {
     [pscustomobject]@{ Version = $new; Files = $files }
 }
 
+# Mod Updater's "what's new" (News.cs) keeps the changes of the newest $Keep releases. Takes older rows
+# out, with their pictures and their Chinese (lang.tsv). Returns the versions dropped and the changed
+# files (repo-relative); with $Dry nothing is written.
+function Remove-OldNews([string] $ModDir, [int] $Keep, [bool] $Dry) {
+    $enc  = New-Object Text.UTF8Encoding($false)
+    $file = Join-Path $ModDir 'News.cs'
+    $text = [IO.File]::ReadAllText($file)
+    # A row runs up to the next one, or to the end of the list.
+    $rows = [regex]::Matches($text, '(?ms)^[ \t]*new Change\("(\d+\.\d+\.\d+)", "[^"]*", (?:null|"([^"]+)"),.*?(?=^[ \t]*(?:new Change\(|\};))')
+    $versions = @($rows | ForEach-Object { [version]$_.Groups[1].Value } | Sort-Object -Descending -Unique)
+    $drop = @($versions | Select-Object -Skip $Keep)
+    $files = @()
+    if ($drop -and -not $Dry) {
+        $old = @($rows | Where-Object { $drop -contains [version]$_.Groups[1].Value })
+        foreach ($row in ($old | Sort-Object Index -Descending)) { $text = $text.Remove($row.Index, $row.Length) }
+        [IO.File]::WriteAllText($file, $text, $enc); $files += "$Game/ModUpdater/News.cs"
+        foreach ($name in @($old | ForEach-Object { $_.Groups[2].Value } | Where-Object { $_ } | Select-Object -Unique)) {
+            $picture = Join-Path $ModDir "News\$name.jpg"
+            if ($text.Contains("`"$name`"") -or -not (Test-Path -LiteralPath $picture)) { continue }   # a newer row shows it too
+            Remove-Item -LiteralPath $picture -Force; $files += "$Game/ModUpdater/News/$name.jpg"
+        }
+        # lang.tsv has the English as the code writes it, escapes included.
+        $english = @($old | ForEach-Object { [regex]::Match($_.Value, 'Lang\.T\(\s*"((?:[^"\\]|\\.)*)"').Groups[1].Value } |
+            Where-Object { $_ -and -not $text.Contains("`"$_`"") })
+        $table = Join-Path $ModDir 'lang.tsv'
+        $lines = [IO.File]::ReadAllText($table) -split '(?<=\n)'
+        [IO.File]::WriteAllText($table, (@($lines | Where-Object { $english -cnotcontains ($_ -split "`t")[0] }) -join ''), $enc)
+        $files += "$Game/ModUpdater/lang.tsv"
+    }
+    [pscustomobject]@{ Versions = $drop; Files = $files }
+}
+
 function Get-DllVersion([string] $path) {
     try { [version]([Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileVersion) } catch { $null }
 }
@@ -282,6 +315,22 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         }
         Row 'Newest release' $(if ($newest) { $newest } else { '(none yet)' })
         Row 'This release would be' $tag 'White'
+        # Mod Updater shows players what an update changed, from the rows in News.cs.
+        $news = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $gameDir 'ModUpdater\News.cs')), 'new Change\("(\d+\.\d+\.\d+)"') |
+            Where-Object { $v = [version]$_.Groups[1].Value; $v -le [version]$Ver -and (-not $newest -or $v -gt [version]($newest -replace "^$Game-v", '')) })
+        if ($news) { Ok "$($news.Count) change(s) to show players after the update (ModUpdater\News.cs)" }
+        else {
+            Warn "ModUpdater\News.cs has nothing new for $Ver, so players won't see what this release changes."
+            if (-not $NoAsk -and -not $Dry -and -not (Ask-YesNo 'Release without it?')) { return 1 }
+        }
+        $old = Remove-OldNews (Join-Path $gameDir 'ModUpdater') 5 $Dry
+        if ($old.Versions -and $Dry) { Note "The changes of $($old.Versions -join ', ') would be taken out of News.cs (it keeps the last 5 releases)." }
+        elseif ($old.Versions) {
+            $changedNews = @($old.Files)
+            Invoke-Git add -- @changedNews | Out-Null
+            Invoke-Git commit -m "Overcooked! 2: ModUpdater keeps the changes of the last 5 releases, without $($old.Versions -join ', ')" -- @changedNews | Out-Null
+            Ok "Took the changes of $($old.Versions -join ', ') out of News.cs (it keeps the last 5 releases); committed $(Invoke-Git rev-parse --short HEAD)"
+        }
 
         $oldDir = Join-Path $compareDir 'old'
         $pass = 0

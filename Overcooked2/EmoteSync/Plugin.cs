@@ -4,8 +4,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.6.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.6.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 namespace EmoteSync
 {
@@ -31,7 +31,7 @@ namespace EmoteSync
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.emotesync";
-        public const string Version = "1.1.6";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -55,11 +55,7 @@ namespace EmoteSync
             _harmony = new Harmony(Id);
             try
             {
-                // HostTools' own bubble rewrite is skipped while Emote Sync is on; EmoteView does the
-                // same job with the sender's settings instead of the local ones.
-                _harmony.Patch(HostTools.TextPostfix,
-                    prefix: new HarmonyMethod(typeof(Plugin), "SkipHostToolsText"));
-                _harmony.Patch(AccessTools.Method(typeof(ClientEmoteWheel), "UpdateEmoteWheel"),
+                _harmony.Patch(HostTools.UpdateWheel,
                     postfix: new HarmonyMethod(typeof(Plugin), "AfterUpdateEmoteWheel"));
                 _harmony.Patch(AccessTools.Method(typeof(ClientEmoteWheel), "StartEmote", new[] { typeof(int) }),
                     prefix: new HarmonyMethod(typeof(Plugin), "BeforeStartEmote"));
@@ -73,6 +69,8 @@ namespace EmoteSync
                     postfix: afterFindEntry);
                 _harmony.Patch(AccessTools.Method(typeof(Team17.Online.SteamOnlineMultiplayerSessionTransportCoordinator), "OnDataEvent"),
                     prefix: new HarmonyMethod(typeof(Plugin), "BeforeTransportData"));
+                SwitchHostToolsText();   // last: when a patch above fails, HostTools keeps its own rewrite
+                Enabled.SettingChanged += (sender, args) => SwitchHostToolsText();
                 Log.LogInfo("Đã tải Emote Sync " + Version + ": chữ biểu cảm theo từng người chơi.");
             }
             catch (Exception error)
@@ -107,9 +105,16 @@ namespace EmoteSync
             return !EmoteNet.TakeGamePacket(fromSteamId, data, dataSizeInBytes);
         }
 
-        private static bool SkipHostToolsText()
+        /// <summary>
+        /// Takes HostTools' own bubble rewrite off the game's method while Emote Sync is on (EmoteView
+        /// does the same job with the sender's settings instead of the local ones), and puts it back
+        /// when it is off. Harmony can't patch the rewrite itself: its code is scrambled.
+        /// </summary>
+        private void SwitchHostToolsText()
         {
-            return !Enabled.Value;
+            if (!HostTools.TextOn) return;
+            if (Enabled.Value) _harmony.Unpatch(HostTools.UpdateWheel, HostTools.TextPostfix);
+            else _harmony.Patch(HostTools.UpdateWheel, postfix: new HarmonyMethod(HostTools.TextPostfix));
         }
 
         private static void AfterUpdateEmoteWheel(ClientEmoteWheel __instance)

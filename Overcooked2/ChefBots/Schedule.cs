@@ -69,9 +69,11 @@ namespace ChefBots
         /// <summary>A full pot on its heat (a bowl on its mixer) done within a few seconds gets its next carry now, the same
         /// job it gets once done (the same key: nothing changes hands then). The bot is there when it is done (Bot.PickUp
         /// waits for the game to say so), and the heat is free that much sooner.</summary>
-        private static void Soon(Thing v, AssembledDefinitionNode part, Thing into, Station dest, bool mixing, float prio, string why)
+        private static void Soon(Thing v, AssembledDefinitionNode part, Thing into, Station dest, bool mixing, float prio, string why, int depth)
         {
             float left = mixing ? Mathf.Max(0f, 1f - v.Mixed) * MixTime(v) : Mathf.Max(0f, 1f - v.Progress) * v.Time;
+            if (depth == 0 && !(mixing && SelfMix(v, part)) && Comes(v, part, into)) { s_pots.Add(new KeyValuePair<Thing, float>(v, left)); return; }   // the plate comes to it (Collect)
+            if (depth == 0) s_wantsPlate = true;   // it comes to the plate, which is there by then
             if (left <= 0f || left > 8f) return;
             if (mixing && SelfMix(v, part))   // a cake's batter: on to an oven
             {
@@ -86,14 +88,14 @@ namespace ChefBots
         /// offered yet, so that bot works meanwhile instead of standing by the pot. One already on its way keeps it.</summary>
         private static bool Early(Job j)
         {
-            if (j.Wait <= 0f) return false;
+            if ((j.Wait <= 0f && j.Due <= 0f) || j.Only != null) return false;
             float best = float.MaxValue;
             foreach (Bot b in Team.Bots)
             {
                 if (b.Job != null && b.Job.Key == j.Key) return false;
-                if (b.Ready && Kitchen.Held(b.Chef) == null) best = Mathf.Min(best, b.PickupCost(j));
+                if (b.Ready && Kitchen.Held(b.Chef) == null) best = Mathf.Min(best, j.Due > 0f ? b.Cost(j) : b.PickupCost(j));
             }
-            return best < float.MaxValue && best + 1f < j.Wait;
+            return best < float.MaxValue && best + 1f < Mathf.Max(j.Wait, j.Due);
         }
 
         // a plate can still come to a ticket that has none: a clean one, one to wash, or one on its way back from the pass

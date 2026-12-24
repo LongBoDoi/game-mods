@@ -4,8 +4,8 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.8.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.0.0")]
 
 namespace TiengViet
 {
@@ -49,7 +49,7 @@ namespace TiengViet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.tiengviet";
-        public const string Version = "1.2.8";
+        public const string Version = "1.3.0";
 
         /// <summary>The AppDomain slot every mod in the collection reads: a code from <see cref="Codes"/>.</summary>
         internal const string Slot = "com.manhl.overcooked2.language";
@@ -106,21 +106,9 @@ namespace TiengViet
         /// themselves when <see cref="Slot"/> is empty.</summary>
         internal static string ModsCode { get { return Off ? SteamLanguage.ModsCode : Code; } }
 
-        internal static bool ModsVietnamese { get { return ModsCode == "vi"; } }
-
         /// <summary>The language the game's own text is in: as <see cref="ModsCode"/>, but never
         /// Vietnamese on Default (Steam), where the game has no Vietnamese.</summary>
         internal static string GameCode { get { return Off ? SteamLanguage.GameCode : Code; } }
-
-        /// <summary>Other mods' own words stay as those mods wrote them: on Default (Steam), and in
-        /// Chinese, which the few mods worded only in Chinese are written in.</summary>
-        internal static bool OthersOwnWords
-        {
-            get
-            {
-                return Language == null || Off || Language.Value == GameLanguage.Chinese || Language.Value == GameLanguage.ChineseTraditional;
-            }
-        }
 
         /// <summary>How each choice reads in the language row and MOD Settings: each language in its
         /// own words, so a player can find theirs whatever is on screen.</summary>
@@ -177,7 +165,7 @@ namespace TiengViet
         private void Start()
         {
             try { HeaderFont.PatchFontReaders(harmony); }
-            catch (Exception error) { Log.LogError("Could not patch MOD Settings' font check: " + error); }
+            catch (Exception error) { Log.LogError("Could not patch other mods' font checks: " + error); }
             try { ModTexts.Patch(harmony); }
             catch (Exception error) { Log.LogError("Could not patch other mods' text tables: " + error); }
             // Loaded into a running game by Mod Updater: take over what the older copy left.

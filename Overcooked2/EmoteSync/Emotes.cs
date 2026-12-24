@@ -23,13 +23,22 @@ namespace EmoteSync
         /// <summary>
         /// HostTools' setting for each emote. The OK bubble has two: HostTools tells emotes apart by
         /// the text in the bubble, and the OK bubble reads "好！" in Chinese (its Emote_Good) and
-        /// "OK!" in most other languages (its Emote_OK). See <see cref="HostTools.SlotFor"/>.
+        /// "OK!" in most other languages (its Emote_OK). See HostTools.SettingFor.
         /// </summary>
         internal static readonly string[] Settings =
         {
             "Emote_Cooking", "Emote_Serving", "Emote_Cleaning", "Emote_Preparing",
             "Emote_OK", "Emote_We_Did_It", "Emote_Cursing", "Emote_Better_Luck_Next_Time",
             "Emote_Hello", "Emote_Well_Played"
+        };
+
+        /// <summary>The sound each emote's bubble plays, which HostTools' voice pack replaces.</summary>
+        internal static readonly GameOneShotAudioTag[] Sounds =
+        {
+            GameOneShotAudioTag.UIEmoteCooking, GameOneShotAudioTag.UIEmoteServing, GameOneShotAudioTag.UIEmoteWashUp,
+            GameOneShotAudioTag.UIEmotePrep, GameOneShotAudioTag.UIEmoteOk, GameOneShotAudioTag.UIEmoteCelebrate,
+            GameOneShotAudioTag.UIEmoteSwear, GameOneShotAudioTag.UIEmoteDisappointed, GameOneShotAudioTag.UIEmoteHi,
+            GameOneShotAudioTag.UIEmoteGreatJob
         };
 
         internal const string ChineseOKSetting = "Emote_Good";

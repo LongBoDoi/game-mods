@@ -71,22 +71,25 @@ namespace TiengViet
 
         /// <summary>
         /// Other mods that copy the game's look read the font off the game's texts. MOD Settings
-        /// (OC2ModSettings) insists the font it copies is the game's own Header_Font or Body_Font
-        /// and fails on every frame otherwise, so it is handed the title font instead of the
-        /// substitute; the texts it builds from it are then checked like any other.
+        /// (OC2ModSettings) and the HUD editor (OC2HudCustomization) insist the font they copy is the
+        /// game's own Header_Font or Body_Font and otherwise fail on every frame or never open, so
+        /// they are handed the game's font instead of the substitute; the texts they build from it
+        /// are then checked like any other.
         /// </summary>
         internal static void PatchFontReaders(Harmony harmony)
         {
-            Type lease = AccessTools.TypeByName("OC2ModSettings.NativeFontLease");
-            MethodInfo keep = lease != null ? AccessTools.Method(lease, "Keep", new[] { typeof(Font) }) : null;
-            if (keep == null) return;
-            harmony.Patch(keep, prefix: new HarmonyMethod(typeof(HeaderFont), "GameFontFirst"));
+            foreach (string[] reader in new[] { new[] { "OC2ModSettings.NativeFontLease", "Keep" }, new[] { "OC2HudCustomization.HudNativeAssets", "KeepFont" } })
+            {
+                Type type = AccessTools.TypeByName(reader[0]);
+                MethodInfo keep = type != null ? AccessTools.Method(type, reader[1], new[] { typeof(Font) }) : null;
+                if (keep != null) harmony.Patch(keep, prefix: new HarmonyMethod(typeof(HeaderFont), "GameFontFirst"));
+            }
         }
 
-        private static void GameFontFirst(ref Font source)
+        private static void GameFontFirst(ref Font __0)
         {
-            if (source != null && source == substitute && original != null) source = original;
-            if (source != null && source == repairedBody && gameBody != null) source = gameBody;
+            if (__0 != null && __0 == substitute && original != null) __0 = original;
+            if (__0 != null && __0 == repairedBody && gameBody != null) __0 = gameBody;
         }
 
         /// <summary>

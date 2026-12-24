@@ -147,7 +147,7 @@ namespace ChefBots
     {
         private static readonly List<Kitchen.Hop> s_route = new List<Kitchen.Hop>();
 
-        /// <summary>The first cell on a belt item's way this bot gets to before the item has gone by, and the seconds
+        /// <summary>The first cell on a belt item's way this bot gets to before the item has gone by (at a run, no dash counted on), and the seconds
         /// until it can take it there; null when it gets to none in time.</summary>
         internal Station CatchAt(Thing t, out float secs)
         {
@@ -160,7 +160,7 @@ namespace ChefBots
             {
                 Kitchen.Hop h = s_route[i];
                 float r = h.At.Shut ? float.MaxValue : Reach(h.At);
-                if (r < float.MaxValue && (r + 0.3f <= h.Out || h.At == kept)) { secs = Mathf.Max(r, h.In); return h.At; }
+                if (r < float.MaxValue && (r * 1.3f + 0.3f <= h.Out || h.At == kept)) { secs = Mathf.Max(r, h.In); return h.At; }
             }
             return null;
         }

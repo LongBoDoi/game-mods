@@ -15,7 +15,7 @@ from lvgen import clay
 
 BUILTIN, DIFFUSE = "resources/unity_builtin_extra", 7  # Legacy Shaders/Diffuse: in every Mac and Windows player, so we ship no shader
 NONE = {"m_FileID": 0, "m_PathID": 0}
-C01, C02 = "cab-4558fbec2b8aed34ce01f9819ecf7c45", "cab-fda47fdffa73dbc8c09f84c1b164339b"  # common01, common02
+C01, C02, C03 = "cab-4558fbec2b8aed34ce01f9819ecf7c45", "cab-fda47fdffa73dbc8c09f84c1b164339b", "cab-8def1e947f120a70ff0092bb160ac4c0"  # common01 to common03
 # What is done to food: CustomRecipeSO.type (1 put together, 2 cooked, 3 mixed), the cooking step, its sign on the ticket
 STEPS = dict(
     plate=(1, None, None),
@@ -24,6 +24,7 @@ STEPS = dict(
     fry=(2, (C01, -7056239110455777307), (C01, 6887522438161846734)),
     steam=(2, (C02, -8299425260033268173), (C02, 5390032777336222421)),
     bake=(2, (C02, -452388990395436212), (C01, -6462325594734512152)),  # the mixing bowl in the oven
+    grill=(2, (C02, 5191552299957393015), (C02, -4236240360053178430)),  # on a skewer
     mix=(3, None, (C02, -4381015707685326507)),
     blend=(3, None, (C02, -792940445859810883)),
 )
@@ -133,6 +134,7 @@ class Adder:
             self.sf.types.append(copy.copy(o.serialized_type))
             i = len(self.sf.types) - 1
         n, pid = copy.copy(o), pid_of(name)
+        assert pid not in self.sf.objects, name + " is there already"
         n.assets_file, n.path_id, n.type_id, n.serialized_type = self.sf, pid, i, self.sf.types[i]
         self.sf.objects[pid], self.tts[pid] = n, t
         return pid

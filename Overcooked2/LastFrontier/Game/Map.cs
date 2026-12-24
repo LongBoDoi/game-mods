@@ -111,7 +111,7 @@ namespace LastFrontier.Game
                 case "golden_morel": return Lang.T("golden morel", "nấm bụng dê vàng");
                 case "silver_trout": return Lang.T("silver trout", "cá hồi bạc");
                 case "golden_comb": return Lang.T("golden honeycomb", "tổ mật vàng");
-                case "king_prawn": return Lang.T("king prawn", "tôm vua");
+                case "king_prawn": return Lang.T("king prawn", "tôm hoàng đế");
                 case "old_trail": return Lang.T("old trail", "đường mòn cũ");
                 case "shipwreck": return Lang.T("shipwreck", "xác tàu");
                 default: return id;

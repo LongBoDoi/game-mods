@@ -162,7 +162,7 @@ namespace LastFrontier.Game
                 {
                     FrontierSync.Commit();
                     Toasts.Push(Lang.T("Some stations could not stay where they were put and went back to their usual spot.",
-                        "Vài trạm không đặt được ở chỗ mới nên đã về lại chỗ cũ."));
+                        "Vài món đồ bếp không để ở chỗ mới được nên đã về lại chỗ cũ."));
                 }
             }
             var stamp = new StringBuilder();
@@ -280,7 +280,7 @@ namespace LastFrontier.Game
                 case "chef": return Lang.T("A chef is standing there.", "Có đầu bếp đang đứng ở đó.");
                 case "taken": return Lang.T("Something already stands there.", "Chỗ đó có đồ rồi.");
                 case "reach": return Lang.T("That would cut off a path: every station and every open tile must stay reachable.",
-                    "Đặt vậy sẽ chắn lối: trạm nào, ô trống nào cũng phải đi tới được.");
+                    "Đặt vậy là bít lối: món đồ bếp nào, ô trống nào cũng phải đi tới được.");
                 default: return Lang.T("It cannot stand there: put it on open ground.", "Không đặt ở đó được: hãy chọn chỗ đất trống.");
             }
         }

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitchen map</title>
+<!-- Filled in by kitchen_map.py: a kitchen seen from above. DATA: title, dishes, foods, names, photos, now and before (map, zones, crates, areas, names, food, label). -->
+<style>
+:root{color-scheme:dark;--water:#134a57;--deep:#0d3843;--line:#2b6d7b;--ink:#f2fbfa;--soft:#b9dcdf;--wood:#c8894c;--plank:#b87a40;--hot:#ff5a5f;--paper:#fff7ea;--dark:#2b1a10}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--water);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:ui-rounded,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(26px,3vw,34px)}h3{font-size:22px}
+p{margin:0;max-width:68ch}
+.band{padding:clamp(18px,2.6vw,36px) max(16px,calc((100vw - 1280px)/2))}
+.deep{background:var(--deep)}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 20px}
+fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:8px}
+legend{float:left;margin-right:8px;color:var(--soft);font-size:14px;line-height:44px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.seg button{min-height:44px;padding:0 14px;font-weight:500}.seg button[aria-pressed=true]{background:var(--paper);color:var(--dark)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+.scroll{overflow-x:auto}
+#map{position:relative;aspect-ratio:var(--w)/var(--h);min-width:640px;background:repeating-linear-gradient(0deg,var(--wood) 0 1.55%,var(--plank) 1.55% 1.7%);border:6px solid #7d4b22;border-radius:6px;container-type:inline-size}
+#map button{position:absolute;width:calc(100%/var(--w));height:calc(100%/var(--h));padding:.25%;border-radius:0}
+#map button>i{display:grid;place-items:center;width:100%;height:100%;border-radius:18%;background:var(--c,#e9d9bd);box-shadow:inset 0 -.25cqw 0 #0003;transition:opacity .2s}
+#map svg.ic{width:82%;height:82%}
+#map .food{width:3.3cqw;height:3.3cqw}
+#map.pick button:not(.on)>i{opacity:.28}
+#map button.on>i{box-shadow:0 0 0 .22cqw #fff,0 0 1cqw #fff}
+#map .out{padding:0}#map .out>i{border-radius:0;background:var(--water);box-shadow:none;opacity:1!important}
+#map button b{position:absolute;right:-6%;top:-6%;min-width:1.7cqw;height:1.7cqw;padding:0 .3cqw;border-radius:1cqw;background:var(--dark);color:#fff;font:600 max(11px,1.15cqw)/1.7cqw system-ui,sans-serif;z-index:2;display:grid;place-items:center}
+#map button:focus-visible{z-index:4}
+#route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.food,.dish{display:block;background-repeat:no-repeat}
+.food{background-image:url(__FOOD__);background-size:1000% auto}
+.dish{background-image:url(__DISHES__);background-size:1000% auto;width:64px;height:64px}
+#key{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:12px}
+#key button{min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;display:flex;align-items:center;gap:8px;text-align:left}
+#key button[aria-pressed=true]{background:var(--paper);color:var(--dark)}
+#key i{width:16px;height:16px;border-radius:4px;flex:none}
+#tip{min-height:26px;margin-top:10px;color:var(--soft);font-size:15px;max-width:none}
+aside{display:flex;flex-direction:column;gap:12px}
+#card{background:var(--paper);color:var(--dark);border-radius:14px;padding:14px;display:grid;grid-template-columns:72px 1fr;gap:4px 12px;align-items:center}
+#card .dish{width:72px;height:72px}#card ol{grid-column:1/-1;margin:6px 0 0;padding-left:22px;font-size:14px;line-height:1.5}
+#card p{font-size:14px}#go{grid-column:1/-1;min-height:44px;border-radius:10px;background:#c92f3b;color:#fff;font-weight:600;margin-top:8px}
+input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink);font:inherit;padding:0 14px}input::placeholder{color:var(--soft)}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow-y:auto;height:0;flex:1 1 220px;align-content:start}
+#list button{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:10px;font-size:13px;line-height:1.25;text-align:center}
+#list button:hover{background:var(--deep)}#list button[aria-pressed=true]{background:var(--paper);color:var(--dark)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 48px;margin-top:18px}
+.row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;margin-top:14px;font-size:15px}
+.half{display:flex;height:34px;border-radius:8px;overflow:hidden;font-weight:600;font-size:14px;line-height:34px}
+.half span{min-width:30px;padding:0 10px;background:#8fd0d6;color:var(--dark)}.half span+span{background:#f4c27a;text-align:right;border-left:3px solid var(--deep)}
+.kinds{display:grid;grid-template-columns:90px repeat(var(--n),1fr);gap:8px 14px;margin-top:14px;font-size:15px;align-items:center}
+.dots{display:flex;gap:4px;align-items:center}.dots i{width:14px;height:14px;border-radius:4px;background:#8fa9ae}.now i{background:#f4c27a}.dots em{font-style:normal;margin-left:4px}
+figure{margin:0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:15px;color:var(--soft);margin-top:8px}
+.two h3{margin-top:18px}.two .row{margin-top:8px}.note{margin-top:14px;font-size:14px;color:var(--soft)}.kinds b{font-size:28px;line-height:1.1}#photos figure:first-child{grid-column:1/-1}[hidden]{display:none!important}
+@media(max-width:960px){.play{grid-template-columns:minmax(0,1fr)}#list{display:flex;height:auto;flex:none;overflow-x:auto}#list button{flex:0 0 92px}}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:92px 1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main>
+<section class="band">
+ <div class="top"><div><h1 id="name"></h1><p>Every station seen from above.</p></div>
+ <div class="ctl">
+  <fieldset><legend>Layout</legend><div class="seg" id="ver"></div></fieldset>
+  <fieldset><legend>Colour by</legend><div class="seg" id="mode"><button data-v="area">Area</button><button data-v="busy">How busy</button></div></fieldset>
+ </div></div>
+ <div class="play">
+  <div><div class="scroll"><div id="map" role="group" aria-label="Kitchen seen from above"></div></div><div id="key"></div><p id="tip" aria-live="polite"></p></div>
+  <aside><div id="card"></div><input id="find" type="search" placeholder="Search dish or ingredient" aria-label="Search dish or ingredient"><div id="list"></div></aside>
+ </div>
+</section>
+<section class="band deep">
+ <h2>Left and right</h2>
+ <div class="two"><div id="sides"></div><div id="kinds"></div></div>
+</section>
+<section class="band">
+ <h2>In the game</h2>
+ <div class="two" id="photos"></div>
+</section>
+</main>
+<script>const DATA = __DATA__;
+document.documentElement.style.cssText = `--w:${DATA.now.map[0].length};--h:${DATA.now.map.length}`;</script>
+<script>
+{
+const $ = id => document.getElementById(id), VERS = ['before', 'now'].filter(v => DATA[v]), W = DATA.now.map[0].length, H = DATA.now.map.length;
+const title = d => DATA.names[d] || d.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const TINT = ['#ff9a8a','#7fd6e0','#ffd766','#c3a6f2','#9ddb8c','#f7a9cf','#e8b98a','#a9b8ff','#d5e06b','#b0c4c8'];
+const COOK = {pot:['H','Pot'],pan:['P','Pan'],steam:['G','Steamer'],fry:['F','Fryer'],mix:['M','Mixer'],bake:['O','Oven'],blend:['L','Blender'],grill:['Y','Skewer']};
+const DOES = {pot:'boil',pan:'pan-fry',steam:'steam',fry:'deep-fry',mix:'mix',bake:'bake',blend:'blend',grill:'grill'};
+const NAME = {C:'Counter',B:'Chopping board',T:'Bin',E:'Fire extinguisher',Q:'Clean plates',q:'Clean glasses',R:'Plates come back',r:'Glasses come back',K:'Corner',X:'Serving pass',x:'Serving pass',N:'Serving pass',n:'Serving pass'};
+Object.values(COOK).forEach(([l, n]) => NAME[l] = n);
+const s = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+ H:s('<path d="M4 8h16v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#7c8b95"/><path d="M1 10h3v3H1zM20 10h3v3h-3z" fill="#4b5962"/><ellipse cx="12" cy="8" rx="8" ry="3" fill="#dd6a33"/>'),
+ P:s('<circle cx="10" cy="10" r="8" fill="#3c464d"/><circle cx="10" cy="10" r="5.6" fill="#5f6c75"/><path d="m15 17 2-2 6 6-2 2z" fill="#8a5227"/>'),
+ G:s('<path d="M3 9h18v10H3z" fill="#d4a45a"/><path d="M3 13h18v1.6H3z" fill="#9a6b2c"/><ellipse cx="12" cy="9" rx="9" ry="3.4" fill="#f0cf8f"/><path d="M9 4c-2-2 2-2 0-4M15 4c-2-2 2-2 0-4" stroke="#fff" stroke-width="1.5" fill="none"/>'),
+ F:s('<path d="M3 7h18l-2 13H5z" fill="#98a5ad"/><path d="M6 9v9M10 9v9M14 9v9M18 9v9M5 12h14M5 16h14" stroke="#56636b"/><path d="M10 1h4v6h-4z" fill="#c92f3b"/>'),
+ M:s('<path d="M4 3h13a4 4 0 0 1 0 7H4z" fill="#8d5cc9"/><path d="M4 9h4v10H4zM3 19h18v3H3z" fill="#6a3fa3"/><path d="M10 12h11c0 5-2 7-5.500 7S10 17 10 12z" fill="#dfe7ea"/>'),
+ O:s('<rect x="2" y="2" width="20" height="20" rx="2" fill="#98a5ad"/><rect x="5" y="9" width="14" height="10" rx="1" fill="#39434a"/><path d="M7 16h10" stroke="#ff8a3c" stroke-width="2"/><circle cx="7" cy="5.500" r="1.400" fill="#c92f3b"/><circle cx="12" cy="5.500" r="1.400" fill="#c92f3b"/>'),
+ L:s('<path d="M6 2h12l-2 13H8z" fill="#bfe6ef"/><path d="m7 8 10 0-1 7H8z" fill="#ff7f8a"/><path d="M6 15h12v7H6z" fill="#2f6fb0"/>'),
+ Y:s('<path d="M2 22 22 2" stroke="#8a5227" stroke-width="2"/><circle cx="7" cy="17" r="3.600" fill="#a8402c"/><circle cx="12" cy="12" r="3.600" fill="#ffd257"/><circle cx="17" cy="7" r="3.600" fill="#a8402c"/>'),
+ B:s('<rect x="2" y="5" width="20" height="15" rx="2" fill="#ffd3dc"/><path d="m5 17 9-9 3 3-6 6z" fill="#8b98a0"/><path d="m14 8 3-3 3 3-3 3z" fill="#5a3315"/>'),
+ T:s('<path d="M4 6h16l-2 16H6z" fill="#2f6b45"/><path d="M2 3h20v4H2z" fill="#1f4a30"/><path d="M9 10v8M15 10v8" stroke="#8fd0a5" stroke-width="1.500"/>'),
+ E:s('<path d="M7 9a4 4 0 0 1 10 0v13H7z" fill="#c92f3b"/><path d="M10 2h6v3h-6zM16 3l5 3" stroke="#222" stroke-width="2" fill="#222"/>'),
+ Q:s('<ellipse cx="12" cy="17" rx="10" ry="4" fill="#cfd9dc"/><ellipse cx="12" cy="13" rx="10" ry="4" fill="#e6edef"/><ellipse cx="12" cy="9" rx="10" ry="4" fill="#fff" stroke="#b5c3c8"/>'),
+ q:s('<path d="M4 4h7l-1 16H5zM13 4h7l-1 16h-5z" fill="#d9f2f7" stroke="#5b97a5"/>'),
+ R:s('<ellipse cx="12" cy="15" rx="9" ry="4" fill="#fff" stroke="#8fa3aa"/><path d="M12 11V2m-4 5 4 4 4-4" stroke="#2f6fb0" stroke-width="2.500" fill="none"/>'),
+ r:s('<path d="M8 11h8l-1 11H9z" fill="#d9f2f7" stroke="#5b97a5"/><path d="M12 9V1M8 5l4 4 4-4" stroke="#2f6fb0" stroke-width="2.500" fill="none"/>'),
+ X:s('<path d="M3 17a9 9 0 0 1 18 0z" fill="#e5a62b"/><path d="M2 18h20v3H2z" fill="#7a4a1c"/><circle cx="12" cy="6" r="2" fill="#7a4a1c"/>'), C:'', K:''};
+ICON.x = ICON.N = ICON.n = ICON.X;
+const leaves = f => typeof f === 'string' ? [f] : f.slice(1).flatMap(leaves);
+const nodes = f => typeof f === 'string' ? [] : [f, ...f.slice(1).flatMap(nodes)];
+const steps = f => nodes(f).filter(n => n[0] !== 'plate');
+const spoken = x => x.replace('BokChoy', 'Bok choy');
+const sprite = (i, rows) => `background-position:${i % 10 / 9 * 100}% ${rows > 1 ? Math.floor(i / 10) / (rows - 1) * 100 : 0}%`;
+const food = x => `<span class="food" style="${sprite(DATA.foods.indexOf(x), Math.ceil(DATA.foods.length / 10))}"></span>`;
+const dish = d => `<span class="dish" style="${sprite(DATA.dishes.indexOf(d), Math.ceil(DATA.dishes.length / 10))}"></span>`;
+const flat = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+
+for (const v of VERS) {  // stations, floor and what each one is used for
+  const L = DATA[v];
+  L.tiles = [];
+  L.map.forEach((row, r) => [...row].forEach((ch, c) => { if (!'.1234'.includes(ch)) L.tiles.push({c, r, ch, area: L.zones[r][c] === '.' ? -1 : +L.zones[r][c] - 1, food: L.crates[ch], use: 0, dishes: []}); }));
+  L.floor = (c, r) => L.map[r]?.[c] !== undefined && '.1234'.includes(L.map[r][c]);
+  L.areas.forEach((ds, a) => ds.forEach(d => {
+    const f = L.food[d], mine = L.tiles.filter(t => t.area === a);
+    for (const x of new Set(leaves(f))) { const same = mine.filter(t => t.food === x); same.forEach(t => { t.use += 1 / same.length; t.dishes.push(d); }); }
+    for (const n of steps(f)) { const same = mine.filter(t => t.ch === COOK[n[0]][0]); same.forEach(t => { t.use += 1 / same.length; if (!t.dishes.includes(d)) t.dishes.push(d); }); }
+  }));
+  L.side = a => { const t = L.tiles.filter(t => t.area === a); return t.reduce((n, t) => n + t.c, 0) / t.length < (W - 1) / 2 ? 0 : 1; };
+}
+const near = (L, t) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, b]) => [t.c + a, t.r + b]).filter(p => L.floor(...p));
+function walk(L, from, ends) {  // shortest way over the floor, from one tile to the nearest of some
+  const key = p => p[0] + p[1] * W, goal = new Set(ends.map(key)), back = new Map([[key(from), null]]);
+  let edge = [from];
+  while (edge.length) {
+    const next = [];
+    for (const p of edge) {
+      if (goal.has(key(p))) { const way = []; for (let q = p; q; q = back.get(key(q))) way.unshift(q); return way; }
+      for (const q of near(L, {c: p[0], r: p[1]})) if (!back.has(key(q))) { back.set(key(q), p); next.push(q); }
+    }
+    edge = next;
+  }
+}
+function plan(v, d) {  // one chef, one thing at a time: crates to cooker, then a plate round everything, then the pass
+  const L = DATA[v], a = L.areas.findIndex(x => x.includes(d)), f = L.food[d], mine = L.tiles.filter(t => t.area === a), stops = [];
+  let at, way = [], total = 0;
+  const go = (ts, what) => {
+    let best;
+    for (const t of ts) { const w = at ? walk(L, at, near(L, t)) : [near(L, t)[0]]; if (w && (!best || w.length < best.w.length)) best = {t, w}; }
+    way.push(...best.w.slice(at ? 1 : 0)); total += best.w.length - 1; at = best.w.at(-1); stops.push({t: best.t, what, i: way.length - 1}); return best.t;
+  };
+  const crate = x => mine.filter(t => t.food === x), cooker = n => mine.filter(t => t.ch === COOK[n[0]][0]), used = new Map();
+  const cook = n => {
+    for (const p of n.slice(1)) { if (typeof p === 'string') go(crate(p), 'Take ' + spoken(p).toLowerCase()); else cook(p);
+      used.set(n, go(used.has(n) ? [used.get(n)] : cooker(n), typeof p === 'string' ? `Put it ${n[0] === 'grill' ? 'on' : 'in'} the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}` : `Move it to the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}`)); }
+  };
+  const parts = f[0] === 'plate' ? f.slice(1) : [f];
+  parts.filter(p => typeof p !== 'string').forEach(cook);
+  const glass = f[0] === 'blend';
+  if (!at) go(crate(parts[0]).slice(0, 1), 'Take ' + spoken(parts[0]).toLowerCase());
+  const dishes = L.tiles.filter(t => t.ch === (glass ? 'q' : 'Q'));
+  go(dishes, glass ? 'Take a glass' : 'Take a plate');
+  for (const p of parts) if (typeof p !== 'string') go([used.get(p)], 'Fill it at the ' + COOK[p[0]][1].toLowerCase()); else if (stops.length > 1 && !(p === parts[0] && !parts.some(p => typeof p !== 'string'))) go(crate(p), 'Add ' + spoken(p).toLowerCase());
+  go(L.tiles.filter(t => 'XxNn'.includes(t.ch)), 'Serve');
+  return {a, stops, way, total};
+}
+let ver = 'now', mode = 'area', pick = null, area = -1, tile = null, raf = 0;
+const say = t => { const a = DATA[ver], n = t.food ? spoken(t.food) + ' crate' : NAME[t.ch]; return t.area < 0 || !t.dishes.length ? n : `${n}, ${esc(DATA[ver].names[t.area]).toLowerCase()}: used by ${t.dishes.length} dishes`; };
+const heat = u => { const k = Math.min(1, u / 12); return `rgb(${[[255, 212], [243, 33], [220, 58]].map(([a, b]) => Math.round(a + (b - a) * k)).join(' ')})`; };
+function draw() {
+  cancelAnimationFrame(raf);
+  const L = DATA[ver], p = pick && plan(ver, pick), on = new Map();
+  if (p) p.stops.forEach((s, i) => on.set(s.t, [...(on.get(s.t) || []), i + 1]));
+  document.querySelectorAll('#ver button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === ver));
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode));
+  const lit = t => p ? on.has(t) : area >= 0 ? t.area === area : tile ? t === tile : false;
+  $('map').className = p || area >= 0 || tile ? 'pick' : '';
+  $('map').innerHTML = L.tiles.map((t, i) => 'K '.includes(t.ch) ? `<button tabindex="-1" disabled class="${t.ch === ' ' ? 'out' : ''}" style="left:${t.c / W * 100}%;top:${t.r / H * 100}%"><i></i></button>` :
+    `<button data-i="${i}" class="${lit(t) ? 'on' : ''}" title="${say(t)}" aria-label="${say(t)}" style="left:${t.c / W * 100}%;top:${t.r / H * 100}%;--c:${mode === 'busy' ? (t.dishes.length ? heat(t.use) : '#d9cdb8') : t.area >= 0 ? TINT[t.area] : '#efe3cc'}"><i>${t.food ? food(t.food) : ICON[t.ch]}</i>${on.has(t) ? `<b>${on.get(t).join('·')}</b>` : ''}</button>`).join('')
+    + `<svg id="route" viewBox="0 0 ${W} ${H}">${p ? `<polyline points="${p.way.map(q => q[0] + .5 + ',' + (q[1] + .5)).join(' ')}" fill="none" stroke="#fff" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=".05 .3"/><g id="chef" transform="translate(${p.way[0][0] + .5} ${p.way[0][1] + .5})"><circle r=".42" fill="#c92f3b" stroke="#fff" stroke-width=".08"/><path d="M-.24.02a.17.17 0 0 1 .05-.3.2.2 0 0 1 .38 0 .17.17 0 0 1 .05.3v.2h-.48z" fill="#fff"/></g>` : ''}</svg>`;
+  $('key').innerHTML = mode === 'busy' ? '<span style="display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px">Used by few dishes <span style="width:140px;height:16px;border-radius:4px;background:linear-gradient(90deg,#fff3dc,#d4213a)"></span> 12 or more. Cookers of one kind in an area share their dishes.</span>'
+    : L.names.map((n, i) => `<button data-a="${i}" aria-pressed="${area === i}"><i style="background:${TINT[i]}"></i>${esc(n)} (${L.areas[i].length})</button>`).join('');
+  $('tip').textContent = tile ? say(tile) + (tile.dishes.length ? '. They are listed beside the map.' : '.') : 'Click a station to see which dishes use it.';
+  $('card').innerHTML = p ? `${dish(pick)}<div><h3>${esc(title(pick))}</h3><p>${esc(DATA[ver].names[p.a])}</p><p>${p.total} steps for one chef alone</p></div><button id="go">Walk the route</button><ol>${p.stops.map(s => `<li>${s.what}</li>`).join('')}</ol>` : '<p style="grid-column:1/-1">Pick a dish to see its stations and the way a chef walks. An area or a station shows only its own dishes.</p>';
+  list();
+}
+function list() {
+  const L = DATA[ver], q = flat($('find').value.trim());
+  const ds = DATA.dishes.filter(d => L.food[d] && (area < 0 || L.areas[area].includes(d)) && (!tile || tile.dishes.includes(d)) && (!q || flat(title(d) + ' ' + leaves(L.food[d]).map(spoken).join(' ')).includes(q)));
+  $('list').innerHTML = ds.map(d => `<button data-d="${d}" aria-pressed="${d === pick}">${dish(d)}${esc(title(d))}</button>`).join('') || '<p style="grid-column:1/-1">No dish found.</p>';
+}
+function run() {
+  cancelAnimationFrame(raf);
+  const {way, stops} = plan(ver, pick), still = matchMedia('(prefers-reduced-motion:reduce)').matches; let t0;
+  const time = [0]; for (let i = 1; i < way.length; i++) time.push(time[i - 1] + 130 + (stops.some(s => s.i === i - 1) ? 350 : 0));
+  if (still) return;
+  const tick = t => { t0 ??= t; const e = t - t0; let i = time.findLastIndex(x => x <= e); const g = $('chef'); if (!g) return;
+    const a = way[i], b = way[i + 1] || a, k = i + 1 < way.length ? Math.max(0, 1 - (time[i + 1] - e) / 130) : 0;
+    g.setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * k + .5} ${a[1] + (b[1] - a[1]) * k + .5})`);
+    if (i + 1 < way.length) raf = requestAnimationFrame(tick); };
+  raf = requestAnimationFrame(tick);
+}
+$('ver').onclick = e => { const v = e.target.dataset.v; if (v) { ver = v; area = -1; tile = null; if (!DATA[v].food[pick]) pick = null; draw(); } };
+$('mode').onclick = e => { const v = e.target.dataset.v; if (v) { mode = v; if (v === 'busy') { pick = null; area = -1; tile = null; } draw(); } };
+$('map').onclick = e => { const b = e.target.closest('button[data-i]'), t = b && DATA[ver].tiles[b.dataset.i]; tile = t && t !== tile ? t : null; pick = null; area = -1; $('find').value = ''; draw(); };
+$('key').onclick = e => { const b = e.target.closest('[data-a]'); if (b) { area = area === +b.dataset.a ? -1 : +b.dataset.a; pick = null; tile = null; draw(); } };
+$('list').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { const y = $('list').scrollTop, x = $('list').scrollLeft; pick = b.dataset.d; draw(); $('list').scrollTo(x, y); run(); } };
+$('card').onclick = e => { if (e.target.id === 'go') run(); };
+$('find').oninput = list;
+const sum = (v, f) => { const L = DATA[v], out = [0, 0]; L.areas.forEach((ds, a) => ds.forEach(d => out[L.side(a)] += f(L.food[d]))); return out; };
+const bar = ([a, b]) => `<div class="half"><span style="width:${a / (a + b) * 100}%">${a}</span><span style="width:${b / (a + b) * 100}%">${b}</span></div>`;
+$('sides').innerHTML = [['Dishes', () => 1], ['Ingredients', f => leaves(f).length], ['Mixing steps', f => steps(f).filter(n => n[0] === 'mix').length], ['All cooking steps', f => steps(f).length]].map(([n, f]) => `<h3>${n}</h3>` + VERS.map(v => `<div class="row"><span>${esc(DATA[v].label)}</span>${bar(sum(v, f))}</div>`).join('')).join('') + '<p class="note">Blue is the left half, orange the right. Each dish counted once; orders are drawn evenly from all of them.</p>';
+const n = (v, ch) => DATA[v].tiles.filter(t => t.ch === ch).length, heads = '<span></span>' + VERS.map(v => `<span>${esc(DATA[v].label)}</span>`).join('');
+const mean = v => { const ds = DATA.dishes.filter(d => DATA[v].food[d]); return Math.round(ds.reduce((n, d) => n + plan(v, d).total, 0) / ds.length); };
+$('kinds').innerHTML = `<h3>Cookers of each kind</h3><div class="kinds" style="--n:${VERS.length}">${heads}${Object.values(COOK).filter(([l]) => VERS.some(v => n(v, l))).map(([l, name]) => `<span>${name}</span>` + VERS.map(v => `<span class="dots ${v}">${'<i></i>'.repeat(n(v, l))}<em>${n(v, l)}</em></span>`).join('')).join('')}</div>
+<h3>Steps for one chef, average dish</h3><div class="kinds" style="--n:${VERS.length}">${heads}<span></span>${VERS.map(v => `<b>${mean(v)}</b>`).join('')}</div><p class="note">Counted along the routes on the map, one item at a time. Chopping is left out.</p>`;
+$('ver').innerHTML = [...VERS].reverse().map(v => `<button data-v="${v}">${esc(DATA[v].label)}</button>`).join('');
+$('ver').parentNode.hidden = VERS.length < 2;
+$('photos').innerHTML = DATA.photos.map(([src, text]) => `<figure><img src="${src}" alt="${esc(text)}"><figcaption>${esc(text)}</figcaption></figure>`).join('');
+$('photos').parentNode.hidden = !DATA.photos.length;
+document.title = DATA.title + ' kitchen map'; $('name').textContent = DATA.title + ' kitchen';
+draw();
+}
+</script>
+</body></html>

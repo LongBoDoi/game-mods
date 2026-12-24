@@ -445,3 +445,208 @@ def glass(drink, h=0.34, r=0.14, foam=None, layers=(), straw="#ff5f57"):
 def cup_top(h=0.34):
     """Height of a glass's drink, where ice and fruit go."""
     return 0.86 * h
+
+
+# ---- from the mountains
+def sausage(length=0.22, r=0.034, colour="#b5492e", cuts=3, bend=0.12):
+    """A sausage along x, with cuts where the skin burst."""
+    t = np.linspace(-1, 1, 11)
+    path = [(length / 2 * k, r, -length * bend * k * k) for k in t]
+    c = Clay().tube(path, [r * math.sqrt(max(0.05, 1 - abs(k) ** 7)) for k in t], colour, 9, 0.6)
+    for k in np.linspace(-0.5, 0.5, cuts):
+        c.ball((length / 2 * k, r * 1.86, -length * bend * k * k), (r * 0.22, r * 0.2, r * 0.75), mix(colour, "#f3b083", 0.6), 1, yaw=24)
+    return c
+
+
+def bacon(length=0.26, w=0.062, lean="#a8402c", fat="#f2cfae", seed=0):
+    """A wavy rasher along x."""
+    x, half = np.linspace(-1, 1, 19), np.array([-1, -0.45, -0.1, 0.25, 0.6, 1]) * w / 2
+    top = np.array([[(length / 2 * k, 0.016 + 0.013 * math.sin(7.5 * k + seed), z + 0.012 * math.sin(3 * k + seed)) for z in half] for k in x])
+    col = np.tile(np.array([rgb(q) for q in (fat, lean, mix(lean, fat, 0.65), lean, fat)]), (len(x) - 1, 1, 1))
+    up = np.zeros_like(top); up[..., 1] = 1
+    return Clay().grid(top, col, 0.45, normals=up).grid(top - (0, 0.007, 0), mix(lean, "#5e2a1c", 0.3), 0.2, normals=-up)
+
+
+def salmon(length=0.2, w=0.1, flesh="#f58a5c", line="#ffd0ae", skin="#8d9aa3"):
+    """A fillet along x: stripes of fat, skin on the far side."""
+    c = Clay().ball((0, 0.03, 0), (length / 2, 0.032, w / 2), flesh, 3, 0.03, 2, 0.75, gloss=0.4)
+    c.ball((0, 0.026, w * 0.43), (length * 0.46, 0.026, w * 0.10), skin, 2, 0, 0, 0.7, gloss=0.6)
+    for i in range(5):
+        x = (i - 2) * length * 0.18
+        c.tube([(x - 0.014, 0.0585, -w * 0.36), (x + 0.012, 0.0635, 0.0), (x - 0.006, 0.0585, w * 0.34)], 0.0035, line, 4, 0.3)
+    return c
+
+
+def cheese(size=0.1, colour="#ffc93c"):
+    """A wedge with holes, its tip to the chef."""
+    h, c = size * 0.62, Clay()
+    a, b, t = (-size * 0.5, size * 0.5), (size * 0.5, size * 0.5), (0.0, -size * 0.75)
+    for p, q in ((t, b), (b, a), (a, t)):
+        n = np.array([q[1] - p[1], 0, p[0] - q[0]]); n = n / np.linalg.norm(n)
+        f = [(p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], h, q[1]), (p[0], h, p[1])]
+        side = mix(colour, "#e8a21c", 0.35 if q != a else 0.8)
+        c.add([f[0], f[1], f[2]], [n] * 3, side, 0.3).add([f[0], f[2], f[3]], [n] * 3, side, 0.3)
+    c.add([(a[0], h, a[1]), (b[0], h, b[1]), (t[0], h, t[1])], [(0, 1, 0)] * 3, mix(colour, "#ffffff", 0.18), 0.3)
+    for x, z, r in ((-0.14, 0.22, 0.10), (0.16, 0.10, 0.075), (0.0, -0.22, 0.07), (0.2, 0.34, 0.05)):
+        c.ball((x * size, h, z * size), (r * size, 0.003, r * size), "#e09a1c", 1)
+    return c
+
+
+def melted(r=0.09, colour="#ffd257", seed=0, y=0.0):
+    """Cheese that ran out flat."""
+    wob = lambda a, q, h: (q * (1 + 0.18 * math.sin(3 * a + seed) + 0.10 * math.sin(5 * a + 2 * seed)), h)
+    return Clay().lathe([(r, y), (r * 0.96, y + 0.008), (r * 0.6, y + 0.013), (0, y + 0.014)], [mix(colour, "#e8961c", 0.45), colour, mix(colour, "#ffffff", 0.2)], 20, gloss=0.7, wobble=wob)
+
+
+def beans(n=14, r=0.1, seed=0, colour="#a63d22", size=0.017, y=0.0):
+    c, rnd = Clay(), random.Random(seed)
+    for x, _, z, yaw in scatter(n, r, seed):
+        c.ball((x, y + size * 0.7 + rnd.uniform(0, size * 0.7), z), (size * 1.35, size * 0.8, size * 0.85), mix(colour, "#e8906a", rnd.random() * 0.3), 1, yaw=yaw, gloss=0.7)
+    return c
+
+
+def apple(r=0.06, colour="#8cc63f"):
+    c = Clay().lathe([(0, 0.004), (r * 0.5, 0.0), (r * 0.92, r * 0.5), (r, r), (r * 0.8, r * 1.5), (r * 0.4, r * 1.66), (0, r * 1.45)], [colour, colour, mix(colour, "#f7c04a", 0.12), colour, mix(colour, "#f7c04a", 0.3), mix(colour, "#7a4a1c", 0.4)], 18, gloss=0.7)
+    c.tube([(0, r * 1.4, 0), (r * 0.12, r * 1.95, 0)], r * 0.07, "#6b4423", 5)
+    return c.leaf((r * 0.08, r * 1.75, 0), r * 0.9, r * 0.5, "#5cb03c", yaw=60, curl=0.2)
+
+
+def apple_slices(n=5, r=0.055, spread=0.034, skin="#8cc63f"):
+    """A fan of slices leaning on each other along x."""
+    one = Clay()
+    a = np.linspace(-1.25, 1.25, 9)
+    for s in (-1, 1):
+        pts = np.array([[(s * 0.007 * (1 - q * 0.4), r * q * math.cos(t), r * q * math.sin(t)) for q in (0.0, 0.5, 1.0)] for t in a])
+        one.grid(pts, "#fff3c9", 0.3, normals=np.tile((float(s), 0.0, 0.0), (*pts.shape[:2], 1)))
+    one.tube([(0, r * math.cos(t), r * math.sin(t)) for t in a], 0.0075, skin, 5, 0.6)
+    c = Clay()
+    for i in range(n):
+        c.put(one, ((i - (n - 1) / 2) * spread, 0.006, 0), roll=-38)
+    return c
+
+
+def cherry(size=0.03, n=2):
+    """Cherries on their stalks, which meet above."""
+    c = Clay()
+    for i in range(n):
+        x = (i - (n - 1) / 2) * size * 2.3
+        c.ball((x, size, 0), size, "#c3142d", 2, 0.02, i, gloss=1.0).ball((x - size * 0.35, size * 1.5, -size * 0.55), size * 0.2, "#ff9aa5", 0)
+        c.tube([(x, size * 1.8, 0), (x * 0.6, size * 3.0, size * 0.3), (0, size * 3.9, size * 0.5)], size * 0.09, "#5d8a34", 4)
+    return c
+
+
+def grapes(n=12, r=0.022, colour="#6a2c86", length=0.13):
+    """A bunch lying along z, its stalk away from the chef."""
+    c, rnd = Clay(), random.Random(n)
+    for i in range(n):
+        t = (i + 0.5) / n
+        a = i * 2.4
+        w = length * 0.38 * math.sqrt(t)
+        c.ball((w * math.cos(a), r + r * 0.9 * (1 + math.sin(a)) * math.sqrt(t), length * (t - 0.5)), r, mix(colour, "#c78ae0", rnd.random() * 0.25), 2 if n < 9 else 1, gloss=0.9)
+    c.tube([(0, r * 1.5, length * 0.45), (0.004, r * 2, length * 0.75)], r * 0.16, "#7a5a2c", 5)
+    return c.leaf((0, r * 2, length * 0.55), length * 0.5, length * 0.42, "#6fae3c", yaw=40, pitch=-15, curl=0.2)
+
+
+def blackberry(size=0.036, colour="#3d1c4f"):
+    c = Clay()
+    for i in range(15):
+        y = 1 - 2 * (i + 0.5) / 15
+        q, a = math.sqrt(1 - y * y), i * 2.4
+        c.ball((size * 0.72 * q * math.cos(a), size * 0.85 + size * 0.7 * y, size * 0.72 * q * math.sin(a)), size * 0.36, mix(colour, "#8a4aa8", 0.22 * (i % 3)), 1, gloss=0.9)
+    for k in range(4):
+        c.leaf((0, size * 1.6, 0), size * 0.6, size * 0.3, "#5cb03c", yaw=k * 90, curl=0.25)
+    return c
+
+
+def stick(length=0.5, r=0.006, colour="#d9b070"):
+    """A bamboo skewer along x, pointed at the left."""
+    return Clay().tube([(-length / 2, 0, 0), (-length * 0.44, 0, 0), (length / 2, 0, 0)], [r * 0.2, r, r], colour, 5)
+
+
+def chunk(size, colour, seed=0, char="#4a2114"):
+    """A grilled cube, round a skewer along z, with marks of the grid on top."""
+    x, y, z = np.broadcast_to(size, 3)
+    c = Clay().ball((0, 0, 0), size, colour, 2, 0.05, seed, 0.45, gloss=0.35)
+    for k in (-0.4, 0.4) if char else ():
+        for up in (-1, 1):
+            c.ball((0, up * y * 0.95, k * z), (x * 0.8, y * 0.09, z * 0.12), char, 1, box=0.6)
+    return c
+
+
+def cob(length=0.22, r=0.055, colour="#ffd03a", dark="#e0a01c"):
+    """A piece of a cob round a skewer along z."""
+    c, n = Clay().tube([(0, 0, -length / 2), (0, 0, length / 2)], r * 0.86, "#f1d58a", 10), max(3, round(length / 0.034))
+    for i in range(n):
+        for k in range(10):
+            a = TAU * k / 10 + 0.31 * (i % 2)
+            c.ball((r * 0.86 * math.cos(a), r * 0.86 * math.sin(a), ((i + 0.5) / n - 0.5) * length), (r * 0.3, r * 0.3, length / n * 0.55), colour if (i * 3 + k) % 7 else dark, 0, box=0.7, gloss=0.5)
+    return c
+
+
+def bamboo(length=0.36, r=0.042, colour="#8a9a4a", inside="#fffdf0"):
+    """A tube of bamboo along x, open at the right, filled."""
+    c = Clay().tube([(-length / 2, r, 0), (length / 2, r, 0)], r, colour, 14, 0.3, cap=False)
+    for x in (-length * 0.47, length * 0.1):
+        c.tube([(x - 0.006, r, 0), (x + 0.006, r, 0)], r * 1.1, mix(colour, "#5f6b2c", 0.4), 14, 0.3)
+    c.ball((length / 2 - 0.002, r, 0), (0.012, r * 0.9, r * 0.9), inside, 2, 0.05, 3)
+    return c.ball((-length / 2, r, 0), (0.004, r * 0.95, r * 0.95), mix(colour, "#e6e0a0", 0.5), 1)
+
+
+def patty(r=0.085, h=0.028, colour="#dc9238", seed=0, spots="#b8651d", share=0.14):
+    return Clay().ball((0, h * 0.85, 0), (r, h, r), colour, 3, 0.05, seed, gloss=0.35, spots=(spots, share))
+
+
+def crust(r=0.2, h=0.075, colour="#dfa24c"):
+    """The bottom and the crimped edge of a pie; its filling goes on at y = h * 0.8."""
+    wob = lambda a, q, y: (q * (1 + (0.035 * math.sin(16 * a) if y > h * 0.7 else 0)), y)
+    return Clay().lathe([(r * 0.82, 0), (r * 0.96, h * 0.8), (r * 1.06, h * 0.95), (r * 1.02, h * 1.15), (r * 0.9, h * 1.1), (r * 0.86, h * 0.8)], [mix(colour, "#8a4a1c", 0.3), colour, mix(colour, "#ffe0a0", 0.35), mix(colour, "#ffe0a0", 0.2), colour], 48, gloss=0.35, wobble=wob)
+
+
+def pie(filling, *fruit, r=0.2, lattice=True):
+    """fruit: (model, x, z, yaw, height) laid on the filling."""
+    h = 0.075 * r / 0.2
+    c = crust(r, h).lathe([(r * 0.9, h * 0.82), (0, h * 0.92)], filling, 24, gloss=0.8)
+    for m, x, z, yaw, up in fruit:
+        c.put(m, (x, h * 0.9 + up, z), yaw=yaw)
+    for k in (-0.5, 0.0, 0.5) if lattice else ():
+        w = r * 0.9 * math.sqrt(1 - k * k)
+        for turn in (0, 90):
+            c.put(Clay().ball((0, 0, 0), (w, r * 0.03, r * 0.055), "#eebb68", 2, 0.04, 1, 0.6, gloss=0.35), (k * r if turn else 0, h * (1.12 if turn else 1.05), 0 if turn else k * r), yaw=turn)
+    return c
+
+
+def cake(r=0.19, h=0.1, side="#e0a14a", top="#f4c877", cream=None, layers=()):
+    """A round cake. layers: [(height share, colour)] bands on its side; cream: what covers the top and runs over the edge."""
+    c = Clay().lathe([(r * 0.97, 0), (r, h * 0.1), (r, h * 0.88), (r * 0.94, h), (0, h * 1.02)], [mix(side, "#7a4218", 0.3), side, mix(side, top, 0.5), top], 30, gloss=0.25)
+    for t, colour in layers:
+        c.lathe([(r * 1.003, h * t - 0.006), (r * 1.012, h * t), (r * 1.003, h * t + 0.006)], colour, 30, gloss=0.4)
+    if cream:
+        wob = lambda a, q, y: (q, y - 0.022 * (1 + math.sin(7 * a) + 0.4 * math.sin(3 * a)) if q > r * 1.005 else y)
+        c.lathe([(r * 1.02, h * 0.8), (r * 1.015, h * 1.0), (r * 0.9, h * 1.09), (0, h * 1.1)], cream, 42, gloss=0.6, wobble=wob)
+    return c
+
+
+def swirl(r=0.03, colour="#fffaf0"):
+    """A dab of cream."""
+    return Clay().lathe([(r, 0), (r * 1.05, r * 0.4), (r * 0.7, r * 0.8), (r * 0.72, r * 1.0), (r * 0.35, r * 1.4), (0, r * 1.8)], colour, 12, gloss=0.4, wobble=lambda a, q, y: (q * (1 + 0.10 * math.sin(6 * a + 40 * y)), y))
+
+
+def blossoms(n=5, r=0.05, seed=0, colour="#f29ac0", size=0.016):
+    """Buckwheat flowers."""
+    c = Clay()
+    for x, _, z, yaw in scatter(n, r, seed):
+        for k in range(5):
+            a = TAU * k / 5 + yaw
+            c.ball((x + size * 0.75 * math.cos(a), 0.008, z + size * 0.75 * math.sin(a)), (size * 0.55, size * 0.25, size * 0.55), mix(colour, "#ffffff", 0.25 * (k % 2)), 0)
+        c.ball((x, 0.012, z), size * 0.3, "#fff0a0", 0)
+    return c
+
+
+def iron_plate(r=0.3):
+    """The hot black plate that eggs come to the table on."""
+    if not DISHES:
+        return Clay()
+    c = Clay().lathe([(r * 0.9, 0), (r, 0.03), (r * 0.985, 0.04), (r * 0.9, 0.016), (0, 0.014)], ["#2b2b30", "#4a4a52", "#3a3a40", "#34343a"], 30, gloss=0.7)
+    for s in (-1, 1):
+        c.ball((s * r * 1.04, 0.032, 0), (0.035, 0.01, 0.06), "#3a3a40", 1, box=0.6, gloss=0.6)
+    return c

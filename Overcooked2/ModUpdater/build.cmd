@@ -22,6 +22,9 @@ if not exist "%CORE%\BepInEx.dll" (
 if not exist "%OUT%" mkdir "%OUT%"
 
 echo Building ModUpdater.dll...
+rem The pictures of what each release changed (News.cs), one resource each.
+type nul > "%OUT%\news.rsp"
+for %%F in ("%~dp0News\*.jpg") do echo /resource:"%%~fF",ModUpdater.news.%%~nxF>> "%OUT%\news.rsp"
 "%CSC%" /nologo /noconfig /nostdlib+ /target:library /optimize+ /langversion:5 ^
   /out:"%OUT%\ModUpdater.dll" ^
   /r:"%MANAGED%\mscorlib.dll" ^
@@ -31,6 +34,11 @@ echo Building ModUpdater.dll...
   /r:"%MANAGED%\Assembly-CSharp-firstpass.dll" ^
   /r:"%MANAGED%\UnityEngine.dll" ^
   /r:"%MANAGED%\UnityEngine.CoreModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.UI.dll" ^
+  /r:"%MANAGED%\UnityEngine.UIModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.TextRenderingModule.dll" ^
+  /r:"%MANAGED%\UnityEngine.ImageConversionModule.dll" ^
+  @"%OUT%\news.rsp" ^
   /resource:"%~dp0lang.tsv",ModUpdater.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\Mono.Cecil.dll" ^

@@ -341,7 +341,7 @@ namespace ChefSkills.Specials
                     if (!SpawnSpare(crate, held, Special.Quartermaster, false, mate.Position)) break;
                     mate.Set("Throwing.QuartermasterNext", now + QuartermasterCooldown);
                     ShareTimer(mate, Special.Quartermaster, QuartermasterCooldown);
-                    SpecialFx.TextAll(mate.Chef, Lang.Both("SPARE!", "DỰ PHÒNG!"), Special.Quartermaster);
+                    SpecialFx.TextAll(mate.Chef, Lang.Both("SPARE!", "THÊM MỘT PHẦN!"), Special.Quartermaster);
                     break;
                 }
             }

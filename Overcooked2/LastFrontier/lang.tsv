@@ -5,8 +5,11 @@
 en	zh-CN	zh-TW
 General	常规	一般
 Real minutes in one day of the campaign (4 to 120).	战役中一天对应的现实分钟数（4 到 120）。	戰役中一天對應的現實分鐘數（4 到 120）。
+Day length (minutes)	一天的时长（分钟）	一天的長度（分鐘）
 Relaxed clock: each day lasts 1.75 times longer.	悠闲时钟：每天持续时间延长为 1.75 倍。	悠閒時鐘：每天持續時間延長為 1.75 倍。
-Writes more details to the log.	在日志中写入更多细节。	在日誌中寫入更多細節。
+Relaxed clock	悠闲时钟	悠閒時鐘
+Writes more details to the log.	在日志中写入更多细节。	在記錄檔中寫入更多細節。
+Detailed log	详细日志	詳細記錄
 Day {0}	第 {0} 天	第 {0} 天
 Everyone in the room needs the same Last Frontier version. Missing: {0}	房间里的每个人都需要相同版本的 Last Frontier。缺少：{0}	房間裡的每個人都需要相同版本的 Last Frontier。缺少：{0}
 Last Frontier: the save could not be read, so it was left untouched ({0}).	Last Frontier：无法读取存档，存档未被改动（{0}）。	Last Frontier：無法讀取存檔，存檔未被更動（{0}）。
@@ -32,8 +35,8 @@ The catering order ran out. Reputation lost.	宴会订单已过期。声望下�
 Rearranging: with empty hands, PICK UP a station to lift it, then PICK UP again to put it down on a green tile. Finish at the builder.	正在布置：空着手对一个工作台按拿起即可搬起，再按一次拿起放到绿色格子上。在建筑师那里结束布置。	正在佈置：空著手對一個工作台按拿起即可搬起，再按一次拿起放到綠色格子上。在建築師那裡結束佈置。
 Rearranging done.	布置完成。	佈置完成。
 The fish got away.	鱼跑掉了。	魚跑掉了。
-Travel failed. Leave the level from the pause menu.	出行失败。请从暂停菜单离开关卡。	出行失敗。請從暫停選單離開關卡。
-Travel is not possible: the level loader was not found.	无法出行：找不到关卡加载器。	無法出行：找不到關卡載入器。
+Travel failed. Leave the level from the pause menu.	出行失败。请从暂停菜单离开关卡。	無法出發。請從暫停選單離開關卡。
+Travel is not possible: the level loader was not found.	无法出行：找不到关卡加载器。	無法出發：找不到關卡載入器。
 tomato salad	番茄沙拉	番茄沙拉
 mushroom soup	蘑菇汤	蘑菇湯
 pancakes	松饼	鬆餅
@@ -72,8 +75,8 @@ Festival won!	赢得美食大会！	贏得美食大會！
 {0} dishes served. The next festival is on day {1}, and it will be busier.	已出餐 {0} 份。下一届在第 {1} 天，会更忙。	已出餐 {0} 份。下一屆在第 {1} 天，會更忙。
 Festival over	美食大会结束	美食大會結束
 {0} of {1} dishes	{0}/{1} 份	{0}/{1} 份
-Not enough this time. The organisers invite you back on day {0}.	这次差一点。主办方邀请你们第 {0} 天再来。	這次差一點。主辦方邀請你們第 {0} 天再來。
-New recipes: cucumber salad and onion soup. From now on, events are announced a day ahead.	新菜谱：黄瓜沙拉和洋葱汤。从现在起，事件会提前一天预告。	新菜譜：黃瓜沙拉和洋蔥湯。從現在起，事件會提前一天預告。
+Not enough this time. The organisers invite you back on day {0}.	这次差一点。主办方邀请你们第 {0} 天再来。	這次差一點。主辦單位邀請你們第 {0} 天再來。
+New recipes: cucumber salad and onion soup. From now on, events are announced a day ahead.	新菜谱：黄瓜沙拉和洋葱汤。从现在起，事件会提前一天预告。	新食譜：黃瓜沙拉和洋蔥湯。從現在起，事件會提前一天預告。
 New recipes: honey carrot cake and steamed prawn buns. The coast road is open: prawns, seaweed and salt, when the tide allows.	新菜谱：蜂蜜胡萝卜蛋糕和鲜虾包。通往海岸的路已开通：潮水允许时可采虾、海藻和盐。	新食譜：蜂蜜胡蘿蔔蛋糕和鮮蝦包。通往海岸的路已開通：潮水允許時可採蝦、海藻和鹽。
 From now on, catering orders arrive at dawn from time to time: big orders, big pay.	从现在起，黎明时不时会来宴会订单：单子大，报酬高。	從現在起，黎明時不時會來宴會訂單：單子大，報酬高。
 You are invited to the Grand Culinary Festival on day {0}.	你们受邀参加第 {0} 天的美食大会。	你們受邀參加第 {0} 天的美食大會。
@@ -117,7 +120,7 @@ Dried mushrooms	干蘑菇	乾蘑菇
 Compost	堆肥	堆肥
 Feed	饲料	飼料
 Map — now {0}, next {1}	地图——现在{0}，接下来{1}	地圖——現在{0}，接下來{1}
-Travel	出行	出行
+Travel	出行	出發
 Back	返回	返回
 Put everything down first. Goods travel in the wagon.	请先放下所有东西。货物要用货车运送。	請先放下所有東西。貨物要用貨車運送。
 you are here	你们在这里	你們在這裡
@@ -143,27 +146,42 @@ old trail	旧小径	舊小徑
 shipwreck	沉船	沉船
 LAST FRONTIER	最后的边疆	最後的邊疆
 Last Frontier	最后的边疆	最後的邊疆
-Continue	继续	繼續
 New campaign	新战役	新戰役
 Continue a campaign, or start a new one?	继续一个战役，还是开始新的战役？	繼續一個戰役，還是開始新的戰役？
+Continue	继续	繼續
 Start a new campaign?	开始新战役？	開始新戰役？
-Start a new campaign in this slot? The old one is kept in a backup folder.	在此存档开始新战役？旧战役会保留在备份文件夹中。	在此存檔開始新戰役？舊戰役會保留在備份資料夾中。
-Day {0} - Chapter {1}	第 {0} 天 - 第 {1} 章	第 {0} 天 - 第 {1} 章
-LAST FRONTIER has its own three save slots, apart from Story and custom levels.	最后的边疆有自己的三个存档，与故事模式和自制关卡分开。	最後的邊疆有自己的三個存檔，與故事模式和自製關卡分開。
 Last Frontier's scenes are not installed. Install LastFrontier again with the installer or Mod Updater, then restart the game.	未安装 Last Frontier 的关卡场景。请用安装程序或 Mod Updater 重新安装 LastFrontier，然后重启游戏。	未安裝 Last Frontier 的關卡場景。請用安裝程式或 Mod Updater 重新安裝 LastFrontier，然後重新啟動遊戲。
+Salads and soups	沙拉和汤	沙拉和湯
+Bakes	烘焙	烘焙
+Steamed	蒸菜	蒸菜
+Burgers	汉堡	漢堡
+Today's menu	今日菜单	今日菜單
+{0} dishes	{0} 道菜	{0} 道菜
+Pick	选择	選擇
+Locked	未解锁	未解鎖
+Take off the menu	从菜单撤下	從菜單撤下
+Put on the menu	加入菜单	加入菜單
+on today's menu	在今日菜单上	在今日菜單上
+not on the menu	不在菜单上	不在菜單上
+Needs	需要	需要
+out of {0}: stock up or harvest	{0}用完了：去买或收获	{0}用完了：去買或收穫
+the menu needs at least one dish	菜单至少要有一道菜	菜單至少要有一道菜
+The menu needs at least one dish.	菜单至少要有一道菜。	菜單至少要有一道菜。
 Some stations could not stay where they were put and went back to their usual spot.	有些工作台无法留在放置的位置，已回到原处。	有些工作台無法留在放置的位置，已回到原處。
 A chef is standing there.	有厨师站在那里。	有廚師站在那裡。
 Something already stands there.	那里已经有东西了。	那裡已經有東西了。
 That would cut off a path: every station and every open tile must stay reachable.	这样会挡住通路：每个工作台和每块空地都必须能走到。	這樣會擋住通路：每個工作台和每塊空地都必須能走到。
 It cannot stand there: put it on open ground.	不能放在那里：请放在空地上。	不能放在那裡：請放在空地上。
-Someone is working there.	有人正在那里干活。	有人正在那裡幹活。
+Someone is working there.	有人正在那里干活。	有人正在那裡工作。
 Put it down on a green tile	放到绿色格子上	放到綠色格子上
+Start a new campaign in this slot? The old one is kept in a backup folder.	在此存档开始新战役？旧战役会保留在备份文件夹中。	在此存檔開始新戰役？舊戰役會保留在備份資料夾中。
+Day {0} - Chapter {1}	第 {0} 天 - 第 {1} 章	第 {0} 天 - 第 {1} 章
+LAST FRONTIER has its own three save slots, apart from Story and custom levels.	最后的边疆有自己的三个存档，与故事模式和自制关卡分开。	最後的邊疆有自己的三個存檔，與故事模式和自製關卡分開。
 Wagon {0}/{1}	货车 {0}/{1}	貨車 {0}/{1}
 Woodpile ×{0}	柴堆 ×{0}	柴堆 ×{0}
 {0}: put goods here ({1})	{0}：把货物放在这里（{1}）	{0}：把貨物放在這裡（{1}）
 From the wagon ×{0}	来自货车 ×{0}	來自貨車 ×{0}
-Locked	未解锁	未解鎖
-Dry	干旱	乾旱
+Dry	缺水	缺水
 Bees swarming until {0}: keep away	蜂群出巢，直到 {0}：请远离	蜂群出巢，直到 {0}：請遠離
 Under the tide until {0}	被潮水淹没，直到 {0}	被潮水淹沒，直到 {0}
 {0} — back at {1}	{0}——{1} 重新长出	{0}——{1} 重新長出
@@ -180,6 +198,7 @@ hungry	饿了	餓了
 {0}: waits for dry weather	{0}：等待天晴	{0}：等待天晴
 General store	杂货店	雜貨店
 Builder	建筑师	建築師
+Today's menu: {0} dishes	今日菜单：{0} 道菜	今日菜單：{0} 道菜
 {0}: out of {1}	{0}：缺{1}	{0}：缺{1}
 Merchant: back at dawn	商人：黎明再来	商人：黎明再來
 Merchant wants {0} {1}: {2}c	商人求购 {0} 份{1}：{2} 金币	商人求購 {0} 份{1}：{2} 金幣
@@ -244,7 +263,7 @@ the farm plots never dry out	耕地永远不会干	耕地永遠不會乾
 food in the cold room lasts twice as long	冷藏室里的食物保鲜时间加倍	冷藏室裡的食物保鮮時間加倍
 {0} orders at once and customers come sooner	可同时接 {0} 单，客人来得更快	可同時接 {0} 單，客人來得更快
 customers wait a quarter longer	客人愿意多等四分之一的时间	客人願意多等四分之一的時間
-food in the wagon keeps about three times longer	货车里的食物保鲜时间延长约三倍	貨車裡的食物保鮮時間延長約三倍
+food in the wagon keeps about three times longer	货车里的食物保鲜时间约为三倍	貨車裡的食物保鮮時間約為三倍
 fish bites last longer and rare fish bite twice as often	鱼咬钩更久，稀有鱼咬钩的机会翻倍	魚咬鉤更久，稀有魚咬鉤的機會翻倍
 cheese pizza can go on the menu	芝士披萨可以加入菜单	起司披薩可以加入菜單
 the mill, bakery and bun tables work faster and hold more	磨坊、面点台和面包台更快，容量更大	磨坊、麵點台和麵包台更快，容量更大
@@ -253,7 +272,7 @@ jam, pickles and drying go faster and hold more	果酱、腌菜和晾晒更快�
 a pig for meat: burgers and steamed meat buns	养一头猪产肉：汉堡和肉包	養一頭豬產肉：漢堡和肉包
 Tomato salad	番茄沙拉	番茄沙拉
 Mushroom soup	蘑菇汤	蘑菇湯
-Pancakes	煎饼	煎餅
+Pancakes	松饼	鬆餅
 Carrot buns	胡萝卜包	胡蘿蔔包
 Steamed fish	清蒸鱼	清蒸魚
 Cheese pizza	芝士披萨	起司披薩
@@ -319,7 +338,6 @@ Repair the {0} with {1} wood?	用 {1} 块木材修理{0}吗？	用 {1} 塊木材
 {0}: water and pen are fine, health {1}%. Feed: {2}.	{0}：水和圈舍都很好，健康 {1}%。喂食：{2}。	{0}：水和圈舍都很好，健康 {1}%。餵食：{2}。
 {0}: put {1} here; each takes {2} min{3}.	{0}：把{1}放在这里；每份需要 {2} 分钟{3}。	{0}：把{1}放在這裡；每份需要 {2} 分鐘{3}。
 , only while the sky is dry	，仅限天晴时	，僅限天晴時
-The menu needs at least one dish.	菜单至少要有一道菜。	菜單至少要有一道菜。
 The merchant comes back at dawn with a new offer.	商人会在黎明带着新订单回来。	商人會在黎明帶著新訂單回來。
 Put {0} on this board: {1} of {2} delivered. Due by the end of day {3}.	把{0}放到这块告示板上：已交 {1}/{2}。截止到第 {3} 天结束。	把{0}放到這塊告示板上：已交 {1}/{2}。截止到第 {3} 天結束。
 A merchant wants {0} {1} within {2} days and pays {3} coins. Missing the deadline costs reputation. Accept?	一位商人要在 {2} 天内收购 {0} 份{1}，付 {3} 金币。逾期会损失声望。接下吗？	一位商人要在 {2} 天內收購 {0} 份{1}，付 {3} 金幣。逾期會損失聲望。接下嗎？
@@ -347,14 +365,13 @@ not enough wood	木材不足	木材不足
 Farm	农场	農場
 Restaurant	餐厅	餐廳
 Workshop	工坊	工坊
-Pick	选择	選擇
 Put every station back where it first stood?	把所有工作台放回最初的位置？	把所有工作台放回最初的位置？
 The game's connection cannot be reached, so online Last Frontier cannot start.	无法连接到游戏的网络连接，因此无法开始联机 Last Frontier。	無法連接到遊戲的網路連線，因此無法開始連線 Last Frontier。
-Saving is off: the save format check failed (see the log).	存档已关闭：存档格式检查失败（见日志）。	存檔已關閉：存檔格式檢查失敗（見日誌）。
+Saving is off: the save format check failed (see the log).	存档已关闭：存档格式检查失败（见日志）。	存檔已關閉：存檔格式檢查失敗（請看記錄檔）。
 This save comes from a newer Last Frontier (format {0}). Update the mod; the save is left untouched.	这个存档来自更新版本的 Last Frontier（格式 {0}）。请更新模组；存档未被改动。	這個存檔來自更新版本的 Last Frontier（格式 {0}）。請更新模組；存檔未被更動。
 The save was damaged; a backup was restored.	存档已损坏，已恢复备份。	存檔已損壞，已還原備份。
 No readable save was found; the damaged files were kept as .corrupt.	没有找到可读取的存档；损坏的文件已保留为 .corrupt。	沒有找到可讀取的存檔；損壞的檔案已保留為 .corrupt。
-The save could not be read (see the log).	无法读取存档（见日志）。	無法讀取存檔（見日誌）。
+The save could not be read (see the log).	无法读取存档（见日志）。	無法讀取存檔（請看記錄檔）。
 LAYOUT	布置中	佈置中
 OPEN	营业	營業
 CLOSED	打烊	打烊
@@ -389,7 +406,7 @@ This step is out in the wild.	这一步在野外。	這一步在野外。
 Your goals	你们的目标	你們的目標
 The board beside the restaurant sign.	就在餐厅招牌旁边的板子。	就在餐廳招牌旁邊的板子。
 USE	使用	使用
-Today's menu	今日菜单	今日菜單
+Customers only order the dishes on the menu board.	顾客只点菜单板上的菜。	顧客只點菜單板上的菜。
 WALK HERE	走到这里	走到這裡
 Take a seed	拿一颗种子	拿一顆種子
 Lettuce grows fastest.	生菜长得最快。	生菜長得最快。
@@ -460,11 +477,12 @@ Crates, stock and freshness	箱子、存货和新鲜度	箱子、存貨和新鮮
 Farming	种田	種田
 Market and general store	市场和杂货店	市場和雜貨店
 Workshop and animals	工坊和动物	工坊和動物
-Trips and the wagon	出行和货车	出行和貨車
+Trips and the wagon	出行和货车	外出和貨車
 Upgrades and wood	升级和木材	升級和木材
 Contracts, catering and the festival	合同、宴会订单和美食大会	合約、宴會訂單和美食大會
 Days, weather and events	日子、天气和事件	日子、天氣和事件
 Sign by the door: open or close	门边的招牌：开门或打烊	門邊的招牌：開門或打烊
+Menu board: pick today's dishes	菜单板：选今天的菜	菜單板：選今天的菜
 Fast service: tips and reputation	上菜快：小费和声望	上菜快：小費和聲望
 Its number is what you have	数字就是你的库存	數字就是你的庫存
 Put a good back on its crate to store it	把货物放回箱子即可存放	把貨物放回箱子即可存放
@@ -478,7 +496,7 @@ Prices change every day	价格每天都会变	價格每天都會變
 Input on the counter, the product appears there	原料放上柜台，成品就出现在那里	原料放上櫃檯，成品就出現在那裡
 A full shelf stops the work	架子满了就会停工	架子滿了就會停工
 Animals: food on the counter, USE to water and clean	动物：饲料放上柜台，按使用加水和清理	動物：飼料放上櫃檯，按使用加水和清理
-Road signs and the map board: the team travels	路牌和地图板：全队一起出行	路牌和地圖板：全隊一起出行
+Road signs and the map board: the team travels	路牌和地图板：全队一起出行	路牌和地圖板：全隊一起出發
 Forage, fish and cut wood	采集、钓鱼和砍柴	採集、釣魚和砍柴
 Load the wagon; it waits by the road at home	装上货车；回家后它停在路边	裝上貨車；回家後它停在路邊
 The builder sells upgrades	建筑师出售升级	建築師出售升級
@@ -494,18 +512,3 @@ Use	使用	使用
 Pick up	拿起	拿起
 Guide and skip: USE at the goals board	指南和跳过：在目标板前按使用	指南和跳過：在目標板前按使用
 More in the guide at the goals board	更多内容见目标板的指南	更多內容見目標板的指南
-Needs	需要	需要
-{0} dishes	{0} 道菜	{0} 道菜
-Salads and soups	沙拉和汤	沙拉和湯
-Bakes	烘焙	烘焙
-Steamed	蒸菜	蒸菜
-Burgers	汉堡	漢堡
-Take off the menu	从菜单撤下	從菜單撤下
-Put on the menu	加入菜单	加入菜單
-on today's menu	在今日菜单上	在今日菜單上
-not on the menu	不在菜单上	不在菜單上
-out of {0}: stock up or harvest	{0}用完了：去买或收获	{0}用完了：去買或收穫
-the menu needs at least one dish	菜单至少要有一道菜	菜單至少要有一道菜
-Today's menu: {0} dishes	今日菜单：{0} 道菜	今日菜單：{0} 道菜
-Customers only order the dishes on the menu board.	顾客只点菜单板上的菜。	顧客只點菜單板上的菜。
-Menu board: pick today's dishes	菜单板：选今天的菜	菜單板：選今天的菜

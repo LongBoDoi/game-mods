@@ -106,7 +106,7 @@ namespace ChefBots
                     if (!SprayableFire(out fire)) return float.MaxValue;
                     secs = holding ? 0f : PickupCost(j);
                     if (secs == float.MaxValue) return secs;
-                    return secs + Flat(j.Item.Pos, Chef.transform.position) / Speed;
+                    return secs + Flat(j.Item.Pos, Chef.transform.position) / Pace;
             }
             if (holding) return Reach(j.To);
             secs = PickupCost(j);
@@ -114,9 +114,11 @@ namespace ChefBots
             // A pot on the heat or a bowl on a mixer still comes off before it burns or over-mixes: Tidy puts it down on this side
             if (secs == float.MaxValue || j.To == null
                 || (Reach(j.To) == float.MaxValue && (j.Item == null || j.Item.On == null || (j.Item.On.Kind != Spot.Cooker && j.Item.On.Kind != Spot.Mixer)))) return float.MaxValue;
-            Vector3 from = j.From != null ? j.From.Pos : j.Item.Pos;
+            Station at = j.From != null ? j.From : j.Item.On;
+            Vector3 from = at != null ? at.Pos : j.Item.Pos;
             float across = Nav.Across(from, j.To.Pos);   // through portals: the route, not the straight line
-            float leg = (across >= 0f && across < float.MaxValue ? across : Flat(from, j.To.Pos) * 1.3f) / Speed, to = Reach(j.To);
+            if ((across < 0f || across == float.MaxValue) && at != null) across = Nav.Between(at, j.To, true);
+            float leg = (across >= 0f && across < float.MaxValue ? across : Flat(from, j.To.Pos) * 1.3f) / Pace, to = Reach(j.To);
             if (to != float.MaxValue) leg = Mathf.Max(leg, to - secs);   // a route there from here is no longer than one by the pick-up
             return Mathf.Max(secs, j.Wait) + 0.5f + leg;   // sent ahead to a pot: not before it is done
         }
@@ -139,7 +141,7 @@ namespace ChefBots
             if (s == null) return float.MaxValue;
             float secs = Secs(s.Stand);
             // on a piece the game's clock moves: not when it moves before the bot is there and done
-            return s.Clock >= 0 && s.Deck < 0 && s.Clock != Field.Ride && Nav.MovesIn(s.Clock) < secs + 3f ? float.MaxValue : secs;   // a carrying floor's own cells say when it is reachable
+            return s.Clock >= 0 && s.Deck < 0 && s.Clock != Field.Ride && Nav.MovesIn(s.Clock) < secs * 1.3f + 3f ? float.MaxValue : secs;   // a carrying floor's own cells say when it is reachable
         }
 
         // the walk to the spot Walk heads for (the cheapest route; a free spot first), in seconds
@@ -153,12 +155,15 @@ namespace ChefBots
                 if (Crowded(c)) { if (taken < 0 || Field.Dist[c] < Field.Dist[taken]) taken = c; }
                 else if (best < 0 || Field.Dist[c] < Field.Dist[best]) best = c;
             }
-            if (best >= 0) return Field.Time[best] * Nav.Cell / Speed;
-            return taken >= 0 ? Field.Time[taken] * Nav.Cell / Speed + 3f : float.MaxValue;   // wait for the spot
+            if (best >= 0) return Field.Time[best] * Nav.Cell / Pace;
+            return taken >= 0 ? Field.Time[taken] * Nav.Cell / Pace + 3f : float.MaxValue;   // wait for the spot
         }
 
         // kitchen chefs run at 6 m/s; ChefSkills can change it
         private float Speed { get { return Mathf.Max(1f, Chef.Movement.RunSpeed); } }
+
+        // what a way takes, dashes, starts and turns included (see Dash)
+        private float Pace { get { return 1.3f * Speed; } }
 
         // another chef stands there (a player's spot is never taken; bots just wait their turn). A player gets the
         // berth bots give each other: a wider one takes every spot at a crate from a player who stands off a cell's middle
@@ -311,8 +316,8 @@ namespace ChefBots
             GameObject target;
             if (from != null)
             {
-                if (!Approach(from, from.Target, from.Pos)) return;
-                target = from.Target;
+                target = from.Pile != null ? from.Pile : from.Target;
+                if (!Approach(from, target, from.Pos)) return;
             }
             else if (item != null && item.Loose && item.Go != null)
             {
@@ -343,8 +348,16 @@ namespace ChefBots
             if (!Approach(to, to.Target, to.Pos)) return;
             // a ticket served meanwhile by another plate: this one would go out as a failed dish and break the combo
             if (to.Kind == Spot.Pass && !Kitchen.Serves(Kitchen.Held(Chef))) { Done(); return; }
+            Thing pot = to.Item != null && Kitchen.KindOf(Kitchen.Held(Chef)) == Kind.Plate ? Kitchen.ThingOf(to.Item) : null;
+            // the plate is here for the pot's food, which only comes once it is done; and never out from under a player who just turned to it
+            if (pot != null && (NotDone(pot) || (to.BusyBy != null && !Team.IsBot(to.BusyBy.gameObject)))) { Still(to); return; }
             GameObject scanned = Chef.CurrentInteractionObjects.m_TheOriginalHandlePickup;
-            if (!Kitchen.WouldPlace(Chef, scanned != null ? scanned : to.Target)) { Fail(); return; }
+            if (!Kitchen.WouldPlace(Chef, scanned != null ? scanned : to.Target))
+            {
+                if (pot != null && to.Kind != Spot.Counter) Brain.Refused(pot.Go);
+                Fail();
+                return;
+            }
             Press(to, true);
         }
 
@@ -362,11 +375,11 @@ namespace ChefBots
             Pad.Pickup.Tap();
         }
 
-        // stay put at a station: on a walkway lean into the station and against the push, or it carries the chef off
+        // stay put at a station: on a walkway lean into the station and against the push, or it carries the chef off; a dash still running does too
         private void Still(Station at)
         {
             Vector3 drift = Nav.DriftAt(Chef.transform.position);
-            if (drift == Vector3.zero || at == null) { Pad.Steer(Vector3.zero); return; }
+            if (at == null || (drift == Vector3.zero && !Chef.IsDashing())) { Pad.Steer(Vector3.zero); return; }
             Pad.Steer(Crab(at.Pos - Chef.transform.position, drift));
         }
 
@@ -582,7 +595,7 @@ namespace ChefBots
             Vector3 d = face - Chef.transform.position;
             d.y = 0f;
             bool facing = Vector3.Angle(Chef.transform.forward, d) < 60f;
-            if (facing && (Kitchen.Targets(Chef, target) || (use && Kitchen.InteractableIs(Chef, s.Go)))) return true;
+            if (facing && !Passing(d) && (Kitchen.Targets(Chef, target) || (use && Kitchen.InteractableIs(Chef, s.Go)))) return true;
             if (wait && Vector3.Angle(Chef.transform.forward, d) < 15f) return true;   // an empty belt cell is no scan target: face it and wait
             Vector3 drift = Nav.DriftAt(Chef.transform.position);
             Pad.Steer(Crab(d, drift));   // turn; the counter stops the chef
@@ -596,6 +609,15 @@ namespace ChefBots
                 if (fails >= 4 && Job != null) { Brain.Ban(Job, this, 4f); Done(); }
             }
             return false;
+        }
+
+        // sliding along the counters past the station in the middle of d: the game reads a press a frame later, at the next one
+        private bool Passing(Vector3 d)
+        {
+            Vector3 v = Chef.Motion.GetVelocityXZ() * (Time.deltaTime + Time.fixedDeltaTime);
+            bool x = Mathf.Abs(d.x) < Mathf.Abs(d.z);   // the way along the counter
+            float now = x ? d.x : d.z, then = now - (x ? v.x : v.z);
+            return Mathf.Abs(then) > 0.5f && Mathf.Abs(then) > Mathf.Abs(now);
         }
 
         private bool ApproachLoose(GameObject item)
@@ -735,11 +757,11 @@ namespace ChefBots
             return false;
         }
 
-        private static bool OnLine(Vector3 p, Vector3 a, Vector3 b)
+        private static bool OnLine(Vector3 p, Vector3 a, Vector3 b, float within = 0.8f)   // two chefs' bodies
         {
             Vector2 ab = new Vector2(b.x - a.x, b.z - a.z), ap = new Vector2(p.x - a.x, p.z - a.z);
             float t = Mathf.Clamp01(Vector2.Dot(ap, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
-            return (ap - ab * t).magnitude < 0.8f;   // two chefs' bodies
+            return (ap - ab * t).magnitude < within;
         }
 
         private bool Free(int cell)
@@ -818,20 +840,40 @@ namespace ChefBots
             if (stuckCount >= 5 && Job != null) { Brain.Ban(Job, this, 3f); Done(); }
         }
 
+        /// <summary>A dash whenever the game allows the next one and 1.2 m of the way are left. It is three times a run for 0.3 s,
+        /// the stick turns it like a run (round in under 1 m), and a counter only stops it: on plain floor it follows the route.</summary>
         private void Dash(Vector3 pos, Vector3 dir)
         {
-            if (Time.time < nextDash || dir.magnitude < 3.2f || path.Count - pathAt < 10 || Nav.Seam(path, pathAt, 10)) return;   // a dash over a floor's edge overshoots it
-            if (Vector3.Angle(Chef.transform.forward, dir) > 8f || !Pad.CanDash()) return;
-            Vector3 ahead = pos + dir.normalized * 3f;
-            if (Nav.DriftAt(pos) != Vector3.zero || Nav.DriftAt(ahead) != Vector3.zero) return;   // with a walkway's push a dash overshoots
-            Vector3 land = pos + Chef.transform.forward * 4f;   // about where a dash ends
-            if (!Nav.Clear(pos, land, true) || Mathf.Abs(Nav.Pos(Nav.Index(land)).y - Nav.Pos(Nav.Index(pos)).y) > 0.3f) return;   // over a drop or down stairs it flies off
-            foreach (PlayerControls h in Kitchen.Humans)
-                if (Flat(h.transform.position, ahead) < 2.5f || Flat(h.transform.position, pos) < 2f) return;
-            foreach (Bot b in Team.Bots)
-                if (b != this && b.Chef != null && Flat(b.Chef.transform.position, ahead) < 2f) return;
-            nextDash = Time.time + 1.5f;
+            float left = (path.Count - pathAt) * Nav.Cell;
+            if (Job == null || Time.time < nextDash || left < 1.2f || dir.magnitude < 1.2f || Nav.Seam(path, pathAt, 10) || !Pad.CanDash()) return;   // a dash over a floor's edge overshoots it, one into a near bend swings wide
+            float turn = Vector3.Angle(Chef.transform.forward, dir);
+            if (!Nav.Calm(path, pathAt, 10))   // by a drop, on stairs or walkways: only straight on, and well short of the way's end
+            {
+                if (dir.magnitude < 3.2f || path.Count - pathAt < 10 || turn > 8f) return;
+                if (Nav.DriftAt(pos) != Vector3.zero || Nav.DriftAt(pos + dir.normalized * 3f) != Vector3.zero) return;   // with a walkway's push a dash overshoots
+                Vector3 land = pos + Chef.transform.forward * 4f;   // about where a dash ends
+                if (!Nav.Clear(pos, land, true) || Mathf.Abs(Nav.Pos(Nav.Index(land)).y - Nav.Pos(Nav.Index(pos)).y) > 0.3f) return;   // over a drop or down stairs it flies off
+            }
+            else if (turn > 45f || (left < 3.6f && !(goalsFor is Station))) return;   // no counter to stop it: not past the spot it heads for
+            Vector3 end = pos + dir.normalized * Mathf.Min(left, 3.7f);
+            foreach (PlayerControls h in Kitchen.Humans) if (InDash(h, pos, end, 2f, 2f)) return;
+            foreach (Bot b in Team.Bots) if (b != this && b.Chef != null && InDash(b.Chef, pos, end, 1f, 1.2f)) return;
+            nextDash = Time.time + 0.1f;   // until the game has taken the press (CanDash)
             Pad.Dash.Tap();
+        }
+
+        // a chef right here, or one that comes by the way of a dash while it lasts (0.3 s): straight on from a to b, or round the route's bends
+        private bool InDash(PlayerControls c, Vector3 a, Vector3 b, float here, float beside)
+        {
+            Rigidbody rb = c.GetComponent<Rigidbody>();
+            Vector3 p = c.transform.position, step = rb != null ? rb.velocity * 0.1f : Vector3.zero;
+            if (Flat(p, a) < here) return true;
+            for (int k = 0; k < 4; k++, p += step)
+            {
+                if (OnLine(p, a, b, beside)) return true;
+                for (int i = pathAt; i < Mathf.Min(path.Count, pathAt + 10); i++) if (Flat(p, Nav.Pos(path[i])) < beside) return true;
+            }
+            return false;
         }
 
         /// <summary>Let go of Use. A release the game sees throws what the chef holds, so the bot claims it.</summary>

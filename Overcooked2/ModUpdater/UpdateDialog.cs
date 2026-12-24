@@ -10,7 +10,13 @@ namespace ModUpdater
     /// or two short lines, the buttons saying what they do.
     ///
     /// Updates install while the game starts, so there is nothing to ask at launch: once on the main
-    /// menu a note says what the launch step installed or removed. The Check button in MOD Settings
+    /// menu a note says what the launch step installed or removed. After an update it shows what the
+    /// new version changed instead, a picture and a short text at a time (see <see cref="News"/>):
+    ///
+    ///   NEW IN 5.7.21 (1/2) - [picture] Custom Levels, and what is new in it
+    ///   [BACK]  [NEXT], and [CLOSE] in place of [NEXT] on the last one only
+    ///
+    /// The Check button in MOD Settings
     /// shows a spinner while checking, then "up to date", what went wrong, or:
     ///
     ///   MOD UPDATE - Version 5.5.1 is out (you have 5.5.0). It installs when the game starts again.
@@ -95,7 +101,6 @@ namespace ModUpdater
             {
                 Updater.Report last = outcome;
                 outcome = null;
-                updater.ReportedTime = last.Time;
                 ShowOutcome(last);
                 return;
             }
@@ -192,17 +197,50 @@ namespace ModUpdater
         {
             if (last.State == "error")
             {
+                updater.ReportedTime = last.Time;
                 ShowNote(Lang.T("Update failed", "Không cập nhật được"), Texts.Describe(last) + ".");
                 return;
             }
             string title = last.State == "applied" ? Lang.T("Mods updated", "Đã cập nhật mod") : Lang.T("Mods changed", "Đã thay đổi mod");
-            ShowNote(title, Texts.Outcome(last));
+            List<News.Change> news = last.State == "applied" ? News.Between(last.From, last.Installed) : new List<News.Change>();
+            // Not for a mod the player took out, or can't have. Mod Updater itself is not in the catalog.
+            news.RemoveAll(delegate(News.Change change)
+            {
+                Catalog.Mod mod = Catalog.Find(change.Mod);
+                return mod != null && !Catalog.Installed(mod);
+            });
+            // The news says the version; mods that came or went are still worth the note, before it.
+            if (news.Count > 0 && last.Added + last.Removed + last.Failed == "") { ShowNews(news, 0, last.Time); return; }
+            if (news.Count == 0) updater.ReportedTime = last.Time;
+            T17DialogBox note = ShowNote(title, Texts.Outcome(last));
+            if (note != null && news.Count > 0) note.OnConfirm = delegate { ShowNews(news, 0, last.Time); };
         }
 
-        private void ShowNote(string title, string message)
+        /// <summary>One change of the new version: its picture, and the mod and what is new beside it. Only
+        /// the last one can be closed, and only that counts as reported: a player who quits before it
+        /// gets them all again at the next launch.</summary>
+        private void ShowNews(List<News.Change> news, int page, string time)
+        {
+            News.Change change = news[page];
+            string title = Lang.F("New in {0}", "Mới ở bản {0}", change.Release);
+            if (news.Count > 1) title += " (" + (page + 1) + "/" + news.Count + ")";
+            bool end = page + 1 == news.Count;
+            // The game puts the focus on Next (or Close) before Back, so Select goes through the pages.
+            T17DialogBox dialog = Open(title, "<color=#2A5B7C>" + Texts.Names(change.Mod) + "</color>\n" + change.Text,
+                page > 0 ? Lang.T("Back", "Trước") : "", end ? "" : Lang.T("Next", "Tiếp"), end ? Lang.T("Close", "Đóng") : "");
+            if (dialog == null) return;
+            dialog.OnConfirm = delegate { ShowNews(news, page - 1, time); };
+            dialog.OnDecline = delegate { ShowNews(news, page + 1, time); };
+            dialog.OnCancel = delegate { updater.ReportedTime = time; };
+            if (change.Picture != null) NewsPicture.Attach(dialog, change.Picture);
+            dialog.Show();
+        }
+
+        private T17DialogBox ShowNote(string title, string message)
         {
             T17DialogBox dialog = Open(title, message, Lang.T("OK", "OK"), "", "");
             if (dialog != null) dialog.Show();
+            return dialog;
         }
 
         private void ShowSpinner()

@@ -108,14 +108,14 @@ else {
     $text = [Text.Encoding]::UTF8.GetString($resource.GetResourceData())
     $rows = @($text -split "`n" | Where-Object { $_ -and -not $_.StartsWith('#') })
     $rows = @($rows | ForEach-Object { $_.TrimEnd("`r") })
-    $bad = @($rows | Where-Object { $cells = $_ -split "`t"; $cells.Count -ne 4 -or -not $cells[3] -or -not $cells[2] -or
-        @('ModSettings', 'HostTools', 'Setting', 'OwnSetting', 'Text') -notcontains $cells[0] })
+    $bad = @($rows | Where-Object { $cells = $_ -split "`t"; $cells.Count -ne 6 -or -not $cells[3] -or -not $cells[2] -or
+        @('ModSettings', 'HostTools', 'Setting', 'Text') -notcontains $cells[0] })
     if ($rows.Count -lt 600) { $failed += "mods.tsv has only $($rows.Count) rows" } else { $checked++ }
     if ($bad.Count) { $failed += "mods.tsv has $($bad.Count) bad rows, e.g. $($bad[0])" } else { $checked++ }
     # Text and Setting rows match by their shown words (Key, else English): one row each, and
     # a Text pattern's {0}..{9} are the same in every column, with 3 fixed letters at an end.
     $holes = { param($s) (([regex]::Matches($s, '\{\d\}') | ForEach-Object { $_.Value } | Sort-Object -Unique) -join ',') }
-    foreach ($kind in 'Text', 'Setting', 'OwnSetting') {
+    foreach ($kind in 'ModSettings', 'HostTools', 'Text', 'Setting') {
         $shown = @($rows | Where-Object { $_.StartsWith("$kind`t") } | ForEach-Object {
             $cells = $_ -split "`t"; if ($cells[1]) { $cells[1] } else { $cells[2] } })
         $twice = @($shown | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 })
@@ -181,9 +181,14 @@ $modSettings = Get-ChildItem $plugins -Recurse -Filter 'OC2ModSettings.dll' | Se
 if ($modSettings) {
     $ms = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($modSettings.FullName, $reader)
     Assert-Method $ms 'OC2ModSettings.Texts' 'Resolve' $null                  # ModTexts.ModSettingsText
-    Assert-Method $ms 'OC2ModSettings.EntryMetadata' 'Read' $null             # ModTexts.SettingNames
-    Assert-Method $ms 'OC2ModSettings.RegisteredAction' 'Metadata' ''
-    foreach ($f in 'Name', 'Category', 'Description') { Assert-Field $ms 'OC2ModSettings.EntryMetadata' $f }
+    if ($ms.MainModule.GetType('OC2ModSettings.TranslationCatalog')) {        # 1.4 and later
+        Assert-Method $ms 'OC2ModSettings.TranslationCatalog' 'Resolve' $null  # ModTexts.SettingText
+        Assert-Method $ms 'OC2ModSettings.NativeUi' 'Label' 'UnityEngine.Transform,System.String' # ModTexts.ChoiceText
+    } else {
+        Assert-Method $ms 'OC2ModSettings.EntryMetadata' 'Read' $null         # ModTexts.SettingNames
+        Assert-Method $ms 'OC2ModSettings.RegisteredAction' 'Metadata' ''
+        foreach ($f in 'Name', 'Category', 'Description') { Assert-Field $ms 'OC2ModSettings.EntryMetadata' $f }
+    }
     Assert-Field  $ms 'OC2ModSettings.NativePage' 'language'                   # ModTexts.Relabel
     Assert-Field  $ms 'OC2ModSettings.NativeEntry' 'language'
     Assert-Field  $ms 'OC2ModSettings.ModSettingsPlugin' 'Instance'
@@ -192,13 +197,18 @@ if ($modSettings) {
     Assert-Method $ms 'OC2ModSettings.ConfigCatalog' 'Invalidate' ''
     Assert-Method $ms 'OC2ModSettings.NativeFontLease' 'Keep' 'UnityEngine.Font' # HeaderFont.GameFontFirst
 }
+$hud = Get-ChildItem $plugins -Recurse -Filter 'OC2HudCustomization.dll' | Select-Object -First 1
+if ($hud) {
+    $hc = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($hud.FullName, $reader)
+    Assert-Method $hc 'OC2HudCustomization.HudNativeAssets' 'KeepFont' 'UnityEngine.Font' # HeaderFont.GameFontFirst
+}
+# Arcade MOD (HostTools): its names are scrambled, so its text table is found by type (ModTexts.FindHostTools).
 $hostTools = Get-ChildItem $plugins -Recurse -Filter 'HostUtilities.dll' | Sort-Object FullName -Descending | Select-Object -First 1
 if ($hostTools) {
     $hu = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($hostTools.FullName, $reader)
-    Assert-Method $hu 'HostUtilities.Language' 'GetText' 'System.String,System.String'   # ModTexts.HostToolsText
-    foreach ($f in 'languageDict', 'configTranslationKeys', 'configTranslationKeyByText', 'publishedGameLanguageCode') {
-        Assert-Field $hu 'HostUtilities.Language' $f                                       # Teach, Relabel
-    }
+    $table = 'System.Collections.Generic.Dictionary`2<System.String,System.Collections.Generic.Dictionary`2<System.String,System.String>>'
+    if (@($hu.MainModule.GetTypes() | ForEach-Object { $_.Fields } | Where-Object { $_.IsStatic -and $_.FieldType.FullName -eq $table }).Count) { $checked++ }
+    else { $failed += "HostUtilities.dll has no static text table any more" }
 }
 
 if ($failed.Count) {

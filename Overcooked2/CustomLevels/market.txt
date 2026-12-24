@@ -1,41 +1,42 @@
 # Floating Market, 25 x 15 tiles (1.2 m each): one room, the ring of stations is its wall. North is up.
 # . floor  1-4 chefs  C counter  B board  H pot  P pan  G steamer  F fryer  M mixer  O oven  L blender  K corner
-# Xx pass  Nn pass in the middle (served from both sides)  R plates come back  r glasses come back
-# Q clean plates  q clean glasses  T bin  E extinguisher  the rest: crates
+# Xx pass  R plates come back  r glasses come back  Q clean plates  q clean glasses  T bin  E extinguisher  the rest: crates
+# The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
+# (build_market.py checks it), and each half cooks 50 dishes. Nothing stands in the middle.
 # Every dish has one zone with all its crates and cookers, at most 6 steps apart, and can't be cooked in another, not even with
-# ingredients carried there (menu.ZONES; build_market.py checks it). The cookers of a zone stand in one row. A search over the whole
-# room placed the tiles for the shortest way between the things a dish needs.
+# ingredients carried there (ZONES in lvgen/floating.py; build_market.py checks it). A search placed the crates for the shortest way between the
+# things a dish needs.
 #!crates i=Rice z=Noodles m=Meat k=Chicken p=Prawn f=Fish e=Egg o=Flour w=Milk y=Honey d=Chocolate l=Lettuce u=Cucumber
 #!crates c=Carrot t=Tomato g=Onion h=Mushroom a=Potato j=Corn b=BokChoy A=Banana I=Pineapple U=Melon J=Strawberry D=Orange V=Peach W=Ice
-# The zone of each tile, as in the map below: 1 cakes, pancakes, dumplings  2 bread  3 soups of fish and tomato, steamed fish and rice
-# 4 fruit and drinks  5 rice plates, cold noodles, salads  6 noodle soups and stews  . everybody's
-#!zones ..11111111....555555555..
-#!zones 1.......................5
-#!zones 1.......................5
-#!zones 1..1111111..1..5555555..5
-#!zones 1..1222222.....5444444...
-#!zones 1........................
+# The zone of each tile, as in the map below: 1 bread, cakes, donuts  2 fruit and drinks  3 rice and salads
+# 4 pancakes, dumplings, steamed fish  5 noodle soups and stews of meat  6 soups of fish and tomato, cold noodles  . everybody's
+#!zones .111111111.....444444444.
+#!zones 1.......................4
+#!zones 1.......................4
+#!zones 1..11111111...44444444...
+#!zones 1...222222....55555555...
 #!zones .........................
-#!zones ...222222........44444...
 #!zones .........................
-#!zones ........................3
-#!zones ....222222.....4444444..3
-#!zones ...6666666..6..3333333..3
-#!zones ........................3
-#!zones ........................3
-#!zones ..666666666....333333..3.
-KTFMPOGFMMRXxQPPHHPzemkEK
-p.......................b
-g.......................g
-j..deomycB..h..fpticul..B
-f..aehkctB..C..BdjVDBc..C
-B.......................Q
-R.....1...........2.....X
-X..FFOMow..NnrR..WLLLL..x
-x.....3...........4.....R
-Q.......................m
-C..CmuBAfp..q..ywJUBAI..B
-C..ykmhezb..B..wikGHHH..p
-C.......................I
-C.......................z
-KTfacBgHHHHQXxRgAjBefTEtK
+#!zones .....222.........555.....
+#!zones .........................
+#!zones .........................
+#!zones ...22222222...55555555..6
+#!zones 3..33333333...66666666..6
+#!zones 3.......................6
+#!zones 3.......................6
+#!zones .33333333.......66666666.
+KOOOMMFFydTXxrTfgGGMMPPPK
+A.......................c
+p.......................d
+f..wcohemBB...BBjmpoea..C
+k..qcBDVjdC...iagcfBmy..C
+Q.......................Q
+R.....1...........2.....R
+X....LLL.........HHH....X
+x.....3...........4.....x
+Q.......................Q
+C..IABUJWwy...wjkhzBbe..a
+j..kimulcBB...BBIpzmuc..b
+g.......................k
+y.......................w
+KfeGGPPtpETXxRTEftHHFFeAK

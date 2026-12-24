@@ -336,6 +336,7 @@ try {
 
             if ($code -eq 0) {
                 $applied = Test-Newer $version $script:installed
+                $from = $script:installed   # the plugin shows what changed since this release
                 $script:installed = $version
                 # The installer records this too; written here as well so an older installer cannot
                 # leave the old number behind and have the same update installed every launch.
@@ -367,7 +368,7 @@ try {
     # Changes made are worth more than "GitHub was offline"; a failed install is worth keeping.
     if (-not $broke -and ($applied -or $added.Count -or $removed.Count -or $failed.Count)) {
         $extra = @{ added = ($added -join ','); removed = ($removed -join ','); failed = ($failed -join ',') }
-        if ($applied) { $extra.latest = $script:installed; Set-State 'applied' $extra }
+        if ($applied) { $extra.latest = $script:installed; $extra.from = $from; Set-State 'applied' $extra }
         else { Set-State 'changed' $extra }
     } elseif ($script:lastState -notin 'error', 'uptodate') {
         Set-State 'uptodate' @{ latest = $script:installed }

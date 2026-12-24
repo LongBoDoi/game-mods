@@ -452,8 +452,8 @@ namespace ChefSkills
             Vi(Special.Inspiring, "TRUYỀN LỬA", "Đồng đội trong 3.5 m quanh bạn thái, rửa nhanh hơn chừng 25% (chơi một mình thì đầu bếp kia của bạn không tính)");
             Vi(Special.Medic, "CỨU THƯƠNG", "Đồng đội rơi khi tay không sẽ hồi sinh cạnh bạn sau 1 s; bạn hồi sinh không quá 2.5 s");
             Vi(Special.Bodyguard, "VỆ SĨ", "Đồng đội trong 6 m quanh bạn không bị đẩy lùi hay trượt ngã");
-            Vi(Special.Battery, "CỤC PIN", "Dùng kỹ năng chủ động (hồi từ 5 s) là rút ngắn hồi chiêu dài nhất của một đồng đội, tối đa một nửa của nó và 65% hồi chiêu của bạn (tối đa 6.5 s); 10 s một lần");
-            Vi(Special.BuddySystem, "CẠ CỨNG", "Đứng gần đồng đội gần nhất (5 m): cả hai chạy nhanh hơn 15% và dùng chung buff tốc độ");
+            Vi(Special.Battery, "CỤC PIN", "Bạn dùng kỹ năng chủ động (hồi chiêu từ 5 s) thì kỹ năng hồi lâu nhất của một đồng đội được hồi sớm hơn: tối đa một nửa, không quá 65% hồi chiêu của bạn (và 6.5 s); 10 s một lần");
+            Vi(Special.BuddySystem, "CẠ CỨNG", "Ở gần đồng đội gần nhất (5 m): cả hai chạy nhanh hơn 15%, ai được tăng tốc thì người kia cũng được");
             Vi(Special.Quartermaster, "HẬU CẦN", "Đồng đội lấy đồ từ thùng trong 5 m quanh bạn được thêm một phần, đặt lên quầy cạnh bạn (5 s)");
             Vi(Special.HelpingHand, "GIÚP MỘT TAY", "Đồng đội bạn chọn: nhát thái hay lần rửa kế tiếp của họ xong ngay cả món, cả đĩa (mỗi người 18 s một lần)");
             Vi(Special.AirMail, "THƯ BAY", "Gửi đồ bạn đang cầm vào tay không của đồng đội bạn chọn, xa tới 8 m, xuyên cả tường");
@@ -475,7 +475,7 @@ namespace ChefSkills
             Vi(Special.HotStreak, "NÓNG TAY", "Đội giao liền mạch không lỡ đơn: mỗi đơn +3% tốc độ (tối đa 15%); tới 8 đơn, mọi kỹ năng +1 trừ CHẠY và LƯỚT");
 
             // 8. Level hazards and vehicles
-            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Ra khỏi cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi 4 s; trong pháo, bấm DÙNG để tự bắn mình đi; lái nhanh hơn 50%");
+            Vi(Special.PortalPro, "CAO THỦ DI CHUYỂN", "Vừa rời cổng dịch chuyển, pháo hay bệ lái: chạy nhanh hơn 40%, lướt không cần hồi trong 4 s; ngồi trong pháo thì bấm DÙNG để tự bắn mình đi; lái bệ nhanh hơn 50%");
             Vi(Special.Lifeguard, "CỨU HỘ", "Đồng đội rơi trong 7 m quanh bạn được kéo lại ngay");
             Vi(Special.SafetyRope, "DÂY AN TOÀN", "Trong 12 s, bạn và đồng đội rơi xuống hố hay nước được đưa về chỗ vừa bước hụt (cả đội)");
             Vi(Special.BeltRush, "BĂNG CHUYỀN NHANH", "Băng chuyền trong 8 m quanh bạn chạy nhanh gấp ba trong 8 s (cả đội: mỗi bếp một người)");
@@ -497,10 +497,10 @@ namespace ChefSkills
             Vi(Special.Germaphobe, "SỢ BẨN", "Bạn không rửa được đĩa, ly, cốc (RỬA ĐĨA không hạ dưới 0 được)");
             Vi(Special.Vegetarian, "ĂN CHAY", "Bạn không nhặt hay bắt thịt, cá sống");
             Vi(Special.Sleepy, "BUỒN NGỦ", "Cứ 30 s bạn ngủ gật 2 s: không đi, thái hay rửa được");
-            Vi(Special.Fragile, "MONG MANH", "Hồi sinh lâu hơn 5 s");
+            Vi(Special.Fragile, "MONG MANH", "Hồi sinh chậm thêm 5 s");
             Vi(Special.ShowOff, "THÍCH KHOE", "Giao xong món nào là đứng tạo dáng 1 s");
             Vi(Special.TunnelVision, "MỘT VIỆC THÔI", "Bạn chỉ làm được ở thớt, bồn rửa hay súng nước bạn dùng đầu tiên");
-            Vi(Special.LoneWolf, "SÓI ĐƠN ĐỘC", "Kỹ năng đặc biệt và hào quang của đồng đội không tác dụng lên bạn");
+            Vi(Special.LoneWolf, "SÓI ĐƠN ĐỘC", "Kỹ năng của đồng đội, kể cả loại tỏa ra xung quanh, không ăn thua gì với bạn");
         }
 
         private static void Vi(Special id, string name, string description)

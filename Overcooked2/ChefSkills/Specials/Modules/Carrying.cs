@@ -1078,7 +1078,7 @@ namespace ChefSkills.Specials
                 if (!container.CanHandlePlacement(new TossCarrier(food, state.Chef), FlatForward(offset), context)) continue;
                 found.Add(new KeyValuePair<float, GameObject>(distance, source));
             }
-            if (found.Count == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "KHÔNG CÓ GÌ HỢP Ở GẦN"));
+            if (found.Count == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "GẦN ĐÂY KHÔNG CÓ GÌ BỎ VÀO ĐƯỢC"));
             found.Sort((a, b) => a.Key.CompareTo(b.Key));
 
             int taken = 0;
@@ -1122,7 +1122,7 @@ namespace ChefSkills.Specials
                 SpecialFx.BurstAll(at, Special.Sweep);
                 taken++;
             }
-            if (taken == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "KHÔNG CÓ GÌ HỢP Ở GẦN"));
+            if (taken == 0) return state.Refuse(Lang.Both("NOTHING IT CAN TAKE NEAR YOU", "GẦN ĐÂY KHÔNG CÓ GÌ BỎ VÀO ĐƯỢC"));
             SpecialFx.MarkAll(held, Special.Sweep, 0.8f, null);
             SpecialFx.TextAll(state.Chef, Lang.BothF("{0} x{1}", "{0} x{1}", SpecialFx.NamePart(Special.Sweep), taken.ToString()), Special.Sweep);
             return true;

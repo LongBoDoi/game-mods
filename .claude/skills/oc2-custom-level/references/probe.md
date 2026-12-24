@@ -8,7 +8,7 @@ A probe starts the game without a window or sound, carries out a list of steps a
 
     SET=<set> STEPS=<absolute path>/steps.txt Overcooked2/CustomLevels/probe/run.sh 240
 
-It installs the set in the player's game, where it stays, and puts saves and settings back. It waits up to 10 minutes if the game is open; then ask the user to say when they are done, don't close it. The game can't be played during the probe. If a run was cut off and says so: `run.sh --restore`.
+It installs the set in the player's game, where it stays, and puts saves and settings back. It waits up to 10 minutes if the game is open; then ask the user to say when they are done, don't close it. The game can't be played during the probe. Other Claude sessions may use the game too: `run.sh` waits for them for 10 minutes and then gives up. Ask them for a turn, never stop their game. If a run was cut off and says so: `run.sh --restore`.
 
 **Windows** (Steam must be running)
 
@@ -30,12 +30,13 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 1|PLAIN;ENGAGE:One|
 25|LOAD:s_<scene>|
 30|GRID;MENU;SERVE;STACKS;HAND|
+1|PLACES:<whole path of the layout file>|
 9|STACKS;POS:traffic|hud
 1|RENDER|
 1|FALL:17.9,-6|
 7|CHEFS;HUDOFF|plain
 1|INSIDE|
-20|COOK;TOP:0,8,3.5,60|
+60|COOK|
 1||cookers
 1|QUIT|
 ```
@@ -44,12 +45,13 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 |---|---|
 | PLAIN | switches off mods that change camera or start (always first) |
 | GRID | stations nobody could use: `bad=0` |
-| MENU | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
+| MENU (20 s after LOAD; at 4 s nearly everything is still "bad") | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
 | COOK, COOK:3 | fills every utensil with the first or the fourth thing made in it, for a photo in the next step |
-| INSIDE (wait 20 s) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
+| HEAT, some seconds after COOK | how long each thing has cooked: more than its own time (`12.3 s of 10`) means that the station heats it; needed for a utensil on a station the game doesn't use it on. It also tells what the player's side knows and which model it shows ("done" once it is ready) |
+| INSIDE (wait 60 s, 100 on a busy computer; no `looks=` line in the log means the next step cut it off; never beside COOK or POUR, which fill the same utensils) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
 | SERVE | hands in the oldest order: score goes up |
 | POUR | for each finished pot, pan, blender... whether the game lets it be emptied onto a clean plate or glass: every one `True` |
-| PLACES | at how many rows of cookers each dish could be made, by what the utensils in the game take: `bad=0` |
+| PLACES:<layout file> | in how many areas each dish could be made, by what the utensils in the game take: `bad=0`. The areas are those of the file's `#!zones` map; give its whole path |
 | HAND, then STACKS some seconds later | a plate and a glass through every pass, and where they came back |
 | POS:name | where objects are; twice, to see that they move |
 | FALL:x,z, then CHEFS | a chef dropped there comes back on the floor |
@@ -65,6 +67,7 @@ For belts and teleporters: CONV, BELT, BELTPOS. `Probe.cs` has the rest.
 - `unresolved level references` means a null in one of the level's lists, and the level doesn't start.
 - "Default audio device was changed" is the computer, not the level.
 - On a Mac, in `hud.png` the cooking signs over the pots stand too far out sideways, because the game without a window thinks the screen is 4:3. That is the photo's fault. Trust the panels and the kitchen.
+- Leave at least 1 s between two photos. A row of them without a pause crashed the game.
 - Look at the photos yourself. A clean log does not show boats in houses, white leaves or a bird over the stove.
 
 Don't use the other probes here for a level: those of ChefCam, ChefMemory and LastFrontier open a window.

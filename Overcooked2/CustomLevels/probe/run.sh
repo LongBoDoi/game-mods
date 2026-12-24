@@ -10,9 +10,10 @@ M="$G/Overcooked2.app/Contents/Resources/Data/Managed"; C="$G/BepInEx/core"
 SAVE="$HOME/Library/Application Support/unity.Team17.Overcooked2"
 DIYSAVE="$G/BepInEx/plugins/OC2DIYLevel/savefiles"
 LOCK="$G/BepInEx/.probe-lock"; SET="${SET:-orbitgalley}"
+GAME="$G/Overcooked2.app/Contents/MacOS/Overcooked2"   # not the copies of the game that other sessions probe in
 restore() {  # always runs, even if this script is killed mid-run
   trap '' INT TERM HUP  # a second signal must not cut it short
-  pkill -x Overcooked2 2>/dev/null; sleep 2
+  pkill -f "$GAME" 2>/dev/null; sleep 2
   rm -rf "$G/BepInEx/plugins/LevelProbe" "$G/BepInEx/probe"; rm -f "$LOCK"
   rm -rf "$SAVE" && cp -Rp "$B/save" "$SAVE" && rm -rf "$DIYSAVE" && cp -Rp "$B/diysave" "$DIYSAVE" \
     && defaults import unity.Team17.Overcooked2 "$B/prefs.plist" && rm -rf "$B" \
@@ -21,7 +22,7 @@ restore() {  # always runs, even if this script is killed mid-run
 [ "${1:-}" = --restore ] && { [ ! -d "$B" ] || restore; exit; }
 [ -d "$B" ] && { echo "an earlier run did not put the player's files back; run: $0 --restore"; exit 1; }
 for i in $(seq 1 120); do
-  if ! pgrep -x Overcooked2 >/dev/null && [ ! -e "$LOCK" ]; then break; fi
+  if ! pgrep -f "$GAME" >/dev/null && [ ! -e "$LOCK" ]; then break; fi
   [ $i -eq 120 ] && { echo "game busy for 10 min; abort"; exit 1; }; sleep 5
 done
 echo "game-mods level-work probe $(date)" > "$LOCK"; trap 'rm -f "$LOCK"' EXIT
@@ -41,6 +42,6 @@ cd "$G"; : > BepInEx/LogOutput.log
 (taskpolicy -b ./run_bepinex.sh -batchmode -NSAppSleepDisabled YES > /dev/null 2>&1 &)  # no window, no sound, background priority: it must not disturb whoever uses this Mac
 limit=${1:-240}
 for i in $(seq 1 $((limit / 3))); do sleep 3; grep -q "PROBE DONE" BepInEx/LogOutput.log && break; done
-sleep 4; pkill -x Overcooked2 2>/dev/null; sleep 3
+sleep 4; pkill -f "$GAME" 2>/dev/null; sleep 3
 mkdir -p "$W/shots"; rm -f "$W/shots/"*.png; cp "$G/BepInEx/probe/"*.png "$W/shots/" 2>/dev/null; cp BepInEx/LogOutput.log "$W/last-log.txt"
 echo "run done"

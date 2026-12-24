@@ -1233,7 +1233,7 @@ namespace ChefSkills.Specials
         {
             Warp.InitMasks();
             landing = anchor = origin;
-            reason = Lang.Both("NO COUNTER WITHIN 7 M", "KHÔNG CÓ BÀN TRONG 7 M");
+            reason = Lang.Both("NO COUNTER WITHIN 7 M", "KHÔNG CÓ QUẦY TRONG 7 M");
             forward = Warp.Flat(forward);
             for (int a = 0; a < GrappleAngles.Length; a++)
             {
@@ -1254,7 +1254,7 @@ namespace ChefSkills.Specials
                 if (!found || !Warp.IsCounter(hit.collider)) continue;
                 if (hit.distance < 1.3f)
                 {
-                    reason = Lang.Both("ALREADY AT THE COUNTER", "ĐÃ Ở SÁT BÀN");
+                    reason = Lang.Both("ALREADY AT THE COUNTER", "ĐÃ Ở SÁT QUẦY");
                     continue;
                 }
                 // Back off from the counter until there's floor to stand on (gaps in between are flown over).
@@ -1269,7 +1269,7 @@ namespace ChefSkills.Specials
                         return true;
                     }
                 }
-                reason = Lang.Both("NO FLOOR BY THE COUNTER", "CẠNH BÀN KHÔNG CÓ SÀN");
+                reason = Lang.Both("NO FLOOR BY THE COUNTER", "CẠNH QUẦY KHÔNG CÓ SÀN");
             }
             return false;
         }
@@ -1357,7 +1357,7 @@ namespace ChefSkills.Specials
             }
             // The owner's own position at the press: no need to wait for its proposal.
             Vector3 here = chef.RequestPosition, ground;
-            if (!Warp.Floor(here, here.y, 0.4f, out ground) || Warp.Deadly(ground)) return chef.Refuse(Lang.Both("NOT ON SOLID FLOOR", "KHÔNG ĐỨNG TRÊN SÀN VỮNG"));
+            if (!Warp.Floor(here, here.y, 0.4f, out ground) || Warp.Deadly(ground)) return chef.Refuse(Lang.Both("NOT ON SOLID FLOOR", "CHƯA ĐỨNG TRÊN SÀN CHẮC"));
             SendRecall(chef, RecallPlanted, ground, ground);
             return true;
         }

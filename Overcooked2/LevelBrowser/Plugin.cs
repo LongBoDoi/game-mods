@@ -56,7 +56,7 @@ namespace LevelBrowser
                     new ConfigurationManagerAttributes { DispName = Lang.T("Skip level key", "Phím bỏ qua màn"), Order = 0 }));
             LevelGrid = Config.Bind(Lang.Key("General", "Chung"), "LevelGrid", true,
                 new ConfigDescription(Lang.T("Show a More Levels set's levels as a grid of pictures. Off: the pack's plain list.",
-                    "Hiện các màn của một bộ màn More Levels dạng lưới có ảnh. Tắt: danh sách chữ của pack."), null,
+                    "Hiện các màn trong Thêm màn chơi thành lưới có ảnh. Tắt thì hiện danh sách chữ như bình thường."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Level grid with pictures", "Lưới màn chơi có ảnh"), Order = 1 }));
             Thumbnails.Host = this;
             harmony = new Harmony(Id);

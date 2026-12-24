@@ -782,12 +782,12 @@ namespace ChefSkills
                     foreach (int pick in slot.Specials)
                         if (taken.Contains((Special)pick)) clash = (Special)pick;
                     if (clash != Special.None)
-                        Deny(slot, Lang.F("{0} IS TAKEN: ONE PER KITCHEN", "{0} ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT", SpecialCatalog.NameOf(clash)));
+                        Deny(slot, Lang.F("{0} IS TAKEN: ONE PER KITCHEN", "{0} ĐÃ CÓ NGƯỜI CHỌN: MỖI BẾP MỘT NGƯỜI", SpecialCatalog.NameOf(clash)));
                     else if (SpecialCatalog.TwoActives(SpecialCatalog.Enforce(slot.Specials)) &&
                              SpecialInput.SwitchNameFor(slot.Player) == null && SpecialInput.Skill2NameFor(slot.Player) == null)
                         // Without a SKILL 2 or switch key the skill in slot 2 could never be used.
                         Deny(slot, Lang.T("TWO ACTIVES NEED A SKILL 2 OR SWITCH KEY: SET ONE IN SETTINGS",
-                            "HAI CHỦ ĐỘNG CẦN PHÍM KỸ NĂNG 2 HOẶC PHÍM ĐỔI: CHỈNH TRONG CÀI ĐẶT"));
+                            "CÓ HAI CHỦ ĐỘNG THÌ CẦN PHÍM KỸ NĂNG 2 HOẶC PHÍM ĐỔI: CHỈNH TRONG CÀI ĐẶT"));
                     else if (slot.FreePoints == 0)
                     {
                         PlaySound(GameOneShotAudioTag.UISelect);

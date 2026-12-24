@@ -1,6 +1,6 @@
 ﻿<#
     Checks how TiengViet matches other mods' words on screen (ShownTexts, the Text rows of
-    mods.tsv): exact rows, Chinese-only rows in English, {0} patterns with the parts looked up
+    mods.tsv): exact rows, Chinese-only rows in English, both kinds of Chinese, {0} patterns with the parts looked up
     again, the same placeholder twice, and Default (Steam) changing nothing. It loads the built
     DLL and calls the matcher directly, so no game is needed (only its assemblies).
 
@@ -30,7 +30,8 @@ $entry = $bind.MakeGenericMethod($langType).Invoke($cfg, @('General', 'Language'
 $plugin.GetField('Language', $any).SetValue($null, $entry)
 $st = $mod.GetType('TiengViet.ShownTexts')
 $add = $st.GetMethod('Add', $any); $tr = $st.GetMethod('Translate', $any)
-function Row($s, $e, $v) { [void]$add.Invoke($null, @([string]$s, [string]$e, [string]$v, [int]1)) }
+# Words by the codes of Plugin.Codes: en, zh-CN, zh-TW, vi. Without Chinese, the mod's own stays.
+function Row($s, $e, $v, $cn = '', $tw = '') { [void]$add.Invoke($null, [object[]]@([string]$s, [string[]]@($e, $cn, $tw, $v), [int]1)) }
 Row 'Search' 'Search' 'Tìm'
 Row '投掷达人' 'Throw Master' 'Cao thủ ném'
 Row 'Loaded {0} levels in {1}s' 'Loaded {0} levels in {1}s' 'Đã tải {0} màn trong {1} giây'
@@ -76,4 +77,13 @@ Expect Vietnamese 'Preset: Saved 3  ▼' 'Mẫu: Đã lưu 3  ▼'
 Row 'Chef missing' 'Chef missing' 'Thiếu đầu bếp'
 Expect Vietnamese "Chef missing`nSaved 2`nsomething else" "Thiếu đầu bếp`nĐã lưu 2`nsomething else"
 Expect English "Chef missing`n投掷达人" "Chef missing`nThrow Master"
+# Both kinds of Chinese, from the English or the Simplified words a mod shows; none = its own.
+Row 'Close board' 'Close board' 'Đóng bảng' '关闭面板' '關閉面板'
+Expect Chinese 'Close board' '关闭面板'
+Expect ChineseTraditional 'Close board' '關閉面板'
+Expect ChineseTraditional '关闭面板' '關閉面板'
+Row 'Zoom: {0}%' 'Zoom: {0}%' 'Thu phóng: {0}%' '缩放：{0}%' '縮放：{0}%'
+Expect ChineseTraditional '缩放：50%' '縮放：50%'
+Expect ChineseTraditional 'Search' 'Search'
+Expect ChineseTraditional 'Mode: Author' 'Mode: Author'
 if ($fail) { Write-Host "$fail FAILED"; exit 1 } else { Write-Host "ShownTexts: $script:checks checks passed." }

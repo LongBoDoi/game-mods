@@ -42,6 +42,8 @@ namespace ChefBots
         private struct Mouth { internal Vector3 C, Front; internal float Arc, R, Lo, Hi; }
 
         internal readonly List<Jump> Jumps = new List<Jump>();
+        /// <summary>Portals, cannons, walkways or moving floors join parts of this kitchen: a way across takes a wait or a ride.</summary>
+        internal bool InParts { get { return Jumps.Count > 0 || belts.Count > 0 || decks != null; } }
         private readonly List<Jump> doors = new List<Jump>();
         private Jump[] jumpAt;
         private readonly List<Mouth> mouths = new List<Mouth>();

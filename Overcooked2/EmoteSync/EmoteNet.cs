@@ -14,13 +14,15 @@ namespace EmoteSync
     /// member data, the per-member key/value store Steam keeps for each lobby and sends to everyone
     /// in it (the game itself never uses it). Each machine writes two keys of its own:
     ///   emotesync.profile  its emote settings (see <see cref="EmoteProfile"/>), rewritten whenever
-    ///                      they change, or "3|off" when HostTools' emote text is off;
+    ///                      they change, or "4|off" when HostTools' emote text is off;
     ///   emotesync.emote    the last emote one of its players started (see <see cref="SentEmote"/>),
-    ///                      only when it couldn't go over the game's own connection.
-    /// Emotes go over the game's own connection when every other machine has this version, marked
-    /// with <see cref="GamePrefix"/> and taken out before the game reads it: so an emote arrives
-    /// with the game's own emote message, by the same path (RelayNet's relay too), not seconds later
-    /// through Steam's lobby servers, and two quick emotes are both seen.
+    ///                      only when it couldn't reach everyone over the game's own connection.
+    /// Emotes go over the game's own connection to every machine that has this version, marked with
+    /// <see cref="GamePrefix"/> and taken out before the game reads it. The game only ever connects
+    /// each client to the host, so a client sends its emotes to the host, which passes them on at
+    /// once: a packet straight to another client would first have to open a connection, which takes
+    /// Steam seconds. So an emote arrives with the game's own emote message, by the same path
+    /// (RelayNet's relay too), and two quick emotes are both seen.
     /// A machine that writes neither has no Emote Sync (or an older one), and its chefs' bubbles are
     /// left as the game draws them.
     /// </summary>
@@ -103,30 +105,36 @@ namespace EmoteSync
             if (!Online) return;
             s_seq = (s_seq + 1) & 0x7FFFFFFF;
             sent.Seq = s_seq;
-            string value = sent.Format();
-            if (!SendOverGame(value)) SteamMatchmaking.SetLobbyMemberData(s_lobby, EmoteKey, value);
+            bool all = SendOverGame(sent);
+            if (!all || !EveryoneHasSync) SteamMatchmaking.SetLobbyMemberData(s_lobby, EmoteKey, sent.Format());
         }
 
         /// <summary>
-        /// To every other machine over the game's connection. False when someone can't read it,
-        /// the connection isn't open, it doesn't fit the game's receive buffer, or a send failed:
-        /// then it goes in lobby data (a machine that got both ignores the second by its Seq).
+        /// Over the game's connection: from a client to the host, which passes it on, and from the
+        /// host to every other machine with Emote Sync. A client whose host doesn't have it sends to
+        /// the others itself. False when the connection isn't open, it doesn't fit the game's receive
+        /// buffer, or a send failed: then it goes in lobby data (a machine that got both ignores the
+        /// second by its Seq).
         /// </summary>
-        private static bool SendOverGame(string value)
+        private static bool SendOverGame(SentEmote sent)
         {
-            if (!EveryoneHasSync || TransportField == null) return false;
+            if (TransportField == null) return false;
             var platform = GameUtils.RequestManagerInterface<IOnlinePlatformManager>();
             var coordinator = platform != null ? platform.OnlineMultiplayerSessionCoordinator() as SteamOnlineMultiplayerSessionCoordinator : null;
             var transport = coordinator != null ? TransportField.GetValue(coordinator) as SteamOnlineMultiplayerSessionTransportCoordinator : null;
             if (transport == null) return false;
-            byte[] body = Encoding.UTF8.GetBytes(value);
+            byte[] body = Encoding.UTF8.GetBytes(sent.Format());
             if (GamePrefix.Length + body.Length > OnlineMultiplayerConfig.MaxTransportMessageSize) return false;
             var packet = new byte[GamePrefix.Length + body.Length];
             Buffer.BlockCopy(GamePrefix, 0, packet, 0, GamePrefix.Length);
             Buffer.BlockCopy(body, 0, packet, GamePrefix.Length, body.Length);
+
+            CSteamID host = SteamMatchmaking.GetLobbyOwner(s_lobby);
+            if (HasSync(host)) return transport.SendData(host, packet, packet.Length, true);
             bool all = true;
-            foreach (ulong id in s_members.Keys)
-                if (!transport.SendData(new CSteamID(id), packet, packet.Length, true)) all = false;
+            foreach (KeyValuePair<ulong, Member> other in s_members)
+                if (other.Value.HasSync && other.Key != sent.Origin &&
+                    !transport.SendData(new CSteamID(other.Key), packet, packet.Length, true)) all = false;
             return all;
         }
 
@@ -140,7 +148,21 @@ namespace EmoteSync
             if (!Plugin.Enabled.Value || !s_members.TryGetValue(sender.m_SteamID, out member)) return true;
             try
             {
-                Accept(sender, member, SentEmote.Parse(Encoding.UTF8.GetString(data, GamePrefix.Length, size - GamePrefix.Length)));
+                SentEmote sent = SentEmote.Parse(Encoding.UTF8.GetString(data, GamePrefix.Length, size - GamePrefix.Length));
+                if (sent == null) return true;
+                CSteamID host = SteamMatchmaking.GetLobbyOwner(s_lobby);
+                if (sent.Origin != 0)
+                {
+                    // Only the host speaks for others.
+                    if (sender != host || !s_members.TryGetValue(sent.Origin, out member)) return true;
+                    sender = new CSteamID(sent.Origin);
+                }
+                else if (host == s_self)
+                {
+                    sent.Origin = sender.m_SteamID;
+                    SendOverGame(sent);
+                }
+                Accept(sender, member, sent);
             }
             catch (Exception error)
             {
@@ -151,7 +173,7 @@ namespace EmoteSync
 
         private static void Accept(CSteamID id, Member member, SentEmote sent)
         {
-            if (sent == null || (member.HasSeq && sent.Seq == member.LastSeq)) return;
+            if (sent == null || (member.HasSeq && sent.Seq <= member.LastSeq)) return;
             member.HasSeq = true;
             member.LastSeq = sent.Seq;
             EmoteView.RemoteEmote(id, sent);

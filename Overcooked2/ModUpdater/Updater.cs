@@ -19,6 +19,7 @@ namespace ModUpdater
         {
             internal string State = "";
             internal string Installed = "";
+            internal string From = "";     // the release before this update; "" when a helper before 3.2 made it
             internal string Latest = "";
             internal string Error = "";
             internal string Detail = "";
@@ -123,6 +124,7 @@ namespace ModUpdater
                 var report = new Report();
                 report.State = Value(values, "state");
                 report.Installed = Value(values, "installed");
+                report.From = Value(values, "from");
                 report.Latest = Value(values, "latest");
                 report.Error = Value(values, "error");
                 report.Detail = Value(values, "detail");

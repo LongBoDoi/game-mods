@@ -108,7 +108,7 @@ $Targets = @(
         Blurb = 'computer chefs cook with you when friends can''t join (offline co-op, up to 3)'
         Id = 'com.manhl.overcooked2.chefbots'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
-        Blurb = 'our own DIY levels (Orbit Galley, Floating Market) in More Levels; everyone online needs them'
+        Blurb = 'our own DIY levels (Orbit Galley, Markets of Vietnam) in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'LastFrontier'; Kind = 'Mod'
         Blurb = 'its own game mode: co-op farm, restaurant and trips; everyone online needs it'
@@ -1206,7 +1206,7 @@ function Invoke-Install($selected) {
         Write-Note 'Third-party mods : everyone in the match needs the same ones.'
     }
     if ($installedNames -contains 'CustomLevels') {
-        Write-Note 'CustomLevels : More Levels -> Orbit Galley, Floating Market. Everyone in the match needs the same levels.'
+        Write-Note 'CustomLevels : More Levels -> Orbit Galley, Markets of Vietnam. Everyone in the match needs the same levels.'
     }
     if ($installedNames -contains 'LastFrontier') {
         Write-Note 'LastFrontier : Story -> LAST FRONTIER, then a save slot. The host''s PC keeps the campaign.'

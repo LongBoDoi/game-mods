@@ -1061,7 +1061,7 @@ namespace ChefSkills.Specials
                 }
                 chef.SetCount(Special.Bodyguard, guarding);
             }
-            chef.SetStatus("SecondWind", SpecialRuntime.HasBuff(chef, SecondWindBuff) ? Lang.F("{0}: ALL +1, MOVE +3", "{0}: TẤT CẢ +1, CHẠY +3", SpecialCatalog.NameOf(Special.SecondWind)) : null, Special.SecondWind);
+            chef.SetStatus("SecondWind", SpecialRuntime.HasBuff(chef, SecondWindBuff) ? Lang.F("{0}: ALL +1, MOVE +3", "{0}: TẤT CẢ +1, CHẠY & LƯỚT +3", SpecialCatalog.NameOf(Special.SecondWind)) : null, Special.SecondWind);
             // Buffs from a teammate's special show on this player's bar too, not only on theirs.
             int buddy = Mathf.RoundToInt(BuddyStrength * 100f);
             chef.SetStatus("Buddy", SpecialRuntime.HasBuff(chef, BuddyBuff) ? Lang.F("BUDDY +{0}% SPEED", "CẠ CỨNG +{0}% TỐC ĐỘ", buddy) : null, Special.BuddySystem);
@@ -1069,9 +1069,9 @@ namespace ChefSkills.Specials
             chef.SetStatus("Rally", FromTeammate(chef, RallyBuff) ? Lang.F("{0} +{1}% SPEED", "{0} +{1}% TỐC ĐỘ", SpecialCatalog.NameOf(Special.RallyCry), rally) : null, Special.RallyCry);
             bool escorted = FromTeammate(chef, EscortBuff);
             chef.SetStatus("Guarded", !escorted && FromTeammate(chef, GuardedBuff) ? Lang.T("GUARDED: NO KNOCKBACK", "ĐƯỢC BẢO VỆ: KHÔNG BỊ ĐẨY") : null, Special.Bodyguard);
-            chef.SetStatus("Escort", escorted ? Lang.F("{0}: NO KNOCKS, FALLS PUT BACK ({1}s)", "{0}: KHÔNG BỊ ĐẨY, RƠI ĐƯỢC ĐƯA VỀ ({1}s)",
+            chef.SetStatus("Escort", escorted ? Lang.F("{0}: NO KNOCKS, FALLS PUT BACK ({1}s)", "{0}: KHÔNG BỊ ĐẨY, RƠI LÀ ĐƯỢC KÉO LẠI ({1}s)",
                 SpecialCatalog.NameOf(Special.Escort), Mathf.CeilToInt(BuffUntil(chef, EscortBuff) - now)) : null, Special.Escort);
-            chef.SetStatus("Rope", SpecialRuntime.HasBuff(chef, RopeBuff) ? Lang.F("{0}: FALLS PUT BACK ({1}s)", "{0}: RƠI ĐƯỢC ĐƯA VỀ ({1}s)",
+            chef.SetStatus("Rope", SpecialRuntime.HasBuff(chef, RopeBuff) ? Lang.F("{0}: FALLS PUT BACK ({1}s)", "{0}: RƠI LÀ ĐƯỢC KÉO LẠI ({1}s)",
                 SpecialCatalog.NameOf(Special.SafetyRope), Mathf.CeilToInt(BuffUntil(chef, RopeBuff) - now)) : null, Special.SafetyRope);
             chef.SetStatus("Focus", SpecialRuntime.HasBuff(chef, BuffId.WorkSpeed) ? Lang.F("{0}: CHOP & WASH x2 ({1}s)", "{0}: THÁI & RỬA x2 ({1}s)",
                 SpecialCatalog.NameOf(Special.Focus), Mathf.CeilToInt(BuffUntil(chef, BuffId.WorkSpeed) - now)) : null, Special.Focus);
