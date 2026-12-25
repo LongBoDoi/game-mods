@@ -43,6 +43,9 @@ namespace ModUpdater
                 new Change("5.7.22", "UIFixes", "ui-hud", Lang.T(
                     "UI Fixes also moves the kitchen's camera a little, so the orders, coins and clock hide no crate, counter or cooker. Each of the two fixes has its own switch in MOD Settings.",
                     "UI Fixes còn dời camera một chút để đơn món, tiền và đồng hồ không che thùng đồ, quầy hay bếp nấu. Trong MOD Settings, mỗi phần có công tắc riêng.")),
+                new Change("5.7.22", "ChefBots", "bot-halls", Lang.T(
+                    "Bot chefs now manage kitchens split by walls, belts or gaps: they cook on each side and pass or throw food across. They also use bellows, water guns and the big hotpot. Levels made for a set number of players now work with bots from the CHOOSE YOUR SPOT screen.",
+                    "Đầu bếp máy giờ nấu được ở những bếp bị tường, băng chuyền hay khoảng trống chia cắt: mỗi bên tự nấu, rồi chuyền hoặc ném đồ sang. Chúng còn biết dùng ống bễ, súng nước và nồi lẩu lớn. Màn chỉ dành cho đủ số người giờ chơi được với đầu bếp máy thêm ở màn hình CHỌN CHỖ ĐỨNG.")),
                 new Change("5.7.22", "CustomLevels", null, Lang.T(
                     "Stars are easier to reach in Floating Market and Highland Market: four stars now ask for a bit less than a team of bot chefs as big as yours would score.",
                     "Chợ nổi (Floating Market) và Chợ vùng cao (Highland Market) giờ dễ lấy sao hơn: mốc bốn sao thấp hơn một chút so với điểm của một đội đầu bếp máy đông bằng đội của bạn.")),
