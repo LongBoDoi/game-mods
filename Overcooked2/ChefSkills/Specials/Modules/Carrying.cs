@@ -219,13 +219,24 @@ namespace ChefSkills.Specials
                 (item.GetComponent<IngredientPropertiesComponent>() != null || item.GetComponent<LimitedQuantityItem>() != null);
         }
 
-        private static string CleanName(GameObject item)
+        /// <summary>
+        /// The game's own picture of an ingredient, as on the tickets; null for anything else. The
+        /// name of its object is no use to a player: it is English, or a level maker's own.
+        /// </summary>
+        private static Sprite PictureOf(GameObject item)
         {
-            if (item == null) return "";
-            string name = item.name;
-            int clone = name.IndexOf("(Clone)", StringComparison.Ordinal);
-            if (clone > 0) name = name.Substring(0, clone);
-            return name.Replace('_', ' ').Trim();
+            // Food still to be chopped shows what it becomes, a few steps on at most.
+            for (int hop = 0; item != null && hop < 4; hop++)
+            {
+                IngredientPropertiesComponent food = item.GetComponent<IngredientPropertiesComponent>();
+                PreparationContainer bread = item.GetComponent<PreparationContainer>();        // a bun, a tortilla
+                ItemPropertiesComponent fuel = item.GetComponent<ItemPropertiesComponent>();   // firewood
+                Sprite picture = food != null ? food.GetUIIcon() : bread != null ? bread.GetUIIcon() : fuel != null ? fuel.GetUIIcon() : null;
+                if (picture != null) return picture;
+                WorkableItem raw = item.GetComponent<WorkableItem>();
+                item = raw != null ? raw.m_nextPrefab : null;
+            }
+            return null;
         }
 
         // --- stash records (every machine) -------------------------------------------------------
@@ -391,21 +402,21 @@ namespace ChefSkills.Specials
         {
             if (state == null || !state.Local) return;
             string status = null;
+            var pictures = new List<Sprite>();
             if (state.Has(Special.PackMule) || state.Has(Special.Pocket))
             {
                 Special kind = state.Has(Special.Pocket) ? Special.Pocket : Special.PackMule;
                 List<Stashed> list = StashOf(state.Id, kind);
                 state.SetCount(kind, list.Count);
-                if (list.Count > 0)
+                if (list.Count > 0) status = SpecialCatalog.NameOf(kind);
+                for (int i = 0; i < list.Count; i++)
                 {
-                    var names = new List<string>();
-                    for (int i = 0; i < list.Count; i++) names.Add(CleanName(list[i].Item));
-                    status = kind == Special.Pocket ? Lang.F("Pocket: {0}", "Túi: {0}", string.Join(", ", names.ToArray()))
-                        : Lang.F("Back: {0}", "Lưng: {0}", string.Join(", ", names.ToArray()));
+                    Sprite picture = PictureOf(list[i].Item);
+                    if (picture != null) pictures.Add(picture);
                 }
             }
             if (state.Has(Special.Waiter)) state.SetCount(Special.Waiter, StashOf(state.Id, Special.Waiter).Count > 0 ? 2 : 0);
-            state.SetStatus("Carrying", status, state.Has(Special.Pocket) ? Special.Pocket : Special.PackMule);
+            state.SetStatus("Carrying", status, state.Has(Special.Pocket) ? Special.Pocket : Special.PackMule, pictures);
         }
 
         // --- stash: host side ---------------------------------------------------------------------

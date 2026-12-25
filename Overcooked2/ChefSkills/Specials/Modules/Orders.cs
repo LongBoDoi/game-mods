@@ -472,19 +472,6 @@ namespace ChefSkills.Specials
             return timeLeft > 0f && timeLeft <= GoldenHourSeconds;
         }
 
-        internal static string OrderName(OrderDefinitionNode node)
-        {
-            if (node == null || string.IsNullOrEmpty(node.name)) return "?";
-            var words = new List<string>();
-            foreach (string word in node.name.Replace('-', '_').Split('_', ' '))
-            {
-                string lower = word.ToLowerInvariant();
-                if (word.Length == 0 || lower == "order" || lower == "recipe" || lower == "node" || lower == "def") continue;
-                words.Add(word.ToUpperInvariant());
-            }
-            return words.Count > 0 ? string.Join(" ", words.ToArray()) : node.name.ToUpperInvariant();
-        }
-
         // --- speed and skills (every machine) -----------------------------------------------------
 
         /// <summary>Under Pressure: the team's waiting orders beyond the first two (capped).</summary>
@@ -1452,15 +1439,15 @@ namespace ChefSkills.Specials
                 if (orders[i].Lifetime - orders[i].Remaining >= RerollMinAge) target = orders[0];
             if (target == null) return chef.Refuse(Lang.Both("WAIT FOR THE ORDER", "ĐỢI CÓ ĐƠN ĐÃ"));
 
-            // A moment's warning first: the card shakes on every bar (OnRerollActivated), its dish
+            // A moment's warning first: the card shakes on every bar (OnRerollActivated), the skill
             // charges over the pass, and the game's own next order waits so the next card is the
-            // replacement. Then, if the order is still there, it goes.
+            // replacement. Then, if the order is still there, it goes. The card shows which dish:
+            // a recipe has no name for players, only an internal one, the same in every language.
             OrderDefinitionNode old = target.RecipeListEntry != null ? target.RecipeListEntry.m_order : null;
             uint id = target.ID.m_id;
             List<PlateStation> passes = PassesOf(team);
             if (passes.Count > 0)
-                Telegraph.WarnObject(chef, passes[0].gameObject, Special.Reroll, RerollWarnSeconds,
-                    Lang.BothF("{0}: {1}?", "{0}: {1}?", SpecialFx.NamePart(Special.Reroll), OrderName(old)));
+                Telegraph.WarnObject(chef, passes[0].gameObject, Special.Reroll, RerollWarnSeconds, null);
             s_rerollHold[t] = SpecialRuntime.Now + RerollWarnSeconds + 0.2f;
             Telegraph.Schedule(chef, Special.Reroll, RerollWarnSeconds,
                 delegate
@@ -1484,7 +1471,7 @@ namespace ChefSkills.Specials
             bool wasFull = ServerFull(controller);
             TakeDecoy(t, id);
             ServerRemoveOrder(team, id);
-            SpecialFx.TextAllAt(PassPoint(team), Lang.BothF("{0}: {1}", "{0}: {1}", SpecialFx.NamePart(Special.Reroll), OrderName(old)), Special.Reroll);
+            SpecialFx.TextAllAt(PassPoint(team), SpecialFx.NameBoth(Special.Reroll), Special.Reroll);
             if (!wasFull)
             {
                 // Room on every bar: the new order can go out at once.
@@ -1535,10 +1522,7 @@ namespace ChefSkills.Specials
 
             orders = ServerOrders(controller);
             if (orders != null && orders.Count > before && chef != null && chef.Chef != null)
-            {
-                RecipeList.Entry added = orders[orders.Count - 1].RecipeListEntry;
-                SpecialFx.TextAll(chef.Chef, Lang.BothF("NEW: {0}", "MỚI: {0}", OrderName(added != null ? added.m_order : null)), Special.Reroll);
-            }
+                SpecialFx.TextAll(chef.Chef, Lang.Both("NEW ORDER!", "ĐƠN MỚI!"), Special.Reroll);
         }
 
         private static bool ExecuteTimeOut(ChefState chef)

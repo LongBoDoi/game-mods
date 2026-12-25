@@ -2,7 +2,7 @@
 our own (recipe, model and ticket picture). Each dish is cooked in one of its kitchen's six zones (ZONES of the level).
 
 A level is a module in lvgen with its menu, its scenery and its sound, and a layout file: floating.py with market.txt, highland.py with
-highland.txt. Uses build_level.py for the layout file and its reach check, and from lvgen: menu.py (compares foods, counts stars), looks.py,
+highland.txt, trainstreet.py with trainstreet.txt. Uses build_level.py for the layout file and its reach check, and from lvgen: menu.py (compares foods, counts stars), looks.py,
 food.py and inside.py (how the dishes look, on a plate and while they cook), own.py (puts all of that into the info bundle).
 Output: floatingmarket/{info_floatingmarket, a scene per level} next to this file, beside FoodInside.dll: the little plugin that
 shows the dishes inside the utensils. (The folder keeps the name of the first level: that is how players' games know the set.)
@@ -23,15 +23,15 @@ from concurrent.futures import ProcessPoolExecutor
 import UnityPy
 
 import build_level as bl
-from lvgen import clay, floating, food, highland, inside, looks, menu, motion
+from lvgen import clay, floating, food, highland, inside, looks, menu, motion, trainstreet
 from lvgen.deps import bundles_for, scene_roots
 from lvgen.engine import Bundle, _ptrs
 from lvgen.info import build_info, sound_roots
 from lvgen.own import C01, C02, PLATES, STEPS, label, local, pid_of
 from lvgen.scene import Stage, rebuild_preload, relink
 
-LEVELS = (floating, highland)
-SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.3.0", "Markets of Vietnam", "越南市集"
+LEVELS = (floating, highland, trainstreet)
+SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.4.0", "Markets of Vietnam", "越南市集"
 CAB = "CAB-" + hashlib.md5(b"floatingmarket-info-v1").hexdigest()
 OWN = "cab-5532a29ff4f336d166080004ecfe83a7"  # the template scene's info bundle: relink() turns this name into our CAB
 OUT, TEMPLATES = os.path.join(bl.HERE, SET), bl.L + "test_level/info_test_level"
@@ -131,21 +131,23 @@ def own(adder):
     return sorted({*used, "clay"})
 
 
-# ---- the kitchen: tile letters as in build_level.py, plus L blender, Y skewer, N pass from both sides, q and r glasses, space for a pond or outside
+# ---- the kitchen: tile letters as in build_level.py, plus L blender, Y skewer on a barbecue, Z bellows, N pass from both sides, q and r glasses, space for a pond or outside
 S1 = lambda pid: (C01, pid)
 S2 = lambda pid: (C02, pid)
 STATIONS = {  # letter -> (what it is, name, extra turn: the oven's front is its local +z)
     "C": (S1(5650400536228170670), "Counter", 0), "H": (S1(bl.SO["cooker"]), "Cooker", 0), "F": (S1(bl.SO["fryer"]), "FryingStation", 0),
     "M": (S1(-6907833465268447331), "Mixer", 0), "O": (S1(bl.SO["oven"]), "Oven", 180), "L": (S2(-5188812722762389711), "Blender", 0),
     "T": (S1(bl.SO["bin"]), "Bin", 0), "K": (S1(5656033059657639959), "CounterCorner", 0),
+    "Y": (S2(-3822311565700617707), "Barbecue", 90),  # turned, so the skewers, longer than a tile, don't lie on the next barbecue
 }
-STATIONS.update(P=STATIONS["H"], G=STATIONS["H"], Y=STATIONS["H"], E=STATIONS["C"], Q=STATIONS["C"])
+STATIONS.update(P=STATIONS["H"], G=STATIONS["H"], E=STATIONS["C"], Q=STATIONS["C"], Z=STATIONS["C"])
 UTENSILS = {  # what stands on it: letter -> (what it is, name, the step it does)
     "H": (S1(bl.SO["pot"]), "Pot", "pot"), "P": (S1(bl.SO["pan"]), "FryPan", "pan"), "G": (S1(bl.SO["steamer"]), "Steamer", "steam"),
     "F": (S1(bl.SO["basket"]), "FrierBasket", "fry"), "M": (S1(bl.SO["bowl"]), "MixerBowl", "mix"), "L": (S2(3999100490517121638), "BlenderCup", "blend"), "Y": (S2(3976907270894582747), "Skewer", "grill"),
 }
 HATCH_2 = S1(-4048824551273502956)  # its back is open: served from both sides
 BOARD, CRATE, HATCH, EXTINGUISHER = S1(-8887553840048870504), S1(bl.SO["crate"]), S1(bl.SO["serving"]), S1(bl.SO["extinguisher"])
+BELLOWS = S2(4251585867078102828)  # a cold barbecue cooks at a third of the speed
 DISHES = {  # letter of the return -> (the return, its name, what is served on, the clean stack, the dirty stack)
     "R": (S1(bl.SO["plate_return"]), "PlateReturn", S1(-4847062220397295263), S1(bl.SO["plates"]), S1(8857806989590387006)),
     "r": (S2(1893755846540525618), "GlassReturn", S2(8432134487026416231), S2(-5095229361548732815), S2(-3222590336419208229)),
@@ -264,7 +266,8 @@ def problems(lv, grid, crates):
     at = lambda c, r: grid[r][c] if 0 <= r < len(grid) and 0 <= c < len(grid[0]) else " "
     bad += [((c, r), ch, "one can walk out here") for r, row in enumerate(grid) for c, ch in enumerate(row) if ch in bl.STAND and any(at(c + dc, r + dr) == " " for dc, dr in bl.N4)]
     bad += [((0, 0), k, f"chef {k} starts {count[k]} times") for k in "1234" if count[k] != 1]
-    bad += [((0, 0), k, "missing") for k in [*DISHES, *"BXQqTE"] if not count[k]]
+    bad += [((0, 0), k, "missing") for k in [*DISHES, *"BXQqTE", *("Z" if count["Y"] else "")] if not count[k]]
+    bad += [((0, 0), ch, "a crate has the letter of a station") for ch in crates if ch in {*STATIONS, *UTENSILS, *DISHES, *bl.STAND, *"BXxNnqSs "}]
     bad += [((0, 0), ch, f"unknown ingredient {name}") for ch, name in crates.items() if name not in lv.INGREDIENTS]
     bad += [((0, 0), " ", f"no crate gives {name}") for name in lv.INGREDIENTS if not any(crates.get(ch) == name for ch in count)]
     return bad + one_place(lv, grid, crates) + fair(lv, grid) + bl.check_reach([row.replace("N", "X").replace("n", "x") for row in grid])
@@ -288,17 +291,17 @@ def build(lv):
     for r in range(H):
         for c in range(W):
             ch, (x, z), yaw = grid[r][c], pos(c, r), 0 if grid[r][c] in "MOL" else bl.facing(grid, c, r) or 0  # these three show their contents to the camera; a chef can use them from behind
+            if ch == "O" and any(row[c] == "O" for row in grid[r - 1:r] + grid[r + 1:r + 2]):  # in a column the next oven hides the door: it looks to the middle
+                yaw = 90 if c > W // 2 else 270
             if ch in STATIONS:
                 so, name, turn = STATIONS[ch]
                 place("stub", so, nm(name), x, 0.0, z, yaw + turn)
             if ch in UTENSILS:
                 so, name, step = UTENSILS[ch]
-                _, st = place("utensil", so, nm(name), x, 0.6, z, 0, stage.utensils, size(0.68 if ch == "Y" else 1))  # FoodInside.cs makes the skewer that size: the game's lies on the next hob too
+                _, st = place("utensil", so, nm(name), x, 0.6, z, yaw + STATIONS[ch][2] if ch == "Y" else 0, stage.utensils)
                 foods, most = menu.takes(lv, step, lv.ZONES[zone[c, r]])  # only what its own zone cooks, so no dish can be made elsewhere
                 t = s.tt(st)
                 t.update(capacity=most, allowedIngredientSOs=[asset(f) for f in foods.values()], models=[], modelSOs=[])
-                if ch == "Y":
-                    t["allowedCookingStationTypes"] = [1]  # a hob will do: the game cooks skewers on its barbecue only
                 if step in lv.RAW_DONE:  # a second entry for each of our foods: how it looks when it is done
                     done = [(step, f) for f in lv.RAW_DONE[step] if f in foods.values()]
                     t["models"] = [mine(f"in a {step}/{k}") for k in foods] + [mine(f"in a {step}/{label(f)}") for f in done]
@@ -315,6 +318,8 @@ def build(lv):
                 s.tt(st)["spawnerItemPrefabSO"] = stage.ptr(*lv.INGREDIENTS[crates[ch]])
             elif ch == "E":
                 place("stub", EXTINGUISHER, nm("FireExtinguisher"), x, 1.0, z, 0, stage.utensils)
+            elif ch == "Z":
+                place("stub", BELLOWS, nm("Bellows"), x, 0.6, z, 0, stage.utensils)
             elif ch in "Qq":
                 _, _, dish, clean, _ = DISHES["R" if ch == "Q" else "r"]
                 if ch == "q":
@@ -382,7 +387,7 @@ def build(lv):
         for c in s.components(g):
             if s.class_name(c) == "Animator":
                 s.tt(c).update(m_Controller=mine(f"{way}/{i}"), m_CullingMode=0)
-        show(mesh, rocking(g))
+        show(mesh, g if way in getattr(lv, "STEADY", ()) else rocking(g))
     for so, name, x, y, z, yaw, scale in lv.LIFE:
         place("stub", so, nm(name), x, y, z, yaw, river, size(scale))
     level, tile, wide = lv.WATER
@@ -415,7 +420,7 @@ BACK = {1: 7, 2: 7, 3: 6, 4: 6}  # seconds until a plate comes back
 
 
 def stars(lv):
-    return menu.stars(ROUND_TIME, [(does, [lv.FOODS[d] for d in dishes]) for dishes, (_, does, *_) in zip(lv.ZONES, zone_stations(lv, *layout(lv)))])
+    return menu.stars(lv.BOTS, ROUND_TIME, [(does, [lv.FOODS[d] for d in dishes]) for dishes, (_, does, *_) in zip(lv.ZONES, zone_stations(lv, *layout(lv)))])
 
 
 def configs(lv):
@@ -518,6 +523,12 @@ def main():
         return compile_dll()
     names = [name for lv in LEVELS for name in lv.OURS]
     assert len(set(names)) == len(names), "two levels have a dish of the same name"
+    words = os.path.join(bl.HERE, "..", "TiengViet", "mods.tsv")  # players read the names in Vietnamese and Traditional Chinese from there
+    if os.path.exists(words):  # a copy of this folder alone, to compare two builds, has none
+        with open(words, encoding="utf-8") as table:
+            rows = [line.rstrip("\n").split("\t") for line in table if line.startswith("Text\t")]
+        for name, zh in [(NAME, NAME_ZH), *((lv.NAME, lv.NAME_ZH) for lv in LEVELS)]:
+            assert any(row[2] == name and row[4] == zh and row[3] and row[5] for row in rows), f"TiengViet/mods.tsv needs a Text row with {name}, {zh} and the Vietnamese and Traditional Chinese"
     for what, pairs in (("mean different things by the ingredient", {i for lv in LEVELS for i in lv.INGREDIENTS.items()}),
                         ("show the same food in a cooker in different ways:", {(k, dish) for lv in LEVELS for k, (_, dish) in inside.states(lv).items()}),
                         ("show the same food in a pan or on a skewer in different ways:", {((step, f), how) for lv in LEVELS for step, foods in lv.RAW_DONE.items() for f, how in foods.items()})):

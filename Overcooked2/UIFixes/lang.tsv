@@ -1,0 +1,10 @@
+# Chinese for this mod's own text. One row per English text as the code writes it
+# (Lang.T("English", "Vietnamese")); the Vietnamese stays in the code. Cells are in C# escape
+# form: \n is a line break. Keep {0}-style parts, <tags>, [A]-style buttons and key names as they
+# are. An empty cell shows the English. Overcooked2\tools\langtable.py sync adds new texts.
+en	zh-CN	zh-TW
+General	常规	一般
+On: what is in a pot, pan or mixer, and its cooking bar, show on its own tile, so they hide no crate behind it. Off: the game's own icons and bars. Changes show straight away.	开：锅、平底锅、搅拌机里的食材和烹饪进度条都显示在自己的格子上，不会挡住后面的箱子。关：使用游戏原本的图标和进度条。更改立即生效。	開：鍋子、平底鍋、攪拌機裡的食材與烹飪進度條都顯示在自己的格子上，不會擋住後面的箱子。關：使用遊戲原本的圖示與進度條。更改立即生效。
+Ingredients stay on their pot	食材图标留在自己的锅上	食材圖示留在自己的鍋上
+On: the kitchen's camera makes room for the orders, the coins and the clock, so they hide no crate, counter or cooker. In some kitchens it goes a little further away for that. Off: the game's own camera. Changes show straight away.	开：镜头会为订单、金币和计时器让出位置，不让它们挡住箱子、操作台或灶台。有些厨房的镜头会因此稍微拉远。关：使用游戏原本的镜头。更改立即生效。	開：鏡頭會為訂單、金幣和計時器讓出位置，不讓它們擋住箱子、工作檯或爐子。有些廚房的鏡頭會因此稍微拉遠。關：使用遊戲原本的鏡頭。更改立即生效。
+HUD hides no stations	HUD 不挡操作台	HUD 不擋工作檯

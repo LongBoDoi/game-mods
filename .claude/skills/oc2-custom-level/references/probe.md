@@ -8,7 +8,12 @@ A probe starts the game without a window or sound, carries out a list of steps a
 
     SET=<set> STEPS=<absolute path>/steps.txt Overcooked2/CustomLevels/probe/run.sh 240
 
-It installs the set in the player's game, where it stays, and puts saves and settings back. It waits up to 10 minutes if the game is open; then ask the user to say when they are done, don't close it. The game can't be played during the probe. Other Claude sessions may use the game too: `run.sh` waits for them for 10 minutes and then gives up. Ask them for a turn, never stop their game. If a run was cut off and says so: `run.sh --restore`.
+It plays in a private copy of the game, `.tools/oc2-probe-game`, made anew each run (a clone, so it takes no space) with saves and settings of its own. The ChefBots probe uses the same copy. The player's own game is only read: until 25 December 2026 the probe played in it, and when the user opened their game during a run, the probe took over their window. It still waits up to 10 minutes while the game is open or another session's probe runs, and then gives up; ask for a turn, never close their game.
+
+So nothing is installed yet. When the level is good, with the game closed:
+
+    L="$HOME/Library/Application Support/Steam/steamapps/common/Overcooked! 2/BepInEx/plugins/OC2DIYLevel/levels/<set>"
+    pgrep -f "common/Overcooked! 2/Overcooked2.app" || { rsync -a --delete Overcooked2/CustomLevels/<set>/ "$L/" && diff -r Overcooked2/CustomLevels/<set> "$L"; }
 
 **Windows** (Steam must be running)
 
@@ -49,6 +54,8 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 | COOK, COOK:3 | fills every utensil with the first or the fourth thing made in it, for a photo in the next step |
 | HEAT, some seconds after COOK | how long each thing has cooked: more than its own time (`12.3 s of 10`) means that the station heats it; needed for a utensil on a station the game doesn't use it on. It also tells what the player's side knows and which model it shows ("done" once it is ready) |
 | INSIDE (wait 60 s, 100 on a busy computer; no `looks=` line in the log means the next step cut it off; never beside COOK or POUR, which fill the same utensils) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
+| CLICK:confirm, CLICK:decline, CLICK:cancel | presses that button of the dialog on screen (decline: the middle one) |
+| LANG:vi (en, zh-CN, zh-TW) | the mods' own language from now on |
 | SERVE | hands in the oldest order: score goes up |
 | POUR | for each finished pot, pan, blender... whether the game lets it be emptied onto a clean plate or glass: every one `True` |
 | PLACES:<layout file> | in how many areas each dish could be made, by what the utensils in the game take: `bad=0`. The areas are those of the file's `#!zones` map; give its whole path |

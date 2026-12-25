@@ -29,30 +29,28 @@ def score(food):
     return 20 * len(leaves(food)) + (10 + 10 * steps if steps else 0)
 
 
-# Seconds one chef has for each ingredient of a dish, from crate to pass, at the fourth star. In the pack's levels with 20 or more
-# dishes, 2/3/4 players: 5.8/6.6/6.7 in the middle, 3.9/4.8/5.2 in the hardest twentieth, 4.2 with 4 players in the very hardest.
-# Below about 4 nobody can walk, chop and carry. Alone (4.1 in the pack) it is much the same with the game's two chefs, who chop
-# each slice five times, as with ChefBots' one chef, who chops it once.
-PACE = {1: 4.1, 2: 3.9, 3: 4.4, 4: 4.6}
-SHARE = (0.65, 0.78, 0.9, 1)  # of the fourth star. The first then asks for what most of the pack's fourth stars do
+REAL = 1.17  # what ChefBots' bots score in the game for each point in their offline kitchen: 1.17 in Floating Market (180 s), 1.18 in Highland Market (a whole round)
+TOP = 0.9  # the fourth star, in what the bots score when nobody helps them: below it, since people often can't play as fast (the user's rule)
+SHARE = (0.65, 0.78, 0.9, 1)  # of the fourth star
 TIP = 24  # of 32: 8 for a quick dish, times 4 when they go out from left to right
-COOKING = dict(pot=12, pan=12, steam=12, fry=10, bake=10, grill=12, mix=12, blend=12)  # seconds
+COOKING = dict(pot=12, pan=12, steam=12, fry=10, bake=10, grill=36, mix=12, blend=12)  # seconds; a barbecue without bellows, 12 when it is hot
 
 
-def stars(seconds, zones):
-    """{players: scores for 1-4 stars} for a round, almost out of reach on purpose. Bots of ChefBots are players too.
+def stars(bots, seconds, zones):
+    """{players: scores for 1-4 stars} for a round, a bit below what bots score and equally hard for every number of players and in
+    every level. Bots of ChefBots are players too.
+    bots: {players: what as many bots score in ChefBots' offline kitchen (ChefBots/probe/sim/run.sh)}.
     zones: for each part of the kitchen, how many stations it has for each step and the foods made there. Needs a board that is
     always full (min_orders = max_orders)."""
     foods = [f for _, cooked in zones for f in cooked]
-    size, worth = (sum(map(f, foods)) / len(foods) for f in (lambda x: len(leaves(x)), score))
-    out = {}
-    for n, pace in PACE.items():
-        dishes = n * seconds / (pace * size)
+    worth, out = sum(map(score, foods)) / len(foods), {}
+    for n, points in bots.items():
+        top = points * REAL * TOP
         for i, (stations, cooked) in enumerate(zones):
             for step, time in COOKING.items():
-                busy = dishes * sum(x[0] == step for f in cooked for x in nodes(f)) / len(foods) * (time + 4)  # 4 to fill and empty it
+                busy = top / (worth + TIP) * sum(x[0] == step for f in cooked for x in nodes(f)) / len(foods) * (time + 4)  # 4 to fill and empty it
                 assert busy <= 0.8 * seconds * stations.get(step, 0), f"{n} players: too few stations to {step} in zone {i + 1} for the fourth star"
-        out[n] = tuple(round(dishes * (worth + TIP) * part / 50) * 50 for part in SHARE)
+        out[n] = tuple(round(top * part / 50) * 50 for part in SHARE)
     return out
 
 
@@ -110,4 +108,4 @@ def check(lv):
     assert not mixes & set(keys), "a batter that is also a drink"
     assert key(("plate", "Egg")) == "Egg" and key(("blend", "Milk", "Ice")) == key(("mix", "Ice", "Milk")) and key(("pot", "Egg")) != key(("pan", "Egg"))
     assert score(("pot", "Rice")) == 40 and score(("plate", "Egg")) == 20 and score(("plate", ("bake", ("mix", "Flour", "Milk", "Meat")), "Carrot")) == 110
-    assert stars(460, [(dict(pot=9), [("pot", "Rice", "Rice")])])[4] == (10900, 13100, 15100, 16800)  # 200 dishes of 60 + 24
+    assert stars({4: 10000}, 600, [(dict(pot=9), [("pot", "Rice", "Rice")])])[4] == (6850, 8200, 9500, 10550)

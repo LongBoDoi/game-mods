@@ -132,8 +132,8 @@ try {
         }
         if ($found -eq 0) { $failed += "$($type.Name) has [HarmonyPatch] but no patch methods" }
     }
-    if ($patchClasses -ne 4) {
-        $failed += "Expected 4 patch classes (record spots, level intro, pause block, emote block), found $patchClasses"
+    if ($patchClasses -ne 5) {
+        $failed += "Expected 5 patch classes (record spots, level intro, pause block, emote block, network packets), found $patchClasses"
     }
     # The spot screen must wrap ChefSkills' wrapper, so it runs first.
     if (-not $introAfterChefSkills) { $failed += 'The LevelIntroFlowroutine.Run postfix is not [HarmonyAfter("com.manhl.overcooked2.chefskills")]' }

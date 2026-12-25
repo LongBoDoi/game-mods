@@ -6,8 +6,8 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine.SceneManagement;
 
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.1.0")]
 
 namespace ChefBots
 {
@@ -22,7 +22,7 @@ namespace ChefBots
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "com.manhl.overcooked2.chefbots";
-        public const string Version = "1.3.0";
+        public const string Version = "1.3.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> OneChefAlone;

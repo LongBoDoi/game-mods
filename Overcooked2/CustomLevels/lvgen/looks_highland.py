@@ -434,11 +434,10 @@ def on_sticks(*kinds, n=3, bed=True):
 
 DONE = dict(  # on the skewer when it is done, round the z axis, 0.15 long or more
     Meat=lambda: chunk((0.075, 0.075, 0.072), "#7c3a22", 1), Chicken=lambda: chunk((0.072, 0.07, 0.072), "#dc9a44", 2, "#8a4a18"), Mushroom=lambda: cap("#a8714a", "#ecd2a4"),
-    Sausage=lambda: link("#a8402a"), Onion=lambda: wedge_of_onion("#f0cf9a", "#b8804a"), Corn=lambda: cob(0.22, 0.066, "#f7bf2e", "#a8641a"), Potato=lambda: chunk((0.078, 0.074, 0.074), "#e2a840", 4, "#8a5a1c"),
-    Egg=lambda: shell("#edc48e", "#a86a34"))
+    Sausage=lambda: link("#a8402a"), Onion=lambda: wedge_of_onion("#f0cf9a", "#b8804a"), Corn=lambda: cob(0.22, 0.066, "#f7bf2e", "#a8641a"), Potato=lambda: chunk((0.078, 0.074, 0.074), "#e2a840", 4, "#8a5a1c"))
 FRESH = dict(  # and before
     Meat=lambda: chunk((0.075, 0.075, 0.072), "#c4474a", 1, None), Chicken=lambda: chunk((0.072, 0.07, 0.072), "#f2c9b4", 2, None), Mushroom=lambda: cap("#d9c0a0", "#fbf0dc"),
-    Sausage=lambda: link("#d9786a", None), Onion=lambda: wedge_of_onion("#fbf3ff", "#c79ad0"), Corn=lambda: cob(0.22, 0.066), Potato=lambda: chunk((0.078, 0.074, 0.074), "#f8e2a0", 4, None), Egg=lambda: shell("#fdf6ea", None))
+    Sausage=lambda: link("#d9786a", None), Onion=lambda: wedge_of_onion("#fbf3ff", "#c79ad0"), Corn=lambda: cob(0.22, 0.066), Potato=lambda: chunk((0.078, 0.074, 0.074), "#f8e2a0", 4, None))
 
 
 def cap(skin, flesh):
@@ -459,10 +458,6 @@ def wedge_of_onion(colour, edge):
     for i in range(4):
         c.ball((0, 0, 0.036 * (i - 1.5)), (0.078 - 0.006 * (i % 2), 0.066, 0.017), colour if i % 2 else mix(colour, edge, 0.55), 2, 0.03, i, gloss=0.4)
     return c
-
-
-def shell(colour, spot):
-    return Clay().ball((0, 0, 0), (0.078, 0.078, 0.1), colour, 3, 0, 0, gloss=0.3, spots=(spot, 0.18) if spot else None)
 
 
 def thit_xien():
@@ -501,9 +496,9 @@ def khoai_nuong():
     return lay(leaf_mat(0.32), (whole(1), -0.02, 0.15, 8, 0.004), (whole(2), 0.03, 0.03, -6, 0.004), (split, 0.0, -0.12, 5, 0.01))
 
 
-def trung_nuong():
-    one = lambda i: lay(Clay().put(stick(0.6, 0.007), (0.03, 0.062, 0)), *[(Clay().put(shell("#f0cb98", "#a86a34"), scale=0.8), -0.17 + 0.165 * k, 0, 90, 0.062) for k in range(3)])
-    return lay(leaf_mat(0.33), *[(one(i), 0, (i - 1) * 0.145, 4 * (-1) ** i, 0.006) for i in range(3)], (dip("#d8d0c0", 0.06, "#5a4a3a"), 0.24, -0.22))
+def xuc_xich_nuong():
+    one = lambda: Clay().put(stick(0.6, 0.011), (0.06, 0.06, 0)).put(link("#a8402a"), (-0.02, 0.06, 0), yaw=90, scale=(1, 1, 2.1))
+    return lay(leaf_mat(0.33), *[(one(), 0, (i - 1) * 0.15, 4 * (-1) ** i, 0.006) for i in range(3)], (dip("#d8361e", 0.06, "#5a4a3a"), 0.24, -0.22))
 
 
 # ---- sticky rice

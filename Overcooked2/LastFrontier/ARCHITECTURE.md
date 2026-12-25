@@ -9,7 +9,7 @@ Two things ship:
 | Part | What | Where |
 |---|---|---|
 | **LastFrontier.dll** | A BepInEx 5 plugin: the campaign state, the simulation, every new mechanic, sync, saves, HUD and boards, and the procedural art. | `Overcooked2/LastFrontier/` |
-| **Level set `lastfrontier`** | One OC2DIYLevel scene, `s_lf_world`, generated from text layouts: the Homestead hub and the expedition regions side by side. Installed and removed with the DLL (never by CustomLevels), hidden from More Levels. | built by `LastFrontier/levels/build_frontier.py` into `Overcooked2/CustomLevels/lastfrontier/` |
+| **Level set `lastfrontier`** | One OC2DIYLevel scene, `s_lf_world`, generated from text layouts: the Homestead hub and the expedition regions side by side. Installed and removed with the DLL (never by CustomLevels), hidden from More Levels. | built by `LastFrontier/levels/build_frontier.py` into `levels/lastfrontier/` next to it, not part of CustomLevels |
 
 It is built on this repo's own stack: BepInEx + Harmony, the OC2DIYLevel loader and the existing level generator (`CustomLevels/build_level.py`, `lvgen/`). It does not use Swofty Launcher. It needs no other mod besides the level loader, and it does nothing outside its own level.
 
@@ -52,7 +52,7 @@ It is built on this repo's own stack: BepInEx + Harmony, the OC2DIYLevel loader 
 | `Game/` | Scene binding (markers to stations), goods to item mapping, station rules, the clock and timer patches, orders, travel, camera. | Core, Net, Art, UI |
 | `Art/` | Materials from the game's shaders, the mesh kit, the palette, props. | Unity only |
 | `UI/` | Lang, HUD, labels over stations, boards, prompts, the tutorial (`UI/Tutorial.cs`; its step rules are `Core/Tour.cs`). | Core, Unity |
-| `levels/` | Layout text files and the generator script. | the CustomLevels generator |
+| `levels/` | Layout text files, the generator script and the built set (`lastfrontier/`). | the CustomLevels generator |
 | `tests/` | Core tests (mono). | Core |
 | `probe/` | In-game probe for automated checks on the Mac game. | the plugin's debug hooks |
 

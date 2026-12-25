@@ -369,8 +369,13 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
             Copy-Item -LiteralPath $set.FullName -Destination (Join-Path $dist 'levels') -Recurse
             Ok ('{0,-14} level set copied' -f $set.Name)
         }
+        # LastFrontier's scenes belong to that mod, so they get a folder of their own, the same as in the repo.
+        $frontierLevels = Join-Path $dist 'LastFrontier\levels'
+        New-Item -ItemType Directory -Force -Path $frontierLevels | Out-Null
+        Copy-Item -LiteralPath (Join-Path $gameDir 'LastFrontier\levels\lastfrontier') -Destination $frontierLevels -Recurse
+        Ok ('{0,-14} scenes copied' -f 'LastFrontier')
         $built = @(Get-ChildItem -LiteralPath $dist -Filter *.dll)
-        $levelFiles = @(Get-ChildItem -LiteralPath (Join-Path $dist 'levels') -Recurse -File -ErrorAction SilentlyContinue)
+        $levelFiles = @(Get-ChildItem -LiteralPath (Join-Path $dist 'levels'), $frontierLevels -Recurse -File -ErrorAction SilentlyContinue)
 
         # 3 -------------------------------------------------------------------------------
         Step 3 $total $(if ($newest) { "Comparing $($built.Count) DLLs with $newest" } else { 'Comparing with the previous release' })
@@ -407,12 +412,12 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
                         }
                     }
                     # Level bundles are rebuilt byte for byte, so plain bytes compare them.
-                    # Zip entries are "<tag or files>/levels/<set>/<file>" with / or \ (Windows-built zips);
+                    # Zip entries are "<tag or files>/[LastFrontier/]levels/<set>/<file>" with / or \ (Windows-built zips);
                     # match on the part after the first folder.
                     $oldLevels = @{}
                     foreach ($e in $z.Entries) {
                         $rel = ($e.FullName -replace '/', '\') -replace '^[^\\]+\\', ''
-                        if ($rel -like 'levels\*' -and $e.Name) { $oldLevels[$rel] = $e }
+                        if ($rel -match '^(LastFrontier\\)?levels\\' -and $e.Name) { $oldLevels[$rel] = $e }
                     }
                     foreach ($f in $levelFiles) {
                         $rel = $f.FullName.Substring($dist.Length + 1)

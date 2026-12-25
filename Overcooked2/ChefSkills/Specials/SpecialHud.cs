@@ -817,7 +817,7 @@ namespace ChefSkills
         private static readonly Color ChipDark = new Color(0.05f, 0.07f, 0.12f, 1f);
         private static readonly Color ChipNeutral = new Color(0.6f, 0.68f, 0.8f, 1f);
 
-        /// <summary>One status line a module set (STREAK +20%, POCKET: TOMATO...), as a coloured chip.</summary>
+        /// <summary>One status line a module set (STREAK +20%, POCKET with pictures of its food...), as a coloured chip.</summary>
         internal sealed class Chip
         {
             public RectTransform Root;
@@ -825,6 +825,8 @@ namespace ChefSkills
             public Text Label, Glyph;
             public string Key, Text;
             public Special Special = (Special)(-1);
+            public List<Sprite> Pictures;
+            public readonly List<Image> Foods = new List<Image>();
             public float ChangedAt;
         }
 
@@ -1185,7 +1187,8 @@ namespace ChefSkills
                 }
                 string text = Lang.Pick(line.Value).Replace("\n", "  ").ToUpperInvariant();
                 Special special = state.StatusSpecial(line.Key);
-                if (chip.Text != text || chip.Special != special)
+                List<Sprite> pictures = state.StatusPictures(line.Key);
+                if (chip.Text != text || chip.Special != special || chip.Pictures != pictures)
                 {
                     chip.Text = text;
                     chip.Label.text = text;
@@ -1193,6 +1196,19 @@ namespace ChefSkills
                     {
                         chip.Special = special;
                         SpecialFx.ShowIcon(chip.Picture, chip.Glyph, special);
+                    }
+                    if (chip.Pictures != pictures)
+                    {
+                        chip.Pictures = pictures;
+                        foreach (Image food in chip.Foods) Object.Destroy(food.gameObject);
+                        chip.Foods.Clear();
+                        for (int i = 0; pictures != null && i < pictures.Count; i++)
+                        {
+                            Image food = Img(chip.Root, "Food", pictures[i], ChipHeight - 4f);
+                            food.preserveAspect = true;
+                            food.rectTransform.anchorMin = food.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                            chip.Foods.Add(food);
+                        }
                     }
                     chip.ChangedAt = real;
                 }
@@ -1210,7 +1226,13 @@ namespace ChefSkills
                 chip.Dot.gameObject.SetActive(dot);
                 float left = dot ? ChipHeight - 2f : 14f;
                 chip.Label.rectTransform.anchoredPosition = new Vector2(left, 0f);
-                widths[i] = left + chip.Label.preferredWidth + 16f;
+                float right = left + chip.Label.preferredWidth;
+                foreach (Image food in chip.Foods)
+                {
+                    food.rectTransform.anchoredPosition = new Vector2(right + 6f + ChipHeight * 0.5f, 0f);
+                    right += ChipHeight;
+                }
+                widths[i] = right + 16f;
             }
             int start = 0;
             float y = ChipBaseY;

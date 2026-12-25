@@ -98,6 +98,9 @@ $Targets = @(
     [pscustomobject]@{ Key = 'GraphicsPlus'; Kind = 'Mod'
         Blurb = 'sharper image, shadows, AO; set in Settings and pause'
         Id = 'com.manhl.overcooked2.graphicsplus'; LegacyId = $null; Files = @(); Requires = $null }
+    [pscustomobject]@{ Key = 'UIFixes'; Kind = 'Mod'
+        Blurb = 'what is in a pot stays on that pot; orders, coins and clock hide no crates or stations'
+        Id = 'com.manhl.overcooked2.uifixes'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'LevelBrowser'; Kind = 'Mod'
         Blurb = 'More Levels as a picture grid, and random DIY levels; F8 skips, Continue plays the next random level'
         Id = 'com.manhl.overcooked2.levelbrowser'; LegacyId = 'com.manhl.overcooked2.randomlevel'; Files = @(); Requires = 'OC2DIYLevel.dll' }
@@ -738,12 +741,22 @@ function Get-InstalledLevelSets {
     return @(Get-Content -LiteralPath $manifest | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_-]+$' })
 }
 
-# LastFrontier's scenes: a level set the loader reads like any other, installed and removed with
-# LastFrontier itself (its own game mode, hidden from More Levels), never by CustomLevels.
+# LastFrontier's scenes: part of that mod, not of CustomLevels. The loader only reads its own levels folder,
+# so they are copied there, and removed again, with LastFrontier.dll. They lie in LastFrontier\levels in the
+# release zip and in the repo alike.
 $FrontierSet = 'lastfrontier'
 
+function Find-FrontierScenes {
+    foreach ($dir in $here, (Join-Path $here '..\dist'), (Join-Path $here '..')) {
+        $set = Get-LevelSetsIn (Join-Path $dir 'LastFrontier\levels') | Where-Object Name -eq $FrontierSet
+        if ($set) { return $set }
+    }
+    $release = Get-ReleaseDir
+    if ($release) { return Get-LevelSetsIn (Join-Path $release 'LastFrontier\levels') | Where-Object Name -eq $FrontierSet }
+}
+
 function Install-FrontierScenes {
-    $set = @(Find-LevelSets | Where-Object Name -eq $FrontierSet) | Select-Object -First 1
+    $set = Find-FrontierScenes
     if (-not $set) { Write-Warn "LastFrontier's scenes ($FrontierSet) are not in the release; it cannot start without them."; return $false }
     $root = Get-PluginDir "$PackName\levels"
     if (-not (Test-Path -LiteralPath $root)) { Write-Warn "LastFrontier's scenes skipped: the $PackName pack has no levels folder."; return $false }
@@ -761,7 +774,7 @@ function Remove-FrontierScenes {
 }
 
 function Install-CustomLevels {
-    $sets = @(Find-LevelSets | Where-Object Name -ne $FrontierSet)
+    $sets = @(Find-LevelSets)
     if (-not $sets.Count) { Write-Warn 'No level sets found (next to this installer or in the release); skipped CustomLevels.'; return $false }
     $root = Get-PluginDir "$PackName\levels"
     if (-not (Test-Path -LiteralPath $root)) { Write-Warn "Skipped CustomLevels: the $PackName pack has no levels folder."; return $false }

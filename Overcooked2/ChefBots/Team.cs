@@ -14,8 +14,8 @@ namespace ChefBots
     /// added from the lobby (<see cref="Lobby"/>) on the host's machine: the game gives it a lobby slot, a chef
     /// look, a chef in every kitchen, the level variant and chopping rules for the whole team, and shows it to
     /// online guests as one of the host's players. What marks it as a bot is that no pad is engaged for it
-    /// (<see cref="EngagementSlot.Count"/>), which every machine sees, since the slot is part of what the game
-    /// sends about a player. In a kitchen, the host's bot chefs get player numbers Five to Seven: in no
+    /// (its <see cref="EngagementSlot"/> is past Count, another one for each bot), which every machine sees, since the
+    /// slot is part of what the game sends about a player. In a kitchen, the host's bot chefs get player numbers Five to Seven: in no
     /// chef-switching set and with no pad behind them, so only the bot's own controller moves them.
     /// </summary>
     internal static class Team
@@ -31,7 +31,17 @@ namespace ChefBots
         /// <summary>A bot player, on any machine: no pad is engaged for it.</summary>
         internal static bool IsBot(User user)
         {
-            return user != null && user.Engagement == EngagementSlot.Count;
+            return user != null && user.Engagement >= EngagementSlot.Count;
+        }
+
+        /// <summary>A slot of its own for each bot. Players are looked up by machine and slot, on every machine, and Count there
+        /// means "any slot": a bot with it was taken for the host, custom chef and hat included. The game sends 3 bits, so up
+        /// to 7: enough, as one of the four players is always a person.</summary>
+        private static EngagementSlot FreeSlot(FastList<User> users)
+        {
+            EngagementSlot slot = EngagementSlot.Count + 1;
+            while (UserSystemUtils.FindUser(users, null, User.MachineID.Count, slot) != null) slot++;
+            return slot;
         }
 
         /// <summary>The bot players in this list (in lobby order).</summary>
@@ -76,10 +86,17 @@ namespace ChefBots
             int number = CountIn(ServerUserSystem.m_Users) + 1;
             // Added as a remote player would be (a local one with no pad would be taken for the second half
             // of the first player's split pad), then marked local: it stays when the game goes offline.
-            User user = ServerUserSystem.AddUser(false, ServerUserSystem.s_LocalMachineId, null, chef, 0u, EngagementSlot.Count,
+            User user = ServerUserSystem.AddUser(false, ServerUserSystem.s_LocalMachineId, null, chef, 0u, FreeSlot(ServerUserSystem.m_Users),
                 PadSide.Both, TeamID.None, User.PartyPersistance.Remain, null, FreeAvatar(), Lang.F("Bot chef {0}", "Đầu bếp máy {0}", number),
                 User.SplitStatus.NotSplit);
-            if (user != null) user.IsLocal = true;
+            if (user != null)
+            {
+                user.IsLocal = true;
+                // DIYChef told the guests this player's hat inside AddUser, before it was local, and so an empty one: again.
+                MethodInfo hats = AccessTools.Method("OC2DIYChef.PlayerHatNetwork:Broadcast");
+                try { if (hats != null) hats.Invoke(null, null); }
+                catch (Exception error) { Plugin.Fail("PlayerHatNetwork.Broadcast", error); }
+            }
             Plugin.Log.LogInfo(user != null ? "Đã thêm đầu bếp máy " + number + "." : "Không còn chỗ cho đầu bếp máy.");
             return user;
         }
@@ -372,6 +389,36 @@ namespace ChefBots
             }
             catch (Exception error) { Plugin.Fail("TakeChefs", error); Team.Clear(); }
             return __exception;
+        }
+    }
+
+    /// <summary>Host: a bot has its own name on this machine's screens too, as guests see it. Arcade MOD gives every player of
+    /// this machine the host's name as the list comes in, so this runs after it.</summary>
+    [HarmonyPatch(typeof(ClientUserSystem), "OnUsersChanged")]
+    internal static class BotNamePatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Prefix(Serialisable message)
+        {
+            FastList<UserData> users = ((UsersChangedMessage)message).m_Users;
+            for (int i = 0; i < users.Count; i++) users._items[i].displayName = Name(users._items[i].machine, users._items[i].slot, users._items[i].displayName);
+        }
+
+        internal static string Name(User.MachineID machine, EngagementSlot slot, string shown)
+        {
+            User bot = slot > EngagementSlot.Count && Team.Hosting() ? UserSystemUtils.FindUser(ServerUserSystem.m_Users, null, machine, slot) : null;
+            return bot != null ? bot.DisplayName : shown;
+        }
+    }
+
+    /// <summary>The same for a player new in the list.</summary>
+    [HarmonyPatch(typeof(ClientUserSystem), "AddUser")]
+    internal static class NewBotNamePatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(User __result)
+        {
+            __result.DisplayName = BotNamePatch.Name(__result.Machine, __result.Engagement, __result.DisplayName);
         }
     }
 

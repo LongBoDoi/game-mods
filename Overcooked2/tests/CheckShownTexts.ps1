@@ -86,4 +86,18 @@ Row 'Zoom: {0}%' 'Zoom: {0}%' 'Thu phóng: {0}%' '缩放：{0}%' '縮放：{0}%'
 Expect ChineseTraditional '缩放：50%' '縮放：50%'
 Expect ChineseTraditional 'Search' 'Search'
 Expect ChineseTraditional 'Mode: Author' 'Mode: Author'
+# A level search also finds the name on the screen, in capitals or not (ModTexts.FoundByShownName).
+$find = $mod.GetType('TiengViet.ModTexts').GetMethod('FoundByShownName', $any)
+function Finds($lang, $name, $query, $want) {
+    $entry.Value = [Enum]::Parse($langType, $lang)
+    $call = [object[]]@([object[]]@($name, $query), $false); [void]$find.Invoke($null, $call)
+    $script:checks++; if ($call[1] -ne $want) { $script:fail++; Write-Host "FAIL [$lang] search '$query' in '$name' -> $($call[1])" }
+}
+Row 'Floating Market' 'Floating Market' 'Chợ nổi' '水上市场' '水上市場'
+Finds Vietnamese 'Floating Market' 'CHỢ NỔI ' $true
+Finds Vietnamese 'Floating Market' 'phố' $false
+Finds ChineseTraditional '水上市场' '市場' $true
+Finds English '水上市场' 'market' $true
+Finds GameDefault 'Floating Market' 'chợ' $false
+Finds Vietnamese 'Unrelated' 'chợ' $false
 if ($fail) { Write-Host "$fail FAILED"; exit 1 } else { Write-Host "ShownTexts: $script:checks checks passed." }

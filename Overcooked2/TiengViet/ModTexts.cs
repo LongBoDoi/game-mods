@@ -123,6 +123,11 @@ namespace TiengViet
                 if (metadata != null)
                     settingFields = new[] { AccessTools.Field(metadata, "Name"), AccessTools.Field(metadata, "Category"), AccessTools.Field(metadata, "Description") };
             }
+            Type search = AccessTools.TypeByName("OC2DIYLevelSearchTool.SearchState");
+            if (search != null) searchQuery = AccessTools.Field(search, "Query");
+            Hook(harmony, search, "Contains", "FoundByShownName");
+            Hook(harmony, AccessTools.TypeByName("OC2DIYLevelSorting.SearchMatcher"), "Matches", "FoundByShownName");
+            Hook(harmony, AccessTools.TypeByName("Overcooked2RecipeViewer.RecipeUiText"), "Text", "RecipeUnnamed");
             pageType = AccessTools.TypeByName("OC2ModSettings.NativePage");
             pluginType = AccessTools.TypeByName("OC2ModSettings.ModSettingsPlugin");
             FindHostTools();
@@ -162,6 +167,34 @@ namespace TiengViet
             int from = value.StartsWith("✓ ", StringComparison.Ordinal) ? 2 : 0;
             int to = value.EndsWith(" ▾", StringComparison.Ordinal) ? value.Length - 2 : value.Length;
             if (to > from) value = value.Substring(0, from) + Setting(value.Substring(from, to - from)) + value.Substring(to);
+        }
+
+        private static FieldInfo searchQuery;
+
+        /// <summary>
+        /// Both level searches (DIYLevel Search's <c>Contains(name)</c>, Experience Optimization's
+        /// <c>Matches(name, query)</c>) compare with the name in the level's file. A level whose
+        /// name is translated here is found by the name on the screen too, in capitals or not.
+        /// </summary>
+        private static void FoundByShownName(object[] __args, ref bool __result)
+        {
+            if (__result) return;
+            var name = __args[0] as string;
+            string shown = ShownTexts.Translate(name);
+            var query = (__args.Length > 1 ? __args[1] : searchQuery == null ? null : searchQuery.GetValue(null)) as string;
+            if (shown != name && query != null) __result = shown.IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Recipe Viewer, after a card was dragged: its English calls the recipe by the name in the
+        /// level's file, its Chinese leaves that out. So does this, for the words in mods.tsv.
+        /// </summary>
+        private static void RecipeUnnamed(object[] __args, ref string __result)
+        {
+            if (Plugin.Off) return;
+            string key = __args[0].ToString();
+            if (key == "MovedRecipe") __result = "Moved the recipe.";
+            else if (key == "CreatedRow") __result = "Created a new row for the recipe.";
         }
 
         private static FieldInfo[] settingFields;

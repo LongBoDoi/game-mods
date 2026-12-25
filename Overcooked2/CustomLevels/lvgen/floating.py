@@ -74,6 +74,7 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
     Smoothie_Mega=((C02, -2253700215006988202), ("blend", "Banana", "Melon", "Pineapple", "Strawberry")),
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
+BOTS = {1: 3760, 2: 8271, 3: 11807, 4: 14760}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=floating RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
 ZONES = (  # where each dish is cooked: the zones of market.txt, 1 to 6. Every dish has one place, and each side of the kitchen has 50
     # north-west, oven and fryer: bread and what goes into it, cakes, donuts
     ("banh_mi banh_mi_thit banh_mi_trung banh_mi_ga banh_mi_ca banh_mi_tom banh_mi_nam banh_chuoi chuoi_chien banh_trang_nuong cha_gio Cake_Honey "

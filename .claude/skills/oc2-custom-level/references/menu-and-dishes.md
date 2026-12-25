@@ -4,7 +4,7 @@ Full notes, only on some computers (see SKILL.md): `.tools/level-work/feast/matc
 
 ## A food
 
-An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake grill mix blend plate`; `grill` is a skewer on a normal hob (the game's own barbecue only heats with bellows).
+An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake grill mix blend plate`; `grill` is a skewer on the game's own barbecue, never on a hob (the user turned that down). A cold barbecue cooks at a third of the speed (36 s instead of 12), so bellows belong beside it: each puff adds a third of the heat, and full heat is gone after 20 s. ChefBots' bots don't pump.
 
 ```python
 pho_bo=("pot", "Noodles", "Meat", "Onion")
@@ -12,7 +12,7 @@ banh_xeo=("pan", ("mix", "Flour", "Egg", "Prawn"))
 com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 ```
 
-All of it is in the level's module (`lvgen/floating.py`, `lvgen/highland.py`): `OURS` has our dishes (each name is a function in the module it calls `LOOKS`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
+All of it is in the level's module (`lvgen/floating.py`, `lvgen/highland.py`, `lvgen/trainstreet.py`): `OURS` has our dishes (each name is a function in the module it calls `LOOKS`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
 
 ## Rules the game sets (`menu.check()` tests the first three)
 
@@ -35,7 +35,7 @@ All of it is in the level's module (`lvgen/floating.py`, `lvgen/highland.py`): `
 
 | Block | Set |
 |---|---|
-| 770000000 | floatingmarket (both its levels, 354 used) |
+| 770000000 | floatingmarket (all its levels, 508 used) |
 
 ## Path IDs
 
@@ -46,7 +46,7 @@ All of it is in the level's module (`lvgen/floating.py`, `lvgen/highland.py`): `
 
 ## Models and ticket pictures
 
-Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/food.py`, dishes from `lvgen/looks.py` and `looks_highland.py`. 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. x is right, z is away from the chef.
+Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/food.py`, dishes from `lvgen/looks.py`, `looks_highland.py` and `looks_trainstreet.py`. 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. x is right, z is away from the chef.
 
 - Reuse the parts in `food.py`; most new dishes are one line of `lay(...)`, `soup(...)` or `rice_plate(...)`.
 - A dish shows what is in it, so that a player can tell it from its neighbours: change broth, bowl trim and topping, not just the name. Herbs, scallions and chilli are free decoration.

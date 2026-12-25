@@ -227,7 +227,8 @@ Experience Optimization, DIYLevel Search, Long Message Fix, the W and Young leve
 FastInit, Throw Any, Recipe Viewer, HUD Customization (its settings and in-game HUD editor), and
 the plugin names of Clean Plates, Music Sync, Plate Partial Plating, Skip Loading, XH Horde Door
 Menu, XH Horde Score Sync, Horde Repair Inflation, Max Order Count Fix and the W loader's DebugLog
-(which show little else), and the names of this collection's own level sets. HUD Customization hands MOD Settings
+(which show little else), and the names of this collection's own level sets, which the level
+searches of DIYLevel Search and Experience Optimization then find too. HUD Customization hands MOD Settings
 its own English labels, which take the place of the setting names TiengViet gives MOD Settings, so
 its settings are `Text` rows, matched where MOD Settings draws them.
 Not covered: player and level-pack content (names, authors), text a mod truncates to fit before

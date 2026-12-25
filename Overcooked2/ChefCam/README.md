@@ -53,6 +53,8 @@ ChefCam is optional for other mods: they reach it by name (reflection), never by
 - **The mouse**: once a second monitor is open, `Display.RelativeMouseAt(Input.mousePosition)` gives x, y in that monitor's pixels and z = its display; with one monitor use `Input.mousePosition` on display 0. Code that hit-tests the mouse by hand must go through it. Simpler: `internal static bool Views.Mouse(out Camera world, out Vector3 pixel)` gives the `World` camera of the view under the mouse and the mouse in that camera's pixels (for `ScreenPointToRay`), false when no view is under it.
 - **IMGUI** (`OnGUI`) of plugins is drawn on the main monitor only while a second monitor is open.
 
+[UI Fixes](../UIFixes/README.md) moves the views that stand still (**Follow chefs** off) so that the HUD hides no station: after `Views.Follow` it adds to the position of each view's `World` camera. It reads `Plugin.Enabled`, `Views.All`, `Views.s_distance` and `World` by name, so keep those names.
+
 ## With LastFrontier
 
 LastFrontier draws its station labels in every view and moves each view in its chapter pans: it reads `Views.All` and patches `Views.Aim` by name, so keep those names.

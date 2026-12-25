@@ -403,7 +403,7 @@ namespace SlotPicker
                 ulong pc;
                 // A Chef Bots computer chef (a player with no pad engaged) picks nothing: it is ready from the
                 // start and stays where it is unless a player trades spots with it.
-                bool bot = user.Engagement == EngagementSlot.Count;
+                bool bot = user.Engagement >= EngagementSlot.Count;
                 var card = new Card { Local = user.IsLocal && !bot, Bot = bot, Machine = pcs.TryGetValue(user.Machine, out pc) ? pc : 0 };
                 if (bot)
                 {
@@ -1100,7 +1100,7 @@ namespace SlotPicker
             {
                 User user = users._items[i];
                 uint chef = user.EntityID;
-                if (user.Engagement != EngagementSlot.Count || chef == 0 || Spots.ByEntity(chef) == null || Spots.Chef(chef) == null) continue;
+                if (user.Engagement < EngagementSlot.Count || chef == 0 || Spots.ByEntity(chef) == null || Spots.Chef(chef) == null) continue;
                 if (seats.Exists(delegate(Seat s) { return s.Chef == chef; })) continue;
                 AddBotCard(cards, seats, user, chef);
             }

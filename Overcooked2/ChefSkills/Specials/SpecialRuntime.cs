@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -206,6 +207,7 @@ namespace ChefSkills
         // special it belongs to (its colour and icon letters).
         private readonly SortedDictionary<string, string> _statuses = new SortedDictionary<string, string>();
         private readonly Dictionary<string, Special> _statusSpecials = new Dictionary<string, Special>();
+        private readonly Dictionary<string, List<Sprite>> _statusPictures = new Dictionary<string, List<Sprite>>();
         private string _status;
 
         /// <summary>
@@ -217,8 +219,11 @@ namespace ChefSkills
             SetStatus(module, text, Special.None);
         }
 
-        /// <summary>The same, with the special the chip belongs to (shown in its colour, with its icon).</summary>
-        public void SetStatus(string module, string text, Special special)
+        /// <summary>
+        /// The same, with the special the chip belongs to (shown in its colour, with its icon) and
+        /// pictures to show after the text.
+        /// </summary>
+        public void SetStatus(string module, string text, Special special, List<Sprite> pictures = null)
         {
             string current;
             bool had = _statuses.TryGetValue(module, out current);
@@ -227,10 +232,14 @@ namespace ChefSkills
                 if (!had) return;
                 _statuses.Remove(module);
                 _statusSpecials.Remove(module);
+                _statusPictures.Remove(module);
             }
             else
             {
                 _statusSpecials[module] = special;
+                // The same pictures again stay the same list: the bar takes another one for a change.
+                List<Sprite> shown = StatusPictures(module);
+                if (shown == null || pictures == null || !shown.SequenceEqual(pictures)) _statusPictures[module] = pictures;
                 if (had && current == text) return;
                 _statuses[module] = text;
             }
@@ -248,6 +257,13 @@ namespace ChefSkills
         {
             Special special;
             return _statusSpecials.TryGetValue(module, out special) ? special : Special.None;
+        }
+
+        /// <summary>The pictures on a module's chip (null when not given).</summary>
+        public List<Sprite> StatusPictures(string module)
+        {
+            List<Sprite> pictures;
+            return _statusPictures.TryGetValue(module, out pictures) ? pictures : null;
         }
 
         /// <summary>Every module's line, joined (null when none).</summary>

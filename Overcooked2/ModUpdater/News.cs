@@ -34,6 +34,30 @@ namespace ModUpdater
         {
             return new[]
             {
+                new Change("5.7.22", "CustomLevels", "train-street", Lang.T(
+                    "New level: Train Street Market, a square in Hanoi's old quarter. The guests sit in the middle of the kitchen, a train passes right beside it, and there are 100 dishes, from pho to moon cakes. It's in More Levels, in the set Markets of Vietnam.",
+                    "Màn mới: Chợ Phố Đường Tàu (Train Street Market), giữa phố cổ Hà Nội. Khách ngồi ngay giữa bếp, tàu hỏa chạy sát bên, và có 100 món, từ phở đến bánh trung thu. Màn này nằm trong Thêm màn chơi (More Levels), bộ Chợ Việt Nam (Markets of Vietnam).")),
+                new Change("5.7.22", "UIFixes", "ui-pots", Lang.T(
+                    "New mod: UI Fixes. What is in a pot, pan or mixer, and its cooking bar, now show on that pot, not over the crates and pots around it (left: before, right: now).",
+                    "Mod mới: UI Fixes. Nguyên liệu trong nồi, chảo, máy trộn và thanh nấu giờ hiện ngay trên nồi đó, không che thùng đồ và các nồi xung quanh (trái: trước đây, phải: bây giờ).")),
+                new Change("5.7.22", "UIFixes", "ui-hud", Lang.T(
+                    "UI Fixes also moves the kitchen's camera a little, so the orders, coins and clock hide no crate, counter or cooker. Each of the two fixes has its own switch in MOD Settings.",
+                    "UI Fixes còn dời camera một chút để đơn món, tiền và đồng hồ không che thùng đồ, quầy hay bếp nấu. Trong MOD Settings, mỗi phần có công tắc riêng.")),
+                new Change("5.7.22", "CustomLevels", null, Lang.T(
+                    "Stars are easier to reach in Floating Market and Highland Market: four stars now ask for a bit less than a team of bot chefs as big as yours would score.",
+                    "Chợ nổi (Floating Market) và Chợ vùng cao (Highland Market) giờ dễ lấy sao hơn: mốc bốn sao thấp hơn một chút so với điểm của một đội đầu bếp máy đông bằng đội của bạn.")),
+                new Change("5.7.22", "CustomLevels", "barbecue", Lang.T(
+                    "Highland Market's skewers now cook on real barbecues. Keep the coals hot with the bellows, or the skewers take three times as long.",
+                    "Ở Chợ vùng cao (Highland Market), món xiên giờ nướng trên bếp than thật. Cầm ống bễ thổi cho than luôn hồng, không thì nướng lâu gấp ba.")),
+                new Change("5.7.22", "ChefBots", null, Lang.T(
+                    "Online, bot chefs now look the same on every screen: their own chef, hat and name, no longer a copy of the host. Dashing chefs leave their trail of puffs on every screen too. Everyone in the room needs this version.",
+                    "Khi chơi online, đầu bếp máy giờ trông giống nhau trên mọi máy: có hình, mũ và tên riêng, không còn là bản sao của chủ phòng. Đầu bếp lướt đi cũng để lại vệt khói trên mọi máy. Cả phòng đều cần bản này.")),
+                new Change("5.7.22", "ChefSkills", "pocket", Lang.T(
+                    "The skills POCKET and PACK MULE now show pictures of the food you carry instead of its English name.",
+                    "Kỹ năng TÚI ÁO và THỒ HÀNG giờ hiện hình nguyên liệu bạn đang mang thay cho tên tiếng Anh.")),
+                new Change("5.7.22", "TiengViet", null, Lang.T(
+                    "Searching for a level now finds it by the name on your screen, in any of the four languages. More names and messages of other mods are translated, such as hats and bot chefs.",
+                    "Tìm màn chơi giờ ra được theo đúng tên hiện trên màn hình, ở cả bốn ngôn ngữ. Thêm nhiều tên và thông báo của các mod khác đã được dịch, như tên mũ và đầu bếp máy.")),
                 new Change("5.7.21", "CustomLevels", "highland-market", Lang.T(
                     "New level: Highland Market, a village yard with two carp ponds among rice terraces, and 100 dishes, grilled skewers among them. It shares a set with Floating Market in More Levels: Markets of Vietnam.",
                     "Màn mới: Chợ vùng cao (Highland Market), sân làng có hai ao cá chép giữa ruộng bậc thang, 100 món, có cả món xiên nướng. Màn này chung bộ với Chợ nổi (Floating Market) trong Thêm màn chơi (More Levels): Chợ Việt Nam (Markets of Vietnam).")),
