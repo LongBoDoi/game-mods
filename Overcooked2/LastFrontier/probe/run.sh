@@ -13,7 +13,7 @@ SAVE="$HOME/Library/Application Support/unity.Team17.Overcooked2"; DOMAIN=unity.
 M="$G/Overcooked2.app/Contents/Resources/Data/Managed"; C="$G/BepInEx/core"
 GAME="Overcooked2.app/Contents/MacOS"
 LOCK="$G/BepInEx/.probe-lock"; B="$WORK/probe-backup"; RUN="$G/BepInEx/frontier-probe"; LOG="$G/BepInEx/LogOutput.log"
-SET_SRC="${SET_SRC:-$OC2/CustomLevels/lastfrontier}"; SET_DST="$G/BepInEx/plugins/OC2DIYLevel/levels/lastfrontier"
+SET_SRC="${SET_SRC:-$LF/levels/lastfrontier}"; SET_DST="$G/BepInEx/plugins/OC2DIYLevel/levels/lastfrontier"
 # Every path the run may change. restore() puts each back as it was, or removes it if it did not exist.
 KEEP=(
   "$SAVE"

@@ -70,6 +70,8 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $plugins 'RandomLevel\keep.txt')) 'other files in its folder kept'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\manhl_relay_kitchen'))) 'retired Relay Kitchen level removed'
     Check (Installed 'EmoteSync') 'update installed EmoteSync'
+    Check (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\lastfrontier\info_lastfrontier')) 'LastFrontier brought its scenes'
+    Check ((Get-Content -LiteralPath (Join-Path $config 'com.manhl.overcooked2.customlevels.manifest')) -notcontains 'lastfrontier') 'the scenes are not part of CustomLevels'
     Check (Installed 'GraphicsPlus') 'update installed GraphicsPlus'
     Check (-not (Installed 'DIYChefFix')) 'retired DIYChefFix removed'
 

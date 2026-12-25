@@ -14,16 +14,22 @@ POT = 0.36 / 0.293  # the pot's soup is this much wider than a bowl's
 BASE = dict(Flour=("#f6e9c8", 2), Egg=("#f7c948", 1), Milk=("#fffaf0", 1), Honey=("#e9a02c", 0.7), Chocolate=("#4a2513", 3),  # what colours a batter: colour, share
             Cheese=("#ffd257", 1), Strawberry=("#ff7d92", 1), Blackberry=("#7a4a9a", 1))
 strewn = lambda n, r, seed, make: lay(Clay(), *[(make(), x, z, yaw) for x, _, z, yaw in scatter(n, r, seed)])
+def fish_bits():
+    """Raw fish, diced: pink, the skin on one side."""
+    one = lambda i: Clay().ball((0, 0.034, 0), (0.05, 0.032, 0.036), ("#f7a99a", "#fbc4b4")[i % 2], 2, 0.05, i, 0.5, gloss=0.5).ball((0, 0.034, 0.03), (0.051, 0.033, 0.010), "#5f8db0", 1, box=0.5, gloss=0.8)
+    return lay(Clay(), *[(one(i), x, z, yaw % 100 - 50) for i, (x, _, z, yaw) in enumerate(scatter(7, 0.21, 6))])
+
+
 BITS = dict(  # what stays in pieces in it
     Prawn=lambda: prawns(4, 0.15, size=1.2), Meat=lambda: stew_bits(9, 0.24, "#b5614a", 11, 0.04), Onion=lambda: onion_rings(7, 0.042, 3, spread=0.2),
     Carrot=lambda: shredded(16, 0.22, "#ff9430", 5, 0.012, 0.11), Mushroom=lambda: lay(Clay(), *[(mushroom(0.06), 0.17 * math.sin(a), 0.17 * math.cos(a), a * 57) for a in (0.4, 2.5, 4.6)]),
     Chicken=lambda: stew_bits(8, 0.22, "#f0c9a0", 9, 0.045),
-    Fish=lambda: stew_bits(7, 0.22, "#f4e3c4", 6, 0.05), Potato=lambda: potato_bits(9, 0.23, 4, size=0.045), Corn=lambda: corn_bits(44, 0.26, 7),
+    Fish=fish_bits, Potato=lambda: potato_bits(9, 0.23, 4, size=0.045), Corn=lambda: corn_bits(44, 0.26, 7),
     Banana=lambda: lay(Clay(), *[(banana(0.055, 0.02), 0.18 * math.sin(a), 0.18 * math.cos(a), 0, 0.004) for a in (0.2, 1.5, 2.7, 4.0, 5.2)]),
     Chocolate=lambda: lay(Clay(), (chocolate(4, 0.045), 0, 0.1), (chocolate(3, 0.04), 0.08, -0.12, 50)), Honey=lambda: drizzle(0.22, "#ffb52e", 3, 0.012, seed=2),
     Egg=lambda: Clay().ball((-0.14, 0.0, 0.10), (0.055, 0.028, 0.055), "#ffb21c", 2, gloss=0.8), Milk=lambda: drizzle(0.26, "#ffffff", 3, 0.010, seed=5), Flour=lambda: Clay(),
     Cheese=lambda: strewn(4, 0.17, 2, lambda: cheese(0.11)), Sausage=lambda: strewn(4, 0.16, 9, lambda: sausage(0.17, 0.034, "#c9604a", 0)), Salmon=lambda: stew_bits(7, 0.22, "#f58a5c", 6, 0.05),
-    Beans=lambda: beans(34, 0.24, 5, size=0.022), Strawberry=lambda: strewn(5, 0.2, 8, lambda: strawberry(0.05)), Blackberry=lambda: strewn(5, 0.2, 6, lambda: blackberry(0.042)),
+    Beans=lambda: beans(34, 0.24, 5, "#ffc72e", 0.022), Strawberry=lambda: strewn(5, 0.2, 8, lambda: strawberry(0.05)), Blackberry=lambda: strewn(5, 0.2, 6, lambda: blackberry(0.042)),
     Cherry=lambda: strewn(7, 0.22, 4, lambda: Clay().ball((0, 0.03, 0), 0.036, "#c3142d", 2, gloss=1.0)), Apple=lambda: strewn(3, 0.16, 7, lambda: apple_slices(3, 0.06, 0.045)),
 )
 SOUPS = {  # the game's soups and what is boiled for a plate: contents -> (broth, what lies in it)

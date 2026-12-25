@@ -1,5 +1,5 @@
 # Highland Market, 25 x 15 tiles (1.2 m each): one yard with two carp ponds in it, the ring of stations is its wall. North is up.
-# . floor  1-4 chefs  C counter  B board  H pot  P pan  G steamer  Y skewer  F fryer  M mixer  O oven  L blender  K corner
+# . floor  1-4 chefs  C counter  B board  H pot  P pan  G steamer  Y skewer on a barbecue  Z bellows  F fryer  M mixer  O oven  L blender  K corner
 # Xx pass  R plates come back  r glasses come back  Q clean plates  q clean glasses  T bin  E extinguisher  the rest: crates
 # A space that stations close in is a pond: neither floor nor a way through (lvgen/hills.py, ponds).
 # The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
@@ -40,4 +40,4 @@ w...H    8.....f    L...y
 a...QYYYGG.....GGPPPQ...q
 a.......................r
 R.......................R
-KXxekgBhjibmEmuitlBe8pXxK
+KXxkZgBhjibmEmuitlBe8pXxK

@@ -217,10 +217,10 @@ def ponds(rows):
     return void - out
 
 
-def yard(rows, tile=1.2):
+def yard(rows, tile=1.2, slab="#cbc5b3", joint="#bfb8a6", kerb="#b1a996"):
     """The floor of the kitchen that is drawn in rows, top at y = 0: square slabs, all alike, one on each tile. (The user got dizzy from
     flagstones of different shapes and from a star laid in the middle.) A pond gets a stone wall, the outer edge a kerb."""
-    c, water, slab, joint = Clay(), ponds(rows), "#cbc5b3", "#bfb8a6"
+    c, water = Clay(), ponds(rows)
     at = lambda i, j: ((i - len(rows[0]) // 2) * tile, (len(rows) // 2 - j) * tile)
     paved = {(i, j) for j, row in enumerate(rows) for i, ch in enumerate(row) if ch != " "}
     for y, half, colour in (-0.008, tile / 2, joint), (0.0, tile / 2 - 0.025, slab):  # deeper joints lie in shadow, and dark lines flicker
@@ -232,10 +232,10 @@ def yard(rows, tile=1.2):
             if (i + a, j - b) in water:
                 box(c, (x + a * 0.67, -0.95, z + b * 0.67), (0.14 if a else tile, 0.98, 0.14 if b else tile), "#a39c8a")
             elif (i + a, j - b) not in paved:
-                box(c, (x + a * 0.77, VALLEY - 0.02, z + b * 0.77), (0.34 if a else tile - 0.03, 0.04 - VALLEY, 0.34 if b else tile - 0.03), "#b1a996")
+                box(c, (x + a * 0.77, VALLEY - 0.02, z + b * 0.77), (0.34 if a else tile - 0.03, 0.04 - VALLEY, 0.34 if b else tile - 0.03), kerb)
         for a, b in (1, 1), (1, -1), (-1, 1), (-1, -1):
             if not {(i + a, j), (i, j - b), (i + a, j - b)} & (paved | water):
-                box(c, (x + a * 0.77, VALLEY - 0.02, z + b * 0.77), (0.34, 0.04 - VALLEY, 0.34), "#b1a996")
+                box(c, (x + a * 0.77, VALLEY - 0.02, z + b * 0.77), (0.34, 0.04 - VALLEY, 0.34), kerb)
     return c
 
 

@@ -29,6 +29,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #map.pick button:not(.on)>i{opacity:.28}
 #map button.on>i{box-shadow:0 0 0 .22cqw #fff,0 0 1cqw #fff}
 #map .out{padding:0}#map .out>i{border-radius:0;background:var(--water);box-shadow:none;opacity:1!important}
+#space{position:absolute;display:grid;place-items:center;background:#d3c19f;color:var(--dark);font-size:max(13px,1.7cqw);pointer-events:none}
 #map button b{position:absolute;right:-6%;top:-6%;min-width:1.7cqw;height:1.7cqw;padding:0 .3cqw;border-radius:1cqw;background:var(--dark);color:#fff;font:600 max(11px,1.15cqw)/1.7cqw system-ui,sans-serif;z-index:2;display:grid;place-items:center}
 #map button:focus-visible{z-index:4}
 #route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
@@ -91,7 +92,7 @@ const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const TINT = ['#ff9a8a','#7fd6e0','#ffd766','#c3a6f2','#9ddb8c','#f7a9cf','#e8b98a','#a9b8ff','#d5e06b','#b0c4c8'];
 const COOK = {pot:['H','Pot'],pan:['P','Pan'],steam:['G','Steamer'],fry:['F','Fryer'],mix:['M','Mixer'],bake:['O','Oven'],blend:['L','Blender'],grill:['Y','Skewer']};
 const DOES = {pot:'boil',pan:'pan-fry',steam:'steam',fry:'deep-fry',mix:'mix',bake:'bake',blend:'blend',grill:'grill'};
-const NAME = {C:'Counter',B:'Chopping board',T:'Bin',E:'Fire extinguisher',Q:'Clean plates',q:'Clean glasses',R:'Plates come back',r:'Glasses come back',K:'Corner',X:'Serving pass',x:'Serving pass',N:'Serving pass',n:'Serving pass'};
+const NAME = {C:'Counter',B:'Chopping board',T:'Bin',E:'Fire extinguisher',Z:'Bellows for the barbecues',Q:'Clean plates',q:'Clean glasses',R:'Plates come back',r:'Glasses come back',K:'Corner',X:'Serving pass',x:'Serving pass',N:'Serving pass',n:'Serving pass'};
 Object.values(COOK).forEach(([l, n]) => NAME[l] = n);
 const s = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -105,6 +106,7 @@ const ICON = {
  Y:s('<path d="M2 22 22 2" stroke="#8a5227" stroke-width="2"/><circle cx="7" cy="17" r="3.600" fill="#a8402c"/><circle cx="12" cy="12" r="3.600" fill="#ffd257"/><circle cx="17" cy="7" r="3.600" fill="#a8402c"/>'),
  B:s('<rect x="2" y="5" width="20" height="15" rx="2" fill="#ffd3dc"/><path d="m5 17 9-9 3 3-6 6z" fill="#8b98a0"/><path d="m14 8 3-3 3 3-3 3z" fill="#5a3315"/>'),
  T:s('<path d="M4 6h16l-2 16H6z" fill="#2f6b45"/><path d="M2 3h20v4H2z" fill="#1f4a30"/><path d="M9 10v8M15 10v8" stroke="#8fd0a5" stroke-width="1.500"/>'),
+ Z:s('<path d="M4 8 14 4v16L4 16z" fill="#b5763a"/><path d="M14 9h4l5 2v2l-5 2h-4z" fill="#4b5962"/><path d="M1 7h4v2H1zM1 15h4v2H1z" fill="#8a5227"/>'),
  E:s('<path d="M7 9a4 4 0 0 1 10 0v13H7z" fill="#c92f3b"/><path d="M10 2h6v3h-6zM16 3l5 3" stroke="#222" stroke-width="2" fill="#222"/>'),
  Q:s('<ellipse cx="12" cy="17" rx="10" ry="4" fill="#cfd9dc"/><ellipse cx="12" cy="13" rx="10" ry="4" fill="#e6edef"/><ellipse cx="12" cy="9" rx="10" ry="4" fill="#fff" stroke="#b5c3c8"/>'),
  q:s('<path d="M4 4h7l-1 16H5zM13 4h7l-1 16h-5z" fill="#d9f2f7" stroke="#5b97a5"/>'),
@@ -180,8 +182,10 @@ function draw() {
   document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode));
   const lit = t => p ? on.has(t) : area >= 0 ? t.area === area : tile ? t === tile : false;
   $('map').className = p || area >= 0 || tile ? 'pick' : '';
+  const gap = DATA.space ? L.tiles.filter(t => t.ch === ' ') : [], span = k => [Math.min(...gap.map(t => t[k])), Math.max(...gap.map(t => t[k])) + 1], [x, X] = span('c'), [y, Y] = span('r');  // what the level says is in its one space
   $('map').innerHTML = L.tiles.map((t, i) => 'K '.includes(t.ch) ? `<button tabindex="-1" disabled class="${t.ch === ' ' ? 'out' : ''}" style="left:${t.c / W * 100}%;top:${t.r / H * 100}%"><i></i></button>` :
     `<button data-i="${i}" class="${lit(t) ? 'on' : ''}" title="${say(t)}" aria-label="${say(t)}" style="left:${t.c / W * 100}%;top:${t.r / H * 100}%;--c:${mode === 'busy' ? (t.dishes.length ? heat(t.use) : '#d9cdb8') : t.area >= 0 ? TINT[t.area] : '#efe3cc'}"><i>${t.food ? food(t.food) : ICON[t.ch]}</i>${on.has(t) ? `<b>${on.get(t).join('·')}</b>` : ''}</button>`).join('')
+    + (gap.length ? `<div id="space" style="left:${x / W * 100}%;top:${y / H * 100}%;width:${(X - x) / W * 100}%;height:${(Y - y) / H * 100}%">${esc(DATA.space)}</div>` : '')
     + `<svg id="route" viewBox="0 0 ${W} ${H}">${p ? `<polyline points="${p.way.map(q => q[0] + .5 + ',' + (q[1] + .5)).join(' ')}" fill="none" stroke="#fff" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=".05 .3"/><g id="chef" transform="translate(${p.way[0][0] + .5} ${p.way[0][1] + .5})"><circle r=".42" fill="#c92f3b" stroke="#fff" stroke-width=".08"/><path d="M-.24.02a.17.17 0 0 1 .05-.3.2.2 0 0 1 .38 0 .17.17 0 0 1 .05.3v.2h-.48z" fill="#fff"/></g>` : ''}</svg>`;
   $('key').innerHTML = mode === 'busy' ? '<span style="display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px">Used by few dishes <span style="width:140px;height:16px;border-radius:4px;background:linear-gradient(90deg,#fff3dc,#d4213a)"></span> 12 or more. Cookers of one kind in an area share their dishes.</span>'
     : L.names.map((n, i) => `<button data-a="${i}" aria-pressed="${area === i}"><i style="background:${TINT[i]}"></i>${esc(n)} (${L.areas[i].length})</button>`).join('');

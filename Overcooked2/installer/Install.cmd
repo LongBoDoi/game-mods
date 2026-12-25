@@ -5,6 +5,7 @@ rem   ChefSkills       trade skill levels each level, plus special skills
 rem   SlotPicker       pick your starting spot in each kitchen
 rem   ChefCam          a camera per player that follows their chef (split screen or monitors)
 rem   EmoteSync        Arcade MOD emote texts follow each player, synced online
+rem   UIFixes          what is in a pot stays on that pot; orders, coins and clock hide no crates
 rem   LevelBrowser     More Levels picture grid, random DIY levels (needs OC2DIYLevel)
 rem   ChefMemory       each player gets back the chef they last picked (needs OC2DIYChef)
 rem   ChefBots         computer chefs cook with you when friends can't join (offline co-op)

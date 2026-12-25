@@ -65,7 +65,7 @@ echo Built: %DEST%\LastFrontier.dll
 
 rem Installing into the game: its scenes too (the installer does the same), or a slot pick loads nothing.
 if defined OC2_BUILD_OUT goto done
-set "SET_SRC=%~dp0..\CustomLevels\lastfrontier"
+set "SET_SRC=%~dp0levels\lastfrontier"
 set "LEVELS=%GAME_DIR%\BepInEx\plugins\OC2DIYLevel\levels"
 if not exist "%LEVELS%" (
     echo Warning: the OC2DIYLevel pack is not installed, so Last Frontier's scenes were not copied.

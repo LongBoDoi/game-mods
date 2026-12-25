@@ -13,7 +13,7 @@ using UnityEngine;
 /// other models, named "inside/pot/MeatSO+OnionSO" after what is in it. Only for the eye: nothing is sent to the other players.
 /// build_market.py --dll compiles it into the level set's folder, so whoever has the level has this too.
 /// </summary>
-[BepInPlugin("com.manhl.overcooked2.foodinside", "Food Inside", "1.0.1")]
+[BepInPlugin("com.manhl.overcooked2.foodinside", "Food Inside", "1.0.2")]
 [BepInDependency("dev.gua.overcooked.diylevel")]
 public class FoodInside : BaseUnityPlugin
 {
@@ -27,22 +27,11 @@ public class FoodInside : BaseUnityPlugin
     {
         var stub = __instance.GetComponent<PseudoPrefabCookingUtensilStub>();
         if (stub == null || stub.models.Length <= stub.allowedIngredientSOs.Length) return;   // no level of ours
-        if (stub.transform.localScale.x != 1f) Shrink(__instance.childGameObject, stub.transform.localScale.x);
         var view = __instance.childGameObject.AddComponent<UtensilView>();
         foreach (GameObject model in stub.models.Skip(stub.allowedIngredientSOs.Length))
             if (model != null) view.Models[model.name.Substring(model.name.LastIndexOf('/') + 1)] = model;
         view.Names = stub.allowedIngredientSOs.Select(f => f.name).ToArray();
         view.Foods = stub.allowedIngredientSOs.Select(f => RecipeHelper.GetOrderDefinitionNode(f)).ToArray();
-    }
-
-    /// <summary>A shorter skewer: the game's is 1.5 tiles long and lies on the next hob too. The game gives the utensil itself its full
-    /// size back whenever someone puts it down, so its parts are scaled.</summary>
-    private static void Shrink(GameObject skewer, float size)
-    {
-        foreach (Transform part in skewer.transform) part.localScale *= size;
-        var food = skewer.GetComponent<CookableContainer>().m_cosmeticsPrefab.GetComponent<SkewerCosmeticDecisions>();   // the loader's copy for this skewer
-        food.m_contentsOffset *= size;
-        food.m_contentsBounds *= size;
     }
 }
 

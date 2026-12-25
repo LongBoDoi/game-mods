@@ -803,6 +803,7 @@ Text		Rookie	Mới chơi	萌新	萌新
 Text		Pro	Quen tay	熟练	熟練
 Text		Master	Vua bếp	厨神	廚神
 Text		Casual	Thư giãn	休闲	休閒
+Text		None	Không có	无	無
 Text		Level Set	Bộ màn	主题	主題
 Text		Any	Sao cũng được	任意	任意
 Text		Classic	Cổ điển	经典	經典
@@ -856,6 +857,7 @@ Text		A required DIYLevel resource could not be loaded or used. Check prerequisi
 Text		A required DIYLevel resource could not be loaded or used. Check prerequisites and map conflicts.\nLevel set: {0} ({1}), level: {2} ({3})\nResource: prerequisite resource reference is null (asset path unavailable)\nTemplate: {4}\nError: {5}	Không tải hoặc không dùng được một tệp DIYLevel cần có. Hãy kiểm tra xem đã cài đủ các MOD đi kèm chưa và có màn nào xung đột không.\nBộ màn: {0} ({1}), màn: {2} ({3})\nTệp: thiếu, không rõ nằm ở đâu\nMẫu: {4}\nLỗi: {5}	必需的 DIYLevel 资源无法加载或使用，请检查前置和地图冲突。\n关卡集：{0}（{1}），关卡：{2}（{3}）\n资源：前置资源引用为空（无法获取资源路径）\n模板：{4}\n错误：{5}	必需的 DIYLevel 資源無法載入或使用，請檢查前置和地圖衝突。\n關卡集：{0}（{1}），關卡：{2}（{3}）\n資源：前置資源引用為空（無法獲取資源路徑）\n模板：{4}\n錯誤：{5}
 Text		A required DIYLevel resource could not be loaded or used. Check prerequisites and map conflicts.\nLevel set: {0} ({1}), level: {2} ({3})\nResource: prerequisite resource reference is null (asset path unavailable)\nError: {4}	Không tải hoặc không dùng được một tệp DIYLevel cần có. Hãy kiểm tra xem đã cài đủ các MOD đi kèm chưa và có màn nào xung đột không.\nBộ màn: {0} ({1}), màn: {2} ({3})\nTệp: thiếu, không rõ nằm ở đâu\nLỗi: {4}	必需的 DIYLevel 资源无法加载或使用，请检查前置和地图冲突。\n关卡集：{0}（{1}），关卡：{2}（{3}）\n资源：前置资源引用为空（无法获取资源路径）\n错误：{4}	必需的 DIYLevel 資源無法載入或使用，請檢查前置和地圖衝突。\n關卡集：{0}（{1}），關卡：{2}（{3}）\n資源：前置資源引用為空（無法獲取資源路徑）\n錯誤：{4}
 Text		A required DIYLevel resource could not be loaded or used. Check prerequisites and map conflicts.\nLevel set: {0} ({1}), level: {2} ({3})\nResource: {4}\nError: {5}	Không tải hoặc không dùng được một tệp DIYLevel cần có. Hãy kiểm tra xem đã cài đủ các MOD đi kèm chưa và có màn nào xung đột không.\nBộ màn: {0} ({1}), màn: {2} ({3})\nTệp: {4}\nLỗi: {5}	必需的 DIYLevel 资源无法加载或使用，请检查前置和地图冲突。\n关卡集：{0}（{1}），关卡：{2}（{3}）\n资源：{4}\n错误：{5}	必需的 DIYLevel 資源無法載入或使用，請檢查前置和地圖衝突。\n關卡集：{0}（{1}），關卡：{2}（{3}）\n資源：{4}\n錯誤：{5}
+Text	必需的 DIYLevel 资源加载或使用失败，请检查前置、地图冲突。\n所属关卡集: {0}（{1}），关卡: {2} ({3})\n资源：{4}\n错误: {5}	A required DIYLevel resource could not be loaded or used. Check prerequisites and map conflicts.\nLevel set: {0} ({1}), level: {2} ({3})\nResource: {4}\nError: {5}	Không tải hoặc không dùng được một tệp DIYLevel cần có. Hãy kiểm tra xem đã cài đủ các MOD đi kèm chưa và có màn nào xung đột không.\nBộ màn: {0} ({1}), màn: {2} ({3})\nTệp: {4}\nLỗi: {5}	必需的 DIYLevel 资源加载或使用失败，请检查前置、地图冲突。\n所属关卡集: {0}（{1}），关卡: {2} ({3})\n资源：{4}\n错误: {5}	必需的 DIYLevel 資源載入或使用失敗，請檢查前置、地圖衝突。\n所屬關卡集: {0}（{1}），關卡: {2} ({3})\n資源：{4}\n錯誤: {5}
 Text		unknown	không rõ	未知	未知
 Text		unknown resource	không rõ tệp nào	未知资源	未知資源
 Text		Resource load failed	Không tải được tệp	资源加载失败	資源載入失敗
@@ -1010,6 +1012,8 @@ Text		NO HAT	KHÔNG MŨ	无帽子	無帽子
 Text		CHEF HAT	MŨ ĐẦU BẾP	厨师帽	廚師帽
 Text		SANTA	MŨ NOEL	圣诞帽	聖誕帽
 Text		BASEBALL	MŨ LƯỠI TRAI	棒球帽	棒球帽
+Text	Hardhat	HARD HAT	MŨ BẢO HỘ	安全帽	安全帽
+Text	Wizardhat	WIZARD HAT	MŨ PHÙ THỦY	巫师帽	巫師帽
 Text		Press {0} to cycle hats	Nhấn {0} để đổi mũ	按 {0} 换帽子	按 {0} 換帽子
 Text		EDIT	CHỌN LẠI	重新选择	重新選擇
 Text		READY	XONG	确认	確認
@@ -1055,8 +1059,8 @@ Text		Interface	Giao diện	界面设置	介面設定
 Text		Close	Đóng	关闭	關閉
 Text		Delete saved layout	Xóa cách xếp đã lưu	删除此保存布局	刪除此已儲存版面
 Text		Moved row {0} to {1}.	Đã chuyển hàng {0} sang hàng {1}.	已将第 {0} 行移至第 {1} 行。	已將第 {0} 行移至第 {1} 行。
-Text		Created a new row for {0}.	Đã tạo hàng mới cho {0}.	已将菜谱放入新建的一行。	已將食譜放入新建的一行。
-Text		Moved {0}.	Đã chuyển {0}.	已移动菜谱。	已移動食譜。
+Text		Created a new row for the recipe.	Đã tạo hàng mới cho công thức này.	已将菜谱放入新建的一行。	已將食譜放入新建的一行。
+Text		Moved the recipe.	Đã chuyển công thức.	已移动菜谱。	已移動食譜。
 Text		Restored last edited layout ({0} rows).	Đã mở lại cách xếp gần nhất ({0} hàng).	已恢复上次编辑的布局（共 {0} 行）。	已恢復上次編輯的版面（共 {0} 行）。
 Text		Loaded saved layout {0} ({1} rows).	Đã mở cách xếp {0} ({1} hàng).	已载入“{0}”（共 {1} 行）。	已載入「{0}」（共 {1} 行）。
 Text		No custom layout has been saved for this level.	Màn này chưa có cách xếp riêng nào.	此关卡尚无自动保存的自定义布局。	此關卡尚無自動儲存的自訂版面。
@@ -1088,6 +1092,7 @@ Text		Dark	Tối	深色	深色
 Text		Custom color	Màu tùy chỉnh	自定义颜色	自訂顏色
 Text		Image layout	Bố cục ảnh	图片排版	圖片排版
 Text		Margins	Lề	边距	邊距
+Text	无边距	None	Không có	无边距	無邊距
 Text		Compact	Gọn	紧凑	緊湊
 Text		Standard	Chuẩn	标准	標準
 Text		Wide	Rộng	宽松	寬鬆
@@ -1349,6 +1354,13 @@ Text		Donut	Bánh donut	甜甜圈	甜甜圈
 Text		Chips and nuggets	Khoai tây chiên và gà viên	薯条和鸡块	薯條和雞塊
 Text		Steamed dishes	Món hấp	蒸菜	蒸菜
 Text		Other	Khác	其他	其他
+Text		Other - {0}	Khác - {0}	其他 - {0}	其他 - {0}
+Text	Null	Other	Khác	其他	其他
+Text		Campaign	Cốt truyện	故事模式	故事模式
+Text	Xóa trận đã lưu của {0}?	Delete this record for {0}?	Xóa trận đã lưu của {0}?	删除「{0}」的这条记录？	刪除「{0}」的這筆紀錄？
+Text	刪除「{0}」的這筆紀錄？	Delete this record for {0}?	Xóa trận đã lưu của {0}?	删除「{0}」的这条记录？	刪除「{0}」的這筆紀錄？
+Text	Đã loại màn đang chơi · {0}	Current level excluded · {0}	Đã loại màn đang chơi · {0}	当前关卡已排除 · {0}	目前關卡已排除 · {0}
+Text	目前關卡已排除 · {0}	Current level excluded · {0}	Đã loại màn đang chơi · {0}	当前关卡已排除 · {0}	目前關卡已排除 · {0}
 Text		Cooking pot	Nồi	煮锅	煮鍋
 Text		Mixing / blending	Trộn / xay	搅拌／打汁	攪拌／打汁
 Text		Deep fryer	Nồi chiên	油炸锅	油炸鍋
@@ -1383,5 +1395,10 @@ Text		Twin Orbit	Song quỹ đạo	双轨厨房	雙軌廚房
 Text		Rift Decks	Boong tàu khe nứt	裂谷双甲板	裂谷雙甲板
 Text		Floating Market	Chợ nổi	水上市场	水上市場
 Text		Markets of Vietnam	Chợ Việt Nam	越南市集	越南市集
-Text		Highland Market	Chợ vùng cao	高原集市	高原集市
+Text		Highland Market	Chợ vùng cao	高原集市	高原市集
+Text		Train Street Market	Chợ Phố Đường Tàu	火车街市集	火車街市集
+Text		The Last Frontier	The Last Frontier	最后的边疆	最後的邊疆
+# ChefBots: the host's PC words a bot's name once and sends it as text
+Text	Đầu bếp máy {0}	Bot chef {0}	Đầu bếp máy {0}	电脑厨师 {0}	電腦廚師 {0}
+Text	電腦廚師 {0}	Bot chef {0}	Đầu bếp máy {0}	电脑厨师 {0}	電腦廚師 {0}
 Text		Taking too long? Ask the players whose reports are still pending to try these steps:\n1. Update FastInit to 1.9.2 or later. Remove 1.3 if installed; it interferes with newer versions.\n2. Check that DIYLevel's common files and the DIYLevel Web Add-on files are present and intact. Reinstall both mods if needed.\n3. Still stuck? Back up your saves first, then delete OC2DIYLevel and OC2DIYLevelRuntimeWLoader and download the mods and maps again.	Chờ lâu quá? Hãy nhờ những người chưa gửi xong thử các bước sau:\n1. Cập nhật FastInit lên 1.9.2 trở lên. Nếu còn bản 1.3 thì gỡ đi, vì nó làm hỏng các bản mới.\n2. Xem các tệp common của DIYLevel và tệp của DIYLevel Web Add-on có đủ và lành lặn không. Cần thì cài lại cả hai MOD.\n3. Vẫn không được? Hãy cất riêng bản lưu của bạn trước, rồi xóa OC2DIYLevel và OC2DIYLevelRuntimeWLoader, sau đó tải lại MOD và các màn.		

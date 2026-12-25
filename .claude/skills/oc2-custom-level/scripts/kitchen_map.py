@@ -5,7 +5,8 @@ dish, how busy each station is, left against right. Everything is inside the fil
   kitchen_map.py highland --before OLD.json                  the same, with a switch to the older layout that such a file holds
   kitchen_map.py highland --photo FILE.png "What it shows"   adds a photo of the probe (can be given more than once; the first is shown large)
 Start it with scripts/py, as a background command: drawing 100 dishes takes some minutes. For levels with zones (ZONES).
-The page is kitchen_map.html next to this file. The names of dishes and areas are in <layout>.map.json next to the layout."""
+The page is kitchen_map.html next to this file. The names of dishes and areas are in <layout>.map.json next to the layout,
+and what is in the space that the stations close in ("space")."""
 import argparse
 import base64
 import importlib
@@ -118,7 +119,7 @@ def main():
     now = layout(lv, said)
     shots = os.path.join(LEVELS, "shots")
     os.makedirs(shots, exist_ok=True)
-    data = dict(title=lv.NAME, names=said.get("names", {}), dishes=list(lv.FOODS), foods=list(lv.INGREDIENTS), now=now,
+    data = dict(title=lv.NAME, names=said.get("names", {}), space=said.get("space", ""), dishes=list(lv.FOODS), foods=list(lv.INGREDIENTS), now=now,
                 photos=[[uri(Image.open(f).convert("RGB"), "JPEG", quality=88), text] for f, text in a.photo])
     if a.before:
         data["before"] = json.load(open(a.before, encoding="utf-8"))

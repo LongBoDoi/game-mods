@@ -10,7 +10,7 @@ SOs from common02/03 (external-aware pointers), and the plugin's markers:
   Design/LF_Markers (w x h in tiles of 1.2 m, at the rectangle centre; prop yaw in the marker rotation).
   Every place is built into one scene at its PLACES centre, with LF|place|<key>|<w>x<h> at its centre and
   LF|spawn|<key>.<1-4> where chefs arriving there stand.
-Output: Overcooked2/CustomLevels/lastfrontier/{info_lastfrontier, s_lf_world}.
+Output: lastfrontier/{info_lastfrontier, s_lf_world} next to this file.
 Pictures: picture_<scene key>.png next to this file (top-down schematic of each layout).
 
   python build_frontier.py            build, then re-open the bundles and check them
@@ -28,7 +28,7 @@ import build_level as bl  # noqa: E402  (no side effects: its main() runs only a
 
 SET, VERSION = "lastfrontier", "1.0.0"
 CAB = "CAB-" + hashlib.md5(b"lastfrontier-info-v1").hexdigest()
-OUT = os.path.join(CL, SET)
+OUT = os.path.join(HERE, SET)
 T = bl.T
 C01 = "cab-4558fbec2b8aed34ce01f9819ecf7c45"
 C02 = "cab-fda47fdffa73dbc8c09f84c1b164339b"

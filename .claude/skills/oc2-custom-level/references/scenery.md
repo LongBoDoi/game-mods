@@ -2,19 +2,19 @@
 
 ## Lively means
 
-At least one of each: ground or water that fills the picture, things that travel, things that sway or rock, people, plants, animals, and buildings that tell the place. Put them behind the north wall and at both sides; south of the kitchen little is seen. The lists in `lvgen/floating.py` (a river) and `lvgen/highland.py` (land, with a road and a stream) are the pattern: `SCENERY`, `ON_WATER`, `AFLOAT`, `ON_DECK`, `TRAFFIC`, `LIFE`. In all but `ON_DECK` heights count from `WATERLINE`.
+At least one of each: ground or water that fills the picture, things that travel, things that sway or rock, people, plants, animals, and buildings that tell the place. Put them behind the north wall and at both sides; south of the kitchen little is seen. The lists in `lvgen/floating.py` (a river), `lvgen/highland.py` (land, with a road and a stream) and `lvgen/trainstreet.py` (a town without water) are the pattern: `SCENERY`, `ON_WATER`, `AFLOAT`, `ON_DECK`, `TRAFFIC`, `LIFE`. In all but `ON_DECK` heights count from `WATERLINE`.
 
 Sources, cheapest first:
 1. **The game's own props** by path ID (`LIFE`): they come with their animation. 130 measured pieces, one a line with size, cost, tags and notes, are in [props.json](props.json) (search it, don't read it whole; where the notes exist, `.tools/level-work/feast/decor_sheet_*.png` shows them): water, docks, trees, stalls, lanterns, people, birds, butterflies...
-2. **Own models** in clay, as in `lvgen/market.py` (boats, sellers, houses, plants) and `lvgen/hills.py` (terraced fields, a road, carts, animals, villagers).
+2. **Own models** in clay, as in `lvgen/market.py` (boats, sellers, houses, plants), `lvgen/hills.py` (terraced fields, a road, carts, animals, villagers), `lvgen/oldquarter.py` (narrow houses with shops, a city gate, trees, cyclos and motorbikes), `lvgen/railway.py` (a train and its track, houses, guests at tables) and `lvgen/citizens.py` (townspeople, sitting too).
 3. **Parts of other levels' scenes** with `Stage.s.copy_subtree(bundle, object, parent)`: the river tile and the rocking object came that way.
 
 ## Traps
 
 - **Nothing may hide a station.** Birds that fly high pass close to the camera: the parrots had to become smaller and circle over the far corner. Check the route of anything that flies.
 - **Sprite floors turn magenta** on the Mac. Use a mesh with our material: `hills.yard(rows)` lays equal slabs on the layout's tiles and leaves ponds and cut-off corners open; `market.deck(w, d)` is one rectangle and would cover them.
-- Water tiles must reach past the picture's edges at the far end: `frame.py` prints how far the camera sees. Water lies at the module's `WATERLINE` (-0.65 in Floating Market, -0.42 in Highland Market).
-- Rocking moves things about 6 cm to the side.
+- Water tiles must reach past the picture's edges at the far end: `frame.py` prints how far the camera sees. Water lies at the module's `WATERLINE` (-0.65 in Floating Market, -0.42 in Highland Market). A level without water keeps it at -0.6, under the ground.
+- Rocking moves things about 6 cm to the side and tilts them by 2 degrees, which is 0.7 m at the ends of a train. Name the ways of long things in the module's `STEADY`: they don't rock.
 - Cost: compare with a big level of the pack in the same probe run (RENDER). 628 renderers took 16 ms on the user's Mac, `mianhua_17` 21.7 ms.
 - `KillPlane` makes what falls off disappear and chefs come back, with the splash of the set's first level (`onDeathEffectSO=None` in a level's `SOUND` turns it off). `build()` puts it 0.95 m under `WATERLINE`, as deep as in the pack's levels; its size must cover the visible area.
 
@@ -27,6 +27,8 @@ Then, with the level's module:
     <py> .claude/skills/oc2-custom-level/scripts/check_route.py highland
 
 It moves every traveller along its whole way and names each thing it runs into, except the game's own props in `LIFE`: look at those in the photo. It takes seconds and found what photos had missed: five boats sailing through verandas. A wide thing that doesn't fit the channel can lie still at the side instead.
+
+A group of people is one model: where its way turns, it swings round like a rod, and who walks last slides sideways. Keep a turn that is in the picture under 70 degrees a second.
 
 ## Camera
 

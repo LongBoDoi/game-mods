@@ -17,6 +17,7 @@ namespace ChefBots
         internal readonly GridManager Grid = new GridManager();
         internal GridIndex Cell;                               // column and row on the map; of a pass, its first tile
         internal CookingStationType CookType;
+        internal bool Coals;   // a barbecue, which cooks slowly unless somebody pumps
         internal AssembledDefinitionNode Gives;                // a crate's food, once chopped
         internal PickupItemSpawner Crate;
         internal string Plating;                               // what comes back here: "plate" or "glass"
@@ -120,8 +121,8 @@ namespace ChefBots
         private static readonly Dictionary<string, string[]> Takes = new Dictionary<string, string[]>();   // "3pan": what the pans of zone 3 take
         private static readonly Dictionary<char, string> Pots = new Dictionary<char, string>
             { { 'H', "pot" }, { 'P', "pan" }, { 'G', "steam" }, { 'Y', "grill" }, { 'F', "fry" }, { 'M', "mix" }, { 'L', "blend" } };
-        // the foods that are not chopped, by the game's log of Floating Market
-        private static readonly HashSet<string> Whole = new HashSet<string> { "Rice", "Noodles", "Egg", "Flour", "Milk" };
+        // the foods that are not chopped: their items in the game have no WorkableItem
+        private static readonly HashSet<string> Whole = new HashSet<string> { "Rice", "Noodles", "Egg", "Flour", "Milk", "Beans" };
         private static readonly List<KeyValuePair<float, Station>> Returning = Flow.m_plateReturnController.m_platesToReturn;
         private static List<OrderDefinitionNode> s_menu;   // what is ordered this round, and what of it still comes before anything comes again
         private static readonly List<OrderDefinitionNode> Deck = new List<OrderDefinitionNode>();
@@ -217,10 +218,11 @@ namespace ChefBots
                 item = NewPot(name, Zones[r][c]);
                 s.Kind = item.Mix != null ? Spot.Mixer : Spot.Cooker;
                 if (item.Mix == null) s.CookType = item.Cook.Heat;
+                s.Coals = ch == 'Y';
             }
             else switch (ch)
             {
-                case 'C': break;
+                case 'C': case 'Z': break;
                 case 'B': s.Kind = Spot.Board; break;
                 case 'T': s.Kind = Spot.Bin; break;
                 case 'O': s.Kind = Spot.Cooker; s.CookType = CookingStationType.Oven; break;
@@ -380,7 +382,7 @@ namespace ChefBots
                 Thing pot = s.Item;
                 if (pot == null || pot.Count == 0) continue;
                 bool was = pot.Ruined;
-                if (s.Kind == Spot.Cooker) pot.Progress += Frame / pot.Time;
+                if (s.Kind == Spot.Cooker) pot.Progress += Frame / pot.Time * (s.Coals ? 0.33f : 1f);   // the bots don't use bellows
                 if (s.Kind == Spot.Mixer) pot.Mixed += Frame / pot.Mix.AccessMixingTime;
                 if (pot.Ruined && !was) { Score.Burnt++; Log("BURNT " + pot + " on " + s); }
             }

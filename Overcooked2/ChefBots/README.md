@@ -245,7 +245,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
 - **Lobby** (`Lobby.cs`): Harmony patches on the lobby's slot menu add the **ADD BOT CHEF** button (a copy
   of Split Pad, the rows shrinking to fit when another mod adds one too) and give a bot's slot only Remove.
 - **Team** (`Team.cs`): a bot is a player in the game's own player list on the host's machine, with no pad
-  engaged (`EngagementSlot.Count`, which is also what marks a bot on every other machine). So the game itself
+  engaged: its `EngagementSlot` is past `Count`, another one for each bot, which is also what marks a bot on every
+  other machine (`Count` itself means "any slot" when the game looks a player up). So the game itself
   gives it a lobby slot, a colour, a chef in each kitchen, the level variant and chopping speed for the
   whole team, and sends it to online guests. When the kitchen hands out chefs, the host numbers each bot's
   chef Five to Seven (outside every chef-switching set, with no pad behind it) and plugs in the bot
@@ -255,7 +256,7 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   one that fell is waited for.
 - **For a guest** (`Handover.cs`): every bot is planned on the host's machine, so the guest's chef is lent to it. The
   guest asks the host over the game's own connection; once the host says it has the chef, the guest's machine stops
-  moving it and follows the host, as it does every other player's chef. On the way back the guest gets the host's exact
+  moving it and follows the host, as it does every other player's chef (its dash puff and sound included). On the way back the guest gets the host's exact
   position first.
 - **Controller** (`Pad.cs`): each bot chef gets a control scheme of virtual buttons and sticks, read by the
   game's own player controls exactly as a pad would be; the bot never moves a chef any other way. A release

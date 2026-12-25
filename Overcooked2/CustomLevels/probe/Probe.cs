@@ -127,11 +127,16 @@ public class LevelProbe : BaseUnityPlugin
         else if (a == "PAUSE") { var tm = FindObjectOfType<TimeManager>(); if (tm != null) tm.SetPaused(TimeManager.PauseLayer.Main, true, this); }
         else if (a == "HUDOFF") foreach (Canvas c in FindObjectsOfType<Canvas>()) c.enabled = false;
         else if (a == "GRID") Grid();
+        else if (a.StartsWith("CLICK:"))   // the dialog on screen: confirm, decline (its middle button) or cancel
+            foreach (T17DialogBox d in Resources.FindObjectsOfTypeAll<T17DialogBox>().Where(x => x.IsActive))
+            { if (a == "CLICK:confirm") d.Confirm(); else if (a == "CLICK:decline") d.Decline(); else d.Cancel(); }
+        else if (a.StartsWith("LANG:")) AppDomain.CurrentDomain.SetData("com.manhl.overcooked2.language", a.Substring(5));
         else if (a == "MENU") Menu();
         else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0);
         else if (a == "HEAT") foreach (ServerCookingHandler h in ServerCookingHandler.GetCookingHandlers()) { var own = Own(Seen(h)); Logger.LogInfo("HEAT " + h.name + " " + h.transform.position + " " + h.GetCookingProgress() + " s of " + h.AccessCookingTime + ", the client has " + h.GetComponent<ClientCookingHandler>().GetCookingProgress() + " and shows " + (own != null ? own.name : "nothing of ours")); }
         else if (a == "INSIDE") { var all = Utensils(); var sum = new[] { 0, 0, all.Length }; foreach (var box in all) StartCoroutine(Inside(box, sum)); }
         else if (a == "SERVE") Serve();
+        else if (a == "BELLOWS") StartCoroutine(Bellows());
         else if (a == "PLATES") Plates();
         else if (a == "HAND") Hand();
         else if (a == "POUR") Pour();
@@ -450,6 +455,32 @@ public class LevelProbe : BaseUnityPlugin
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 30; i++) { Draw(cam, rt); RenderTexture.active = rt; px.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null; }
         Logger.LogInfo("RENDER " + watch.ElapsedMilliseconds / 30f + " ms a frame, renderers=" + FindObjectsOfType<Renderer>().Length);
+    }
+
+    // BELLOWS: a chef takes the bellows and pumps three times at each barbecue from the south: how hot they get and how fast they cook then
+    private IEnumerator Bellows()
+    {
+        var chef = FindObjectsOfType<PlayerControls>().OrderBy(p => p.name).First(); var body = chef.GetComponent<Rigidbody>();
+        ICarrier hands = chef.GetComponents<MonoBehaviour>().OfType<ICarrier>().First(c => c is ICarrierPlacement);
+        ServerBellowsSpray bellows = FindObjectOfType<ServerBellowsSpray>();
+        ServerAttachStation counter = FindObjectsOfType<ServerAttachStation>().First(t => t.HasItem() && t.InspectItem() == bellows.gameObject);
+        counter.HandlePickup(hands, Vector2.up);
+        yield return new WaitForSeconds(0.6f);
+        ServerHeatedCookingStation[] coals = FindObjectsOfType<ServerHeatedCookingStation>().OrderBy(t => t.transform.position.x).ToArray();
+        Action<string> say = when => { foreach (var c in coals) Logger.LogInfo("BELLOWS " + when + " " + c.transform.position + " heat " + AccessTools.Field(typeof(ServerHeatedStation), "m_heatValue").GetValue(c.GetComponent<ServerHeatedStation>()) + " speed " + AccessTools.Field(typeof(ServerCookingStation), "m_cookingSpeed").GetValue(c)); };
+        say("before, in hand " + (hands.InspectCarriedItem() == bellows.gameObject));
+        foreach (var c in coals)
+            for (int puff = 0; puff < 3; puff++)
+            {
+                Vector3 to = c.transform.position + Vector3.back * 1.2f; to.y = chef.transform.position.y;
+                body.position = to; body.velocity = Vector3.zero; chef.transform.position = to; chef.transform.rotation = Quaternion.identity;
+                AccessTools.Method(typeof(ServerBellowsSpray), "StartSpray").Invoke(bellows, null);
+                yield return new WaitForSeconds(0.6f);
+            }
+        say("after");
+        counter.HandlePlacement(hands, Vector2.up, default(PlacementContext));
+        yield return new WaitForSeconds(0.6f);
+        Logger.LogInfo("BELLOWS back on its counter " + (counter.InspectItem() == bellows.gameObject));
     }
 
     // FALL:<x>,<z> : put the first chef over that (void) spot; CHEFS a few seconds later shows where it respawned.

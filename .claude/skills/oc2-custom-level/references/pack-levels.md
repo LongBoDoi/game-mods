@@ -30,7 +30,7 @@ Columns that need a word: `own` = dishes made by the set itself; `rooms` = separ
 - Big menus drop everything that costs time without being cooking. With 60 or more dishes no level has a belt or a teleporter, and 13 of 14 return the plates clean. Small levels live from such a mechanic: washing up in 76 of the 103 with under 20 dishes.
 - Foods grow much slower than dishes: 1.2 dishes for each food at 20-39 dishes, 2.2 at 60 or more. The basics then stand in several crates.
 - From 20 dishes on, a board is one step from its crate and a cooker 4-5 steps from a pass. Tiny levels are far (4 and 7): there the walk is the difficulty.
-- One player's 4-star score is about 0.3 of four players', in small levels 0.4. Ours are set harder than the pack's, see "Stars" in layout.md.
+- One player's 4-star score is about 0.3 of four players', in small levels 0.4. Ours are set by what bots score, see "Stars" in layout.md.
 - Feasts keep the board full: about a quarter of the levels with 40 or more dishes have as many orders open at least as at most (8-8, 9-9, 10-10), most others at least 3-6.
 - Scenery and size exclude each other in the pack: people stand in 60 of the 103 small levels but in none with 60 or more dishes, and the big ones have about 12 props. A feast that is also lively is what the pack lacks; that is where ours can be better.
 - Some themes come as two maps, one for 1-2 and one for 3-4 players (`dongsanyueshuang`, `nono_4/5`, `patrick_3-6`, `young_1/2`).

@@ -59,7 +59,7 @@ OURS = dict(  # the names are functions in lvgen/looks_highland.py
     che_dau=("pot", "Beans", "Milk"), che_ngo_dau=("pot", "Beans", "Milk", "Corn"),
     # skewers and sticky rice
     thit_xien=("grill", "Meat", "Meat", "Onion"), ga_xien=("grill", "Chicken", "Chicken", "Onion"), xuc_xich_xien=("grill", "Sausage", "Corn"), nam_xien=("grill", "Mushroom", "Onion", "Corn"),
-    xien_thap_cam=("grill", "Meat", "Sausage", "Mushroom"), ga_ngo_xien=("grill", "Chicken", "Corn", "Mushroom"), ngo_nuong=("grill", "Corn"), khoai_nuong=("grill", "Potato"), trung_nuong=("grill", "Egg"),
+    xien_thap_cam=("grill", "Meat", "Sausage", "Mushroom"), ga_ngo_xien=("grill", "Chicken", "Corn", "Mushroom"), ngo_nuong=("grill", "Corn"), khoai_nuong=("grill", "Potato"), xuc_xich_nuong=("grill", "Sausage"),
     xoi_ngu_sac=("steam", "Rice", "Beans", "Corn"), banh_chung=("steam", "Rice", "Meat", "Beans"), com_lam=("steam", "Rice", "Beans"), xoi_ga_ban=("steam", "Rice", "Chicken", "Mushroom"), men_men=("steam", "Corn", "Beans"),
     xoi_thit_nuong=("plate", RICE, ("grill", "Meat"), "Onion"), xoi_ga_nuong=("plate", RICE, ("grill", "Chicken"), "Onion"),
 )
@@ -74,6 +74,7 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
     Fry_Chips=((C01, -2351951517835746060), ("plate", ("fry", "Potato"))), Soup_Mushroom=((C01, -8286950848758818611), ("pot", "Mushroom", "Mushroom", "Mushroom")),
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
+BOTS = {1: 3217, 2: 7296, 3: 10584, 4: 12891}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=highland RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
 ZONES = (  # where each dish is cooked: the zones of highland.txt, 1 to 6. Every dish has one place, and each side of the kitchen has 50
     # north-east, mixer and oven: cakes, breads and pies
     ("banh_dau_tay banh_pho_mai banh_pho_mai_dau banh_sua banh_tam_giac_mach banh_mi_pho_mai banh_sua_man banh_tao_mat_ong banh_rung_den banh_socola "
@@ -91,7 +92,7 @@ ZONES = (  # where each dish is cooked: the zones of highland.txt, 1 to 6. Every
     ("thang_co lau_ca_hoi lau_ga lau_nam pho_tay_bac mi_ca_hoi mi_ga_ngo chao_thit_nam chao_ca_hoi chao_ga_dau ham_ngo_khoai dau_ham sup_khoai_sua sup_ngo_sua "
      "che_dau che_ngo_dau Soup_Mushroom").split(),
     # south-west, skewers and steamer: from the coals, sticky rice
-    ("thit_xien ga_xien xuc_xich_xien nam_xien xien_thap_cam ga_ngo_xien ngo_nuong khoai_nuong trung_nuong xoi_ngu_sac banh_chung com_lam xoi_ga_ban men_men "
+    ("thit_xien ga_xien xuc_xich_xien nam_xien xien_thap_cam ga_ngo_xien ngo_nuong khoai_nuong xuc_xich_nuong xoi_ngu_sac banh_chung com_lam xoi_ga_ban men_men "
      "xoi_thit_nuong xoi_ga_nuong").split(),
 )
 

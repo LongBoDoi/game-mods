@@ -202,6 +202,25 @@ if ($hud) {
     $hc = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($hud.FullName, $reader)
     Assert-Method $hc 'OC2HudCustomization.HudNativeAssets' 'KeepFont' 'UnityEngine.Font' # HeaderFont.GameFontFirst
 }
+# The two level searches (ModTexts.FoundByShownName)
+$searchTool = Get-ChildItem $plugins -Recurse -Filter 'OC2DIYLevelSearchTool.dll' | Select-Object -First 1
+if ($searchTool) {
+    $se = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($searchTool.FullName, $reader)
+    Assert-Method $se 'OC2DIYLevelSearchTool.SearchState' 'Contains' 'System.String'
+    Assert-Field  $se 'OC2DIYLevelSearchTool.SearchState' 'Query'
+}
+$sorting = Get-ChildItem $plugins -Recurse -Filter 'OC2DIYLevel-ExperienceOptimization*.dll' | Select-Object -First 1
+if ($sorting) {
+    $so = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($sorting.FullName, $reader)
+    Assert-Method $so 'OC2DIYLevelSorting.SearchMatcher' 'Matches' 'System.String,System.String'
+}
+$viewer = Get-ChildItem $plugins -Recurse -Filter 'Overcooked2RecipeViewer.dll' | Select-Object -First 1
+if ($viewer) {
+    $rv = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($viewer.FullName, $reader)
+    Assert-Method $rv 'Overcooked2RecipeViewer.RecipeUiText' 'Text' $null      # ModTexts.RecipeUnnamed
+    foreach ($f in 'MovedRecipe', 'CreatedRow') { Assert-Field $rv 'Overcooked2RecipeViewer.UiTextKey' $f }
+    foreach ($t in 'Moved the recipe.', 'Created a new row for the recipe.') { if ($rows -like "Text`t`t$t`t*") { $checked++ } else { $failed += "mods.tsv has no row for '$t'" } }
+}
 # Arcade MOD (HostTools): its names are scrambled, so its text table is found by type (ModTexts.FindHostTools).
 $hostTools = Get-ChildItem $plugins -Recurse -Filter 'HostUtilities.dll' | Sort-Object FullName -Descending | Select-Object -First 1
 if ($hostTools) {

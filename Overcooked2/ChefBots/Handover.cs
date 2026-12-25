@@ -209,7 +209,6 @@ namespace ChefBots
             lerp.StartSynchronising(l.Sync.GetSynchronisedComponent());
             LerperF.SetValue(l.Sync, lerp);
             SetNearby.Invoke(chef, new object[] { new PlayerControls.InteractionObjects() });   // no counter stays lit
-            chef.ThrowIndicator.Hide();
             Follow(l);
             s_lent.Add(l);
             Plugin.Log.LogInfo("Máy chủ phòng chơi thay ở đầu bếp " + id + ".");
@@ -219,6 +218,13 @@ namespace ChefBots
         {
             l.Chef.GetComponent<PlayerControlsImpl_Default>().SetPlayerControlSchemeData(null);
             l.Chef.GetComponent<Rigidbody>().isKinematic = true;
+            l.Chef.ThrowIndicator.Hide();   // a cannon ride shows it
+        }
+
+        /// <summary>Guest: a chef of this machine that a bot on the host's plays now.</summary>
+        internal static bool IsLent(GameObject chef)
+        {
+            return s_lent.Exists(delegate(Lent l) { return l.Chef != null && l.Chef.gameObject == chef && l.ReturnedAt < 0f; });
         }
 
         private static void TakeBack(Lent l)
@@ -335,6 +341,48 @@ namespace ChefBots
         private static bool Prefix(CSteamID fromSteamId, byte[] data, int dataSizeInBytes)
         {
             return !Handover.Received(fromSteamId, data, dataSizeInBytes);
+        }
+    }
+
+    /// <summary>Guest: the puff and sound of a dash, and of a bump, come from the host for other machines' chefs only; this
+    /// machine's own show them on the player's press. A lent chef has no such press, so for these it is another machine's.</summary>
+    [HarmonyPatch(typeof(ClientPlayerControlsImpl_Default), "ApplyServerEvent")]
+    internal static class LentDashPatch
+    {
+        private static void Prefix(ClientPlayerControlsImpl_Default __instance, Serialisable serialisable, out PlayerInputLookup.Player __state)
+        {
+            __state = PlayerInputLookup.Player.Count;
+            var input = serialisable as InputEventMessage;
+            if (input == null || (input.inputEventType != InputEventMessage.InputEventType.Dash && input.inputEventType != InputEventMessage.InputEventType.DashCollision)
+                || !Handover.IsLent(__instance.gameObject)) return;
+            PlayerIDProvider player = __instance.GetComponent<PlayerIDProvider>();
+            __state = player.GetID();
+            player.OverridePlayerId(PlayerInputLookup.Player.Count);
+        }
+
+        [HarmonyFinalizer]
+        private static void Finalizer(ClientPlayerControlsImpl_Default __instance, PlayerInputLookup.Player __state)
+        {
+            if (__state != PlayerInputLookup.Player.Count) __instance.GetComponent<PlayerIDProvider>().OverridePlayerId(__state);
+        }
+    }
+
+    /// <summary>Guest: the trail of puffs behind a chef that runs or dashes. The game draws it while the chef's body has a speed,
+    /// but a chef the host moves is only put from place to place here, so it never had one: its speed is measured instead.</summary>
+    [HarmonyPatch(typeof(PlayerAnimationDecisions), "UpdateVariables")]
+    internal static class TrailPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+        {
+            return code.MethodReplacer(AccessTools.Method(typeof(RigidbodyMotion), "GetVelocity"), AccessTools.Method(typeof(TrailPatch), "Velocity"));
+        }
+
+        private static Vector3 Velocity(RigidbodyMotion motion)
+        {
+            Vector3 velocity = motion.GetVelocity();
+            if (velocity != Vector3.zero || Team.Hosting()) return velocity;
+            PlayerControls chef = motion.GetComponent<PlayerControls>();
+            return chef.enabled ? motion.transform.forward * chef.GetMovementSpeed() : velocity;   // off in a teleporter or flying from a cannon: no trail on the host either
         }
     }
 

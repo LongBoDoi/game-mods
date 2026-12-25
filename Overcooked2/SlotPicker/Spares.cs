@@ -68,6 +68,7 @@ namespace SlotPicker
                 ChefMeshReplacer mesh = spares[i].GetComponentInChildren<ChefMeshReplacer>(true);
                 GameSession.SelectedChefData look = bootstrap != null ? bootstrap.GetDefaultChef(users.Count + i) : null;
                 if (mesh != null && look != null) mesh.SetChefData(look, true);
+                BindHat(spares[i], null);
                 s_spares.Add(Hide(spares[i]));
             }
             if (spares.Count > 0) Plugin.Log.LogInfo("Giữ " + spares.Count + " đầu bếp không ai chơi (ẩn) tới hết màn chọn chỗ.");
@@ -177,6 +178,15 @@ namespace SlotPicker
             get { return s_spares.FindAll(delegate(Spare s) { return s.Provider != null && !s.Taken && !s.Shown; }).Count; }
         }
 
+        private static readonly MethodInfo DiyBind = AccessTools.Method("OC2DIYChef.PlayerHats:Bind");
+
+        /// <summary>DIYChef: whose hat this chef wears. It binds only the chefs players have as the level loads; one it doesn't know
+        /// gets the hat of each PC's own prefer.txt. Kept chefs are bound to nobody first, so it notes the level's own hat.</summary>
+        private static void BindHat(PlayerIDProvider chef, User owner)
+        {
+            if (DiyBind != null) DiyBind.Invoke(null, new object[] { chef.gameObject, owner, false });
+        }
+
         private static readonly MethodInfo BodyColour = AccessTools.Method(typeof(ChefMeshReplacer), "AssignBodyColour");
 
         /// <summary>
@@ -213,6 +223,7 @@ namespace SlotPicker
                     {
                         Show(spare);
                         PlayerIDProvider.s_AllProviders.Add(spare.Provider);
+                        BindHat(spare.Provider, owner);
                         Dress(spare.Provider.GetComponentInChildren<ChefMeshReplacer>(true), owner.SelectedChefData);
                         Plugin.Log.LogInfo("Đầu bếp " + spare.Entity + " giờ là của " + owner.DisplayName + ".");
                     }

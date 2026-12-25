@@ -393,7 +393,7 @@ def mesh_tree(clay, palette, template, name):
     uvs = [palette.uv(c) for c in C]
     for i in range(len(P)):
         for j in range(3):
-            v = (*np.round(P[i, j], 5), *np.round(N[i, j], 3), *uvs[i])
+            v = (*np.round(P[i, j] * 4096) / 4096, *np.round(N[i, j] * 128) / 128, *uvs[i])  # powers of two: the bundle packs 15 % smaller
             if v not in seen:
                 seen[v] = len(verts)
                 verts.append(v)
