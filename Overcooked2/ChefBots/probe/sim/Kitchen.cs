@@ -8,7 +8,7 @@ using UnityEngine;
 namespace ChefBots
 {
     internal enum Spot { Counter, Crate, Board, Cooker, Mixer, Pass, Return, Sink, Rack, Bin, Other, Conveyor, Switch }
-    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Other }
+    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Bellows, Ladle, Other }
 
     internal sealed class Station
     {
@@ -22,6 +22,8 @@ namespace ChefBots
         internal string Plating;                               // what comes back here: "plate" or "glass"
         internal Thing Item;
         internal PlayerControls BusyBy;
+        internal ServerCookingHandler Pot;                     // the big pot that stays on its burner: none here
+        internal Station Next;                                 // where a belt leads: none here
         internal bool OnGrid = true, GivesChop, GivesBase, Fire, Shut;
         internal int Deck = -1;
         internal readonly List<int> Stand = new List<int>();   // the cells it is used from: the planner finds them
@@ -56,7 +58,9 @@ namespace ChefBots
         internal int Count { get { return In.Count; } }
         internal Vector3 Pos { get { return transform.position; } }
         internal bool Loose { get { return On == null && HeldBy == null; } }
+        internal PlayerControls Holder { get { return HeldBy != null ? HeldBy.Chef : null; } }
         internal bool Ruined { get { return Progress > 2f || Mixed > 2f; } }
+        internal bool Cold { get { return false; } }           // no fires here
         internal bool Busy { get { return On != null && (On.Kind == Spot.Cooker ? Progress < 1f : On.Kind == Spot.Mixer && Mixed < 1f); } }
 
         internal void Empty() { In.Clear(); Progress = Mixed = 0f; }
@@ -223,6 +227,7 @@ namespace ChefBots
                 case 'E': item = new Thing { name = "extinguisher", Kind = Kind.Extinguisher }; break;
                 case 'Q': item = NewPlate("plate", 9); break;
                 case 'q': item = NewPlate("glass", 5); break;
+                case '*': item = NewPlate("plate", 1); item.Stacked = false; break;   // a plate by itself
                 case 'R': s.Kind = Spot.Return; s.Plating = "plate"; break;
                 case 'r': s.Kind = Spot.Return; s.Plating = "glass"; break;
                 case 'X': case 'N':   // two tiles wide, the second one to the east or south: the planner finds its cells by its shape
@@ -413,14 +418,20 @@ namespace ChefBots
         internal static GameObject Held(PlayerControls chef) { return Team.Bots.Find(b => b.Chef == chef).Hand; }
         internal static Thing ThingOf(GameObject go) { return (Thing)go; }
         internal static GameObject TopPlate(ServerCleanPlateStack pile) { return pile.Top; }
+        internal static bool CanWash(Thing gun, Thing dirty) { return false; }   // no water guns here
+        internal static bool Washes(Station sink, Thing dirty) { return true; }
+        internal static bool Aims(PlayerControls chef, Vector3 from, Station s) { return true; }
         internal static ServerCleanPlateStack CleanStackOn(Station s)
         {
             return s.Item != null && s.Item.Stacked ? new ServerCleanPlateStack { Top = s.Item } : null;
         }
         internal static int SinkPlates(Station s) { return 0; }
+        internal static bool Heats(Station s, Thing v) { return s.Kind == Spot.Cooker && v.Cook != null && v.Cook.Heat == s.CookType; }
+        internal static float HeatFor(Thing v) { return 0f; }   // no fire here burns down
         internal static AssembledDefinitionNode Recipe(OrderDefinitionNode dish) { return dish.Simple; }
         private static AssembledDefinitionNode Simple(AssembledDefinitionNode n) { return n; }
         internal static bool PlateFor(Thing plate, Ticket t) { return plate.Plating == t.Def.m_platingStep; }
+        internal static bool StackFor(ServerCleanPlateStack pile, Ticket t) { return PlateFor(pile.Top, t); }
         internal static bool PlateTakes(Thing plate, GameObject item) { return PlateTakes(plate, ((Thing)item).Compose()); }
 
         // the parts of a dish in any order, as with PlatePartialPlating in the player's game

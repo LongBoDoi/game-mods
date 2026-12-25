@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ChefBots
 {
-    internal sealed class Field { internal float[] Dist; }   // steps to every cell from where a bot is
+    internal sealed class Field { internal float[] Dist; internal int Start; }   // steps to every cell from where a bot is
 
     /// <summary>The floor in cells of 0.4 m, three by three to a tile, and the shortest ways over it.</summary>
     internal sealed class Nav
@@ -15,7 +15,7 @@ namespace ChefBots
         private static Nav s_nav;                               // the floor is the same every round
         internal readonly int W = Kitchen.Width * 3, H = Kitchen.Height * 3;
         internal readonly Vector2[] Drift;                      // walkways: none
-        internal bool Apart, InParts;                           // in one piece
+        internal bool Apart, InParts, Fixed = true;             // in one piece, and nothing moves
         private readonly Vector3 corner = Kitchen.Tile(0, Kitchen.Height - 1);
         private readonly bool[] open;                           // where a chef can be
         private readonly KeyValuePair<int, float>[][] steps;    // from each open cell to those round it, with the length
@@ -42,6 +42,9 @@ namespace ChefBots
         internal void Remeasure() { }
         internal float Across(Vector3 a, Vector3 b) { return -1f; }
         internal int LevelOf(float y) { return 0; }
+        internal void Regions() { }
+        internal int RegionOf(int c) { return Open(c) ? Array.FindIndex(Row(c), d => d < float.MaxValue) : -1; }   // a floor by its first cell
+        internal int NearestOpen(Vector3 p, Predicate<int> of = null) { return Cells.Where(c => of == null || of(c)).OrderBy(c => (Pos(c) - p).sqrMagnitude).First(); }
 
         internal bool Open(int c) { return c >= 0 && open[c]; }
         internal Vector3 Pos(int c) { return new Vector3(corner.x + (c % W - 1) * Cell, 0f, corner.z + (c / W - 1) * Cell); }
@@ -142,6 +145,9 @@ namespace ChefBots
         internal Job Job;
         internal Field Field;
         internal Thing Hand;
+        internal float FullAt;
+        internal object Gun;                        // no cannons here
+        internal string Rode;
         private Thing picked;                       // what it picked up last: a job from a crate or pile doesn't name its item
         private Station goalFor, pressed;           // the station it goes to, and the one it is pressing at
         private int goal = -1, wayAt;               // the cell it goes to, and how far it is on the way there
@@ -157,11 +163,15 @@ namespace ChefBots
         // --- what the planner asks --------------------------------------------------------------------------
 
         internal bool Ready { get { return pressed == null; } }
-        internal void Sense() { Field.Dist = Nav.Row(Nav.Here(At)); fresh = true; }
+        internal void Sense() { Field.Start = Nav.Here(At); Field.Dist = Nav.Row(Field.Start); fresh = true; }
         internal void Stop() { }
         internal bool Throws(Job j) { return false; }
         internal Bot Catcher(Job j) { return null; }
+        internal bool SprayAt(Job j, out Vector3 fire) { fire = Vector3.zero; return false; }
         internal static void Landings(HashSet<Station> into) { }
+        internal static Station Into(GameObject item) { return null; }
+
+        internal Station Passes(Job j) { return null; }   // no hand-overs here
 
         /// <summary>Seconds this bot needs for the job, or float.MaxValue when it can't do it.</summary>
         internal float Cost(Job j)
@@ -179,8 +189,8 @@ namespace ChefBots
             if (s == null) return float.MaxValue;
             float[] d = Field.Dist;
             int free = Nearest(s.Stand, d, true), any = Nearest(s.Stand, d, false);
-            if (any < 0 || d[any] == float.MaxValue) return float.MaxValue;
-            return free >= 0 && d[free] < float.MaxValue ? d[free] * Nav.Cell / Pace : d[any] * Nav.Cell / Pace + 3f;   // 3 s till another bot leaves
+            if (any < 0) return float.MaxValue;
+            return free >= 0 ? d[free] * Nav.Cell / Pace : d[any] * Nav.Cell / Pace + 3f;   // 3 s till another bot leaves
         }
 
         internal void Give(Job j)
@@ -232,6 +242,7 @@ namespace ChefBots
 
         private void Bring()
         {
+            if (Hand == Job.Item && Job.To == Job.From) { Done(); return; }   // a pot lifted off the heat
             Station to = Hand == (Job.Item ?? picked) ? Job.To : Job.Stash;   // something else in hand is put down first
             if (to == null || !Approach(to)) return;
             if (to.Kind == Spot.Pass && Kitchen.OrderFor(Hand) == null) Done();
@@ -262,12 +273,13 @@ namespace ChefBots
 
         // --- walking ----------------------------------------------------------------------------------------
 
-        private bool Crowded(int cell) { return Team.Bots.Exists(b => b != this && b.Job != null && Brain.Flat(b.At, Nav.Pos(cell)) < 0.6f); }   // an idle one steps aside
+        private bool Crowded(int cell) { return Team.Bots.Exists(b => b != this && b.Job != null && b.waitSince < 0f && Brain.Flat(b.At, Nav.Pos(cell)) < 0.6f); }   // an idle or waiting one steps aside
 
+        // of those there is a way to
         private int Nearest(List<int> cells, float[] steps, bool free)
         {
             int best = -1;
-            foreach (int c in cells) if ((best < 0 || steps[c] < steps[best]) && !(free && Crowded(c))) best = c;
+            foreach (int c in cells) if (steps[c] < (best < 0 ? float.MaxValue : steps[best]) && !(free && Crowded(c))) best = c;
             return best;
         }
 

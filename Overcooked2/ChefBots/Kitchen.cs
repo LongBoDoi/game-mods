@@ -22,6 +22,8 @@ namespace ChefBots
         internal bool OnGrid;
         internal Vector3 Pos;
         internal CookingStationType CookType = CookingStationType.Invalid;
+        internal ServerHeatedStation Heat;        // a fire that burns down and takes the bellows (campfire, barbecue)
+        internal ServerCookingHandler Pot;        // the big pot on a floor burner, station and pot in one: no chef lifts it, food and plates come to it
         internal ServerWashingStation Sink;
         internal PickupItemSpawner Crate;
         internal AssembledDefinitionNode Gives;  // crate: what it gives, chopped when it chops
@@ -53,7 +55,7 @@ namespace ChefBots
         public override string ToString() { return Kind + ":" + (Go != null ? Go.name : "?"); }
     }
 
-    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Other }
+    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Bellows, Ladle, Other }
 
     /// <summary>Something a chef can carry, as it is this tick.</summary>
     internal sealed class Thing
@@ -67,6 +69,7 @@ namespace ChefBots
         internal bool Flying;                     // thrown: still supply, nobody fetches it till it lands
         internal AssembledDefinitionNode Node;    // simplified
         internal AssembledDefinitionNode ChopsInto;
+        internal float Cut;                       // how far it is chopped: once begun, the game lets nobody lift it off its board till it is done
         internal ServerCookingHandler Cook;
         internal ServerMixingHandler Mix;
         internal ServerIngredientContainer Box;
@@ -77,6 +80,7 @@ namespace ChefBots
         internal float Mixed;                     // the same for mixing
         internal float Time = 10f;
         internal bool Ruined;
+        internal bool Cold;                       // full, but its stove or mixer is off: it burned as the pot got its food, and runs only once the pot is set down anew
         internal int Count;                       // contents
         internal bool Stacked;                    // the top plate of a clean stack: a press on its station (On) plates onto it
         internal float OnSince;                   // on a belt: when it came onto that cell
@@ -127,6 +131,11 @@ namespace ChefBots
         private static readonly FieldInfo ActiveF = AccessTools.Field(typeof(ServerOrderControllerBase), "m_activeOrders");
         private static readonly FieldInfo TimeLimitF = AccessTools.Field(typeof(ServerRoundTimer), "m_timeLimit");
         private static readonly FieldInfo SinkPlatesF = AccessTools.Field(typeof(ServerWashingStation), "m_plateCount");
+        private static readonly FieldInfo SpeedF = AccessTools.Field(typeof(ServerCookingStation), "m_cookingSpeed");
+        private static readonly FieldInfo LitF = AccessTools.Field(typeof(ServerCookingStation), "m_isTurnedOn");
+        private static readonly MethodInfo CanCookM = AccessTools.Method(typeof(ServerCookingStation), "CanCook");
+        private static readonly FieldInfo MixerOnF = AccessTools.Field(typeof(ServerMixingStation), "m_bMixerOn");
+        private static readonly FieldInfo HeatF = AccessTools.Field(typeof(ServerHeatedStation), "m_heatValue");
 
         internal static void Reset()
         {
@@ -140,6 +149,8 @@ namespace ChefBots
             s_orderCache.Clear();
             s_prefabCache.Clear();
             s_facing.Clear();
+            s_tray = null;
+            s_onTray.Clear();
             Flow = null;
             Orders = null;
             Score = null;
@@ -192,25 +203,34 @@ namespace ChefBots
                 if (old.TryGetValue(go, out known)) { Place(known); Stations.Add(known); }   // the same object: jobs point at it
                 else Stations.Add(Make(go, a, racks));
             }
+            foreach (ServerCookableContainer pot in Synced<ServerCookableContainer>())   // by its container: an empty pot's cooking script is off
+            {
+                GameObject go = pot.gameObject;
+                if (go.GetComponent<ServerCarryableItem>() != null) continue;
+                Station s;
+                if (old.TryGetValue(go, out s)) Place(s); else s = Make(go, null, racks);
+                Stations.Add(s);
+            }
             Wire();
         }
 
         private static Station Make(GameObject go, ServerAttachStation attach, HashSet<GameObject> racks)
         {
-            var s = new Station { Go = go, Attach = attach };
+            var s = new Station { Go = go, Attach = attach, Pot = attach == null ? go.GetComponent<ServerCookingHandler>() : null };
             s.Flammable = go.GetComponent<ServerFlammable>();
             Place(s);
             s.Clock = Brain.Nav != null ? Brain.Nav.ClockOf(go.transform) : -1;
             s.Deck = Brain.Nav != null ? Brain.Nav.DeckOf(go.transform) : -1;
             CookingStation cook;
-            if (go.GetComponent<PlateStation>() != null) s.Kind = Spot.Pass;
+            if (s.Pot != null) s.Kind = Spot.Cooker;
+            else if (go.GetComponent<PlateStation>() != null) s.Kind = Spot.Pass;
             else if ((s.Sink = go.GetComponent<ServerWashingStation>()) != null || go.GetComponent<WashingStation>() != null) s.Kind = Spot.Sink;
             else if (go.GetComponent<PlateReturnStation>() != null) s.Kind = racks.Contains(go) ? Spot.Rack : Spot.Return;
             else if (go.GetComponent<RubbishBin>() != null) s.Kind = Spot.Bin;
             else if (go.GetComponent<ConveyorStation>() != null) { s.Kind = Spot.Conveyor; s.Belt = go.GetComponent<ServerConveyorStation>(); s.Speed = Mathf.Max(0.05f, go.GetComponent<ConveyorStation>().m_conveySpeed); }
             else if (go.GetComponent<SwitchStation>() != null) { s.Kind = Spot.Switch; s.Lit = go.GetComponent<Interactable>(); }
             else if (go.GetComponent<Workstation>() != null) s.Kind = Spot.Board;
-            else if ((cook = go.GetComponent<CookingStation>()) != null) { s.Kind = Spot.Cooker; s.CookType = cook.m_stationType; }
+            else if ((cook = go.GetComponent<CookingStation>()) != null) { s.Kind = Spot.Cooker; s.CookType = cook.m_stationType; s.Heat = go.GetComponent<ServerHeatedStation>(); }
             else if (go.GetComponent<MixingStation>() != null) s.Kind = Spot.Mixer;
             else if ((s.Crate = go.GetComponent<PickupItemSpawner>()) != null) s.Kind = Spot.Crate;
             else if (go.GetComponent<HeatedStation>() != null || go.GetComponent<PlacementItemSpawner>() != null
@@ -226,6 +246,7 @@ namespace ChefBots
             s.Target = go;
             s.Pos = go.transform.position;
             s.OnGrid = false;
+            if (s.Pot != null) { Vector3 mid = go.GetComponent<Collider>().bounds.center; s.Pos.x = mid.x; s.Pos.z = mid.z; return; }   // its own spot is a corner
             StaticGridLocation g = go.GetComponent<StaticGridLocation>();
             if (g == null) g = go.GetComponentInParent<StaticGridLocation>();
             if (g != null && g.AccessGridManager != null)
@@ -257,9 +278,18 @@ namespace ChefBots
             for (int i = Stations.Count - 1; i >= 0; i--)
             {
                 Station s = Stations[i];
-                if (s.Go == null || s.Attach == null || !s.Attach.isActiveAndEnabled) { Stations.RemoveAt(i); continue; }
-                if (s.Clock >= 0 || s.Deck >= 0) Follow(s);   // a steered floor's counters move with no clock
-                s.Item = s.Attach.InspectItem();
+                if (s.Go == null || (s.Pot == null && (s.Attach == null || !s.Attach.isActiveAndEnabled))) { Stations.RemoveAt(i); continue; }
+                if (s.Clock >= 0 || s.Deck >= 0 || s.Pot != null) Follow(s);   // a steered floor's counters move with no clock, the big pot when a player pushes it
+                if (s.Pot != null)
+                {
+                    s.CookType = CookingStationType.Invalid;   // it cooks only on a floor burner, while that is lit
+                    foreach (ServerCookingRegion r in Synced<ServerCookingRegion>())
+                    {
+                        CookingRegion fire = r.GetComponent<CookingRegion>();
+                        if (fire.enabled && fire.m_TriggerArea != null && Brain.Flat(fire.m_TriggerArea.bounds.center, s.Pos) < 0.7f) s.CookType = s.Pot.GetRequiredStationType();
+                    }
+                }
+                s.Item = s.Pot != null ? s.Go : s.Attach.InspectItem();
                 s.Pile = null;
                 s.Fire = s.Flammable != null && s.Flammable.OnFire();
                 s.BusyBy = null;
@@ -300,6 +330,30 @@ namespace ChefBots
             KeyValuePair<GameObject, float> was;
             if (!s_facing.TryGetValue(c, out was) || was.Key != at) s_facing[c] = was = new KeyValuePair<GameObject, float>(at, Time.time);
             return Time.time - was.Value < 2f ? at : null;
+        }
+
+        /// <summary>A water gun, and plates it washes; it puts fires out like any extinguisher.</summary>
+        internal static bool CanWash(Thing gun, Thing dirty)
+        {
+            return gun.Go.GetComponent<WaterGunSpray>() != null && dirty.Go.GetComponent<ServerWashable>() != null;
+        }
+
+        /// <summary>A sink gives back its own rack's kind of dish, and OC2DIYLevel lets nothing else in: no glasses in one for plates.</summary>
+        internal static bool Washes(Station sink, Thing dirty)
+        {
+            WashingStation w = sink.Go.GetComponent<WashingStation>();
+            GameObject rack = w != null && w.m_dryingStation != null ? w.m_dryingStation.m_stackPrefab : null;
+            if (rack == null) return true;
+            PlateStackBase clean = rack.GetComponent<PlateStackBase>(), used = dirty.Go.GetComponent<PlateStackBase>();
+            return clean.GetPlatingStep() == used.GetPlatingStep() && OfTrays(clean) == OfTrays(used);
+        }
+
+        // trays have the plates' plating step: only their prefab tells them apart
+        private static bool OfTrays(PlateStackBase stack)
+        {
+            DirtyPlateStack dirty = stack as DirtyPlateStack;
+            if (dirty != null && dirty.m_washedPrefab != null) stack = dirty.m_washedPrefab.GetComponent<PlateStackBase>();
+            return stack != null && stack.m_platePrefab != null && stack.m_platePrefab.GetComponent<Tray>() != null;
         }
 
         /// <summary>The clean plates stacked on a station (the return, a rack): a press there takes the top one.</summary>
@@ -372,11 +426,14 @@ namespace ChefBots
                 GameObject go = c.gameObject;
                 Kind kind = KindOf(go);
                 Station on = null;
+                bool pile = false;
                 if (kind == Kind.Plate && go.transform.parent != null && go.transform.parent.GetComponentInParent<ServerPlateStackBase>() != null)
                 {
                     // of a stack only a clean stack's top plate: what is put on the stack goes on it (ServerCleanPlateStack.HandlePlacement)
                     ServerCleanPlateStack stack = go.transform.parent.GetComponentInParent<ServerCleanPlateStack>();
-                    if (stack == null || TopPlate(stack) != go || !s_byItem.TryGetValue(stack.gameObject, out on)) continue;
+                    if (stack == null || TopPlate(stack) != go || s_held.ContainsKey(stack.gameObject) || Stations.Exists(s => s.Pile == stack.gameObject)) continue;   // too high for its counter: lifted from there (FetchPlate)
+                    pile = !s_byItem.TryGetValue(stack.gameObject, out on);   // on the floor: its top plate lies there like any other
+                    if (pile) CleanPlates += stack.GetSize() - 1;
                 }
                 var t = new Thing { Go = go, Kind = kind, Stacked = on != null };
                 PlayerControls holder;
@@ -387,7 +444,7 @@ namespace ChefBots
                 {
                     ServerThrowableItem flying = go.GetComponent<ServerThrowableItem>();
                     if (flying != null && flying.IsFlying()) t.Flying = true;
-                    else if (go.transform.parent != null && go.transform.parent.GetComponentInParent<ServerCarryableItem>() != null) continue;   // inside something
+                    else if (!pile && go.transform.parent != null && go.transform.parent.GetComponentInParent<ServerCarryableItem>() != null) continue;   // inside something
                     else t.Loose = true;
                 }
                 if (t.On != null && t.On.Kind == Spot.Conveyor) Since(t);
@@ -401,6 +458,10 @@ namespace ChefBots
             {
                 ServerCleanPlateStack st = CleanStackOn(Stations[i]);
                 if (st != null) CleanPlates += st.GetSize();
+                if (Stations[i].Pot == null) continue;
+                var pot = new Thing { Go = Stations[i].Go, Kind = Kind.Vessel, On = Stations[i] };
+                Read(pot);
+                Things.Add(pot);
             }
             Fires.Clear();
             foreach (ServerFlammable f in ServerFlammable.GetAllOnFire())
@@ -442,7 +503,9 @@ namespace ChefBots
             if (go.GetComponent<WorkableItem>() != null) return Kind.Raw;
             if (go.GetComponent<IngredientPropertiesComponent>() != null || go.GetComponent<ItemPropertiesComponent>() != null
                 || go.GetComponent<PreparationContainer>() != null) return Kind.Food;   // a bun: food that holds other food
-            if (go.GetComponent<FireExtinguishSpray>() != null && go.GetComponent<WaterGunSpray>() == null) return Kind.Extinguisher;
+            if (go.GetComponent<FireExtinguishSpray>() != null) return Kind.Extinguisher;   // a water gun too
+            if (go.GetComponent<BellowsSpray>() != null) return Kind.Bellows;
+            if (go.GetComponent<LadleContainer>() != null) return Kind.Ladle;
             return Kind.Other;
         }
 
@@ -455,6 +518,7 @@ namespace ChefBots
             {
                 case Kind.Plate:
                     t.Plate = go.GetComponent<Plate>();
+                    if (t.Plate is Tray) s_tray = (Tray)t.Plate;
                     t.ServerPlate = go.GetComponent<ServerPlate>();
                     t.Node = t.ServerPlate != null && t.Count > 0 ? Simple(t.ServerPlate.GetOrderComposition()) : null;
                     break;
@@ -468,8 +532,14 @@ namespace ChefBots
                     {
                         t.Time = Mathf.Max(0.1f, t.Cook.AccessCookingTime);
                         t.Progress = t.Count > 0 ? t.Cook.GetCookingProgress() / t.Time : 0f;
+                        ServerCookingStation fire = t.On != null ? t.On.Go.GetComponent<ServerCookingStation>() : null;
+                        if (fire != null) t.Time /= Mathf.Max(0.05f, (float)SpeedF.GetValue(fire));   // a campfire burnt low cooks at a tenth of its speed
+                        t.Cold = fire != null && t.Count > 0 && !(bool)LitF.GetValue(fire) && fire.StationType == t.Cook.GetRequiredStationType()
+                            && (bool)CanCookM.Invoke(fire, new object[] { go.GetComponent<IOrderDefinition>().GetOrderComposition() });
                     }
                     if (t.Mix != null) t.Mixed = t.Count > 0 ? t.Mix.GetMixingProgress() / Mathf.Max(0.1f, t.Mix.AccessMixingTime) : 0f;
+                    ServerMixingStation mixer = t.Mix != null && t.On != null ? t.On.Go.GetComponent<ServerMixingStation>() : null;
+                    if (mixer != null) t.Cold = t.Count > 0 && t.Mixed < 1f && !t.On.Fire && !(bool)MixerOnF.GetValue(mixer);
                     t.Ruined = t.Count > 0 && ((t.Cook != null && t.Cook.IsBurning()) || (t.Mix != null && t.Mix.IsOverMixed()));
                     t.Node = t.Count > 0 ? NodeOf(go) : null;
                     break;
@@ -477,11 +547,37 @@ namespace ChefBots
                     t.Node = NodeOf(go);
                     WorkableItem w = go.GetComponent<WorkableItem>();
                     t.ChopsInto = w != null ? PrefabNode(w.GetNextPrefab()) : null;
+                    ServerWorkableItem cut = go.GetComponent<ServerWorkableItem>();
+                    t.Cut = cut != null ? cut.GetProgress() : 0f;
                     break;
                 case Kind.Food:
                     t.Node = NodeOf(go);
                     break;
             }
+        }
+
+        /// <summary>This cooker cooks this pot: its own kind, or one the level lets on it too (a griddle pan on a hob), by the game's own test.</summary>
+        internal static bool Heats(Station s, Thing v)
+        {
+            if (s.Kind != Spot.Cooker || v.Cook == null) return false;
+            if (s.CookType == v.Cook.GetRequiredStationType()) return true;
+            CookingStation c = s.Go.GetComponent<CookingStation>();
+            return c != null && c.m_attachRestrictions && c.CanAddItem(v.Go, null);
+        }
+
+        internal static float HeatOf(Station s)
+        {
+            return s != null && s.Heat != null ? (float)HeatF.GetValue(s.Heat) : 0f;
+        }
+
+        /// <summary>The heat that cooks the pot on this fire to the end at the fire's middle speed or better (0: no such fire). Middle
+        /// starts at 0.33 (HeatedStation.GetHeat), and the heat goes down by 1 / m_dissipationRate a second.</summary>
+        internal static float HeatFor(Thing v)
+        {
+            HeatedCookingStation fire = v.On != null && v.On.Heat != null ? v.On.Go.GetComponent<HeatedCookingStation>() : null;
+            if (fire == null || v.Cook == null || v.Progress >= 1f) return 0f;
+            float lasts = v.On.Heat.GetComponent<HeatedStation>().m_dissipationRate;
+            return 0.33f + (lasts > 0f ? (1f - v.Progress) * v.Cook.AccessCookingTime / (Mathf.Max(0.05f, fire.m_cookingSpeedModerate) * lasts) : 0f);
         }
 
         // --- orders ---------------------------------------------------------------------------------------
@@ -683,13 +779,16 @@ namespace ChefBots
             return v.Cook != null && cooked.m_cookingStep != null && v.Cook.AccessCookingType != null && v.Cook.AccessCookingType.m_uID == cooked.m_cookingStep.m_uID;
         }
 
-        /// <summary>Does the pot or bowl let in all that the cooked or mixed part is made of? A level can give each its own list.</summary>
+        /// <summary>Does the pot or bowl let in all that the cooked or mixed part is made of, and has it room for it? A level can give each its own list and size.</summary>
         internal static bool LetsIn(Thing v, AssembledDefinitionNode part)
         {
             MixableContainer bowl = v.Go.GetComponent<MixableContainer>();
             CookableContainer pot = v.Go.GetComponent<CookableContainer>();
             AssembledDefinitionNode[] slots = Slots(part);
-            if (bowl != null && slots.Length == 1 && slots[0] is MixedCompositeAssembledNode) slots = Slots(slots[0]);   // it mixes its own batter
+            if (bowl != null && slots.Length == 1 && slots[0] is MixedCompositeAssembledNode) slots = Slots(part = slots[0]);   // it mixes its own batter
+            CompositeAssembledNode all = part as CompositeAssembledNode;   // what is optional in it bots leave out
+            IngredientContainer room = v.Go.GetComponent<IngredientContainer>();
+            if ((bowl != null || pot != null) && room != null && all != null && all.m_composition.Length > room.m_capacity) return false;
             foreach (AssembledDefinitionNode n in slots)
             {
                 if (bowl != null) { if (bowl.m_ApprovedIngredients != null && !Array.Exists(bowl.m_ApprovedIngredients, a => a != null && AssembledDefinitionNode.Matching(n, a))) return false; }
@@ -703,7 +802,12 @@ namespace ChefBots
         {
             if (plate == null || plate.Plate == null || plate.Box == null || item == null) return false;
             if (plate.ServerPlate != null && plate.ServerPlate.IsReserved()) return false;
-            try { return plate.Plate.CanPlaceOnPlate(item, new ServerPlate.IngredientContainerAdapter(plate.Box)); }
+            try
+            {
+                ServerTray tray = plate.ServerPlate as ServerTray;   // it looks at the one place on it that would take the item (ServerTray.CanPlaceOnPlate)
+                IIngredientContents with = tray != null ? tray.GetIngredientContents(item, new PlacementContext(), false) : new ServerPlate.IngredientContainerAdapter(plate.Box);
+                return with != null && plate.Plate.CanPlaceOnPlate(item, with);
+            }
             catch (Exception) { return false; }
         }
 
@@ -711,6 +815,7 @@ namespace ChefBots
         internal static bool PlateTakes(Thing plate, AssembledDefinitionNode part)
         {
             if (plate == null || plate.Plate == null || part == null) return false;
+            if (plate.Plate is Tray) return OnTray(part, -1);
             AssembledDefinitionNode[] have = Contents(plate);
             var with = new AssembledDefinitionNode[have.Length + 1];
             have.CopyTo(with, 0);
@@ -719,29 +824,83 @@ namespace ChefBots
             catch (Exception) { return false; }
         }
 
-        internal static bool PlateFor(Thing plate, Ticket t)
+        internal static bool PlateFor(Thing plate, Ticket t) { return PlateFor(plate.Plate, t); }
+
+        internal static bool StackFor(ServerCleanPlateStack stack, Ticket t)
         {
-            return plate.Plate != null && plate.Plate.m_platingStep == t.Def.m_platingStep;
+            GameObject top = TopPlate(stack);
+            return top != null && PlateFor(top.GetComponent<Plate>(), t);
+        }
+
+        private static Tray s_tray;   // one of the level's trays; served and gone, it still says what fits on them
+        private static readonly Dictionary<OrderDefinitionNode, bool?> s_onTray = new Dictionary<OrderDefinitionNode, bool?>();   // dish -> on a tray (true), a plate (false) or either (null)
+
+        // the dish is served on this kind of plate (a tray has the plates' plating step)
+        private static bool PlateFor(Plate plate, Ticket t)
+        {
+            if (plate == null || plate.m_platingStep != t.Def.m_platingStep) return false;
+            if ((object)s_tray == null) return true;
+            bool? on;
+            if (!s_onTray.TryGetValue(t.Def, out on)) s_onTray[t.Def] = on = ForTray(Parts(t.Simple));
+            return on == null || on == plate is Tray;
+        }
+
+        // a tray has places for burgers, sides and drinks and takes nothing else. What needs two of them goes on no plate: a bun lets no side onto its plate
+        private static bool? ForTray(AssembledDefinitionNode[] parts)
+        {
+            if (!Array.TrueForAll(parts, p => OnTray(p, -1))) return false;
+            for (int i = 0; i < s_tray.m_slots.Length; i++) if (Array.TrueForAll(parts, p => OnTray(p, i))) return null;
+            return true;
+        }
+
+        private static readonly List<int> s_places = new List<int>();
+        private static bool OnTray(AssembledDefinitionNode part, int place)
+        {
+            s_tray.GetIngredientContents(part, new PlacementContext(), s_places);
+            return place < 0 ? s_places.Count > 0 : s_places.Contains(place);
         }
 
         // --- the game's own press checks ---------------------------------------------------------------------
 
-        /// <summary>The chef's scan picks this station or item this frame.</summary>
+        /// <summary>The chef's scan picks this station or item as it stands now: it moved and turned after its own scan of this frame, and a press goes to what the next one picks.</summary>
         internal static bool Targets(PlayerControls chef, GameObject target)
         {
+            chef.UpdateNearbyObjects();
             PlayerControls.InteractionObjects io = chef.CurrentInteractionObjects;
-            GameObject t = io != null ? io.m_TheOriginalHandlePickup : null;
-            if (t == null || target == null) return false;
-            return t == target || t.transform.IsChildOf(target.transform) || target.transform.IsChildOf(t.transform);
+            return Is(io != null ? io.m_TheOriginalHandlePickup : null, target);
+        }
+
+        private static bool Is(GameObject a, GameObject b)
+        {
+            return a != null && b != null && (a == b || a.transform.IsChildOf(b.transform) || b.transform.IsChildOf(a.transform));
+        }
+
+        private static readonly FieldInfo MaskF = AccessTools.Field(typeof(PlayerControls), "m_interactMask"), GridF = AccessTools.Field(typeof(PlayerControls), "m_bGridSelection");
+        private static readonly Collider[] s_scan = new Collider[64];
+        private static Transform s_eye;
+
+        /// <summary>A chef at this spot, turned to the station, would have it as target: the game's own scan (PlayerControls.FindNearbyObjects).</summary>
+        internal static bool Aims(PlayerControls chef, Vector3 from, Station s)
+        {
+            if (s_eye == null) s_eye = new GameObject("ChefBots.Eye").transform;
+            s_eye.position = from;
+            s_eye.rotation = Quaternion.LookRotation(new Vector3(s.Pos.x - from.x, 0f, s.Pos.z - from.z));
+            Vector3 ahead = InteractWithItemHelper.GetCollidersInArc(1f, Mathf.PI, s_eye, s_scan, (LayerMask)MaskF.GetValue(chef), (bool)GridF.GetValue(chef));
+            return Is(InteractWithItemHelper.ScanForObject(s_scan, ahead, o => PlayerControlsHelper.GetControllingPlacementHandler_Client(o) != null), s.Target);
         }
 
         internal static bool InteractableIs(PlayerControls chef, GameObject target)
         {
             PlayerControls.InteractionObjects io = chef.CurrentInteractionObjects;
             ClientInteractable i = io != null ? io.m_interactable : null;
-            if (i == null || target == null) return false;
-            GameObject g = i.gameObject;
-            return g == target || g.transform.IsChildOf(target.transform) || target.transform.IsChildOf(g.transform);
+            return Is(i != null ? i.gameObject : null, target);
+        }
+
+        /// <summary>Use pressed now takes hold of the big pot beside the chef, whatever Pickup would target (the game looks for the two apart).</summary>
+        internal static bool Pushes(PlayerControls chef)
+        {
+            PlayerControls.InteractionObjects io = chef.CurrentInteractionObjects;
+            return io != null && io.m_interactable != null && io.m_interactable.GetComponentInParent<PushableObject>() != null;
         }
 
         private static readonly MethodInfo CanCombineM = AccessTools.Method(typeof(ServerPlacementContainer), "CanCombine");

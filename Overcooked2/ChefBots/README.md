@@ -16,6 +16,8 @@ fires with the chefs' own controls, like a player with a pad.
   same for every number of players, as in Floating Market, the stars at the end are those for everybody, bots counted). Again for another bot. To take one
   out before the level starts, press the button again, move onto that bot (**REMOVE BOT?**) and confirm. The bots stay when you
   restart the level, which then loads for the whole team (order pace, star scores), and leave when you go to another one.
+  A community level made for a set number of players (its round lasts a second for any other number) loads once more
+  when everyone is ready, for the whole team with its bots; the screen then opens again with the same picks.
 - **A bot plays for you**: when you are busy, open the pause menu in a level and pick **LET A BOT PLAY FOR ME**
   (players who don't see the menu's buttons press confirm there), or, with SlotPicker 1.2.0 or later, press the
   emote button on the CHOOSE YOUR SPOT screen, move onto your own spot and confirm. A bot takes over your chef where
@@ -36,43 +38,75 @@ fires with the chefs' own controls, like a player with a pad.
 - **Chefs**: each bot gets a chef look nobody else wears. Bots run, dash, pick up and put down at the same
   speed as players, through the game's own controls; they never teleport themselves or make items appear.
 - **Cooking**: the oldest ticket first, then the next; one not yet started that can no longer be made before it
-  runs out (or the round ends) waits behind the others. For every part a dish still needs, a bot takes the
+  runs out (or the round ends) waits behind the others. With three bots or more, what cooks longest goes on the heat sooner
+  than its place in the row says, or the dishes behind it would wait for it. For every part a dish still needs, a bot takes the
   most advanced source there is: a finished part, a pot already cooking it, a raw item to chop, or a crate.
-  Every dish gets one place, the pot (or board) with the shortest ways to all it needs, and takes the crates, boards,
+  Every dish gets one place, the pot (or board) with the shortest ways to all it needs (the pass, for a dish of one part
+  that isn't cooked), and takes the crates, boards,
   pots and plates nearest to there, by the way a chef walks. Pots, pans, baskets and bowls stay where they are: once all
   a dish still needs is in them, a bot takes a clean plate round, gets to each about when it is done, takes the food (the
   pot stays on its heat, free for the next dish) and goes straight on to the pass. The pot goes to the plate and back
   only where that can't work: no bot walks to both, the pot would take in what is already on the plate, or the dish
-  bakes in its bowl or on its base. A plate for chopped or raw parts waits on a counter by that place, or a clean stack
+  bakes in its bowl or on its base. A plate for chopped or raw parts waits on a counter by that place (on a board when
+  no counter is free and another board is), or a clean stack
   is plated on where it stands when no free counter is nearer; pots go on a free hob of their
-  kind, bowls on a free mixer, chopped food on a free board. A pizza base is chopped from dough, topped on a counter and
-  only then baked whole; a burrito's tortilla goes on its plate and is filled there. The nearest free bot sets off for a pot or mixer so it gets there
+  kind, or on another the level lets them cook on (a griddle pan on a hob), bowls on a free mixer, chopped food on a free
+  board. An empty pot no bot can get to is used only when there is no other. A pizza base is chopped from dough, topped on a counter and
+  only then baked whole; a burrito's tortilla goes on its plate and is filled there. Where the kitchen has trays, a
+  burger with a side or a drink is put together on one, and anything else on whichever the game lets it lie on; a pot,
+  bowl or blender a level made smaller gets only dishes it has room for. The nearest free bot sets off for a pot or mixer so it gets there
   about when it is done, and takes it on the moment it is; until then it keeps working. Bots with nothing more to do for the tickets work ahead: while every pot or
   bowl is busy they chop and fetch the next dish's ingredients to a counter by the mixer or hob, and while the
   board has room for more tickets they make the ingredients of the likeliest next orders (by the game's own
   odds) and set them down by the pass. That work never comes before a real ticket's, nothing is plated or served
-  before its order is up, and a few counters and an empty pot of each kind stay free.
+  before its order is up, and a few counters (in a kitchen in two parts: on the pass's side) and an empty pot of each
+  kind stay free.
 - **Serving**: the leftmost ticket goes out first, so the tip combo keeps growing. A dish for a later ticket
   waits on the counter unless the combo is worth nothing yet, its own ticket or the leftmost one is about to
   run out, or the round is. It also goes after 20 seconds when the bots have had nothing they can do for the
   leftmost ticket for 20 seconds (they can't make it): that ticket would otherwise hold every other dish until it
-  runs out. A leftmost dish that is still being made, however slowly, is waited for.
+  runs out. A leftmost dish that is still being made, however slowly, is waited for, unless a bot has had a dish in its
+  hands for 4 seconds with nowhere to put it down. A plate begun for one ticket stays with it, even when what lies on it
+  so far is already the whole dish of a ticket further right (a plain hot dog that still gets its mustard): that one
+  goes out later anyway, and the first would start over. A pot with something in it stays with its ticket too.
 - **Clearing up**: pots and pans come off the heat (bowls off the mixer) at the last moment the nearest bot can
-  still get there before they burn (over-mix), and food isn't put on to cook when no plate can come for it;
+  still get there before they burn (over-mix), also when the plate on its way to them would come too late, and an empty
+  pot goes back to a burner; food isn't put on to cook when no plate can come for it;
   burnt food goes in the bin, and so does what no ticket has a use for when one waits for that kind of pot;
-  dirty plates go to the sink and get washed, sooner when clean plates run low or a dish waits for one; a bot
+  dirty plates go to a sink for their kind and get washed, sooner when clean plates run low or a dish waits for one (where
+  no sink takes them, as with glasses, a bot washes them with the water gun where they come back); a bot
   with nothing left to do with what it holds puts it down (with every counter taken or meant for something, on
-  the empty counter or board that matters least), or bins it when no dish on the menu uses it. A part that
+  the empty counter or board that matters least), or bins it when no dish on the menu uses it. A bot that has stood for
+  3 seconds with something it can put nowhere, while work waits that it could do with free hands, lays it on the floor. Food or a plate that
+  lies where no bot can get to it (under a hob, on a counter nobody walks to) is left there and made or fetched anew. A part that
   waits for its plate or pot is moved off its board for the next chop, right away when that chop has no other
-  free board.
-- **Fire**: a bot puts down what it holds, takes the extinguisher and sprays until the fire is out. Fires a
-  level lights that burn out on their own are walked around, not fought (what they spread to is).
+  free board. When food lies on every counter by the pass and no bot has had anything it can do for 3 seconds, food no
+  order asks for goes in the bin, or else the part needed last, so that a plate finds a place.
+- **Fire**: a bot puts down what it holds, takes the extinguisher or water gun and sprays until the fire is out; when it burns
+  on the other side of a wall or gap, the extinguisher is passed over a counter both sides reach. Fires a
+  level lights that burn out on their own are walked around, not fought (what they spread to is). A pot or
+  bowl that got its food while its stove or mixer burned is lifted and set back: the game leaves that one off till then.
+- **Campfires and barbecues** burn down and then cook slowly. When the heat won't last until the pot on one is done,
+  a bot fetches the bellows and pumps until it does.
+- **The big pot** (a hotpot on a burner in the floor): bots bring the food to it and take the whole dish out with one
+  plate; it cooks only while its burner is lit. It can't be lifted off the heat: when its food is about to burn, its next part, which
+  sets the cooking back, comes before other work; a burnt one is emptied with the spoon, into the bin.
+- **Kitchens in halls**: where walls split a kitchen into halls with a pass each, and no station can be reached from
+  two of them (the community level ChongLou has three), a dish is made from start to finish in one hall that has all
+  it needs, by the bots there. When none has, it is made in a hall that can cook it, and the bots elsewhere chop the
+  food it lacks and throw it over. Each hall's own extinguisher puts out its fires. A dish that only a hall without
+  bots can make alone is left to the players there. When no hall can cook a whole dish and belts join them, its plate
+  rides over to the pot with the rest, and the pots stay by their stoves; a baked pizza rides to its plate. A pot that
+  did ride over comes back once it is empty. A hall that has run out of clean plates gets one over the belt for each of
+  the first two orders in line.
 - **Around you**: a dish, pot or ingredient in your hands is your work, and a board or sink you are using is
   yours, so bots don't take them or make the same thing twice: for a part-made dish you carry they make the
   missing parts and add them once you put it down. Bots don't take from a station you are working at, plan
   without one you block from every side, walk around you with a wide berth, and step away when you come close
   while they have nothing to do. They share out the work among themselves: each item and station is promised
-  to one bot at a time, and an idle bot steps off a spot another needs.
+  to one bot at a time, and an idle bot steps off a spot another needs. Where two chefs meet in a gap too narrow for
+  both, a bot backs out of a player's way, and of two bots the one with the higher number lets the other through. Where a bot
+  got stuck, it goes round for the next 8 seconds.
 - **Walkways**: bots take one when it is the quicker way, counting how long it really takes with it or
   against it. They run with a fast one where their way goes straight along it, let it carry them round its
   turns and up to where they step off, never dash on one (nor toward a drop or down stairs), and use a
@@ -95,16 +129,20 @@ fires with the chefs' own controls, like a player with a pad.
   flight is worked out against the target as it moves and the aim led to match, and the bot waits only while
   that floor starts, stops or is about to move. A throw given up three times in a row waits a few seconds, so
   what is in hand goes down and other work runs. Only food is thrown, never plates, pots,
-  utensils or chefs, even with a mod that makes them throwable; nothing is thrown on windy levels.
+  utensils or chefs, even with a mod that makes them throwable; nothing is thrown on windy levels, or onto the floor
+  within 3 m of a belt that runs into a pass (the belt would serve it).
 - **Catching and hand-offs**: across a gap, a bot with empty hands on the far side can catch instead: it
   stands where the throw comes by and turns to the thrower, and the game catches the item for it (a chef with
   empty hands catches what flies at its face). The thrower lets go only once the catcher stands on its spot
   facing it, also on a raft that is moving. Where a counter can be reached from both sides, a bot carries anything there instead, a plate or pot
-  included, and a bot on the other side takes it on.
+  included, and a bot on the other side takes it on. That counter is kept free from the moment the job is given out (a
+  bot still on its way there with a less urgent job, its hands empty, gives way), and
+  when something lies on every counter that could serve, a bot clears one, onto a board if no other counter is free.
 - **Teleporters**: bots walk into one when it is the shorter way or the only one (a floor only portals
   reach, stairs that are gone), carrying what they hold, and keep out of portal mouths otherwise. Portals
   that turn during a level are read again several times a second, and at an exit that moves a bot waits by
-  the portal until the exit stops where it is going.
+  the portal until the exit stops where it is going. Of the bots that wait there, the one with the most urgent job
+  goes first.
 - **Wind**: a wind's push (the minecart gusts in mine 5-3) is read every frame like a walkway's. Bots lean
   against it, never stand still in it, keep further from edges while a strong one blows, and work from a
   station's calm side when it has one.
@@ -132,7 +170,9 @@ fires with the chefs' own controls, like a player with a pad.
   Where walls split the kitchen (story 4-5), a belt carries things across: a bot puts the item on a belt cell whose
   ride passes a bot on the other side, which takes it off. A belt that goes the wrong way, or only the long way
   round, is turned with its button first, once nothing rides it. Plates go over to the pass side before a dish is
-  made on them, and a plate riding a belt is caught onto a counter by the pass. A belt held up (its end full, or a
+  made on them, and a plate riding a belt is caught onto a counter by the pass, or filled at the belt's end when no
+  counter is free. A full bowl or pizza goes on the belt that runs into an oven, and a finished dish on the one that runs
+  into a pass no bot can walk to. A belt held up (its end full, or a
   turntable mid-turn) is counted on: an item waits where it is held.
 - **Sauce and drink dispensers** (ketchup and mustard for hot dogs, sodas for glasses): once everything else is
   on a plate or glass, a bot takes it to the dispenser for each sauce or drink the order wants. When the dispenser
@@ -141,12 +181,18 @@ fires with the chefs' own controls, like a player with a pad.
 - **Cannons**: a bot climbs into a cannon when the flight is the shorter way or the only one, keeping what it
   holds, and another bot presses the cannon's button once it lights (putting down what it holds first). A
   cannon counts as a way only while another bot can walk to its button, so a single bot never rides. A bot
-  that finds another bot in the cannon waits beside it for its turn. A bot nobody fires within 12 seconds
+  that finds another bot in the cannon waits beside it for its turn. The job a bot rides for stays its own till
+  it is done, so no two ride for the same plates. A bot nobody fires within 12 seconds
   climbs out and tries another way. Bots fire cannons only for each other: not for you sitting in one, and
   they never wait for you to fire them.
-- **Lily pads and ice**: bots don't wait on a lily pad, don't step onto one a chef stood on in the last few
-  seconds (it is going down), and step off one they have stood on for a second. On ice they slow down in time
-  for where they are going, brake when they wait, and never dash.
+- **Lily pads and ice**: a lily pad goes under 1.75 seconds after a chef or a thrown item touches it, and is back up
+  5.3 seconds after. Bots cross a row of pads only when none of them will be down as they get there and no chef comes the
+  other way; till then they wait on firm floor, one behind the other, and make way for whoever comes off the pads. Of two
+  bots that want to cross towards each other the one with the more urgent job goes first, and one with a lesser job lets
+  it go first when both wait for the same pads. They step off a pad that goes down under them,
+  over the pads that still hold. The wait counts in what a job costs, and a counter that is reached only from a pad is
+  used only when no other is free.
+  On ice they slow down in time for where they are going, brake when they wait, and never dash.
 
 Not in this version:
 - Floors: a platform that has to carry a chef across a gap (story 5-5: it stops at one side, the chef steps on,
@@ -159,9 +205,9 @@ Not in this version:
 - Buttons: buttons that open gates, pressure plates and the buttons of the DLC machines (other than the sauce
   and drink dispensers') aren't pressed.
 - DLC and community kitchens: bots don't use backpacks (a level whose only dough, cheese or fruit comes from
-  one gets nothing made), don't add fuel or work the bellows (barbecues and fire pits cook at their slowest),
-  and don't use spray cans of cream, woks on carts, trays, pots pushed along the floor, or a dispenser that
-  moves (summer 1-5's float).
+  one gets nothing made), don't add wood to a fire (in the campsite levels it cooks at its slowest once it is low),
+  don't push a pot along the floor (one off its burner stays cold), and don't use spray cans of cream, woks on
+  carts, or a dispenser that moves (summer 1-5's float).
 
 ## Settings
 
@@ -191,7 +237,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   can trade spots with it (SlotPicker 1.1.4 and later; older ones wait for the bot to confirm). Its screen also has
   **ADD BOT**, which calls `Team.AddLevelBot` by name with a chef SlotPicker kept (`Team.LevelSeats` says whether to show it).
 - Bots ask the game itself whether a pick-up or a placing works, so mods that change those rules apply to bots
-  too: with PlatePartialPlating they plate in any order, as players can.
+  too: with PlatePartialPlating they plate in any order, as players can. Its rule and the one of the community levels' own
+  library together turn down every sauce on a salad (star_9, tutu_28), for players and bots alike.
 
 ## How it works
 
@@ -216,7 +263,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   to throw: then it holds Use to aim, turns with the stick and lets go unclaimed.
 - **Map** (`Nav.cs`): a walking grid at a third of a tile, probed with physics: floor, counters and walls,
   drops, slippery floor, fire, belts, and floors at each height a chef starts on, joined by stairs and ramps
-  (a platform up to 1.3 m higher, up steps, counts as the floor below it).
+  (a platform up to 1.3 m higher, up steps, counts as the floor below it). It reaches 40 tiles from the chefs, for the
+  community kitchens that lie in pieces.
   A few cells are probed again every frame, so moving floors and doors stay right, and every belt's and
   wind's push is read again every frame. Routes are Dijkstra searches with extra cost around chefs (wide around
   players) and near drops (more beside fast belts and strong wind). The ways between stations are measured on the same
@@ -249,12 +297,20 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   the cell its exit leaves a chef on, read again several times a second; an exit that moves is watched for
   where and how long it rests, and a closed ring in front of each mouth keeps other routes out of it.
 - **Schedule** (`Schedule.cs`): the order tickets are planned in, the next carry for a pot about to be done,
-  and the free bots' jobs chosen all together (most bots busy, then the highest total).
+  and the free bots' jobs chosen all together (most bots busy, then the highest total); the bot that has to catch a throw
+  counts as busy with it.
 - **Work ahead** (`Ahead.cs`): parts for a dish whose pot or bowl isn't free yet, and for the likeliest next
   orders by the game's own pick, planned below every real ticket's work.
+- **Halls** (`Halls.cs`): the parts that walls keep apart, each with its own pass; none where two of them reach the
+  same station, since things can change hands there. A ticket gets the hall that can cook it and lacks the fewest of its
+  ingredients, then the one with the fewest tickets for each bot there. Only an ingredient the hall has no crate for
+  comes from another one, chopped where its crate is.
+- **Fires that burn down** (`Heat.cs`): when a campfire or barbecue gets the bellows. Cooking times are read at the
+  speed the fire has now.
 - **Bases** (`Bases.cs`): a base (pizza) is chopped, filled on a counter and only then baked.
 - **Belts** (`Belts.cs`): where and when each item on a belt will be, the first cell on its way a bot gets to
-  in time, and the buttons that turn a belt a needed part comes on.
+  in time, and the buttons that turn a belt a needed part comes on (followed through the game's trigger chain, and the
+  relay community levels put into it).
 - **Sauces** (`Condiments.cs`): sauce and drink dispensers as stations of their own, what each one cycles through,
   the button that turns it (followed through the game's trigger chain), and the dip as the plate's last step.
 - **Cannons** (`Cannons.cs`): each think a cannon with a free gunner becomes a ride from the cells beside it
@@ -263,9 +319,10 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
   bot presses the button once the game lights it.
 - **Belt rides** (`Ferry.cs`): carries no bot can walk or throw go by belt, with the button that turns the belt
   pressed first when that is quicker; plates on the far side or riding a belt go to the pass side.
-- **Floors** (`Floors.cs`): lily pads (their cells, and when a chef last stood on each) and steering on ice
+- **Floors** (`Floors.cs`): lily pads (their cells, when each was touched, read from its animator, whether the way
+  over them is open, and how long the wait is; `Nav.Fill` adds it to the route) and steering on ice
   (the speed it can still stop from, held by pulsing the stick).
-- **Combo** (`Combo.cs`): how long a finished dish has waited for a leftmost ticket that has none, and how long
+- **Combo** (`Combo.cs`): how long a finished dish has waited for the leftmost one to go out, and how long
   that ticket has had no job a bot can do.
 
 ## Build
@@ -293,9 +350,11 @@ long each kind of job took against its estimate. The bots were tuned on Floating
 `SET=<its folder> SCENE=s_floatingmarket_1 BOTS=3 HUMAN=bot ORDERS=1 ROUND=600 SECONDS=630 probe/run.sh 9000`.
 
 `probe/sim/run.sh` tries the planner without the game, in about a minute: its own files in an offline kitchen
-with the map and dishes of one of our levels (`LEVEL`). It has one bot make each dish alone, ends in an error
+with the map and dishes of one of our levels (`LEVEL`). It has one bot make each dish alone (and one of each zone
+in the same kitchen with a wall through it: halls), ends in an error
 when one can't be made, and plays rounds with one to four bots on the same orders each time, for the scores
-before and after a change.
+before and after a change. Try a change to the planner on a large kitchen and on a small one (`LEVEL=sushi
+SECONDS=150`, story 1-1): what helps in Floating Market can cost dishes there.
 
 `FIRE=60` sets a counter alight 60 seconds in and logs how long the bots take to put it out. `MAP=2,90` logs
 the bots' walking grid at those seconds, and `RAYS=x1,z1,x2,z2` every surface straight down along that line.
@@ -313,6 +372,9 @@ installed game, its saves and settings are only read, so you can play while a pr
 its folder then: Steam counts it as running). The log and `trace.tsv` go to
 `.tools\chefbots-work\probe-out\`; `SET=` works on the Mac only. With `-Set <level set> [-Steps <file>]` it
 tries one of our CustomLevels sets in that copy instead of the bots.
+
+With `LEVELBOTS=2` (a bot as from SlotPicker's spot screen), `SCREENBOTS=<n>` adds that many in a community level:
+`SCENE=s_patrick_3 LEVELBOTS=2 SCREENBOTS=3` checks a level only four can play.
 
 `SCENE` also takes a community level's scene (with OC2DIYLevel installed); `LIST=1` logs every kitchen and
 community level there is.

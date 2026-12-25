@@ -109,6 +109,7 @@ public class ServerCookingHandler
 {
     public CookingStepData AccessCookingType;
     public CookingStationType Heat;
+    public float AccessCookingTime;
     public CookingStationType GetRequiredStationType() { return Heat; }
 }
 internal class ServerMixingHandler { public Thing Bowl; public float AccessMixingTime = 12f; public bool IsMixed() { return Bowl.Mixed >= 1f; } }
@@ -161,22 +162,29 @@ namespace ChefBots
         internal static bool IsBot(GameObject chef) { return true; }
     }
 
-    // the mod's files for rafts, walkways, cannons, lilies, sauces and pizza: nothing of that here
+    // the mod's files for rafts, walkways, cannons, lilies, sauces, pizza and campfires: nothing of that here
     internal static class Lilies { internal static bool On(int cell) { return false; } }
     internal static partial class Brain
     {
         private static void Guns() { }
         private static void Sauces() { }
+        private static readonly Dictionary<GameObject, AssembledDefinitionNode> s_dipNow = new Dictionary<GameObject, AssembledDefinitionNode>();
         private static void Ferry() { }
         private static void Pilot() { }
+        private static void Stoke(Thing v, float prio, string why) { }
         private static bool Unservable(Ticket t) { return false; }
         private static bool Cooks(Ticket t) { return false; }
         private static bool Stranded(Thing t) { return false; }
         private static bool Adrift(Thing t, bool cooks) { return false; }
-        private static bool Usable(Thing t) { return true; }
+        private static bool Usable(Thing t) { return Mine(t); }
         private static float Rides(Thing t) { return 0f; }
         private static bool Afar(Station s) { return false; }
-        private static Station PassSide(Thing t, Bot by) { return null; }
+        private static bool Passing(Thing t) { return false; }
+        private static bool Leads(Station belt, int hall) { return false; }
+        private static bool Joins(int from, int to) { return false; }
+        private static bool ToBelt(Thing t) { return false; }
+        private static bool GoesBy(Thing t, bool own) { return false; }
+        private static void ToPass(Thing t, float prio, string why) { }
         private static bool PressFor(AssembledDefinitionNode part, float prio, string why) { return false; }
         private static bool Dip(AssembledDefinitionNode part, Thing into, float prio, string why) { return false; }
         private static bool Saucy(AssembledDefinitionNode p) { return false; }

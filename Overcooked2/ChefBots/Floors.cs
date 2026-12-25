@@ -1,27 +1,37 @@
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 
 namespace ChefBots
 {
     /// <summary>
-    /// Lily pads (DLC13 lotus pads, TriggerZone): a pad sinks about 2 s after a chef steps on it, even one who only
-    /// walks over it, and drops whoever is on it then. Bots never wait on one, don't step onto one a chef was on lately,
-    /// and get off one they have stood on for a second.
+    /// Lily pads (DLC13 lotus pads, TriggerZone): a pad sinks about 2 s after a chef touches it, even one who only
+    /// walks over it, drops whoever is on it then, and comes up again. Bots never wait on one, go over a row of them when
+    /// none will be down as they come to it and nobody comes the other way, and get off one that sinks under them or leads nowhere now.
     /// </summary>
     internal static class Lilies
     {
-        private sealed class Lily { internal Bounds Box; internal float Busy = -99f; }
+        private sealed class Lily { internal Animator Pad; internal Bounds Zone; internal float Since = -99f; }   // when it was touched
 
-        // shortcut: a fixed guess from probe falls (down ~2 s after a step, then back up), not the pad's animator;
-        // read its animator state if pads still drop chefs
-        private const float Sinks = 5f;
+        // shortcut: the only kind of pad there is (tutu_11, tutu_13, rw_7): touched, it holds 1.75 s and is up again after 5.3. Another kind reads
+        // as always up till its states are added here
+        private const float Holds = 1.6f, Back = 5.4f;
+
+        // seconds from the touch to where a state of its animator begins: touched, going under, under water, coming up; not touched: below 0
+        private static float Begins(int state)
+        {
+            return state == -1215642860 ? 0f : state == -928984409 ? 1.75f : state == 1756372993 ? 2.25f : state == -347453644 ? 4.75f : -1f;
+        }
+
+        private static readonly FieldInfo PadF = AccessTools.Field(typeof(TriggerTimerOnAnimator), "m_targetAnimator");
 
         private static Nav s_nav;
-        private static readonly Dictionary<int, Lily> s_at = new Dictionary<int, Lily>();
+        private static readonly Dictionary<int, List<Lily>> s_at = new Dictionary<int, List<Lily>>();   // its own pad first
         private static readonly List<Lily> s_all = new List<Lily>();
         private static int s_frame = -1;
 
-        // the pads' cells, once per walking grid (all pads are up when a round starts)
+        // the pads' cells, once per walking grid
         private static void Build()
         {
             Nav nav = Brain.Nav;
@@ -30,28 +40,36 @@ namespace ChefBots
             s_at.Clear();
             s_all.Clear();
             if (nav == null) return;
-            var cells = new List<int>();
             foreach (TriggerZone z in Object.FindObjectsOfType<TriggerZone>())
             {
                 // a plain pressure plate has no timer on its animator: only pads that sink
-                if (!z.m_fallPad && z.GetComponent<TriggerTimerOnAnimator>() == null) continue;
+                TriggerTimerOnAnimator timer = z.GetComponent<TriggerTimerOnAnimator>();
+                Animator pad = timer != null ? (Animator)PadF.GetValue(timer) : null;
                 Collider c = z.GetComponent<Collider>();
-                if (c == null || !c.enabled) continue;
-                var lily = new Lily { Box = c.bounds };
-                Bounds b = c.bounds;
-                b.Expand(new Vector3(0.3f, 0f, 0.3f));
-                Vector3 foot = b.center;
-                foot.y = b.min.y;   // the floor the pad lies on, not the zone's middle
-                cells.Clear();
-                nav.Near(foot, 0f, b.extents.magnitude, cells);
-                foreach (int i in cells)
-                {
-                    Vector3 p = nav.Pos(i);
-                    if (p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z) s_at[i] = lily;
-                }
-                s_all.Add(lily);
+                if (pad == null || c == null || !c.enabled) continue;
+                s_all.Add(new Lily { Pad = pad, Zone = c.bounds });
             }
+            foreach (Lily l in s_all)
+                foreach (int i in Cells(l, 0.15f)) if (!s_at.ContainsKey(i)) s_at[i] = new List<Lily> { l };
+            List<Lily> here;
+            foreach (Lily l in s_all)   // beside the seam of two pads half a chef is over the other one, and one push takes him there: such a cell needs both
+                foreach (int i in Cells(l, 0.5f)) if (s_at.TryGetValue(i, out here) && !here.Contains(l)) here.Add(l);
             if (Brain.Trace && s_all.Count > 0) Plugin.Log.LogInfo("lá sen: " + s_all.Count + " lá, " + s_at.Count + " ô");
+        }
+
+        // the cells no further than this from a pad, open or not: a chef in the middle of a row is on a pad wherever it is; at the floor the pad lies on, not the zone's middle
+        private static IEnumerable<int> Cells(Lily l, float off)
+        {
+            Bounds b = l.Zone;
+            b.Expand(new Vector3(2f * off, 0f, 2f * off));
+            for (float x = b.min.x; x <= b.max.x; x += 0.2f)
+                for (float y = b.min.z; y <= b.max.z; y += 0.2f)
+                {
+                    int i = s_nav.Index(new Vector3(x, b.min.y, y));
+                    if (i < 0) continue;
+                    Vector3 p = s_nav.Pos(i);
+                    if (p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z) yield return i;
+                }
         }
 
         private static void Look()
@@ -60,17 +78,14 @@ namespace ChefBots
             s_frame = Time.frameCount;
             Build();
             if (s_all.Count == 0) return;
-            // a chef's feet on the pad, not ServerTriggerZone.IsOccupied: that stayed true with no chef on the pad (tutu_11: bots waited all round)
-            for (int i = 0; i < Kitchen.Humans.Count; i++) Mark(Kitchen.Humans[i]);
-            for (int i = 0; i < Team.Bots.Count; i++) Mark(Team.Bots[i].Chef);
-        }
-
-        private static void Mark(PlayerControls chef)
-        {
-            if (chef == null || chef.m_bRespawning) return;
-            Vector3 p = chef.transform.position;
+            // the pad's animator, not ServerTriggerZone.IsOccupied: that stayed true with no chef on the pad (tutu_11: bots waited all round)
             foreach (Lily l in s_all)
-                if (p.x >= l.Box.min.x && p.x <= l.Box.max.x && p.z >= l.Box.min.z && p.z <= l.Box.max.z) l.Busy = Time.time;
+            {
+                if (l.Pad == null) continue;
+                AnimatorStateInfo a = l.Pad.GetCurrentAnimatorStateInfo(0);
+                float begins = Begins(a.shortNameHash);
+                l.Since = begins < 0f ? -99f : Time.time - begins - a.normalizedTime * a.length;   // read every time: the pause menu stops the pads, not Time.time
+            }
         }
 
         internal static bool On(int cell)
@@ -83,33 +98,42 @@ namespace ChefBots
         internal static object Of(int cell)
         {
             Build();
-            Lily l;
-            return cell >= 0 && s_at.TryGetValue(cell, out l) ? l : null;
+            List<Lily> here;
+            return cell >= 0 && s_at.TryGetValue(cell, out here) ? here[0] : null;
         }
 
-        /// <summary>A pad a chef stood on lately (going down, or not back up yet), other than the one under <paramref name="mine"/>.</summary>
-        internal static bool Sinking(int cell, int mine)
+        /// <summary>The pad a cell is on will be under water <paramref name="secs"/> from now.</summary>
+        internal static bool Down(int cell, float secs)
         {
-            Look();
-            Lily l, m;
-            if (cell < 0 || !s_at.TryGetValue(cell, out l)) return false;
-            if (mine >= 0 && s_at.TryGetValue(mine, out m) && m == l) return false;
-            return Time.time - l.Busy < Sinks;
+            return Wait(cell, secs) > 0f;
         }
 
-        /// <summary>Walking costs: firm floor before any pad, and a sinking pad only when there is no other way.</summary>
-        internal static void Stamp(Nav.Field f, int mine)
+        internal static bool Any { get { Build(); return s_at.Count > 0; } }
+
+        /// <summary>Seconds a chef who comes to a cell <paramref name="secs"/> from now waits till the pad there is back up.</summary>
+        internal static float Wait(int cell, float secs)
         {
             Look();
-            if (s_at.Count == 0) return;
-            Lily m = null;
-            if (mine >= 0) s_at.TryGetValue(mine, out m);
-            float now = Time.time;
-            foreach (KeyValuePair<int, Lily> c in s_at)
+            List<Lily> here;
+            float wait = 0f;
+            if (cell < 0 || !s_at.TryGetValue(cell, out here)) return 0f;
+            foreach (Lily l in here)
             {
-                if (c.Key >= f.Extra.Length) continue;
-                if (f.Extra[c.Key] == 0f) f.Stamped.Add(c.Key);
-                f.Extra[c.Key] += c.Value != m && now - c.Value.Busy < Sinks ? 60f : 3f;
+                float t = Time.time + secs - l.Since;
+                if (t > Holds && t < Back) wait = Mathf.Max(wait, Back - t);
+            }
+            return wait;
+        }
+
+        /// <summary>Walking costs: firm floor before any pad. The wait for one that is down is in the field itself (Nav.Fill).</summary>
+        internal static void Stamp(Nav.Field f)
+        {
+            Build();
+            foreach (int c in s_at.Keys)
+            {
+                if (c >= f.Extra.Length) continue;
+                if (f.Extra[c] == 0f) f.Stamped.Add(c);
+                f.Extra[c] += 3f;
             }
         }
     }
@@ -121,33 +145,118 @@ namespace ChefBots
         private float iceAcc;
         private bool iceSeen;
         private float padWait = -1f;
+        private int padFrame;   // the last frame it waited in
+        private Bot padFront;   // the bot it waits behind there
+        private readonly List<object> row = new List<object>();   // the pads ahead up to the next firm floor, as far as PadsShut looked
+        private PlayerControls comer;   // who comes the other way over the pads ahead
 
-        /// <summary>The next step is onto a pad a chef was on lately: wait on firm floor till it is back up, but never for long.</summary>
-        private bool PadAhead(int next, int at)
+        /// <summary>The route goes on over lily pads that can't be crossed now: wait on firm floor till they can, out of the way of a chef who comes off them, but never for long.</summary>
+        private bool PadAhead(int next, int at, Vector3 dir)
         {
-            if (Lilies.On(at) || !Lilies.Sinking(next, at)) { padWait = -1f; return false; }
-            if (padWait < 0f) padWait = Time.time;
-            return Time.time - padWait < 6f;   // a pad that never seems free (a chef parked on it) doesn't hold the job for ever
+            // a bot that waits there already: stop well behind it, or what this one carries pushes it into the water
+            Vector3 pos = Chef.transform.position;
+            Bot front = Team.Bots.Find(b => b != this && b.PadWaits && b.Chef != null && Flat(b.Chef.transform.position, pos) < 2.3f && Vector3.Dot(b.Chef.transform.position - pos, dir) > 0f);
+            // the next step too: it may cut a corner of the route. Behind another bot only once the pads are up now: that one starts first.
+            // And who waits for these pads with a more urgent job goes first, or they are under again for that one
+            if (Lilies.On(at) || !(front != null || Lilies.On(next))
+                || !(PadsShut(Speed) || (front != null && PadsShut(1000f)) || Lilies.Down(next, 0.1f) || Team.Bots.Exists(b => b.PadWaits && b.padFront != this && First(b) && b.row.Exists(row.Contains)))) { padWait = -1f; return false; }
+            if (!PadWaits) padWait = Time.time;
+            padFrame = Time.frameCount;
+            padFront = front;
+            if (comer != null) Aside(comer);
+            return Time.time - padWait < 6f || Lilies.Down(next, 0f);   // a pad that never seems free (a chef parked on it) doesn't hold the job for ever; but not into the water
         }
 
-        /// <summary>On one lily pad a second: step off to the nearest firm floor before it sinks.</summary>
+        private bool PadWaits { get { return padWait >= 0f && Time.frameCount - padFrame < 2; } }
+
+        // how urgent its way over the pads is: as urgent as that of a bot behind it, or others keep the pads busy for both
+        private float PadPrio()
+        {
+            float most = Job != null ? Job.Prio : 0f;
+            foreach (Bot b in Team.Bots) if (b.PadWaits && b.padFront == this && b.Job != null) most = Mathf.Max(most, b.Job.Prio);
+            return most;
+        }
+
+        // of two bots where only one can pass, the other one goes first: its job is the more urgent one
+        private bool First(Bot o)
+        {
+            float own = PadPrio(), its = o.PadPrio();
+            return its > own || (its == own && o.Index < Index);
+        }
+
+        // a straight run to there, off the route's own cells, crosses a pad that is down by then
+        private bool Sinks(Vector3 a, Vector3 b, float speed)
+        {
+            float len = Flat(a, b);
+            for (float d = 0f; d < len; d += 0.2f) if (Lilies.Down(Nav.Index(Vector3.Lerp(a, b, d / len)), d / speed)) return true;
+            return false;
+        }
+
+        // up to the next firm floor a pad is down as the chef comes to it at this speed, or another chef comes the other way, on the pads or
+        // just before them: a row has no room to pass. Of two bots the one with the more urgent job goes first, but one on the pads before one that is not
+        private bool PadsShut(float speed)
+        {
+            Vector3 here = Chef.transform.position, from = here;
+            comer = null;
+            row.Clear();
+            float way = 0f, past = 0f;
+            bool firm = !Lilies.On(Nav.Index(here)), pads = !firm;   // on its last pad it doesn't look as far as the next row
+            float slack = firm ? 0f : 0.1f;   // once on its way, it doesn't turn back for a hair
+            for (int i = pathAt; i < path.Count; i++)
+            {
+                Vector3 p = Nav.Pos(path[i]), last = from;
+                float step = Flat(from, p);
+                way += step;
+                from = p;
+                bool on = Lilies.On(path[i]);
+                if (on) { pads = true; row.Add(Lilies.Of(path[i])); }
+                else if (!pads) continue;
+                else if ((past += step) > 1.2f) return false;
+                if (Lilies.Down(path[i], way / speed - slack) && Lilies.Down(path[i], way / speed + slack)) return true;
+                if (i == pathAt) continue;   // often just behind it: who runs along with it would seem to come
+                foreach (PlayerControls h in Kitchen.Humans) if (Comes(h, p, last)) { comer = h; return true; }
+                foreach (Bot o in Team.Bots)
+                {
+                    if (o == this || o.Chef == null || !Comes(o.Chef, p, last)) continue;
+                    bool over = Lilies.On(Nav.Index(o.Chef.transform.position));   // not by the cell: one that waits at the edge is near the last pad too
+                    if ((over && firm) || ((over || firm) && First(o))) { comer = o.Chef; return true; }
+                }
+            }
+            return false;
+        }
+
+        // nearer to the bot, and against the way the route goes there, not just across it: who runs along with the bot is no comer, nor who runs straight on where the route bends
+        private bool Comes(PlayerControls c, Vector3 at, Vector3 last)
+        {
+            Vector3 way = c.Motion.GetVelocityXZ();
+            return Flat(c.transform.position, at) < 0.9f && Vector3.Angle(way, at - last) > 120f && Vector3.Dot(way, Chef.transform.position - c.transform.position) > 0f;
+        }
+
+        /// <summary>On a lily pad that is about to sink, and not just running over it, or with the way on over the next ones shut: step off to the nearest firm floor.</summary>
         private bool OffPad()
         {
             Vector3 pos = Chef.transform.position;
-            object pad = Lilies.Of(Nav.Index(pos));
-            if (pad == null) { onPad = null; return false; }
-            if (pad != onPad) { onPad = pad; onPadSince = Time.time; }
-            if (Time.time - onPadSince < 1f || Field == null) return false;
+            int at = Nav.Index(pos);
+            object pad = Lilies.Of(at);
+            if (pad == null) { onPad = null; onPadSince = 0f; return false; }
+            bool leaving = onPadSince < 0f;   // on its way off: all the way to firm floor
+            if (pad != onPad) { onPad = pad; if (!leaving) onPadSince = Time.time; }
+            bool sinks = (Job == null || Time.time - onPadSince > 0.5f) && Lilies.Down(at, 0.5f);
+            if (Field == null || (!leaving && !sinks && (Job == null || phase != Phase.Walk || fresh || !PadsShut(Speed)))) return false;
             int best = -1;
             float bestD = float.MaxValue;
             s_cells.Clear();
-            Nav.Near(pos, 0f, 2.5f, s_cells);
+            Nav.Near(pos, 0f, 4f, s_cells);
             foreach (int c in s_cells)
-                if (!Lilies.On(c) && Field.Dist[c] < bestD) { bestD = Field.Dist[c]; best = c; }
+                if (!Lilies.On(c) && Field.Dist[c] < bestD && Free(c)) { bestD = Field.Dist[c]; best = c; }   // where a chef stands it would stop short, on the pad
             if (best < 0) return false;
-            if (Brain.Trace && Time.time - onPadSince < 1f + Time.deltaTime * 1.5f) Plugin.Log.LogInfo("máy " + (Index + 1) + ": rời lá sen ở " + pos.ToString("F1"));
+            if (Brain.Trace && !leaving) Plugin.Log.LogInfo("máy " + (Index + 1) + ": rời lá sen ở " + pos.ToString("F1"));
+            onPadSince = -99f;
             ReleaseUse();
-            Pad.Steer(Nav.Pos(best) - pos);
+            goals.Clear();
+            goals.Add(best);
+            goalsFor = this;
+            Walk();
             return true;
         }
 

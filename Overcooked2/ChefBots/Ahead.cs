@@ -27,16 +27,26 @@ namespace ChefBots
         {
             Menu.Read();
             s_ahead = true;
-            s_room = FreeCounters() - 3;
+            s_behind = 0f;
+            s_room = FreeCounters(NoHall, PassPos(NoHall)) - 3;
             try
             {
-                foreach (Staging st in s_stages) { s_ticket = st.Id; Stage(st.Part, st.Prio, st.Why, st.Depth); }
+                foreach (Staging st in s_stages)
+                {
+                    s_ticket = st.Id;
+                    s_in = HallOf(st.Id);
+                    s_across = s_in == NoHall;
+                    if (s_halls.Count > 0) s_room = FreeCounters(s_in, PassPos()) - 3;   // a hall's own
+                    Stage(st.Part, st.Prio, st.Why, st.Depth);
+                }
                 // likely next orders, while the board has room for them (when full, the next comes only with a delivery)
                 if (Kitchen.Tickets.Count < Menu.Max)
                     for (int k = 0; k < Menu.Next.Count; k++)
                     {
                         OrderDefinitionNode def = Menu.Next[k];
                         s_ticket = AheadId + (uint)Mathf.Max(0, Menu.All.IndexOf(def));
+                        if (!Enter(s_ticket, Kitchen.Recipe(def))) continue;
+                        if (s_halls.Count > 0) s_room = FreeCounters(s_in, PassPos()) - 3;
                         s_near = PassPos();
                         foreach (AssembledDefinitionNode part in Kitchen.Parts(Kitchen.Recipe(def))) Provide(part, null, 200f - 40f * k, "đoán " + def.name, 0);
                     }
@@ -44,6 +54,7 @@ namespace ChefBots
             finally
             {
                 s_ahead = false;
+                Leave();
                 s_stages.Clear();
                 s_staged.Clear();
             }
@@ -55,6 +66,7 @@ namespace ChefBots
         {
             CompositeAssembledNode c = part as CompositeAssembledNode;
             if (c == null) return;
+            if (!Kitchen.Things.Exists(v => (v.Kind == Kind.Vessel || v.Kind == Kind.Bowl) && Kitchen.Does(v, part) && Kitchen.LetsIn(v, part))) return;   // no pot for it anywhere: its parts would fill the counters for good
             if (!s_ahead)
             {
                 if (s_staged.Count >= 2 && !s_staged.Contains(s_ticket)) return;
@@ -77,7 +89,7 @@ namespace ChefBots
             if (item != null) Room(true);
             Station to;
             if (item == null || !s_keep.TryGetValue(item.Go, out to) || to.Kind != Spot.Counter)
-                to = FreeCounters() > 1 ? FreeSlot(Spot.Counter, s_ahead ? s_near : PassPos(), null, null, item != null ? item.HeldBy : null) : null;
+                to = FreeCounters(s_in, PassPos()) > 1 ? FreeSlot(Spot.Counter, s_ahead ? s_near : PassPos(), null, null, item != null ? item.HeldBy : null) : null;
             if (to != null) Add(new Job { Act = Act.Carry, Item = item, From = item != null ? item.On : crate, To = to, Prio = prio, Why = (item == null ? "lấy " : "") + why });
         }
 
@@ -88,27 +100,35 @@ namespace ChefBots
             return !s_ahead || s_room-- > 0 || begun;
         }
 
-        private static int FreeCounters()
+        // on this side of a kitchen in two parts (story 4-5): those over the wall are no place for the plate that comes over the belt
+        private static int FreeCounters(int hall, Vector3 near)
         {
+            Station at = At(near);
+            List<Bot> here = at != null ? Team.Bots.FindAll(b => b.Reach(at) < float.MaxValue) : Team.Bots;
             int n = 0;
             foreach (Station s in Kitchen.Stations)
-                if (s.Kind == Spot.Counter && s.Free && !s.Shut && s.Stand.Count > 0 && !s_slots.Contains(s) && Reachable(s)) n++;
+                if (s.Kind == Spot.Counter && s.Free && !s.Shut && s.Stand.Count > 0 && !s_slots.Contains(s) && (here.Count == 0 ? Reachable(s) : here.Exists(b => b.Reach(s) < float.MaxValue)) && Inside(s, hall)) n++;
             return n;
         }
 
-        // another empty pot (bowl) of this kind nobody has claimed
-        private static bool Spare(Thing v)
+        // another empty pot (bowl) of this kind nobody has claimed, as good for this part
+        private static bool Spare(Thing v, AssembledDefinitionNode part)
         {
             foreach (Thing t in s_things)
-                if (t != v && t.Kind == v.Kind && t.Count == 0 && !t.HeldByHuman && !s_used.Contains(t.Go) && (t.Mix == null) == (v.Mix == null)
+                if (t != v && t.Kind == v.Kind && (Kitchen.LetsIn(t, part) || !Kitchen.LetsIn(v, part)) && Inside(t, s_in) && t.Count == 0 && !t.HeldByHuman && !s_used.Contains(t.Go) && (t.Mix == null) == (v.Mix == null)
                     && (t.Cook == null ? v.Cook == null : v.Cook != null && t.Cook.GetRequiredStationType() == v.Cook.GetRequiredStationType())) return true;
             return false;
         }
 
         private static bool HasJob(GameObject go)
         {
-            foreach (Job j in s_jobs) if (j.Item != null && j.Item.Go == go) return true;
-            return false;
+            return s_jobs.Exists(j => j.Item != null && j.Item.Go == go && Doable(j));
+        }
+
+        // some bot can get there: not with a pot or board in the other half of a kitchen that is apart just now
+        private static bool Doable(Job j)
+        {
+            return Team.Bots.Exists(b => b.Cost(j) < float.MaxValue);
         }
     }
 

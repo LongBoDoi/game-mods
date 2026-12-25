@@ -56,15 +56,16 @@ namespace ChefBots
             }
         }
 
-        // the button whose press reaches the dispenser's switch trigger, object to object or by an animator's states
+        // the button whose press reaches the dispenser's switch trigger
         private static Station ButtonOf(GameObject dispenser)
         {
             foreach (Station s in Kitchen.Stations)
-                if (s.Kind == Spot.Switch && s.Moves.Count == 0 && Reaches(s.Go, dispenser)) return s;   // not a belt's button
+                if (s.Kind == Spot.Switch && s.Moves.Count == 0 && Reached(s.Go).Contains(dispenser)) return s;   // not a belt's button
             return null;   // none: a pressure plate turns it (summer 1-4), and bots don't step on those
         }
 
-        private static bool Reaches(GameObject from, GameObject to)
+        /// <summary>The objects a button's trigger gets to, one to the next or by an animator's states.</summary>
+        internal static HashSet<GameObject> Reached(GameObject from)
         {
             var seen = new HashSet<GameObject>();
             var todo = new List<GameObject> { from };
@@ -72,13 +73,18 @@ namespace ChefBots
             {
                 GameObject go = todo[i];
                 if (go == null || !seen.Add(go)) continue;
-                if (go == to) return true;
                 foreach (TriggerOnObject o in go.GetComponents<TriggerOnObject>())
                 {
                     todo.Add(o.m_targetObject);
                     if (o.m_targetObjects != null) todo.AddRange(o.m_targetObjects);
                 }
                 foreach (TriggerOnAnimator a in go.GetComponents<TriggerOnAnimator>()) if (a.m_targetAnimator != null) todo.Add(a.m_targetAnimator.gameObject);
+                foreach (MonoBehaviour m in go.GetComponents<MonoBehaviour>())   // the community levels' button relay (CustomStub.ButtonLogicRelay)
+                {
+                    FieldInfo f = m != null ? m.GetType().GetField("m_targetNames") : null;
+                    string[] names = f != null ? f.GetValue(m) as string[] : null;
+                    if (names != null) foreach (string name in names) todo.Add(GameObject.Find(name));
+                }
                 Animator an = go.GetComponent<Animator>();
                 if (an == null || an.runtimeAnimatorController == null || SendToF == null) continue;
                 foreach (SendTriggerToObject b in an.GetBehaviours<SendTriggerToObject>())
@@ -87,7 +93,7 @@ namespace ChefBots
                     todo.Add(string.IsNullOrEmpty(name) ? go : GameObject.Find(name));
                 }
             }
-            return false;
+            return seen;
         }
 
         private static bool Offers(Sauce s, AssembledDefinitionNode part)
@@ -114,7 +120,7 @@ namespace ChefBots
             Vector3 near = into != null ? into.Pos : PassPos();
             foreach (Sauce s in s_sauces)
             {
-                if (!Offers(s, part) || s.At.Shut || !Reachable(s.At)) continue;
+                if (!Offers(s, part) || s.At.Shut || !Reachable(s.At) || !Inside(s.At, s_in)) continue;
                 float d = Away(s.At.Pos, near) + (Kitchen.Same(Kitchen.NodeOf(s.At.Go), part) ? 0f : 100f);
                 if (d < bestD) { bestD = d; best = s; }
             }

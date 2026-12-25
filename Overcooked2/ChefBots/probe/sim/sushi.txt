@@ -1,0 +1,20 @@
+row KCCCC   CCCCK
+row C...........C
+row T...4....1..X
+row C...........x
+row f..**...**..R
+row C...........p
+row C..3.....2..C
+row KBB       BBK
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+zone 1111111111111
+crate f Fish
+crate p Prawn
+dish Sushi_PlainFish 1 20 0 (plate Fish)
+dish Sushi_PlainPrawn 1 20 0 (plate Prawn)

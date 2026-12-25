@@ -44,6 +44,9 @@ namespace ChefBots
         internal readonly List<Jump> Jumps = new List<Jump>();
         /// <summary>Portals, cannons, walkways or moving floors join parts of this kitchen: a way across takes a wait or a ride.</summary>
         internal bool InParts { get { return Jumps.Count > 0 || belts.Count > 0 || decks != null; } }
+        /// <summary>No portal that takes chefs (one closed for now counts), cannon, walkway, raft or timed floor here: what is apart stays apart, but for a door a button opens.</summary>
+        internal bool Fixed { get { return !InParts && clocks.Count == 0 && !rode && !shut && !HasGuns; } }
+        private bool rode, shut;   // a portal had a ride in this level; one may get one later: closed, or its exit moves
         private readonly List<Jump> doors = new List<Jump>();
         private Jump[] jumpAt;
         private readonly List<Mouth> mouths = new List<Mouth>();
@@ -78,6 +81,7 @@ namespace ChefBots
             Jumps.Clear();
             doors.Clear();
             mouths.Clear();
+            shut = false;
             if (portals.Length == 0 && guns.Length == 0) return;
             if (jumpAt == null) jumpAt = new Jump[Cost.Length];
             int key = 17;
@@ -88,6 +92,7 @@ namespace ChefBots
                 if (rx == null || rx.m_attachPoint == null) continue;
                 Exit e = Look(rx);   // every think, shut or banned too: a rest whose start went unseen can't be timed
                 Collider trig = t.GetComponent<Collider>();
+                shut |= !t.isActiveAndEnabled || trig == null || !trig.enabled || e.Here < 0;
                 if (!t.isActiveAndEnabled || trig == null || !trig.enabled) continue;
                 Bounds b = trig.bounds;
                 Mouth m = new Mouth();
@@ -136,6 +141,7 @@ namespace ChefBots
             }
             if (guns.Length > 0) key = Cannons(key);
             if (Jumps.Count == 0) return;
+            rode = true;
             if (key != landsKey || Time.time > landsAt) { landsKey = key; landsAt = Time.time + 1f; WalkParts(); Lands(); }
         }
 
@@ -389,7 +395,10 @@ namespace ChefBots
             to.y = 0f;
             front.y = 0f;
             bool facing = Vector3.Angle(front, -to) < hop.Portal.m_teleportArc;   // turned away (wizard 5-4): the game won't send
-            if (facing && !Nav.Ready(hop))   // the exit is elsewhere or about to move on, or the portal is busy: wait at the mouth
+            // it takes one chef at a time, and one whose exit turns often only one each turn: the more urgent job first
+            bool after = Job != null && Team.Bots.Exists(b => b != this && !b.transit && b.hop != null && b.hop.Portal == hop.Portal && b.hop.Rest == hop.Rest && b.Job != null && b.Job.Prio > Job.Prio
+                && b.Ready && !OnLine(pos, b.Chef.transform.position, hop.Trigger.bounds.center, 0.5f));   // but not one that fell, nor one this bot stands in the way of
+            if (facing && (after || !Nav.Ready(hop)))   // the exit is elsewhere or about to move on, or the portal is busy: wait at the mouth
             {
                 hopSince = Time.time;
                 int here = Nav.Index(pos);

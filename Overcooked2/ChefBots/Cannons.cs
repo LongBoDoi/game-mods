@@ -197,6 +197,7 @@ namespace ChefBots
 
         internal Cannon Gun { get { return gun; } }
         internal Cannon Boarding { get { return hop != null ? hop.Gun : null; } }
+        internal string Rode;        // the job (its Key) it climbed into a cannon for
         // shortcut: first come, first served; where plates and pass both lie across, two bots (one after a plate, one with a dish) leave each
         // other without a gunner in turn. No level is like that; if one comes, the more urgent job rides first
         internal bool BoardsBefore(Bot o) { return hopSince < o.hopSince || (hopSince == o.hopSince && Index < o.Index); }
@@ -212,6 +213,7 @@ namespace ChefBots
                 {
                     gun = g;
                     gunAt = Time.time;
+                    Rode = Job != null ? Job.Key : null;
                     flown = false;
                     hop = null;
                     if (!transit) { transit = true; transitFrom = Chef.transform.position; }
@@ -246,12 +248,12 @@ namespace ChefBots
             Nav.Jump ride = Nav.JumpOf(hop.From, hop.To);
             // gone (banned, a player in it, no gunner now), another bot's (the one that came first), or this bot must fire it: route again
             if (g == null || ride == null || (ride.Only != null && ride.Only != Field) || ride.NotFor == Field) { hop = null; fresh = true; Pad.Steer(Vector3.zero); return; }
-            // a bot in it or its flight under way: wait here for the turn (the 3 s below don't run)
+            // a bot in it or its flight under way: wait here for the turn (the 1.5 s below don't run)
             if (Nav.Loaded(g) != null || Nav.Flying(g)) { hopSince = Time.time; Pad.Steer(Vector3.zero); return; }
-            if (Time.time - hopSince > 3f)
+            if (Time.time - hopSince > 1.5f)
             {
                 if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": pháo không nhận ở " + pos.ToString("F1"));
-                Nav.BanCannon(g, 3f, hop.From, 20f);   // the scan picks something else from some sides (tutu_8): another side next
+                Nav.BanCannon(g, 0f, hop.From, 20f);   // the scan picks something else from some sides (tutu_8): another side next, and the others' ways stay open
                 hop = null;
                 bestLeft = float.MaxValue;
                 stuckFor = 0f;
@@ -281,7 +283,7 @@ namespace ChefBots
             if (Kitchen.Held(Chef) != null)
             {
                 // every free counter promised to other jobs stood a gunner still with an egg till both riders climbed out (tutu_8)
-                if (j.Stash == null || Reach(j.Stash) == float.MaxValue) j.Stash = Brain.Spare(this);
+                if (j.Stash == null || !Nav.OnFoot(Chef.transform.position, j.Stash) || Reach(j.Stash) == float.MaxValue) j.Stash = Brain.Spare(this);
                 // shortcut: no free counter at all keeps the rider waiting till its 12 s run out, a drop on open floor if a level runs out of counters
                 if (j.Stash == null) { Pad.Steer(Vector3.zero); return; }
                 Put(j.Stash);
@@ -311,14 +313,15 @@ namespace ChefBots
             }
         }
 
-        /// <summary>Where a gunner puts down what it holds: the free counter it walks to soonest, promised to a job or not.</summary>
+        /// <summary>Where a gunner puts down what it holds: the free counter it walks to soonest, promised to a job or not. On foot: one
+        /// rode to the other island with its egg, and nobody was left to press (tutu_8).</summary>
         internal static Station Spare(Bot b)
         {
             Station best = null;
             float bestS = float.MaxValue;
             foreach (Station s in Kitchen.Stations)
             {
-                if (s.Kind != Spot.Counter || !s.Free || s.Shut) continue;
+                if (s.Kind != Spot.Counter || !s.Free || s.Shut || !Nav.OnFoot(b.Chef.transform.position, s)) continue;
                 float t = b.Reach(s);
                 if (t < bestS) { bestS = t; best = s; }
             }

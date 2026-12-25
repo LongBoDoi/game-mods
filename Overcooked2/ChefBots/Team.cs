@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -122,7 +123,7 @@ namespace ChefBots
 
         /// <summary>A bot for this level only, playing <paramref name="chef"/>: a chef of the loaded kitchen nobody plays,
         /// which SlotPicker kept on every machine (the game would have destroyed it). No reload: the level keeps the
-        /// variant it was loaded in. The bot stays when the level restarts (which then loads for
+        /// variant it was loaded in (unless that can't be played, see <see cref="LoadForAll"/>). The bot stays when the level restarts (which then loads for
         /// the whole team) and leaves with the level. Null: not added.</summary>
         internal static User AddLevelBot(uint chef)
         {
@@ -196,6 +197,41 @@ namespace ChefBots
             }
             Plugin.Log.LogInfo("Hết màn: bỏ " + s_levelBots.Count + " đầu bếp máy chỉ dành cho màn đó.");
             s_levelBots.Clear();
+        }
+
+        /// <summary>Community levels made for a set number of players give every other number a round of 0 or 1 second. One
+        /// loaded that way, before its bots were added on the spot screen, is loaded again for the whole team instead of
+        /// starting, as the pause menu's Restart does it.</summary>
+        internal static IEnumerator LoadForAll(IEnumerator intro)
+        {
+            bool reload = false;
+            try { reload = OnlyForAll(); }
+            catch (Exception error) { Plugin.Fail("LoadForAll", error); }
+            if (reload)
+            {
+                // The game picks the variant by this machine's copy of the list, which follows a moment later.
+                while (ClientUserSystem.m_Users.Count != ServerUserSystem.m_Users.Count) yield return null;
+                Plugin.Log.LogInfo("Màn này chỉ chơi được với đủ người: tải lại cho " + ServerUserSystem.m_Users.Count + " người chơi, tính cả đầu bếp máy.");
+                GameUtils.RequireManager<MultiplayerController>().StopSynchronisation();
+                LevelBotsLeavePatch.LoadLevel.Invoke(null, new object[] { SceneManager.GetActiveScene().name, GameState.LoadKitchen, true, GameState.RunKitchen });
+                while (true) yield return null;   // until the new load takes this scene away
+            }
+            while (intro.MoveNext()) yield return intro.Current;
+        }
+
+        /// <summary>The level can't be played as loaded, but can with the bots added since.</summary>
+        private static bool OnlyForAll()
+        {
+            if (s_levelBots.Count == 0 || !Hosting()) return false;
+            GameSession session = GameUtils.GetGameSession();
+            return !Playable(session.LevelSettings.SceneDirectoryVarientEntry)
+                && Playable(session.Progress.GetSceneDirectory().Scenes[GameUtils.GetLevelID()].GetSceneVarient(ServerUserSystem.m_Users.Count));
+        }
+
+        private static bool Playable(SceneDirectoryData.PerPlayerCountDirectoryEntry variant)
+        {
+            KitchenLevelConfigBase config = variant != null ? variant.LevelConfig as KitchenLevelConfigBase : null;
+            return config != null && config.GetTimeLimit() >= 10f;
         }
 
         /// <summary>An unlocked chef no other player has picked (the game's index for it), else any.</summary>
@@ -348,15 +384,28 @@ namespace ChefBots
     [HarmonyPatch]
     internal static class LevelBotsLeavePatch
     {
-        private static MethodBase TargetMethod()   // ServerMessenger is internal to the game's assembly
-        {
-            return AccessTools.Method(AccessTools.TypeByName("ServerMessenger"), "LoadLevel", new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) });
-        }
+        // ServerMessenger is internal to the game's assembly.
+        internal static readonly MethodInfo LoadLevel = AccessTools.Method(AccessTools.TypeByName("ServerMessenger"), "LoadLevel",
+            new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) });
+
+        private static MethodBase TargetMethod() { return LoadLevel; }
 
         private static void Prefix(string sceneName)
         {
             try { Team.LeavingFor(sceneName); }
             catch (Exception error) { Plugin.Fail("LevelBotsLeave", error); }
+        }
+    }
+
+    /// <summary>Right after SlotPicker's spot screen and before ChefSkills' cards: each wraps what <c>Run</c> returns, the last one outermost.</summary>
+    [HarmonyPatch(typeof(LevelIntroFlowroutine), "Run")]
+    internal static class LoadForAllPatch
+    {
+        [HarmonyAfter("com.manhl.overcooked2.chefskills")]
+        [HarmonyBefore("com.manhl.overcooked2.slotpicker")]
+        private static void Postfix(ref IEnumerator __result)
+        {
+            __result = Team.LoadForAll(__result);
         }
     }
 

@@ -30,7 +30,7 @@ namespace ChefBots
             return Kitchen.Tickets.Count > 0 && Kitchen.Tickets[0].Id.m_id == s_leadId && Time.time - s_leadWorkAt > NoLeadWait;
         }
 
-        /// <summary>Seconds a finished plate has waited for the leftmost ticket's plate, which has none yet. Long-lived
+        /// <summary>Seconds a finished plate has waited for the leftmost ticket's to go out. Long-lived
         /// tickets (community levels: 3-4 minutes) whose leftmost one can't be made otherwise hold every other dish until
         /// it runs out. Counted afresh once the plate is not seen waiting for a second.</summary>
         private static float Waited(Job serve)

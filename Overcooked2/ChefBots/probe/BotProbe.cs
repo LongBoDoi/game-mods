@@ -349,11 +349,13 @@ public class BotProbe : BaseUnityPlugin
     private static bool Skip(IEnumerator original, ref IEnumerator __result) { __result = original; return false; }
 
     // LEVELBOTS=2: on the second load, the bot is added the way SlotPicker's spot screen does it: under the screen's
-    // pause, before the level intro, then the kept chefs are released with the bot's kept.
+    // pause, before the level intro, then the kept chefs are released with the bot's kept. A community level loads once: there
+    // SCREENBOTS bots (1) are added on that load, and none when ChefBots or the probe loads it again.
     private static int s_wraps;
+    private static bool s_diy;
     private static bool ScreenBot(IEnumerator original, ref IEnumerator __result)
     {
-        __result = ++s_wraps < 2 ? original : ScreenBotRun(original);
+        __result = (s_diy ? ++s_wraps > 1 : ++s_wraps < 2) ? original : ScreenBotRun(original);
         return false;
     }
     // LEVELBOTS=3: the first load's screen is confirmed at once; on the second, the probe's player starts placing a
@@ -365,6 +367,7 @@ public class BotProbe : BaseUnityPlugin
     {
         object card = __args[0], cards = __args[1], seats = __args[2];
         Type screen = AccessTools.TypeByName("SlotPicker.SlotScreen");
+        if (s_diy && s_cardLists.Count == 0) s_cardLists.Add(null);   // loads once: the bot is placed on that load
         if (!s_cardLists.Contains(cards)) { s_cardLists.Add(cards); s_driveAt = Time.unscaledTime; s_driveStep = 0; }
         Traverse c = Traverse.Create(card);
         if (s_cardLists.Count < 2) { c.Field("Ready").SetValue(true); return false; }
@@ -456,11 +459,16 @@ public class BotProbe : BaseUnityPlugin
         for (float w = 0f; w < 1.5f; w += Time.unscaledDeltaTime) yield return null;
         Type spares = AccessTools.TypeByName("SlotPicker.Spares");
         Type team = AccessTools.TypeByName("ChefBots.Team");
-        uint chef = spares != null ? (uint)AccessTools.Method(spares, "Take").Invoke(null, null) : 0u;
-        object added = chef != 0 ? AccessTools.Method(team, "AddLevelBot").Invoke(null, new object[] { chef }) : null;
-        s_log.LogInfo("PROBE screen AddLevelBot chef=" + chef + " added=" + (added != null));
+        var kept = new HashSet<uint>();
+        for (int i = int.Parse(Env("SCREENBOTS", "1")); i > 0; i--)
+        {
+            uint chef = spares != null ? (uint)AccessTools.Method(spares, "Take").Invoke(null, null) : 0u;
+            object added = chef != 0 ? AccessTools.Method(team, "AddLevelBot").Invoke(null, new object[] { chef }) : null;
+            s_log.LogInfo("PROBE screen AddLevelBot chef=" + chef + " added=" + (added != null));
+            kept.Add(chef);
+        }
         for (float w = 0f; w < 1.5f; w += Time.unscaledDeltaTime) yield return null;
-        if (spares != null) AccessTools.Method(spares, "Release").Invoke(null, new object[] { new HashSet<uint> { chef } });
+        if (spares != null) AccessTools.Method(spares, "Release").Invoke(null, new object[] { kept });
         bool more;
         try { more = original.MoveNext(); }
         finally { if (time != null) time.SetPaused(TimeManager.PauseLayer.Main, false, key); }
@@ -685,7 +693,7 @@ public class BotProbe : BaseUnityPlugin
         Type messenger = AccessTools.TypeByName("ServerMessenger");
         // a community level (OC2DIYLevel's packs, LIST=1 names them) loads through that mod's own loader, which sets up its session
         Type diy = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
-        bool isDiy = DiyScenes(diy, Env("LIST", "0") == "1").Contains(scene);
+        bool isDiy = s_diy = DiyScenes(diy, Env("LIST", "0") == "1").Contains(scene);
         ServerKitchenFlowControllerBase flow = null;
         // The first load (no game session yet) plays the level's 1-player variant; the second goes through the
         // session's scene directory, as a story or arcade start does, so the bots' variant patch picks the kitchen.
@@ -731,7 +739,7 @@ public class BotProbe : BaseUnityPlugin
         }
         GameSession session = GameUtils.GetGameSession();
         var variant = session != null ? session.LevelSettings.SceneDirectoryVarientEntry : null;
-        if (variant == null || variant.PlayerCount != 1 + bots) Logger.LogError("PROBE wrong variant: " + (variant != null ? variant.PlayerCount : -1) + " players for 1 + " + bots + " bots");
+        if (variant == null || (variant.PlayerCount != 1 + bots && variant.PlayerCount != Team17.Online.ServerUserSystem.m_Users.Count)) Logger.LogError("PROBE wrong variant: " + (variant != null ? variant.PlayerCount : -1) + " players for 1 + " + bots + " bots");
         Logger.LogInfo("PROBE round on, chefs=" + FindObjectsOfType<PlayerControls>().Length + " variant players=" + (variant != null ? variant.PlayerCount : -1)
             + " type=" + (session != null && session.TypeSettings != null ? session.TypeSettings.Type.ToString() : "?") + " chopsPerSlice=" + GameUtils.GetWorkableChopsPerSlice() + " fps=" + (1f / Time.smoothDeltaTime).ToString("F0") + " vsync=" + QualitySettings.vSyncCount
             + " focus=" + Application.isFocused + " screen=" + Screen.width + "x" + Screen.height + " quality=" + QualitySettings.GetQualityLevel() + " volume=" + AudioListener.volume);

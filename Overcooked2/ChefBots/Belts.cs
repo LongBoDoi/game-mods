@@ -33,6 +33,11 @@ namespace ChefBots
                 Component c = rc as Component;
                 s_receivers[rc] = n = c != null ? StationOf(c.gameObject) : null;
             }
+            if (rc == null && s.OnGrid)   // a pass off the grid (star_2) takes what a belt brings all the same
+            {
+                Vector3 end = s.Grid.GetPosFromGridLocation(s.Belt.GetNextGridIndex());
+                n = Stations.Find(p => p.Kind == Spot.Pass && !p.OnGrid && Brain.Flat(p.Pos, end) < 0.7f);
+            }
             if (n != s.Next)
             {
                 if (s.Next != null && Brain.Trace) Plugin.Log.LogInfo("băng " + s + " quay: " + s.Next + " -> " + (n != null ? n.ToString() : "-"));
@@ -108,7 +113,7 @@ namespace ChefBots
             return false;
         }
 
-        // what each button turns: the belts its triggers reach, object to object (TriggerOnObject targets)
+        // what each button turns: the belts its triggers reach, or whose own animator they reach (community levels)
         private static void Wire()
         {
             s_receivers.Clear();
@@ -116,19 +121,12 @@ namespace ChefBots
             foreach (Station s in Stations)
             {
                 if (s.Kind != Spot.Switch || s.Moves.Count > 0) continue;
-                var seen = new HashSet<GameObject>();
-                var todo = new List<GameObject> { s.Go };
-                for (int i = 0; i < todo.Count && i < 64; i++)
+                HashSet<GameObject> on = Brain.Reached(s.Go);
+                foreach (Station b in Stations)
                 {
-                    GameObject go = todo[i];
-                    if (go == null || !seen.Add(go)) continue;
-                    Station b = go.GetComponent<ConveyorStation>() != null ? StationOf(go) : null;
-                    if (b != null && b.Kind == Spot.Conveyor && !s.Moves.Contains(b)) s.Moves.Add(b);
-                    foreach (TriggerOnObject o in go.GetComponents<TriggerOnObject>())
-                    {
-                        todo.Add(o.m_targetObject);
-                        if (o.m_targetObjects != null) todo.AddRange(o.m_targetObjects);
-                    }
+                    if (b.Kind != Spot.Conveyor) continue;
+                    Animator a = b.Go.GetComponentInParent<Animator>();
+                    if (on.Contains(b.Go) || (a != null && on.Contains(a.gameObject))) s.Moves.Add(b);
                 }
                 if (Brain.Trace && s.Moves.Count > 0) Plugin.Log.LogInfo("nút " + s + " quay: " + string.Join(", ", s.Moves.ConvertAll(m => m.ToString()).ToArray()));
             }
@@ -205,19 +203,16 @@ namespace ChefBots
             return t.On != null && t.On.Kind == Spot.Conveyor ? 60f : 0f;
         }
 
-        /// <summary>A source bots can take: not going into a bin, and on a belt only while a bot gets to a cell on its way before it has gone by.</summary>
+        /// <summary>A source bots can take: the ticket's (Mine), not going into a bin, and where some bot gets to: on a belt only while one reaches a cell on
+        /// its way before it has gone by. What fell under a hob, or landed on a counter nobody walks to, would keep its ticket waiting for ever.</summary>
         private static bool Usable(Thing t)
         {
-            if (t.On == null || (t.On.Kind != Spot.Conveyor && t.On.Kind != Spot.Bin)) return true;
-            if (t.On.Kind == Spot.Bin) return false;
+            if (!Mine(t)) return false;
+            if (t.Flying || t.Holder != null) return true;
+            if (t.On != null && t.On.Kind != Spot.Conveyor) return t.On.Kind != Spot.Bin && Reachable(t.On);
             if (s_catchAt != s_thought) { s_catchAt = s_thought; s_catch.Clear(); }
             bool ok;
-            if (!s_catch.TryGetValue(t.Go, out ok))
-            {
-                float secs;
-                foreach (Bot b in Team.Bots) if (b.CatchAt(t, out secs) != null) { ok = true; break; }
-                s_catch[t.Go] = ok;
-            }
+            if (!s_catch.TryGetValue(t.Go, out ok)) s_catch[t.Go] = ok = Team.Bots.Exists(b => b.PickupCost(new Job { Item = t }) < float.MaxValue);
             return ok;
         }
 

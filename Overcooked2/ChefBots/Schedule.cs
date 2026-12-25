@@ -14,6 +14,7 @@ namespace ChefBots
         private static bool s_begun;          // a top-level part of it exists: ready, in a pot with food in it, or raw on a board
         private static float s_plateShort;    // the most urgent plate fetch this tick that found no clean plate
         private static float s_boardShort;    // the most urgent chop this tick that found no free board
+        private static readonly HashSet<int> s_shortIn = new HashSet<int>();   // the halls that had no free board
         private static readonly Dictionary<Station, int> s_fetched = new Dictionary<Station, int>();   // plates lifted off each stack this tick
         private static float s_need;          // seconds the ticket being planned needs at least: its slowest part
         private static Dictionary<uint, float> s_etaWas = new Dictionary<uint, float>(), s_eta = new Dictionary<uint, float>();
@@ -60,7 +61,8 @@ namespace ChefBots
         private static float Left(Thing v, AssembledDefinitionNode part, bool mixing)
         {
             float s = mixing && v.Mix != null ? Mathf.Max(0f, 1f - v.Mixed) * MixTime(v) : 0f;
-            if (part is CookedCompositeAssembledNode && v.Cook != null) s += Mathf.Max(0f, 1f - v.Progress) * v.Time;
+            if (part is CookedCompositeAssembledNode && v.Cook != null)   // a fire burnt low gets the bellows (Stoke): the middle speed, 0.66
+                s += Mathf.Max(0f, 1f - v.Progress) * (Kitchen.HeatFor(v) > 0f && s_things.Exists(t => t.Kind == Kind.Bellows && Inside(t, s_in)) ? Mathf.Min(v.Time, v.Cook.AccessCookingTime / 0.66f) : v.Time);
             return s;
         }
 
@@ -86,14 +88,14 @@ namespace ChefBots
 
         /// <summary>A job sent ahead to a pot that the nearest bot with free hands would reach well before it is done: not
         /// offered yet, so that bot works meanwhile instead of standing by the pot. One already on its way keeps it.</summary>
-        private static bool Early(Job j)
+        private static bool Early(Job j, Bot full = null)   // full: as if this bot had free hands
         {
             if ((j.Wait <= 0f && j.Due <= 0f) || j.Only != null) return false;
             float best = float.MaxValue;
             foreach (Bot b in Team.Bots)
             {
                 if (b.Job != null && b.Job.Key == j.Key) return false;
-                if (b.Ready && Kitchen.Held(b.Chef) == null) best = Mathf.Min(best, j.Due > 0f ? b.Cost(j) : b.PickupCost(j));
+                if (b == full || (b.Ready && Kitchen.Held(b.Chef) == null)) best = Mathf.Min(best, j.Due > 0f ? b.Cost(j) : b.PickupCost(j));
             }
             return best < float.MaxValue && best + 1f < Mathf.Max(j.Wait, j.Due);
         }
@@ -111,43 +113,68 @@ namespace ChefBots
 
         // --- who does what ----------------------------------------------------------------------------------
 
-        /// <summary>The free bots' jobs chosen together (the best pair first can lose to a swap): the most bots busy, then the
-        /// highest total score. <paramref name="pairs"/> comes sorted, best first.</summary>
+        private struct Option { internal float Score; internal Job Job; internal Bot Catcher; }
+
+        private static readonly Job s_catches = new Job();   // stands for the job of a bot that waits for another's throw
+
+        /// <summary>The free bots' jobs chosen together (the best pair first can lose to a swap): the most bots busy (who waits to
+        /// catch a throw is), then the highest total score. <paramref name="pairs"/> comes sorted, best first.</summary>
         private static List<KeyValuePair<Bot, Job>> Match(List<KeyValuePair<float, KeyValuePair<Bot, Job>>> pairs)
         {
             // a bot's job in a best plan is among its own best (bot count): any other leaves one of those free, and the swap scores more
             var bots = new List<Bot>();
-            var opts = new List<List<KeyValuePair<float, Job>>>();
+            var opts = new List<List<Option>>();
             foreach (var p in pairs)
             {
-                int i = bots.IndexOf(p.Value.Key);
-                if (i < 0) { i = bots.Count; bots.Add(p.Value.Key); opts.Add(new List<KeyValuePair<float, Job>>()); }
-                if (opts[i].Count < Team.Bots.Count) opts[i].Add(new KeyValuePair<float, Job>(p.Key, p.Value.Value));
+                Bot c = p.Value.Key.Catcher(p.Value.Value);
+                if (c != null && (!c.Ready || Kitchen.Held(c.Chef) != null)) continue;   // not now (Assign)
+                int i = Place(bots, opts, p.Value.Key);
+                if (c != null) Place(bots, opts, c);
+                if (opts[i].Count < Team.Bots.Count) opts[i].Add(new Option { Score = p.Key, Job = p.Value.Value, Catcher = c });
             }
             Job[] pick = new Job[bots.Count], best = new Job[bots.Count];
             int bestN = -1;
             float bestSum = float.MinValue;
-            Search(opts, 0, 0, 0f, pick, best, ref bestN, ref bestSum);
+            Search(bots, opts, 0, 0, 0f, pick, best, ref bestN, ref bestSum);
             var plan = new List<KeyValuePair<Bot, Job>>();
-            for (int i = 0; i < bots.Count; i++) if (best[i] != null) plan.Add(new KeyValuePair<Bot, Job>(bots[i], best[i]));
+            for (int i = 0; i < bots.Count; i++) if (best[i] != null && best[i] != s_catches) plan.Add(new KeyValuePair<Bot, Job>(bots[i], best[i]));
             return plan;
         }
 
-        private static void Search(List<List<KeyValuePair<float, Job>>> opts, int i, int n, float sum, Job[] pick, Job[] best, ref int bestN, ref float bestSum)
+        private static int Place(List<Bot> bots, List<List<Option>> opts, Bot b)
+        {
+            if (!bots.Contains(b)) { bots.Add(b); opts.Add(new List<Option>()); }
+            return bots.IndexOf(b);
+        }
+
+        private static void Search(List<Bot> bots, List<List<Option>> opts, int i, int n, float sum, Job[] pick, Job[] best, ref int bestN, ref float bestSum)
         {
             if (i == opts.Count)
             {
+                for (int k = 0; k < i; k++)   // a throw is work for two, unless one of them leaves a better job undone for it
+                    foreach (Option o in opts[k])
+                        if (o.Catcher != null && pick[k] == o.Job && !Better(opts[k], o.Score, pick) && !Better(opts[bots.IndexOf(o.Catcher)], o.Score, pick)) { n++; sum += o.Score; }
                 if (n > bestN || (n == bestN && sum > bestSum)) { bestN = n; bestSum = sum; Array.Copy(pick, best, pick.Length); }
                 return;
             }
-            foreach (KeyValuePair<float, Job> o in opts[i])
+            if (pick[i] != null) { Search(bots, opts, i + 1, n, sum, pick, best, ref bestN, ref bestSum); return; }   // it catches an earlier bot's throw
+            foreach (Option o in opts[i])
             {
-                if (Array.IndexOf(pick, o.Value, 0, i) >= 0) continue;   // an earlier bot has it
-                pick[i] = o.Value;
-                Search(opts, i + 1, n + 1, sum + o.Key, pick, best, ref bestN, ref bestSum);
+                if (Array.IndexOf(pick, o.Job) >= 0) continue;   // an earlier bot has it
+                int c = o.Catcher != null ? bots.IndexOf(o.Catcher) : -1;
+                if (c >= 0 && pick[c] != null) continue;   // its catcher has other work
+                pick[i] = o.Job;
+                if (c >= 0) pick[c] = s_catches;
+                Search(bots, opts, i + 1, n + 1, sum + o.Score, pick, best, ref bestN, ref bestSum);
+                if (c >= 0) pick[c] = null;
             }
             pick[i] = null;
-            Search(opts, i + 1, n, sum, pick, best, ref bestN, ref bestSum);
+            Search(bots, opts, i + 1, n, sum, pick, best, ref bestN, ref bestSum);
+        }
+
+        private static bool Better(List<Option> own, float than, Job[] pick)
+        {
+            return own.Exists(o => o.Score > than && Array.IndexOf(pick, o.Job) < 0);
         }
     }
 }
