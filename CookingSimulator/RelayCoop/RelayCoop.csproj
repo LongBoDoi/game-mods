@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>none</DebugType>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <NoWarn>$(NoWarn);CS0436;MSB3277</NoWarn>
   </PropertyGroup>
 
