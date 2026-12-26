@@ -34,6 +34,12 @@ namespace ModUpdater
         {
             return new[]
             {
+                new Change("5.7.23", "CustomLevels", "turtleback-reef", Lang.T(
+                    "New level set: Kingdom of the Deep. Its first kitchen, Turtleback Reef, stands on the shell of a giant sea turtle over a coral reef, with a whale shark passing below. All 100 dishes look like something from the sea, from octopus sausages to a whale cake. It's in More Levels.",
+                    "Bộ màn mới: Vương quốc biển sâu (Kingdom of the Deep). Bếp đầu tiên, Rạn san hô Lưng Rùa (Turtleback Reef), nằm trên mai một con rùa biển khổng lồ giữa rạn san hô, có cá nhám voi bơi ngang bên dưới. Cả 100 món đều được tạo hình theo chủ đề biển, từ xúc xích bạch tuộc đến bánh cá voi. Có trong Thêm màn chơi (More Levels).")),
+                new Change("5.7.23", "LevelBrowser", null, Lang.T(
+                    "In some community levels, a few dishes couldn't be put together on the plate. Now buns take all the fillings the level's dishes need, such as pineapple and a second patty in the level Fly, and a plate with vegetables on it can pick up cooked meat from the pan. Everyone in the room needs this version.",
+                    "Ở vài màn cộng đồng, có món không ghép được ngay trên đĩa. Giờ bánh mì kẹp nhận đủ nhân mà các món của màn cần, như dứa và miếng thịt thứ hai ở màn Fly, và đĩa đang có rau vẫn lấy được thịt chín trong chảo. Cả phòng đều cần phiên bản này.")),
                 new Change("5.7.22", "CustomLevels", "train-street", Lang.T(
                     "New level: Train Street Market, a square in Hanoi's old quarter. The guests sit in the middle of the kitchen, a train passes right beside it, and there are 100 dishes, from pho to moon cakes. It's in More Levels, in the set Markets of Vietnam.",
                     "Màn mới: Chợ Phố Đường Tàu (Train Street Market), giữa phố cổ Hà Nội. Khách ngồi ngay giữa bếp, tàu hỏa chạy sát bên, và có 100 món, từ phở đến bánh trung thu. Màn này nằm trong Thêm màn chơi (More Levels), bộ Chợ Việt Nam (Markets of Vietnam).")),

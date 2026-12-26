@@ -28,7 +28,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #map .food{width:3.3cqw;height:3.3cqw}
 #map.pick button:not(.on)>i{opacity:.28}
 #map button.on>i{box-shadow:0 0 0 .22cqw #fff,0 0 1cqw #fff}
-#map .out{padding:0}#map .out>i{border-radius:0;background:var(--water);box-shadow:none;opacity:1!important}
+#map .out{padding:0}#map .out>i{border-radius:0;background:var(--water);outline:1px solid var(--water);box-shadow:none;opacity:1!important}
 #space{position:absolute;display:grid;place-items:center;background:#d3c19f;color:var(--dark);font-size:max(13px,1.7cqw);pointer-events:none}
 #map button b{position:absolute;right:-6%;top:-6%;min-width:1.7cqw;height:1.7cqw;padding:0 .3cqw;border-radius:1cqw;background:var(--dark);color:#fff;font:600 max(11px,1.15cqw)/1.7cqw system-ui,sans-serif;z-index:2;display:grid;place-items:center}
 #map button:focus-visible{z-index:4}
@@ -89,9 +89,9 @@ document.documentElement.style.cssText = `--w:${DATA.now.map[0].length};--h:${DA
 const $ = id => document.getElementById(id), VERS = ['before', 'now'].filter(v => DATA[v]), W = DATA.now.map[0].length, H = DATA.now.map.length;
 const title = d => DATA.names[d] || d.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const TINT = ['#ff9a8a','#7fd6e0','#ffd766','#c3a6f2','#9ddb8c','#f7a9cf','#e8b98a','#a9b8ff','#d5e06b','#b0c4c8'];
-const COOK = {pot:['H','Pot'],pan:['P','Pan'],steam:['G','Steamer'],fry:['F','Fryer'],mix:['M','Mixer'],bake:['O','Oven'],blend:['L','Blender'],grill:['Y','Skewer']};
-const DOES = {pot:'boil',pan:'pan-fry',steam:'steam',fry:'deep-fry',mix:'mix',bake:'bake',blend:'blend',grill:'grill'};
+const TINT = ['#ff9a8a','#7fd6e0','#ffd766','#c3a6f2','#9ddb8c','#f7a9cf','#6f7f86','#3f6fd8','#d5e06b','#b0c4c8'];
+const COOK = {pot:['H','Pot'],pan:['P','Pan'],steam:['G','Steamer'],fry:['F','Fryer'],mix:['M','Mixer'],bake:['O','Oven'],blend:['L','Blender'],grill:['Y','Skewer'],griddle:['J','Griddle'],roast:['D','Roasting tray']};
+const DOES = {pot:'boil',pan:'pan-fry',steam:'steam',fry:'deep-fry',mix:'mix',bake:'bake',blend:'blend',grill:'grill',griddle:'grill',roast:'roast'};
 const NAME = {C:'Counter',B:'Chopping board',T:'Bin',E:'Fire extinguisher',Z:'Bellows for the barbecues',Q:'Clean plates',q:'Clean glasses',R:'Plates come back',r:'Glasses come back',K:'Corner',X:'Serving pass',x:'Serving pass',N:'Serving pass',n:'Serving pass'};
 Object.values(COOK).forEach(([l, n]) => NAME[l] = n);
 const s = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -104,6 +104,8 @@ const ICON = {
  O:s('<rect x="2" y="2" width="20" height="20" rx="2" fill="#98a5ad"/><rect x="5" y="9" width="14" height="10" rx="1" fill="#39434a"/><path d="M7 16h10" stroke="#ff8a3c" stroke-width="2"/><circle cx="7" cy="5.500" r="1.400" fill="#c92f3b"/><circle cx="12" cy="5.500" r="1.400" fill="#c92f3b"/>'),
  L:s('<path d="M6 2h12l-2 13H8z" fill="#bfe6ef"/><path d="m7 8 10 0-1 7H8z" fill="#ff7f8a"/><path d="M6 15h12v7H6z" fill="#2f6fb0"/>'),
  Y:s('<path d="M2 22 22 2" stroke="#8a5227" stroke-width="2"/><circle cx="7" cy="17" r="3.600" fill="#a8402c"/><circle cx="12" cy="12" r="3.600" fill="#ffd257"/><circle cx="17" cy="7" r="3.600" fill="#a8402c"/>'),
+ J:s('<rect x="1" y="5" width="22" height="14" rx="2" fill="#3c464d"/><path d="M5 8v8M8.500 8v8M12 8v8M15.500 8v8M19 8v8" stroke="#7b8a94" stroke-width="1.500"/><ellipse cx="12" cy="12" rx="5" ry="3" fill="#a8402c"/>'),
+ D:s('<rect x="1" y="4" width="22" height="16" rx="3" fill="#98a5ad"/><rect x="3.500" y="6.500" width="17" height="11" rx="2" fill="#56636b"/><ellipse cx="10" cy="12" rx="5" ry="3.600" fill="#d98a35"/><circle cx="17" cy="10" r="1.700" fill="#6aa84f"/><circle cx="17" cy="14.500" r="1.700" fill="#e23b26"/>'),
  B:s('<rect x="2" y="5" width="20" height="15" rx="2" fill="#ffd3dc"/><path d="m5 17 9-9 3 3-6 6z" fill="#8b98a0"/><path d="m14 8 3-3 3 3-3 3z" fill="#5a3315"/>'),
  T:s('<path d="M4 6h16l-2 16H6z" fill="#2f6b45"/><path d="M2 3h20v4H2z" fill="#1f4a30"/><path d="M9 10v8M15 10v8" stroke="#8fd0a5" stroke-width="1.500"/>'),
  Z:s('<path d="M4 8 14 4v16L4 16z" fill="#b5763a"/><path d="M14 9h4l5 2v2l-5 2h-4z" fill="#4b5962"/><path d="M1 7h4v2H1zM1 15h4v2H1z" fill="#8a5227"/>'),
@@ -159,13 +161,13 @@ function plan(v, d) {  // one chef, one thing at a time: crates to cooker, then 
   const crate = x => mine.filter(t => t.food === x), cooker = n => mine.filter(t => t.ch === COOK[n[0]][0]), used = new Map();
   const cook = n => {
     for (const p of n.slice(1)) { if (typeof p === 'string') go(crate(p), 'Take ' + spoken(p).toLowerCase()); else cook(p);
-      used.set(n, go(used.has(n) ? [used.get(n)] : cooker(n), typeof p === 'string' ? `Put it ${n[0] === 'grill' ? 'on' : 'in'} the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}` : `Move it to the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}`)); }
+      used.set(n, go(used.has(n) ? [used.get(n)] : cooker(n), typeof p === 'string' ? `Put it ${/^(grill|griddle|roast)$/.test(n[0]) ? 'on' : 'in'} the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}` : `Move it to the ${COOK[n[0]][1].toLowerCase()} to ${DOES[n[0]]}`)); }
   };
   const parts = f[0] === 'plate' ? f.slice(1) : [f];
   parts.filter(p => typeof p !== 'string').forEach(cook);
   const glass = f[0] === 'blend';
   if (!at) go(crate(parts[0]).slice(0, 1), 'Take ' + spoken(parts[0]).toLowerCase());
-  const dishes = L.tiles.filter(t => t.ch === (glass ? 'q' : 'Q'));
+  const dishes = L.tiles.filter(t => (glass ? 'qr' : 'QR').includes(t.ch));
   go(dishes, glass ? 'Take a glass' : 'Take a plate');
   for (const p of parts) if (typeof p !== 'string') go([used.get(p)], 'Fill it at the ' + COOK[p[0]][1].toLowerCase()); else if (stops.length > 1 && !(p === parts[0] && !parts.some(p => typeof p !== 'string'))) go(crate(p), 'Add ' + spoken(p).toLowerCase());
   go(L.tiles.filter(t => 'XxNn'.includes(t.ch)), 'Serve');
@@ -219,7 +221,7 @@ $('find').oninput = list;
 const sum = (v, f) => { const L = DATA[v], out = [0, 0]; L.areas.forEach((ds, a) => ds.forEach(d => out[L.side(a)] += f(L.food[d]))); return out; };
 const bar = ([a, b]) => `<div class="half"><span style="width:${a / (a + b) * 100}%">${a}</span><span style="width:${b / (a + b) * 100}%">${b}</span></div>`;
 $('sides').innerHTML = [['Dishes', () => 1], ['Ingredients', f => leaves(f).length], ['Mixing steps', f => steps(f).filter(n => n[0] === 'mix').length], ['All cooking steps', f => steps(f).length]].map(([n, f]) => `<h3>${n}</h3>` + VERS.map(v => `<div class="row"><span>${esc(DATA[v].label)}</span>${bar(sum(v, f))}</div>`).join('')).join('') + '<p class="note">Blue is the left half, orange the right. Each dish counted once; orders are drawn evenly from all of them.</p>';
-const n = (v, ch) => DATA[v].tiles.filter(t => t.ch === ch).length, heads = '<span></span>' + VERS.map(v => `<span>${esc(DATA[v].label)}</span>`).join('');
+const n = (v, ch) => DATA[v].tiles.filter(t => t.ch === ch && !t.food).length, heads = '<span></span>' + VERS.map(v => `<span>${esc(DATA[v].label)}</span>`).join('');
 const mean = v => { const ds = DATA.dishes.filter(d => DATA[v].food[d]); return Math.round(ds.reduce((n, d) => n + plan(v, d).total, 0) / ds.length); };
 $('kinds').innerHTML = `<h3>Cookers of each kind</h3><div class="kinds" style="--n:${VERS.length}">${heads}${Object.values(COOK).filter(([l]) => VERS.some(v => n(v, l))).map(([l, name]) => `<span>${name}</span>` + VERS.map(v => `<span class="dots ${v}">${'<i></i>'.repeat(n(v, l))}<em>${n(v, l)}</em></span>`).join('')).join('')}</div>
 <h3>Steps for one chef, average dish</h3><div class="kinds" style="--n:${VERS.length}">${heads}<span></span>${VERS.map(v => `<b>${mean(v)}</b>`).join('')}</div><p class="note">Counted along the routes on the map, one item at a time. Chopping is left out.</p>`;

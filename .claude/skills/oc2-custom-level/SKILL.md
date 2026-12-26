@@ -1,6 +1,6 @@
 ---
 name: oc2-custom-level
-description: Design, build, test and ship a custom kitchen level for Overcooked! 2 (OC2DIYLevel sets shown under More Levels, such as Orbit Galley and Markets of Vietnam with Floating Market, Highland Market and Train Street Market), including own dishes with models and ticket icons, layout, lively scenery and moving props. Use when the user asks for a new custom level, kitchen or map, a new level set, new custom recipes for a level, or changes to an existing set in Overcooked2/CustomLevels.
+description: Design, build, test and ship a custom kitchen level for Overcooked! 2 (OC2DIYLevel sets shown under More Levels, such as Orbit Galley, Markets of Vietnam with Floating Market, Highland Market and Train Street Market, and Kingdom of the Deep with Turtleback Reef), including own dishes with models and ticket icons, layout, lively scenery and moving props. Use when the user asks for a new custom level, kitchen or map, a new level set, new custom recipes for a level, or changes to an existing set in Overcooked2/CustomLevels.
 ---
 
 # Overcooked! 2 custom level
@@ -60,6 +60,7 @@ The user wants to see a layout **without opening the game**. After every new or 
 |---|---|
 | Pods, belts, teleporters, washing up, dishes of the base game | `build_level.py`: a layout file plus an entry in `LEVELS` (this adds the level to the Orbit Galley set; raise `VERSION`) |
 | One kitchen, own dishes, own scenery | `build_market.py`, which builds one set from the level modules in its `LEVELS`: `lvgen/floating.py` (dishes in `looks.py`, scenery in `market.py`, layout `market.txt`), `lvgen/highland.py` (`looks_highland.py`, `hills.py`, `highland.txt`) and `lvgen/trainstreet.py` (`looks_trainstreet.py`; `oldquarter.py`, `railway.py` and the people in `citizens.py`; `trainstreet.txt`) |
+| The same in a set of its own | `build_deepsea.py`, which names the set and lets `build_market.py` do the work, and its level `lvgen/turtleback.py` (`looks_turtleback.py`; scenery in `seaturtle.py`, `reef.py`, `palace.py`, `wreck.py`, `swimmers.py`; `turtleback.txt`). The module's `BUILD` names that script |
 
 **Another level like these**: write such a module with everything `highland.py` has (menu, zones, scenery, sound), its dishes, its layout and its `<layout>.map.json`, add it to `LEVELS` and raise `VERSION`. The names of dishes, scenery, `ROUTE` and the ways in `SWIM` must be new in the whole set, since the path IDs come from them; an ingredient's name must mean the same item in every level, and food that two levels cook alike must look alike. The build stops if not. All levels of the set share the camera (see scenery.md). The levels of a set share its 1000 recipe IDs and one palette of 4096 colours (the three use 2400).
 

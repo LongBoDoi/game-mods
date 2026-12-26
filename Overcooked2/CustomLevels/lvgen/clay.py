@@ -25,6 +25,16 @@ def several(c):
     return not isinstance(c, str) and (isinstance(c[0], str) or not np.isscalar(c[0]))
 
 
+def curve(points, n, closed=False):
+    """n points on a smooth line (Catmull-Rom) through these, which may have any number of columns, such as a radius. closed: back to the first, not said twice."""
+    p = np.asarray(points, float).reshape(len(points), -1)
+    p = np.concatenate([p[-1:], p, p[:2]] if closed else [2 * p[:1] - p[1:2], p, 2 * p[-1:] - p[-2:-1]])
+    t = np.linspace(0, len(p) - 3, n, endpoint=not closed)
+    i = np.minimum(t.astype(int), len(p) - 4)
+    f, (a, b, c, d) = (t - i)[:, None], (p[i + k] for k in range(4))
+    return b + f / 2 * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+
+
 def rot(yaw=0, pitch=0, roll=0):
     """degrees; roll about z, then pitch about x, then yaw about y"""
     y, p, r = (math.radians(a) for a in (yaw, pitch, roll))
@@ -363,15 +373,37 @@ def picture(clay, size=256, pitch=48, yaw=0, outline="#3a2416", over=4):
     return Image.fromarray((np.clip(np.stack([ch[0] / al, ch[1] / al, ch[2] / al, ch[3]], -1), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
+def hollow(clay, yaw=0, pitch=48, size=160):
+    """The share of the picture in which the game shows a hole: it draws the front of a surface only, picture() both sides."""
+    P = clay.arrays()[0]
+    view = rot(0, -pitch, 0) @ rot(yaw)
+    px = P @ view.T
+    lo, hi = px[..., :2].min((0, 1)), px[..., :2].max((0, 1))
+    px[..., :2] = (px[..., :2] - lo) * size / (hi - lo).max()
+    front = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) @ (np.array([0, 0, -1]) @ view) > 0
+    both, fronts = _raster(px, size, None)[0], _raster(px[front], size, None)[0]
+    seen = np.isfinite(both)
+    return (fronts[seen] - both[seen] > 0.015).mean()  # what lies closely behind hides the hole
+
+
+def on_plate(clay):
+    """The dish laid into the game's plate: its middle stands 4 mm above y = 0 and its rim rises, so what lies flat would be hidden under it."""
+    (p, *rest), laid = clay.arrays(), Clay()
+    p[..., 1] += np.interp(np.hypot(p[..., 0], p[..., 2]), (0.1, 0.25, 0.265, 0.36), (0.006, 0.031, 0.037, 0.05))
+    laid.p, laid.n, laid.c, laid.g = ([a] for a in (p, *rest))
+    return laid
+
+
 # ---------------------------------------------------------------- the Unity mesh
 class Palette:
     """One little texture for every dish: each colour used is one texel."""
+    levels = 31  # 5 bits a channel: shades nobody can tell apart share a texel. A set with wide soft gradients asks for 255
 
     def __init__(self, width=64):
         self.w, self.idx = width, {}
 
     def uv(self, c):
-        k = tuple(int(round(v * 31)) for v in np.clip(c, 0, 1))  # 5 bits a channel: shades nobody can tell apart share a texel
+        k = tuple(int(round(v * self.levels)) for v in np.clip(c, 0, 1))
         i = self.idx.setdefault(k, len(self.idx))
         assert i < self.w * self.w, "too many colours for the palette texture"
         return ((i % self.w) + 0.5) / self.w, ((i // self.w) + 0.5) / self.w
@@ -380,7 +412,7 @@ class Palette:
         from PIL import Image
         out = bytearray(b"\x80\x80\x80\xff" * (self.w * self.w))
         for k, i in self.idx.items():
-            out[i * 4:i * 4 + 3] = bytes(int(v * 255 / 31 + 0.5) for v in k)
+            out[i * 4:i * 4 + 3] = bytes(int(v * 255 / self.levels + 0.5) for v in k)
         return Image.frombytes("RGBA", (self.w, self.w), bytes(out)).transpose(Image.FLIP_TOP_BOTTOM)  # v runs upwards
 
 

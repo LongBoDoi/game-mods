@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 import UnityPy
 
 import build_level as bl
+import lvgen.own
 from lvgen import clay, floating, food, highland, inside, looks, menu, motion, trainstreet
 from lvgen.deps import bundles_for, scene_roots
 from lvgen.engine import Bundle, _ptrs
@@ -31,20 +32,23 @@ from lvgen.own import C01, C02, PLATES, STEPS, label, local, pid_of
 from lvgen.scene import Stage, rebuild_preload, relink
 
 LEVELS = (floating, highland, trainstreet)
-SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.4.0", "Markets of Vietnam", "越南市集"
+SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.4.1", "Markets of Vietnam", "越南市集"
 CAB = "CAB-" + hashlib.md5(b"floatingmarket-info-v1").hexdigest()
 OWN = "cab-5532a29ff4f336d166080004ecfe83a7"  # the template scene's info bundle: relink() turns this name into our CAB
 OUT, TEMPLATES = os.path.join(bl.HERE, SET), bl.L + "test_level/info_test_level"
 T = bl.T
 PLATES_AT_START, GLASSES_AT_START = 9, 5  # on each of the piles. The middle of 6 glasses is above the counter's box: the game then takes the counter for empty
 DISH, DRINK = 1.3, 2.25  # our models are drawn smaller than the game's plate and glass
+LAID = False  # lay the dishes into the plate (clay.on_plate): build_deepsea.py does, the Markets' are released without it
 
 # ---- what lies on a plate until the dish is whole: where its parts lie
 SPOTS = {1: [(0, 0)], 2: [(-0.13, 0), (0.13, 0)], 3: [(-0.13, 0.09), (0.13, 0.09), (0, -0.13)]}
 
 
 def ticket(make):
-    return clay.picture(make())
+    c = make()
+    assert max(clay.hollow(c), clay.hollow(c, 180)) < 0.1, f"{make.__name__} is inside out: the game draws only the front of a surface"
+    return clay.picture(c)
 
 
 def layout(lv):
@@ -79,8 +83,9 @@ def own(adder):
             adder.icon("icon/" + name, img)
     clay.LOD, food.SHELL = 1, False  # from here on models: small on screen, and drinks stand in the game's own glass
     palette = clay.Palette()
+    plated = {name for lv in LEVELS for name, f in lv.OURS.items() if LAID and f[0] != "blend"}
     for name, make in dishes.items():
-        adder.mesh("dish/" + name, make(), palette)
+        adder.mesh("dish/" + name, clay.on_plate(make()) if name in plated else make(), palette)
     for part, make in looks.PIECES.items():
         if not part.startswith("raw("):  # these are only for the pan, below
             adder.mesh("piece/" + part, make(), palette)
@@ -117,6 +122,9 @@ def own(adder):
                     if f"in a {step}/{label(state)}" not in used:
                         shown(f"in a {step}/{label(state)}", inside.in_pan(make) if step == "pan" else inside.on_skewer(make))
                 used.append(adder.recipe((step, f), lv.INGREDIENTS))
+        for k in {k: 0 for step in RAW_PARTS for k in menu.takes(lv, step)[0]}:
+            if f"raw/{k}" not in used:
+                shown(f"raw/{k}", (lv.LOOKS.PIECES.get(f"raw({k})") or lv.LOOKS.PIECES[k])())
         for f, dish in inside.states(lv).values():  # FoodInside.cs finds them by these names
             if inside_name(lv, f, inside.turns(f)[0]) not in used:
                 for turn, shape in inside.look(f, dish).items():
@@ -126,6 +134,11 @@ def own(adder):
             for i in range(len(travellers)):
                 adder.copied(f"{way}/{i}", ctrl, motion.controller(ctrl.read_typetree(), f"{way}/{i}", local(way), offset=i / len(travellers)))
                 used.append(f"{way}/{i}")
+        for i, (_, seconds, late, keys) in enumerate(getattr(lv, "SWAY", ())):  # what stays in its place and moves there
+            name = f"sway {lv.KEY} {i}"
+            adder.copied(name, clip, motion.clip(clip.read_typetree(), name, [(seconds * k / len(keys), key) for k, key in enumerate([*keys, keys[0]])], seconds))
+            adder.copied(f"{name}/0", ctrl, motion.controller(ctrl.read_typetree(), f"{name}/0", local(name), offset=late))
+            used.append(f"{name}/0")
     adder.texture("palette", palette.image(), point=True)
     adder.material("clay", "palette")
     return sorted({*used, "clay"})
@@ -270,6 +283,11 @@ def problems(lv, grid, crates):
     bad += [((0, 0), ch, "a crate has the letter of a station") for ch in crates if ch in {*STATIONS, *UTENSILS, *DISHES, *bl.STAND, *"BXxNnqSs "}]
     bad += [((0, 0), ch, f"unknown ingredient {name}") for ch, name in crates.items() if name not in lv.INGREDIENTS]
     bad += [((0, 0), " ", f"no crate gives {name}") for name in lv.INGREDIENTS if not any(crates.get(ch) == name for ch in count)]
+    floor = lambda *tiles: all(at(*t) in bl.STAND for t in tiles)
+    exits = lambda c, r: sum(floor((c + dc, r + dr)) for dc, dr in bl.N4)  # a niche has one: it may be narrow
+    bad += [((c, r), at(c, r), "the aisle is only one tile wide") for r in range(len(grid)) for c in range(len(grid[0])) for dc, dr in ((1, 0), (0, 1))
+            if floor((c, r), (c + dc, r + dr)) and exits(c, r) > 1 and exits(c + dc, r + dr) > 1
+            and not any(floor((c + k * dr, r + k * dc), (c + dc + k * dr, r + dr + k * dc)) for k in (-1, 1))]  # no room for a second chef beside this step
     return bad + one_place(lv, grid, crates) + fair(lv, grid) + bl.check_reach([row.replace("N", "X").replace("n", "x") for row in grid])
 
 
@@ -290,15 +308,15 @@ def build(lv):
     returns, passes = [], []
     for r in range(H):
         for c in range(W):
-            ch, (x, z), yaw = grid[r][c], pos(c, r), 0 if grid[r][c] in "MOL" else bl.facing(grid, c, r) or 0  # these three show their contents to the camera; a chef can use them from behind
-            if ch == "O" and any(row[c] == "O" for row in grid[r - 1:r] + grid[r + 1:r + 2]):  # in a column the next oven hides the door: it looks to the middle
+            ch, (x, z), yaw = grid[r][c], pos(c, r), 0 if grid[r][c] in "MOLD" else bl.facing(grid, c, r) or 0  # these show their contents to the camera; a chef can use them from behind
+            if ch in "OD" and any(row[c] in "OD" for row in grid[r - 1:r] + grid[r + 1:r + 2]):  # in a column the next oven hides the door: it looks to the middle
                 yaw = 90 if c > W // 2 else 270
             if ch in STATIONS:
                 so, name, turn = STATIONS[ch]
                 place("stub", so, nm(name), x, 0.0, z, yaw + turn)
             if ch in UTENSILS:
                 so, name, step = UTENSILS[ch]
-                _, st = place("utensil", so, nm(name), x, 0.6, z, yaw + STATIONS[ch][2] if ch == "Y" else 0, stage.utensils)
+                _, st = place("utensil", so, nm(name), x, 0.1 if step == "roast" else 0.6, z, yaw + STATIONS[ch][2] if ch == "Y" else 0, stage.utensils)  # a tray stands inside its oven
                 foods, most = menu.takes(lv, step, lv.ZONES[zone[c, r]])  # only what its own zone cooks, so no dish can be made elsewhere
                 t = s.tt(st)
                 t.update(capacity=most, allowedIngredientSOs=[asset(f) for f in foods.values()], models=[], modelSOs=[])
@@ -308,9 +326,11 @@ def build(lv):
                     t["allowedIngredientSOs"] += [mine(label(f)) for f in done]
                     t["models"] += [{"m_FileID": 0, "m_PathID": 0}] if ch == "Y" else []  # more models than foods: FoodInside.cs knows our level by that
                 else:  # behind the entries the loader knows: what FoodInside.cs shows. A mixing bowl goes into the oven too
-                    t["models"] = [{"m_FileID": 0, "m_PathID": 0}] * len(foods)
+                    t["models"] = [mine(f"raw/{k}") if step in RAW_PARTS else {"m_FileID": 0, "m_PathID": 0} for k in foods]
                     fits = lambda f: f[0] == step and set(map(menu.key, f[1:])) <= set(map(menu.key, foods.values())) or step == "mix" and f[0] == "bake" and fits(f[1])
                     t["models"] += [mine(inside_name(lv, f, turn)) for f, _ in inside.states(lv).values() if fits(f) for turn in inside.turns(f)]
+                    if step == "griddle":
+                        t["allowedCookingStationTypes"] = [1]  # a hob: of itself the game only puts it on a campfire
             if ch == "B":
                 place("board", BOARD, nm("ChoppingCounter"), x, 0.0, z, yaw)
             elif ch in crates:
@@ -376,26 +396,34 @@ def build(lv):
 
     for mesh, *at in lv.ON_DECK:
         show(mesh, art, *at)
-    for mesh, x, z, yaw, scale in lv.ON_WATER:
-        show(mesh, river, x, 0.0, z, yaw, scale)
+    for mesh, x, z, yaw, scale, *y in lv.ON_WATER:
+        show(mesh, river, x, *(y or [0.0]), z, yaw, scale)
     for mesh, x, z, yaw, scale, *y in lv.AFLOAT:
         show(mesh, rocking(river, x, z), 0.0, *(y or [0.0]), 0.0, yaw, scale)
-    for n, (way, points, i, mesh) in enumerate((way, points, i, mesh) for way, points, _, travellers in ways(lv) for i, mesh in enumerate(travellers)):
-        g = s.copy_subtree(plain, lens, river)
-        s.tt(g).update(m_Name=f"traffic {n}", m_Tag=0, m_Layer=0)
-        stage.move(g, *points[0])
+
+    def moving(name, parent, at, by):
+        g = s.copy_subtree(plain, lens, parent)
+        s.tt(g).update(m_Name=name, m_Tag=0, m_Layer=0)
+        stage.move(g, *at)
         for c in s.components(g):
             if s.class_name(c) == "Animator":
-                s.tt(c).update(m_Controller=mine(f"{way}/{i}"), m_CullingMode=0)
-        show(mesh, g if way in getattr(lv, "STEADY", ()) else rocking(g))
+                s.tt(c).update(m_Controller=mine(by), m_CullingMode=0)
+        return g
+
+    for n, (way, points, i, mesh) in enumerate((way, points, i, mesh) for way, points, _, travellers in ways(lv) for i, mesh in enumerate(travellers)):
+        g = moving(f"traffic {n}", river, points[0], f"{way}/{i}")
+        show(mesh, rocking(g) if lv.WATER and way not in getattr(lv, "STEADY", ()) else g)
+    for i, (mesh, _, _, keys) in enumerate(getattr(lv, "SWAY", ())):
+        show(mesh, moving(f"sway {i}", art, keys[0][:3], f"sway {lv.KEY} {i}/0"))
     for so, name, x, y, z, yaw, scale in lv.LIFE:
         place("stub", so, nm(name), x, y, z, yaw, river, size(scale))
-    level, tile, wide = lv.WATER
-    pond = Bundle(bl.L + level)
-    tile = pond.find_go(tile)[0]
-    for x in (-1.5, -0.5, 0.5, 1.5):
-        for z in (-1, 0, 1):
-            stage.move(s.copy_subtree(pond, tile, river), x * wide, 0.0, z * wide, rot=pond.tt(pond.transform_of(tile))["m_LocalRotation"], scale={"x": wide / 1.2, "y": wide / 1.2, "z": 1.0})
+    if lv.WATER:
+        level, tile, wide = lv.WATER
+        pond = Bundle(bl.L + level)
+        tile = pond.find_go(tile)[0]
+        for x in (-1.5, -0.5, 0.5, 1.5):
+            for z in (-1, 0, 1):
+                stage.move(s.copy_subtree(pond, tile, river), x * wide, 0.0, z * wide, rot=pond.tt(pond.transform_of(tile))["m_LocalRotation"], scale={"x": wide / 1.2, "y": wide / 1.2, "z": 1.0})
 
     # ---- chefs, kill plane (what falls into the water is gone), item cap, camera
     for p in s.children(s.find_go("Chefs")[0]):
@@ -428,6 +456,7 @@ def configs(lv):
                           **dict(zip(("m_OneStarScore", "m_TwoStarScore", "m_ThreeStarScore", "m_FourStarScore"), s))) for n, s in stars(lv).items()}
 
 
+RAW_PARTS = ("griddle", "roast")  # in these the game shows each food by itself, in up to four corners, until the dish is done
 MIX_STEPS = [(C02, -385554659717171633), (C02, 7346109304571033487)]  # mixing bowl, blender: known to the game only if the level lists them
 
 
@@ -443,7 +472,7 @@ def build_all():
         ready = [so for so, _ in lv.READY.values()]
         heard = {so for v in lv.SOUND.values() for so in (v if isinstance(v, list) else [v]) if isinstance(so, tuple)}
         roots = scene_roots(scenes[lv.SCENE]) | shared | heard | set(ready) | set(lv.INGREDIENTS.values()) | set(steps)
-        deps, missing = bundles_for(roots | {r for _, a, b in STEPS.values() for r in (a, b) if r} | set(PLATES.values()))
+        deps, missing = bundles_for(roots | {r for name, (_, a, b) in STEPS.items() if name in menu.steps(lv) for r in (a, b) if r} | set(PLATES.values()))
         missing = [m for m in missing if m[0] != OWN]
         assert not missing, ("unresolved SOs", missing)
         levels.append(dict(
@@ -468,7 +497,7 @@ def verify():
     ab = next(o.read_typetree() for o in info.objs.values() if o.type.name == "AssetBundle")
     shown = {e["asset"]["m_PathID"] for _, e in ab["m_Container"]}
     uids = [info.tt(p)["uID"] for p in info.objs if info.class_name(p) == "CustomRecipeSO"]
-    assert len(set(uids)) == len(uids) and all(770_000_000 <= u < 770_001_000 for u in uids), "uIDs"
+    assert len(set(uids)) == len(uids) and {u // 1000 for u in uids} == {lvgen.own.UIDS // 1000}, "uIDs"
     lost = []
     for p in info.objs:
         if info.objs[p].type.name not in ("AssetBundle", "Texture2D"):

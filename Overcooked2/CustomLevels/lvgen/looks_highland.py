@@ -269,7 +269,7 @@ def nam_chien_gion():
 
 def banh_goi():
     def pillow(i):
-        a = np.linspace(0, math.pi, 15)
+        a = np.linspace(math.pi, 0, 15)
         pts = np.array([[(q * 0.125 * math.cos(t), 0.012 + 0.05 * math.sin(math.pi * min(1, q)) * (0.4 + 0.6 * math.sin(t)), q * 0.105 * math.sin(t)) for q in (0.0, 0.3, 0.6, 0.85, 1.0)] for t in a])
         c = Clay().grid(pts, "#e0a03c", 0.4).grid(pts * (1, 0.1, 1), "#a8651d", 0.2)
         return c.tube([(0.125 * math.cos(t), 0.014 + 0.006 * math.sin(14 * t), 0.105 * math.sin(t)) for t in np.linspace(0, math.pi, 29)], [0.011 + 0.004 * (k % 2) for k in range(29)], "#f0c066", 6, 0.35)

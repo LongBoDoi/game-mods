@@ -1,0 +1,47 @@
+# Turtleback Reef, 27 x 15 tiles (1.2 m each): one room on the shell of a sea turtle, the oval ring of stations is its wall. North is up.
+# . floor  1-4 chefs  C counter  B board  H pot  J griddle pan  D roasting tray  G steamer  F fryer  M mixer  O oven  L blender
+# Xx pass  R plates come back  r glasses come back  Q clean plates  q clean glasses  T bin  E extinguisher  the rest: crates
+# What stands free lies like the plates of the turtle's shell: one in the middle and six round it, with two tiles of floor or more between them,
+# and 1.4 from corner to corner, where two chefs just pass each other.
+# The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
+# (build_market.py checks it), and each half cooks 50 dishes. No plate has a hole in it, and no pass stands free.
+# Ovens look to the camera over free floor, so that one sees which door is shut because something bakes, and they have only the wall or free
+# counters behind them, since they hide what stands there.
+# Every dish has one zone with all its crates and cookers, at most 6 steps apart, and can't be cooked in another, not even with
+# ingredients carried there (ZONES in lvgen/turtleback.py; build_market.py checks it). A search placed the crates for the shortest way between the
+# things a dish needs: 21 to 32 steps a dish, the mean of each zone.
+#!crates a=Bacon b=Banana c=Blueberry d=Broccoli e=Carrot f=Cheese g=Chicken h=Chocolate i=Corn j=Cucumber k=Egg l=Fish m=Flour
+#!crates o=Grapes p=Honey t=Ice u=Meat w=Milk y=Mushroom z=Onion A=Orange I=Pasta U=Pineapple V=Potato W=Prawn 5=Rice
+#!crates 7=Sausage 8=Seaweed 9=Strawberry 0=Tomato *=Melon
+# The zone of each tile, as in the map below: 1 cakes and breads  2 sushi  3 griddle  4 drinks  5 fritters and chips
+# 6 soups and pasta  7 roasts from the oven  8 steamed dishes  . everybody's
+#!zones ......222222.88888888......
+#!zones ...........................
+#!zones ..33...................77..
+#!zones .3.......22....888.......7.
+#!zones 3.......24........8.......7
+#!zones 3...3...4.........6...7...7
+#!zones 3..33..44...4.6...66..77..7
+#!zones 3..3....4..44466..6....7..7
+#!zones 3..31.................57..7
+#!zones ...1...................5...
+#!zones 1.....1..44.....66665.....5
+#!zones .1....111.4.....6.555....5.
+#!zones ..11...................55..
+#!zones ....1.................5....
+#!zones .....111..........5555.....
+      8ejBlWCd8yWBile
+    Xx...............Xx
+  JJ...................DD
+ k.....R.HHC...kGG.R.....l
+V......Q5*.......C5Q......g
+7...a..TU.........lT..V...i
+z..BC..9A...oCy...Vd..CB..d
+0..fE.1.t..Bbc0B..W.2.Ee..0
+u..yw....3.......4....ku..z
+C..k...................f..C
+B.....MCCwL.....HIwfM.....B
+ c....MOOQL.....HQFFM....i
+  fm...................mz
+    p.................W
+     h9BrRXxTqTXxR8BVl

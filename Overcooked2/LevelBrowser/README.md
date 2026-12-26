@@ -22,6 +22,15 @@ Danh sách bộ màn trong More Levels là lưới thẻ: mỗi bộ có ảnh b
 
 Chọn một màn cụ thể trong menu DIY sẽ trở lại cách chơi thông thường. Chế độ ngẫu nhiên không được lưu qua lần mở game tiếp theo.
 
+## Gắp nguyên liệu bằng đĩa trong màn DIY
+
+Mod sửa hai lỗi khiến một số món chỉ làm được khi hoàn thành món trước rồi mới bày ra đĩa:
+
+- **Bánh mì kẹp:** mỗi bánh nhận và hiện đủ nhân mà các món của màn cần. Ví dụ, **Fly** (tianxin) có hai thùng bánh của hai DLC, game coi là một món nhưng bánh Carnival không nhận dứa và miếng thịt thứ hai của burger Hawaii; ở **Autumn Feast** (pear), bánh Carnival không nhận gà của các phần ăn trên khay. Các nhân không có trong cùng một món thì vẫn không trộn được.
+- **Đĩa và chảo, nồi:** cầm đĩa đã có rau tới lấy thịt đã chín thì đĩa nhận thịt, rau không còn bị đổ vào chảo. Chỉ áp dụng khi thức ăn trong chảo đã chín và màn có món gồm cả hai thứ.
+
+Chủ phòng quyết định đĩa và bánh nhận gì, nên chủ phòng cần có mod; người chơi khác cần có mod để thấy đủ nhân trong bánh.
+
 ## Cài / gỡ
 
 Cần Overcooked! 2 bản Steam Mono, BepInEx 5 x86 và **OC2DIYLevel 0.10.0** đã cài. Tên người chơi thường gọi là OVC2DIYLevel; tên thư mục và plugin thực tế là OC2DIYLevel. Đây là mod bổ sung, không chứa hay thay thế bộ màn của tác giả khác.

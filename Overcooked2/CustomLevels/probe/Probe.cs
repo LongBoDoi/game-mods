@@ -18,6 +18,7 @@ public class LevelProbe : BaseUnityPlugin
     private string[] steps = new string[0];
     private int index;
     private float due = -1f, wait = 3f;
+    private float giveUp;     // when a level that doesn't start is left behind
     private string loading;   // the scene a LOAD step asked for, until it is there
     private bool started;
     private static bool topView;
@@ -48,10 +49,12 @@ public class LevelProbe : BaseUnityPlugin
         Type skills = AccessTools.TypeByName("ChefSkills.SkillSelectScreen");
         MethodInfo wrap = skills != null ? AccessTools.Method(skills, "Wrap") : null;
         if (wrap != null) h.Patch(wrap, prefix: new HarmonyMethod(typeof(LevelProbe), "SkipSkills"));
+        foreach (var timer in new[] { typeof(ServerRoundTimer), typeof(ServerModifiableRoundTimer) }) h.Patch(AccessTools.Method(timer, "Update"), prefix: new HarmonyMethod(typeof(LevelProbe), "Ticks"));
         h.Patch(AccessTools.Method(typeof(FixedAspectRatio), "ComputeAspectRatioRect"), prefix: new HarmonyMethod(typeof(LevelProbe), "NoBars"));
         Camera.onPreCull += c => { if (topView && c != null && c.name == "Camera") { c.transform.position = topPos; c.transform.rotation = topRot; } };
     }
 
+    private static bool Ticks() { return !picking; }   // the round must not end during PICK
     private static bool SkipSkills(IEnumerator original, ref IEnumerator __result) { __result = original; return false; }
     // without a window the screen is 640x480, which the game letterboxes; the photos are 16:9 like a player's screen
     private static bool NoBars(ref Rect __result) { __result = new Rect(0f, 0f, 1f, 1f); return false; }
@@ -59,14 +62,15 @@ public class LevelProbe : BaseUnityPlugin
     private void Update()
     {
         AudioListener.volume = 0f;
-        Application.targetFrameRate = Time.timeSinceLevelLoad < 15f ? 30 : 10;   // enough for the steps, and a third of the work
+        Application.targetFrameRate = picking ? 120 : Time.timeSinceLevelLoad < 15f ? 30 : 10;   // enough for the steps, and a third of the work
         if (!started)
         {
             if (SceneManager.GetActiveScene().name != "StartScreen") return;
             started = true;
             due = Time.realtimeSinceStartup + 12f;
         }
-        if (index >= steps.Length || Time.realtimeSinceStartup < due || loading != null) return;
+        if (loading != null && Time.realtimeSinceStartup > giveUp) { Logger.LogError("LOAD " + loading + " never started"); loading = null; }
+        if (index >= steps.Length || Time.realtimeSinceStartup < due || loading != null || picking) return;
         string[] parts = steps[index].Split('|');
         index++;
         foreach (string raw in parts.Length > 1 ? parts[1].Split(';') : new string[0])
@@ -115,7 +119,9 @@ public class LevelProbe : BaseUnityPlugin
     {
         Logger.LogInfo("DO " + a);
         if (a.StartsWith("ENGAGE:")) Engage(a.Substring(7));
-        else if (a.StartsWith("LOAD:")) { loading = a.Substring(5); AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager").GetMethod("LoadLevelServer", All).Invoke(null, new object[] { loading }); }
+        else if (a.StartsWith("LOAD:")) { giveUp = Time.realtimeSinceStartup + 120f; if (FindObjectOfType<ServerCampaignFlowController>() != null) GameUtils.RequireManager<MultiplayerController>().StopSynchronisation(); var pack = AccessTools.TypeByName("OC2DIYLevel.DIYLevelAssetBundleManager");
+            loading = ((Array)pack.GetMethod("GetAllLevelInfos", All).Invoke(null, null)).Cast<object>().Select(l => (string)l.GetType().GetField("sceneName", All).GetValue(l)).First(n => string.Equals(n, a.Substring(5), StringComparison.OrdinalIgnoreCase));
+            pack.GetMethod("LoadLevelServer", All).Invoke(null, new object[] { loading }); }
         else if (a == "STATE") Logger.LogInfo("STATE scene=" + SceneManager.GetActiveScene().name + " chefs=" + FindObjectsOfType<PlayerControls>().Length);
         else if (a == "INVENTORY") Inventory();
         else if (a == "CONV") Conv();
@@ -132,13 +138,16 @@ public class LevelProbe : BaseUnityPlugin
             { if (a == "CLICK:confirm") d.Confirm(); else if (a == "CLICK:decline") d.Decline(); else d.Cancel(); }
         else if (a.StartsWith("LANG:")) AppDomain.CurrentDomain.SetData("com.manhl.overcooked2.language", a.Substring(5));
         else if (a == "MENU") Menu();
-        else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0);
+        else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0, true);
+        else if (a.StartsWith("RAW")) Cook(a.Length > 4 ? int.Parse(a.Substring(4)) : 0, false);
         else if (a == "HEAT") foreach (ServerCookingHandler h in ServerCookingHandler.GetCookingHandlers()) { var own = Own(Seen(h)); Logger.LogInfo("HEAT " + h.name + " " + h.transform.position + " " + h.GetCookingProgress() + " s of " + h.AccessCookingTime + ", the client has " + h.GetComponent<ClientCookingHandler>().GetCookingProgress() + " and shows " + (own != null ? own.name : "nothing of ours")); }
         else if (a == "INSIDE") { var all = Utensils(); var sum = new[] { 0, 0, all.Length }; foreach (var box in all) StartCoroutine(Inside(box, sum)); }
         else if (a == "SERVE") Serve();
         else if (a == "BELLOWS") StartCoroutine(Bellows());
-        else if (a == "PLATES") Plates();
+        else if (a.StartsWith("PLATES")) Plates(a.Substring(6).TrimStart(':').Split(','));
         else if (a == "HAND") Hand();
+        else if (a.StartsWith("PICK")) { picking = true; StartCoroutine(Guard(Pick(a.Length > 5 ? a[5] - '0' : 1, a.Length > 7 ? a[7] - '0' : 1))); }
+        else if (a == "RECIPES") Recipes();
         else if (a == "POUR") Pour();
         else if (a.StartsWith("PLACES:")) Places(a.Substring(7));
         else if (a == "STACKS") foreach (ServerPlateStackBase t in FindObjectsOfType<ServerPlateStackBase>()) Logger.LogInfo("STACKS " + t.GetType().Name + " " + t.GetPlatingStep().name + " x" + t.GetSize() + " at " + t.transform.position);
@@ -186,18 +195,28 @@ public class LevelProbe : BaseUnityPlugin
         return ((KitchenLevelConfigBase)GameUtils.GetLevelConfig()).GetAllRecipes().Distinct().ToArray();
     }
 
-    // MENU: each dish of the level must come out of the game's matching as its own model (they are laid out at x 300 for a
-    // photo), and each of its steps must have a utensil that takes all it needs.
-    private void Menu()
+    // What comes out of the crates, chopped or not.
+    private static System.Collections.Generic.List<GameObject> Items()
     {
-        var items = new System.Collections.Generic.List<GameObject>();  // what comes out of the crates, chopped or not
-        foreach (PickupItemSpawner s in FindObjectsOfType<PickupItemSpawner>())
-            for (var p = typeof(PickupItemSpawner).GetField("m_itemPrefab", All).GetValue(s) as GameObject; p != null && !items.Contains(p); )
+        var items = new System.Collections.Generic.List<GameObject>();
+        var made = FindObjectsOfType<PickupItemSpawner>().Select(s => typeof(PickupItemSpawner).GetField("m_itemPrefab", All).GetValue(s) as GameObject)
+            .Concat(FindObjectsOfType<PickupItemSwitcher>().SelectMany(s => s.m_itemPrefabs))  // a drinks machine
+            .Concat(FindObjectsOfType<TriggerAttachedSpawn>().SelectMany(s => s.m_attachmentPrefabs).Select(w => w.AttachmentPrefab));  // food that comes by belt
+        foreach (GameObject first in made.ToArray())
+            for (var p = first; p != null && !items.Contains(p); )
             {
                 items.Add(p);
                 var w = p.GetComponent<WorkableItem>();
                 p = w != null ? w.GetNextPrefab() : null;
             }
+        return items;
+    }
+
+    // MENU: each dish of the level must come out of the game's matching as its own model (they are laid out at x 300 for a
+    // photo), and each of its steps must have a utensil that takes all it needs.
+    private void Menu()
+    {
+        var items = Items();
         OrderDefinitionNode[] dishes = Dishes();
         int bad = 0;
         for (int i = 0; i < dishes.Length; i++)
@@ -251,14 +270,15 @@ public class LevelProbe : BaseUnityPlugin
 
     private static bool Is(GameObject item, OrderDefinitionNode what)
     {
-        var p = item.GetComponent<IngredientPropertiesComponent>();
-        return p != null && AssembledDefinitionNode.Matching(p.GetOrderComposition(), what);
+        var p = item.GetComponent<IngredientPropertiesComponent>(); var i = item.GetComponent<ItemPropertiesComponent>(); var bun = item.GetComponent<PreparationContainer>();
+        return p != null && AssembledDefinitionNode.Matching(p.GetOrderComposition(), what) || i != null && AssembledDefinitionNode.Matching(i.GetOrderComposition(), what)
+            || bun != null && AssembledDefinitionNode.Matching(bun.m_ingredientOrderNode, what);
     }
 
-    // PLATES: put dishes on real plates and glasses, last of the menu first, and lay those out at x 300, z -20 for a photo.
-    private void Plates()
+    // PLATES or PLATES:name,name: put dishes on real plates and glasses, the named ones first, then the last of the menu, and lay those out at x 300, z -20 for a photo.
+    private void Plates(string[] names)
     {
-        var dishes = Dishes().Reverse().ToList();
+        var dishes = Dishes().Reverse().OrderByDescending(d => names.Contains(d.name)).ToList();
         int n = 0;
         foreach (ServerPlate p in FindObjectsOfType<ServerPlate>())
         {
@@ -274,6 +294,260 @@ public class LevelProbe : BaseUnityPlugin
             Logger.LogInfo("PLATES " + n++ + " " + d.name);
         }
     }
+
+    private static string Text(OrderDefinitionNode n)
+    {
+        var c = n as CompositeOrderNode;
+        if (n == null || c == null) return n == null ? "null" : n.name;
+        string kind = n is CookedCompositeOrderNode ? ((CookedCompositeOrderNode)n).m_cookingStep.name : n is MixedCompositeOrderNode ? "mix" : "";
+        return kind + "(" + string.Join(" + ", c.m_composition.Select(x => Text(x)).ToArray()) + (c.m_optional.Length > 0 ? " optional " + string.Join(", ", c.m_optional.Select(x => Text(x)).ToArray()) : "") + ")";
+    }
+
+    // RECIPES: everything the level lets lie on a plate, and what fits into each bun and the like.
+    private void Recipes()
+    {
+        foreach (var d in Dishes()) Logger.LogInfo("RECIPES dish " + d.name + " = " + Text(d) + " on " + (d.m_platingStep != null ? d.m_platingStep.name : "nothing"));
+        foreach (var k in (OrderDefinitionNode[])typeof(GameUtils).GetMethod("GetAllOrderNodes", All).Invoke(null, null))
+            if (k.m_platingPrefab != null) Logger.LogInfo("RECIPES plate " + k.name + " = " + Text(k) + " on " + (k.m_platingStep != null ? k.m_platingStep.name : "nothing") + " shows " + k.m_platingPrefab.name);
+        foreach (var p in Items().Select(i => i.GetComponent<PreparationContainer>()).Where(p => p != null))
+            Logger.LogInfo("RECIPES into " + p.name + " (" + p.m_ingredientOrderNode.name + "): " + string.Join(", ", p.m_containerRestrictions.GetContentRestrictions().Select(r => Text(r.m_content) + " x" + r.m_amountAllowed + (r.m_restrictedContent.Length > 0 ? " not with " + string.Join("/", r.m_restrictedContent.Select(x => Text(x)).ToArray()) : "")).ToArray()));
+    }
+
+    private static bool picking;
+
+    private static OrderDefinitionNode[] Parts(OrderDefinitionNode[] all) { return all.SelectMany(x => Parts(x)).ToArray(); }
+
+    private static OrderDefinitionNode[] Parts(OrderDefinitionNode d)
+    {
+        return d.GetType() == typeof(CompositeOrderNode) ? ((CompositeOrderNode)d).m_composition.SelectMany(x => Parts(x)).ToArray() : new[] { d };
+    }
+
+    // What lies on a plate, in words: the order it was put there makes no difference.
+    private static string Text(AssembledDefinitionNode n)
+    {
+        var i = n as IngredientAssembledNode; var t = n as ItemAssembledNode; var c = n as CompositeAssembledNode; var cooked = n as CookedCompositeAssembledNode;
+        if (i != null) return i.m_ingriedientOrderNode.name;
+        if (t != null) return t.m_itemOrderNode.name;
+        if (c == null) return n == null ? "null" : n.GetType().Name;
+        return (cooked != null ? cooked.m_cookingStep.name + "/" + cooked.m_progress : c is MixedCompositeAssembledNode ? "mix" : "") + "(" + string.Join(" + ", c.m_composition.Select(x => Text(x)).OrderBy(x => x, StringComparer.Ordinal).ToArray()) + ")";
+    }
+
+    // An error ends the test, not the whole run's time.
+    private IEnumerator Guard(IEnumerator test)
+    {
+        while (true)
+        {
+            try { if (!test.MoveNext()) break; }
+            catch (Exception e) { Logger.LogError("PICK stopped: " + e); break; }
+            yield return test.Current;
+        }
+        picking = false;
+    }
+
+    // PICK, or PICK:1/3 for the first third of the dishes: a chef with a plate in hand picks up the parts of each dish one by one, in every order, by the game's own handling on
+    // the server, which alone decides. The plate must take each one and hold the dish at the end. The same step (a part onto what lies on the
+    // plate already) is done once a level, however many orders and dishes share it. A part that no crate or utensil gives is only checked by
+    // what may lie on the plate.
+    private IEnumerator Pick(int share, int shares)
+    {
+        var context = default(PlacementContext);
+        var server = FindObjectsOfType<ServerPlayerAttachmentCarrier>().First();
+        var items = Items();
+        var boxes = Utensils().ToDictionary(b => b, b => Jobs(b));
+        var stations = FindObjectsOfType<ServerAttachStation>();
+        var after = new System.Collections.Generic.Dictionary<string, string>();   // what lies on the plate + the part -> what lies there then, or "!" and why not
+        var holds = new System.Collections.Generic.Dictionary<string, AssembledDefinitionNode>();
+        var looked = new System.Collections.Generic.HashSet<string>(); var loose = new System.Collections.Generic.HashSet<string>(); var tested = new System.Collections.Generic.HashSet<OrderDefinitionNode>();
+        int bad = 0, onTray = 0, dishes = 0, shown = 0;
+        float end = Time.realtimeSinceStartup + 400f;
+        bool cut = false;
+        var partial = AccessTools.Method(AccessTools.TypeByName("PlatePartialPlating.PlateCanPlaceOnPlatePatch"), "IsValidPartialRecipeForPlating");
+        // a level that starts with dirty plates only, or none: one comes back clean, as after serving or washing
+        foreach (var back in FindObjectsOfType<PlateReturnStation>().Where(b => b.m_stackPrefab != null && b.m_stackPrefab.GetComponent<CleanPlateStack>() != null && !FindObjectsOfType<ServerCleanPlateStack>().Any(t => t.GetSize() > 0)))
+        {
+            var station = back.GetComponent<ServerPlateReturnStation>();
+            if (station != null && station.CanReturnPlate()) station.ReturnPlate();
+            yield return null; yield return null;
+        }
+        var piles = FindObjectsOfType<ServerCleanPlateStack>().Where(t => t.GetSize() > 0).GroupBy(t => t.GetComponent<PlateStackBase>().m_platePrefab).Select(g => g.First()).ToArray();
+        var names = piles.Select(t => t.GetComponent<PlateStackBase>().m_platePrefab.name).ToArray();
+        var lying = stations.Where(s => s.InspectItem() != null && s.InspectItem().GetComponent<ServerPlate>() != null).GroupBy(s => s.InspectItem().name.Replace("(Clone)", "")).Where(g => !names.Contains(g.Key)).Select(g => g.First()).ToArray();
+        var trays = piles.Select(t => t.GetComponent<PlateStackBase>().m_platePrefab.GetComponent<Tray>()).Where(t => t != null).ToArray();
+        Func<Tray, OrderDefinitionNode, bool> fits = (t, d) => Parts(d).All(x => t.m_slots.Any(s => s.GetPrefabForNode(x.Convert()) != null || s.GetContentRestrictions().Any(c => AssembledDefinitionNode.Matching(c.m_content, x))));
+        foreach (var source in piles.Cast<MonoBehaviour>().Concat(lying.Cast<MonoBehaviour>()))
+        {   // plates, trays, glasses...
+            var pile = source as ServerCleanPlateStack;
+            if (pile != null) pile.HandlePickup(server, Vector2.zero); else server.CarryItem(((ServerAttachStation)source).TakeItem());
+            yield return null; yield return null;
+            GameObject plate = server.InspectCarriedItem();
+            PlatingStepData kind = plate.GetComponent<ServerPlate>().GetPlatingStep();
+            var on = plate.GetComponent<ServerIngredientContainer>();
+            var free = stations.Where(s => s != null && s.InspectItem() == null && s.CanAttachToSelf(plate)).OrderBy(s => s.GetComponents<MonoBehaviour>().Length).ToArray();
+            var counter = free.FirstOrDefault(s => s.name.ToLower().Contains("counter")) ?? free.First();
+            var tray = plate.GetComponent<Tray>();
+            string name = plate.name.Replace("(Clone)", "") + " ";
+            Logger.LogInfo("PICK " + name + "at " + counter.name + " " + counter.transform.position);
+            foreach (var g in items.Where(i => i.GetComponent<PreparationContainer>() != null && i.GetComponent<WorkableItem>() == null).GroupBy(i => i.GetComponent<PreparationContainer>().m_ingredientOrderNode.m_uID).Where(g => g.Count() > 1)) Logger.LogInfo("PICK same food: " + string.Join(", ", g.Select(i => i.name).ToArray()));
+            foreach (var d in Dishes().Where((x, i) => i % shares == share - 1 && x.m_platingStep == kind))
+            {
+                var parts = Parts(d);
+                if (tray != null && !fits(tray, d)) continue;
+                tested.Add(d);
+                // two DLCs' buns count as the same food: a player takes either, so the dish must work with each
+                foreach (var bun in items.Where(i => i.GetComponent<PreparationContainer>() != null && i.GetComponent<WorkableItem>() == null && parts.Any(x => Is(i, x))).DefaultIfEmpty())
+                {
+                    if (bun != null && parts.Any(x => looked.Add(bun.name + bun.GetInstanceID() + Text(x))))
+                    {   // built on the counter, every filling it takes must be seen in it
+                        NetworkUtils.RegisterSpawnablePrefab(counter.gameObject, bun);
+                        GameObject open = NetworkUtils.ServerSpawnPrefab(counter.gameObject, bun);
+                        counter.AddItem(open, Vector2.up);
+                        yield return null; yield return null;
+                        var look = open.GetComponentInChildren<BurgerBunCosmeticDecisions>();
+                        if (look != null)
+                            foreach (var x in parts.Where(x => !Is(bun, x) && open.GetComponent<PreparationContainer>().m_containerRestrictions.GetContentRestrictions().Any(c => AssembledDefinitionNode.Matching(c.m_content, x))))
+                            {
+                                shown++;
+                                if (typeof(BurgerBunCosmeticDecisions).GetMethod("GetBurgerPrefab", All).Invoke(look, new object[] { x.Convert() }) as GameObject == null) { bad++; Logger.LogInfo("PICK bad unseen in " + bun.name + ": " + Text(x)); }
+                            }
+                        NetworkUtils.DestroyObject(counter.TakeItem());
+                        yield return null;
+                    }
+                    dishes++;
+                    string which = name + (bun != null ? "with " + bun.name + bun.GetInstanceID() + " " : "");
+                    var seen = new System.Collections.Generic.HashSet<string>();
+                    var todo = new System.Collections.Generic.Stack<int[]>();
+                    int[] live = null;   // which parts lie on the plate right now
+                    bool many = parts.Length > 8;   // too many orders to try each: 25 by chance
+                    if (!many) for (int i = 0; i < parts.Length; i++) todo.Push(new[] { i });
+                    var dice = new System.Random(1);
+                    for (int t = 0; many && t < 25; t++)
+                    {
+                        int[] mixed = Enumerable.Range(0, parts.Length).OrderBy(i => dice.Next()).ToArray();
+                        for (int n = parts.Length; n > 0; n--) todo.Push(mixed.Take(n).ToArray());
+                    }
+                    while (todo.Count > 0)
+                    {
+                        if (Time.realtimeSinceStartup > end) { cut = true; break; }
+                        int[] path = todo.Pop(), before = path.Take(path.Length - 1).ToArray();
+                        string state = which;
+                        foreach (int i in before) if (state[0] != '!') state = after[state + "|" + Text(parts[i])];
+                        if (state[0] == '!') continue;
+                        string step = state + "|" + Text(parts[path[path.Length - 1]]);
+                        if (!after.ContainsKey(step))
+                        {
+                            if (live == null || !live.SequenceEqual(before))
+                            {
+                                foreach (var c in on.GetContents()) if (c.m_freeObject != null) NetworkUtils.DestroyObject(c.m_freeObject);
+                                on.Empty();
+                                live = new int[0];
+                                yield return null;
+                            }
+                            for (int at = live.Length; at < path.Length; at++)
+                            {
+                                var part = parts[path[at]];
+                                string from = which;
+                                foreach (int i in path.Take(at)) from = after[from + "|" + Text(parts[i])];
+                                string why = null;
+                                var prefab = bun != null && Is(bun, part) ? bun : items.FirstOrDefault(i => i.GetComponent<WorkableItem>() == null && Is(i, part));
+                                var box = boxes.Where(b => b.Key != null && b.Value.Any(j => AssembledDefinitionNode.Matching(j, part))).Select(b => b.Key).FirstOrDefault(b => stations.Any(s => s != null && s.InspectItem() == b.gameObject));
+                                var station = counter;
+                                GameObject food = null;
+                                if (prefab != null)
+                                {
+                                    NetworkUtils.RegisterSpawnablePrefab(counter.gameObject, prefab);
+                                    food = NetworkUtils.ServerSpawnPrefab(counter.gameObject, prefab);
+                                    yield return null;
+                                    counter.AddItem(food, Vector2.up);
+                                }
+                                else if (box != null)
+                                {
+                                    station = stations.First(s => s != null && s.InspectItem() == box.gameObject);
+                                    food = box.gameObject;
+                                    Fill(box, boxes[box].First(j => AssembledDefinitionNode.Matching(j, part)), true);
+                                }
+                                if (food == null)
+                                {
+                                    if (loose.Add(Text(part)))
+                                    {   // such as a pizza: baked after its base took the toppings
+                                        Logger.LogInfo("PICK no object: " + Text(part));
+                                        var inside = part is CompositeOrderNode ? Parts(((CompositeOrderNode)part).m_composition) : new OrderDefinitionNode[0];
+                                        foreach (var b in items.Where(i => i.GetComponent<PreparationContainer>() != null && i.GetComponent<WorkableItem>() == null && inside.Any(x => Is(i, x))))
+                                        {
+                                            var takes = b.GetComponent<PreparationContainer>().m_containerRestrictions.GetContentRestrictions();
+                                            var rest = inside.Where(x => !Is(b, x)).ToArray();
+                                            foreach (var x in rest.Where(x => { var r = takes.FirstOrDefault(c => AssembledDefinitionNode.Matching(c.m_content, x)); return r == null || rest.Count(y => AssembledDefinitionNode.Matching(y, x)) > r.m_amountAllowed || r.m_restrictedContent.Any(c => rest.Any(y => AssembledDefinitionNode.Matching(c, y))); }))
+                                            { bad++; Logger.LogInfo("PICK bad base " + b.name + " for " + Text(part) + ": doesn't take " + Text(x)); }
+                                        }
+                                    }
+                                    var all = new CompositeAssembledNode { m_composition = on.GetContents().Concat(new[] { part.Convert() }).ToArray() };
+                                    bool bunned = on.GetContentsCount() == 1 && on.GetContents()[0].m_freeObject != null;   // the bun alone decides, as with a sauce from its machine
+                                    if (!AssembledNodeTransfer.CanCombineWithContents(part.Convert(), on)) why = "refused (no object)";
+                                    else if (!bunned && on.HasContents() && GameUtils.GetOrderPlatingPrefab(all, kind) == null && (partial == null || !(bool)partial.Invoke(null, new object[] { all, kind }))) why = "not allowed beside it (no object)";
+                                    else AssembledNodeTransfer.CombineWithContents(part.Convert(), on, false);
+                                }
+                                else
+                                {
+                                    yield return null;
+                                    if (server.InspectCarriedItem() == null) server.CarryItem(plate);   // something hit the chef, who dropped it
+                                    if (!station.CanHandlePlacement(server, Vector2.up, context)) why = "refused";
+                                    else
+                                    {
+                                        station.HandlePlacement(server, Vector2.up, context);
+                                        if (counter.InspectItem() == plate) server.CarryItem(counter.TakeItem());
+                                        else if (server.InspectCarriedItem() == plate && counter.InspectItem() != null && counter.CanHandlePlacement(server, Vector2.up, context))
+                                        {   // what was on the plate went into the bun: the plate goes under it now
+                                            counter.HandlePlacement(server, Vector2.up, context);
+                                            if (counter.InspectItem() == plate) server.CarryItem(counter.TakeItem());
+                                        }
+                                        yield return null;
+                                    }
+                                    if (food != null && food == counter.InspectItem()) NetworkUtils.DestroyObject(counter.TakeItem());
+                                    if (box != null && food == box.gameObject)
+                                    {
+                                        if (why == null && box.HasContents()) why = "what was on the plate went into " + box.name;
+                                        box.Empty();
+                                    }
+                                }
+                                // the game reads the player's copy of the plate next, which is a moment behind the host's
+                                for (int i = 0; i < 60 && plate.GetComponent<ClientIngredientContainer>().GetContentsCount() != on.GetContentsCount(); i++) yield return null;
+                                var now = plate.GetComponent<ServerPlate>().GetOrderComposition();
+                                string to = why != null ? "!" + why : which + on.GetContentsCount() + Text(now);
+                                after[from + "|" + Text(part)] = to;
+                                if (why != null) { live = null; break; }
+                                holds[to] = now.Simpilfy();   // a copy: the plate itself goes on changing
+                                live = path.Take(at + 1).ToArray();
+                            }
+                        }
+                        string result;
+                        string wrong = !after.TryGetValue(step, out result) ? "refused when tried again" : result[0] == '!' ? result.Substring(1) : path.Length == parts.Length && !AssembledDefinitionNode.Matching(holds[result], d) ? "the plate holds something else at the end: " + Text(holds[result]) : null;
+                        if (wrong != null)
+                        {
+                            if (!seen.Add(step)) continue;
+                            bool belongs = tray == null && trays.Any(t => fits(t, d));   // a meal deal
+                            if (belongs) onTray++; else bad++;
+                            Logger.LogInfo((belongs ? "PICK on a tray only " : "PICK bad ") + name + d.name + (bun != null ? " with " + bun.name : "") + ": " + string.Join(" + ", path.Select(i => Text(parts[i])).ToArray()) + ": " + wrong);
+                            continue;
+                        }
+                        if (many) continue;
+                        var left = Enumerable.Range(0, parts.Length).Where(i => !path.Contains(i)).GroupBy(i => Text(parts[i])).ToArray();
+                        if (!seen.Add(result + "|" + string.Join("|", left.Select(g => g.Key + g.Count()).OrderBy(x => x, StringComparer.Ordinal).ToArray()))) continue;
+                        foreach (var g in left) todo.Push(path.Concat(new[] { g.First() }).ToArray());
+                    }
+                    foreach (var c in on.GetContents()) if (c.m_freeObject != null) NetworkUtils.DestroyObject(c.m_freeObject);
+                    on.Empty();
+                    yield return null;
+                    if (cut) break;
+                }
+                if (cut) { tested.Remove(d); break; }
+            }
+            if (server.InspectCarriedItem() != null) NetworkUtils.DestroyObject(server.TakeItem());
+            yield return null;
+        }
+        var missed = Dishes().Where((x, i) => i % shares == share - 1 && !tested.Contains(x)).ToArray();
+        if (missed.Length > 0) Logger.LogInfo("PICK not tested " + missed.Length + (cut ? " (out of time)" : "") + ": " + string.Join(", ", missed.Select(d => d.name + " on " + (d.m_platingStep != null ? d.m_platingStep.name : "nothing")).ToArray()));
+        Logger.LogInfo("PICK " + SceneManager.GetActiveScene().name + " dishes=" + dishes + " steps=" + after.Count + " parts without an object=" + loose.Count + " fillings drawn=" + shown + " on a tray only=" + onTray + " bad=" + bad);
+    }
+
 
     // What one of the dishes needs made in this utensil, of what it takes.
     private static CompositeOrderNode[] Jobs(ServerIngredientContainer box)
@@ -310,15 +584,15 @@ public class LevelProbe : BaseUnityPlugin
             .OrderBy(b => b.transform.position.x + 100 * b.transform.position.z).ToArray();
     }
 
-    // COOK, COOK:3: fill every pot, pan... with the first or the fourth thing that is made in it, ready to serve.
-    private void Cook(int which)
+    // COOK, COOK:3: fill every pot, pan... with the first or the fourth thing that is made in it, ready to serve. RAW, RAW:3: not cooked yet.
+    private void Cook(int which, bool done)
     {
         foreach (ServerIngredientContainer box in Utensils())
         {
             var jobs = Jobs(box);
             if (jobs.Length == 0) continue;
             var pick = jobs[(which + (int)Mathf.Abs(box.transform.position.x * 7f)) % jobs.Length];
-            Fill(box, pick, true);
+            Fill(box, pick, done);
             Logger.LogInfo("COOK " + box.name + " " + box.transform.position + " " + pick.name);
         }
     }
@@ -338,6 +612,7 @@ public class LevelProbe : BaseUnityPlugin
     // What is fried or baked, and steamed batter, has a second model for when it is ready, named "... done".
     private IEnumerator Inside(ServerIngredientContainer box, int[] sum)
     {
+        bool flat = box.name.Contains("griddle") || box.name.Contains("roasting");  // there the raw pieces lie side by side, put there by the game
         foreach (CompositeOrderNode job in Jobs(box))
             foreach (bool done in new[] { false, true })
             {
@@ -349,10 +624,10 @@ public class LevelProbe : BaseUnityPlugin
                     if (i < 2) continue;
                     seen = Seen(box);
                     own = Own(seen);
-                    bool game = seen.Any(t => t.name.Contains("Surface") || t.name.Contains("sauce") || t.name.Contains("Fill") || t.name.Contains("_fill_"));
+                    bool game = seen.Any(t => t.name.Contains("Surface") || t.name.Contains("sauce") || t.name.Contains("Fill") || t.name.Contains("_fill_") || done && t.name.StartsWith("raw/"));
                     bool ready = done && own != null && own.name.StartsWith("inside/") && job is CookedCompositeOrderNode
-                        && (box.GetComponent<ServerMixingHandler>() != null || box.name.Contains("Frier") || job.m_composition[0] is MixedCompositeOrderNode);
-                    good = own != null && !game && own.name.Contains(" done") == ready;
+                        && (flat || box.GetComponent<ServerMixingHandler>() != null || box.name.Contains("Frier") || job.m_composition[0] is MixedCompositeOrderNode);
+                    good = !game && (own != null ? own.name.Contains(" done") == ready : flat && !done && seen.Any(t => t.name.StartsWith("raw/")));
                 }
                 sum[0]++;
                 if (good) continue;

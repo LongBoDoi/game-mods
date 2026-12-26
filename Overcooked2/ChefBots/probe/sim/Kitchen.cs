@@ -120,9 +120,9 @@ namespace ChefBots
         private static readonly Dictionary<char, string> Crates = new Dictionary<char, string>();
         private static readonly Dictionary<string, string[]> Takes = new Dictionary<string, string[]>();   // "3pan": what the pans of zone 3 take
         private static readonly Dictionary<char, string> Pots = new Dictionary<char, string>
-            { { 'H', "pot" }, { 'P', "pan" }, { 'G', "steam" }, { 'Y', "grill" }, { 'F', "fry" }, { 'M', "mix" }, { 'L', "blend" } };
+            { { 'H', "pot" }, { 'P', "pan" }, { 'G', "steam" }, { 'Y', "grill" }, { 'F', "fry" }, { 'M', "mix" }, { 'L', "blend" }, { 'J', "griddle" }, { 'D', "roast" } };
         // the foods that are not chopped: their items in the game have no WorkableItem
-        private static readonly HashSet<string> Whole = new HashSet<string> { "Rice", "Noodles", "Egg", "Flour", "Milk", "Beans" };
+        private static readonly HashSet<string> Whole = new HashSet<string> { "Rice", "Noodles", "Pasta", "Seaweed", "Egg", "Flour", "Milk", "Beans" };
         private static readonly List<KeyValuePair<float, Station>> Returning = Flow.m_plateReturnController.m_platesToReturn;
         private static List<OrderDefinitionNode> s_menu;   // what is ordered this round, and what of it still comes before anything comes again
         private static readonly List<OrderDefinitionNode> Deck = new List<OrderDefinitionNode>();
@@ -255,9 +255,9 @@ namespace ChefBots
             if (step == "mix" || step == "blend") pot.Mix = new ServerMixingHandler { Bowl = pot };
             if (step == "blend") return pot;
             if (step == "mix") step = "bake";   // its batter goes into the oven in the same bowl
-            CookingStationType heat = step == "bake" ? CookingStationType.Oven : step == "fry" ? CookingStationType.Fryer : CookingStationType.Stove;
+            CookingStationType heat = step == "bake" || step == "roast" ? CookingStationType.Oven : step == "fry" ? CookingStationType.Fryer : CookingStationType.Stove;
             pot.Cook = new ServerCookingHandler { AccessCookingType = new CookingStepData { m_uID = step }, Heat = heat };
-            pot.Time = heat == CookingStationType.Stove ? 12f : 10f;
+            pot.Time = heat == CookingStationType.Stove || step == "roast" ? 12f : 10f;
             return pot;
         }
 

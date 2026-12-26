@@ -54,7 +54,18 @@ def path_clip(template, name, points, seconds, yaw0=0.0, step=0.5):
     yaw = [head[0]]
     for h in head[1:]:                                           # unwrapped, or the boat would spin round at +-180
         yaw.append(yaw[-1] + (h - yaw[-1] + 180) % 360 - 180)
-    keys = [(seconds * r / run[-1], [*p, 0.0, y + yaw0, 0.0]) for r, p, y in zip(run, pts, yaw)]
+    return clip(template, name, [(seconds * r / run[-1], [*p, 0.0, y + yaw0, 0.0]) for r, p, y in zip(run, pts, yaw)], seconds)
+
+
+def swing(at, move=(0, 0, 0), turn=(0, 0, 0), rest=(0, 0, 0), late=0.0, n=24):
+    """What clip() is told for something that goes to and fro, like kelp or a tail: at, how far it moves and turns (degrees: pitch, yaw, roll) to each
+    side of where it rests. late: by which part of the round the turning follows the moving."""
+    s = [math.sin(math.tau * i / n) for i in range(n)], [math.sin(math.tau * (i / n - late)) for i in range(n)]
+    return [[*(a + m * u for a, m in zip(at, move)), *(r + q * v for r, q in zip(rest, turn))] for u, v in zip(*s)]
+
+
+def clip(template, name, keys, seconds):
+    """keys: [(time, [x, y, z, pitch, yaw, roll])], the first and the last alike if nothing shall jump."""
     t = copy.deepcopy(template)
     m = t["m_MuscleClip"]
     c = m["m_Clip"]["data"]

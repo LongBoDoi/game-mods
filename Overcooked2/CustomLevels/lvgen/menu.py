@@ -33,7 +33,7 @@ REAL = 1.17  # what ChefBots' bots score in the game for each point in their off
 TOP = 0.9  # the fourth star, in what the bots score when nobody helps them: below it, since people often can't play as fast (the user's rule)
 SHARE = (0.65, 0.78, 0.9, 1)  # of the fourth star
 TIP = 24  # of 32: 8 for a quick dish, times 4 when they go out from left to right
-COOKING = dict(pot=12, pan=12, steam=12, fry=10, bake=10, grill=36, mix=12, blend=12)  # seconds; a barbecue without bellows, 12 when it is hot
+COOKING = dict(pot=12, pan=12, steam=12, fry=10, bake=10, grill=36, mix=12, blend=12, griddle=12, roast=12)  # seconds; a barbecue without bellows, 12 when it is hot
 
 
 def stars(bots, seconds, zones):

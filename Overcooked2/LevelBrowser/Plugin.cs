@@ -17,7 +17,7 @@ namespace LevelBrowser
 {
     // The name MOD Settings and Mod Updater show players, the same in both languages like the
     // other mods' names (it was Vietnamese only).
-    [BepInPlugin(Id, "Level Browser", "1.2.7")]
+    [BepInPlugin(Id, "Level Browser", "1.2.8")]
     // Loads after TiengViet when it is installed, so the language it sets applies from the start.
     [BepInDependency("com.manhl.overcooked2.tiengviet", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("dev.gua.overcooked.diylevel", "0.10.0")]
@@ -102,6 +102,7 @@ namespace LevelBrowser
         {
             if (mode != LoadSceneMode.Single) return;
             Thumbnails.Abort();
+            Buns.Forget();
             Results = null;
             ResultsInputReady = false;
             Rotation.ClearPending();

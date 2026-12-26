@@ -9,7 +9,8 @@ from lvgen.looks import drink, lay, stew_bits
 import math
 
 # step -> (how far the food may reach from the middle, how high it lies)
-ROOM = dict(pot=(0.40, 0.40), fry=(0.31, 0.05), steam=(0.30, 0.14), mix=(0.38, 0.30), bake=(0.38, 0.20), blend=(0.275, 0.05), pan=(0.35, 0.105))
+ROOM = dict(pot=(0.40, 0.40), fry=(0.31, 0.05), steam=(0.30, 0.14), mix=(0.38, 0.30), bake=(0.38, 0.20), blend=(0.275, 0.05), pan=(0.35, 0.105),
+            griddle=(0.42, 0.185), roast=(0.35, 0.085))  # the griddle's food lies on the cross that divides it, 0.19 high
 POT = 0.36 / 0.293  # the pot's soup is this much wider than a bowl's
 BASE = dict(Flour=("#f6e9c8", 2), Egg=("#f7c948", 1), Milk=("#fffaf0", 1), Honey=("#e9a02c", 0.7), Chocolate=("#4a2513", 3),  # what colours a batter: colour, share
             Cheese=("#ffd257", 1), Strawberry=("#ff7d92", 1), Blackberry=("#7a4a9a", 1))
@@ -145,8 +146,8 @@ def on_skewer(make):
 
 def turns(f):
     """The models a food has in its utensil: '' and, when it looks different once it is ready, ' done'."""
-    if f[0] == "bake":
-        return [" done"]  # until then it is the mixture in the same bowl
+    if f[0] in ("bake", "griddle", "roast"):
+        return [" done"]  # until then it is the mixture in the same bowl, or the game shows each food by itself
     return ["", " done"] if f[0] == "fry" or f[0] == "steam" and "mix" in contents(f) else [""]
 
 
@@ -169,8 +170,8 @@ def look(f, dish=None):
                 return {"": fit((ours.get(what) or dish)(), step, (1.9, 1.8, 1.9))}
             return {"": fit(mixture(f), step)}
         done = (ours.get(what) or dish)()
-        if step == "bake":
-            return {" done": fit(done, step)}
+        if step in ("bake", "griddle", "roast"):
+            return {" done": fit(done, step, 1.2 if step == "griddle" else 1.0)}
         c = fit(done, step, 0.86, 0.0)
         if step == "steam" and "mix" not in what:
             return {"": c.put(mat, (0, ROOM[step][1] - 0.004, 0))}

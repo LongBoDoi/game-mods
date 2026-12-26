@@ -28,7 +28,9 @@ CELL = 96
 
 
 def level(name):
-    return importlib.import_module("lvgen." + name)
+    lv = importlib.import_module("lvgen." + name)
+    importlib.import_module(getattr(lv, "BUILD", "build_market"))  # the script of its set gives the version and the letters
+    return lv
 
 
 def jar(glass, lid):
@@ -49,7 +51,8 @@ CRATE = dict(  # what lies in a crate; an ingredient that isn't here is shown as
     Egg=lambda: ball((.1, .13, .1), "#f3d3ac"), Flour=sack, Lettuce=lambda: F.lettuce(6, .15, 3, spread=360), Tomato=lambda: ball((.13, .11, .13), "#e23b26", True), Mushroom=lambda: F.mushroom(.12),
     Potato=lambda: ball((.16, .1, .11), "#c9985a"), Chocolate=lambda: F.chocolate(4, .05), Honey=lambda: jar("#eda11e", "#7a4a1c"), Milk=lambda: jar("#fdfbf4", "#4a90d9"), Pineapple=lambda: F.pineapple(.12, .03),
     Melon=lambda: F.melon(.16), Strawberry=lambda: F.strawberry(.1), Corn=lambda: F.corn_cob(.3, .07), BokChoy=lambda: F.bok_choy(.2), Orange=lambda: F.orange(.12, .03), Peach=lambda: F.peach(.12, .05), Ice=lambda: F.ice(5, .09, 5, .05),
-    Cheese=lambda: F.cheese(.17), Beans=lambda: F.beans(40, .15, 3, size=.026), Cherry=lambda: F.cherry(.07))
+    Cheese=lambda: F.cheese(.17), Beans=lambda: F.beans(40, .15, 3, size=.026), Cherry=lambda: F.cherry(.07),
+    Pasta=lambda: F.noodles(.2, .08, "#f3c65a"), Blueberry=lambda: ball((.13, .12, .13), "#4a5fb8").ball((0, .235, -.035), (.055, .02, .055), "#283468", 1))
 
 
 def crate(lv, name):
@@ -123,6 +126,7 @@ def main():
                 photos=[[uri(Image.open(f).convert("RGB"), "JPEG", quality=88), text] for f, text in a.photo])
     if a.before:
         data["before"] = json.load(open(a.before, encoding="utf-8"))
+        data["foods"] += sorted(set(data["before"]["crates"].values()) - set(data["foods"]))
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as ex:
         dishes, foods = sheet([(dish, a.level, n) for n in data["dishes"]], ex), sheet([(crate, a.level, n) for n in data["foods"]], ex)
     page = open(os.path.join(HERE, "kitchen_map.html"), encoding="utf-8").read()

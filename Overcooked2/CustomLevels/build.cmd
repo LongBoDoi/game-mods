@@ -1,7 +1,7 @@
 @echo off
 rem Copies our level sets into the installed game: <game>\BepInEx\plugins\OC2DIYLevel\levels. Close the game first.
 rem The sets are in git already built, so this does not generate them: after a change to a level run
-rem build_level.py or build_market.py first (see .claude\skills\oc2-custom-level\SKILL.md).
+rem build_level.py, build_market.py or build_deepsea.py first (see .claude\skills\oc2-custom-level\SKILL.md).
 rem The game is found through Steam; set GAME_DIR before running to point at another copy.
 rem Release.ps1 sets OC2_BUILD_OUT and copies the sets itself, so there is nothing to do then.
 setlocal

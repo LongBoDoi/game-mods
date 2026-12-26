@@ -111,7 +111,7 @@ $Targets = @(
         Blurb = 'computer chefs cook with you when friends can''t join (offline co-op, up to 3)'
         Id = 'com.manhl.overcooked2.chefbots'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
-        Blurb = 'our own DIY levels (Orbit Galley, Markets of Vietnam) in More Levels; everyone online needs them'
+        Blurb = 'our own DIY levels, three sets in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'LastFrontier'; Kind = 'Mod'
         Blurb = 'its own game mode: co-op farm, restaurant and trips; everyone online needs it'
@@ -718,7 +718,7 @@ $LevelsManifestName = 'com.manhl.overcooked2.customlevels.manifest'
 function Get-LevelsManifestPath { return (Join-Path $configDir $LevelsManifestName) }
 
 # A set is a folder holding its info_* bundle. Release zip: levels\ next to this script.
-# Repo checkout: ..\CustomLevels, where build_level.py and build_market.py write them. Otherwise the release download.
+# Repo checkout: ..\CustomLevels, where the build_*.py scripts write them. Otherwise the release download.
 function Get-LevelSetsIn($dir) {
     if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return @() }
     return @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
@@ -1219,7 +1219,7 @@ function Invoke-Install($selected) {
         Write-Note 'Third-party mods : everyone in the match needs the same ones.'
     }
     if ($installedNames -contains 'CustomLevels') {
-        Write-Note 'CustomLevels : More Levels -> Orbit Galley, Markets of Vietnam. Everyone in the match needs the same levels.'
+        Write-Note 'CustomLevels : More Levels -> Orbit Galley, Markets of Vietnam, Kingdom of the Deep. Everyone in the match needs the same levels.'
     }
     if ($installedNames -contains 'LastFrontier') {
         Write-Note 'LastFrontier : Story -> LAST FRONTIER, then a save slot. The host''s PC keeps the campaign.'

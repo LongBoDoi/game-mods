@@ -51,19 +51,21 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 | PLAIN | switches off mods that change camera or start (always first) |
 | GRID | stations nobody could use: `bad=0` |
 | MENU (20 s after LOAD; at 4 s nearly everything is still "bad") | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
-| COOK, COOK:3 | fills every utensil with the first or the fourth thing made in it, for a photo in the next step |
+| COOK, COOK:3; RAW, RAW:3 | fills every utensil with the first or the fourth thing made in it, cooked or not yet, for a photo in the next step |
 | HEAT, some seconds after COOK | how long each thing has cooked: more than its own time (`12.3 s of 10`) means that the station heats it; needed for a utensil on a station the game doesn't use it on. It also tells what the player's side knows and which model it shows ("done" once it is ready) |
 | INSIDE (wait 60 s, 100 on a busy computer; no `looks=` line in the log means the next step cut it off; never beside COOK or POUR, which fill the same utensils) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
 | CLICK:confirm, CLICK:decline, CLICK:cancel | presses that button of the dialog on screen (decline: the middle one) |
 | LANG:vi (en, zh-CN, zh-TW) | the mods' own language from now on |
 | SERVE | hands in the oldest order: score goes up |
 | POUR | for each finished pot, pan, blender... whether the game lets it be emptied onto a clean plate or glass: every one `True` |
+| RECIPES | what each dish is made of, and what each bun takes and how much of it |
+| PICK, PICK:1/3 (a share for each of three copies at once; several levels in one run: repeat LOAD and PICK) | a chef with a plate, tray or glass in hand picks up every dish's parts in every order (dishes of more than 8 parts: 25 orders by chance), with each bun that counts as its bun: `bad=0`. Meal deals refused on a plain plate count as `on a tray only`, which is fine. `not tested` names dishes without a plate in the level or out of time |
 | PLACES:<layout file> | in how many areas each dish could be made, by what the utensils in the game take: `bad=0`. The areas are those of the file's `#!zones` map; give its whole path |
 | HAND, then STACKS some seconds later | a plate and a glass through every pass, and where they came back |
 | POS:name | where objects are; twice, to see that they move |
 | FALL:x,z, then CHEFS | a chef dropped there comes back on the floor |
 | RENDER | milliseconds a frame at 1080p. A photo in the same step has no HUD |
-| PLATES | dishes on real plates, laid out at x 300 (photo with `TOP:x,y,z,pitch`, back with UNTOP) |
+| PLATES, PLATES:name,name | dishes on real plates, the named ones first, laid out at x 300 in rows of 10 (photo with `TOP:x,y,z,pitch`, back with UNTOP; pitch 132 looks at them from behind, upside down): the only look at a dish as the game draws it |
 | HUDOFF | for the level's picture |
 
 For belts and teleporters: CONV, BELT, BELTPOS. `Probe.cs` has the rest.

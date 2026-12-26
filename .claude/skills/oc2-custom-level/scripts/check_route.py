@@ -2,7 +2,8 @@
   scripts/py check_route.py floating      the name of a level module in Overcooked2/CustomLevels/lvgen, such as floating or highland
 Surfaces are compared on a 0.1 m grid in two layers above the route: hulls and wheels (up to 0.7 m) and people, roofs (up to 2.6 m).
 It looks at ROUND with its TRAFFIC and at every way in SWIM.
-shortcut: rocking (about 6 cm) and LIFE (the game's own palms, birds) are left out; look at those in the photo."""
+shortcut: a way is compared at the height where it starts, so one that climbs or sinks isn't checked; rocking (about 6 cm), SWAY and LIFE (the game's own
+palms, birds) are left out. Look at those in the photo."""
 import importlib
 import math
 import os
