@@ -22,6 +22,9 @@ Each friend appears as a chef in their own colour, with their Steam name over th
 shows or hides the connection overlay (each player's ping and route). **F8 → Leave** ends the
 session for you. When the host leaves, everyone else goes back to the main menu.
 
+During a session the mouse stays inside the game window while that window is in front. Alt+Tab or the
+Windows key takes you to other apps.
+
 ## Playing on one PC (local co-op)
 
 Up to 4 players on one PC, each with their own monitor and controller. Each extra player gets their

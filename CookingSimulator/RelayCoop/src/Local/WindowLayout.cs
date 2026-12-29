@@ -14,7 +14,7 @@ namespace RelayCoop
     // rectangle. Guest windows also never take focus, so the keyboard stays with Player 1 even
     // when someone clicks a guest window. Instead they follow Player 1's window: in front, behind
     // other apps and hidden together with it.
-    // The mouse stays inside Player 1's window while that window is in front.
+    // The mouse stays inside Player 1's window while that window is in front, also in an online session without other windows.
     // While windows are laid out, the game must not re-apply its own resolution setting (it does at start,
     // on scene loads and when a window gets focus back), or the windows would jump back to its size.
     internal static class WindowLayout
@@ -162,14 +162,16 @@ namespace RelayCoop
 
         private static RECT? s_clip;
 
-        /// <summary>Player 1, while windows are laid out: the mouse can't leave this window as long as it is in front.</summary>
+        /// <summary>Player 1, while windows are laid out or in a session: the mouse can't leave this window as long as it is in front.</summary>
         private static void LockMouse()
         {
             if (LocalCoop.IsGuest) return;
             GetClipCursor(out RECT now);
             IntPtr hwnd = Hwnd();
-            if (s_target != null && hwnd != IntPtr.Zero && GetForegroundWindow() == hwnd && !Away(hwnd) && GetWindowRect(hwnd, out RECT w))
+            if ((s_target != null || Session.Active) && hwnd != IntPtr.Zero && GetForegroundWindow() == hwnd && !Away(hwnd) && GetClientRect(hwnd, out RECT w))
             {
+                // The picture without the frame: a maximized window's frame reaches onto the next monitor.
+                MapWindowPoints(hwnd, IntPtr.Zero, ref w, 2);
                 // Checked every frame: Unity frees the mouse whenever the game shows its cursor. A smaller area inside
                 // the window is Unity's own lock while the player looks around; leave that one.
                 if (now.Left >= w.Left && now.Top >= w.Top && now.Right <= w.Right && now.Bottom <= w.Bottom) return;
@@ -554,6 +556,8 @@ namespace RelayCoop
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+        [DllImport("user32.dll")] private static extern int MapWindowPoints(IntPtr from, IntPtr to, ref RECT points, uint count);
         [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc cb, IntPtr data);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
         [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
