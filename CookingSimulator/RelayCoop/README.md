@@ -142,18 +142,18 @@ context strategies and its hand all belong to that one player. So every game run
 its own interactions unchanged, and the mod sends the *results* (where an item ended up, which switch
 mode was set, which order started) instead of key presses.
 
-- **Joining** (`Sync/Snapshot.cs`): the host's game builds a save in memory (the game's own
+- **Joining** (`src/Sync/Snapshot.cs`): the host's game builds a save in memory (the game's own
   `.cssave` format) and sends it. The friend's game loads it with the game's own `LoadGame`, from
   `Saves\Coop\`, a folder the game's save list doesn't show.
-- **Identity** (`Sync/SceneKeys.cs`): items keep the `GlobalId` the save gives them. New items get ids
+- **Identity** (`src/Sync/SceneKeys.cs`): items keep the `GlobalId` the save gives them. New items get ids
   from a range that belongs to the player who made them, so nobody has to ask the host. Items placed
   in the scene itself, and fixed things (switches, doors, counters), get an id from their place in the
   kitchen's hierarchy, because the game's own ids repeat.
-- **Network** (`Net/`): one host, and everyone else connects to it. The host applies a friend's
+- **Network** (`src/Net/`): one host, and everyone else connects to it. The host applies a friend's
   message and passes it on to the others. Events go reliably; positions go 20 times a second and may
   be dropped. Big messages (the kitchen) are sent in pieces. Messages for a friend who is still
   loading wait in a queue, so they see the kitchen and then everything that happened since, in order.
-- **Avatars** (`Sync/Players.cs`): a simple chef built from shapes, with no colliders, so it never
+- **Avatars** (`src/Sync/Players.cs`): a simple chef built from shapes, with no colliders, so it never
   blocks clicks or movement.
 
 ## Testing on one PC
