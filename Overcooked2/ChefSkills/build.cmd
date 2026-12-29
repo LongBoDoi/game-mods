@@ -48,7 +48,7 @@ echo Building ChefSkills.dll...
   /resource:"%~dp0lang.tsv",ChefSkills.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
-  "%~dp0*.cs" "%~dp0Specials\*.cs" "%~dp0Specials\Modules\*.cs"
+  "%~dp0src\*.cs" "%~dp0src\Specials\*.cs" "%~dp0src\Specials\Modules\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

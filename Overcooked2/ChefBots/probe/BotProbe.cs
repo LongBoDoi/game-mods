@@ -934,10 +934,6 @@ public class BotProbe : BaseUnityPlugin
         MethodInfo add = AccessTools.Method(AccessTools.TypeByName("ChefBots.Team"), "Add");   // what the lobby's Add bot chef does
         for (int i = 0; i < n; i++) add.Invoke(null, new object[] { 0u });
         Logger.LogInfo("PROBE bots=" + n + " players=" + Team17.Online.ServerUserSystem.m_Users.Count);
-        // the game's own camera, so screenshots show the whole kitchen (the probe of probe 2 saw ChefCam leave bots out)
-        if (Chainloader.PluginInfos.TryGetValue("com.manhl.overcooked2.chefcam", out info))
-            foreach (ConfigDefinition d in info.Instance.Config.Keys)
-                if (d.Key == "Enabled") info.Instance.Config[d].BoxedValue = false;
     }
 
     private void Done()

@@ -22,18 +22,18 @@ The order matters: the new release is published and checked before the old ones 
 ## 1. Take stock
 
 - `git fetch --tags origin` and `git status -sb`. Behind `origin/main` (the user works on two computers)? Read the local changes, commit them (step 4 says how), then `git pull --no-rebase --no-edit origin main`. In a conflict keep what both sides added. Do this before anything else: the other computer may have written what's-new rows already.
-- `git status` and `git diff Overcooked2-v<previous>`: read all of it. It is both what gets committed and the source of the what's-new text. Several sessions work in this tree: make sure none is in the middle of an edit (file times, `HANDOFF.md`).
-- Raise the version of every mod whose DLL changes: `AssemblyVersion`, `AssemblyFileVersion` and the `BepInPlugin` version, all in its `Plugin.cs`. ModUpdater always changes, because the what's-new pages are in it. A third number is enough.
-- A new mod also needs rows in `ModUpdater/Catalog.cs`, `installer/Install.ps1`, `installer/Install.cmd`, `Overcooked2/README.md` and the root `README.md`. The README is the text of the release on GitHub.
-- If something that goes into the level bundles changed after they were built (`CustomLevels/lvgen`, `build_market.py`, the layouts), build them again. An unchanged source gives the same bytes, so a build in a copy of the folder tells whether they are up to date.
+- `git status` and `git diff Overcooked2-v<previous>`: read all of it. It is both what gets committed and the source of the what's-new text. Several sessions work in this tree: make sure none is in the middle of an edit (file times).
+- Raise the version of every mod whose DLL changes: `AssemblyVersion`, `AssemblyFileVersion` and the `BepInPlugin` version, all in its `src/Plugin.cs`. ModUpdater always changes, because the what's-new pages are in it. A third number is enough.
+- A new mod also needs rows in `ModUpdater/src/Catalog.cs`, `installer/Install.ps1`, `installer/Install.cmd`, `Overcooked2/README.md` and the root `README.md`. The README is the text of the release on GitHub.
+- If something that goes into the level bundles changed after they were built (`CustomLevels/generator`, `CustomLevels/levels`), build them again. An unchanged source gives the same bytes, so a build in a copy of the folder tells whether they are up to date.
 
 ## 2. What's new
 
-Rows at the top of `Overcooked2/ModUpdater/News.cs`. Some for the coming version may be there already: check them against the diff and add what is missing. Each has the coming version, the mod's key, a picture or `null`, English and Vietnamese. In the game each row is one page; a release has about 3 to 9.
+Rows at the top of `Overcooked2/ModUpdater/src/News.cs`. Some for the coming version may be there already: check them against the diff and add what is missing. Each has the coming version, the mod's key, a picture or `null`, English and Vietnamese. In the game each row is one page; a release has about 3 to 9.
 
 - Say what the player sees or can do now, in one to three short sentences. No code words, no file names, nothing that wasn't checked. The biggest news first, a small thing last or left out.
 - If online play needs it on every PC, say "Everyone in the room needs this version."
-- Name buttons, levels and skills as the game shows them in that language (`lang.tsv`, `TiengViet/mods.tsv`, `ChefSkills/Specials/Catalog.cs`).
+- Name buttons, levels and skills as the game shows them in that language (`lang.tsv`, `TiengViet/mods.tsv`, `ChefSkills/src/Specials/Catalog.cs`).
 - Pictures: `ModUpdater/News/<name>.jpg`, 640x360, from real screenshots. Look for existing ones in `.tools/*-work` before starting the game. Before and after side by side works well for a fix.
 - `python3 Overcooked2/tools/langtable.py sync ModUpdater`, fill in both Chinese columns in `ModUpdater/lang.tsv`, then `langtable.py check` for all mods.
 - Rows of releases older than the last 5 come out, with their pictures (Release.ps1 does it on Windows).
@@ -67,7 +67,7 @@ The same way: CheckChefSkills, CheckSlotPicker, CheckTiengViet, CheckShownTexts 
 
 ## 4. Commit, push, pack
 
-Commit **every** change `git status` shows, in all folders, one commit per game. `HANDOFF.md` too, or delete it when its steps are done. Message: `Overcooked! 2: ` (or the other game) and what changed for the player, by mod.
+Commit **every** change `git status` shows, in all folders, one commit per game. Message: `Overcooked! 2: ` (or the other game) and what changed for the player, by mod.
 
 The repo is public, so read the new files first. Logins, personal names or paths, decompiled game code, other people's mods and temporary files stay out: leave them uncommitted or add them to `.gitignore`, delete nothing, and tell the user.
 

@@ -14,5 +14,5 @@ for d in mscorlib System System.Core Assembly-CSharp Assembly-CSharp-firstpass U
   UnityEngine.AssetBundleModule; do refs+=("-r:$M/$d.dll"); done
 refs+=("-r:$C/BepInEx.dll" "-r:$C/0Harmony.dll")
 mcs -nologo -noconfig -nostdlib+ -target:library -optimize+ -langversion:5 -out:"$OUT" "${refs[@]}" \
-  "-resource:$SRC/lang.tsv,ChefBots.lang.tsv" "$SRC"/*.cs
+  "-resource:$SRC/lang.tsv,ChefBots.lang.tsv" "$SRC"/src/*.cs
 echo "Built: $OUT"

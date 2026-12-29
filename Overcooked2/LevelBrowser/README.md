@@ -16,7 +16,7 @@ Mod chọn đều giữa các màn hợp lệ trong tất cả bộ màn mà OC2
 
 ## Lưới màn chơi
 
-Danh sách bộ màn trong More Levels là lưới thẻ: mỗi bộ có ảnh bìa (ảnh màn đầu tiên có ảnh), tên, phiên bản, tác giả và số màn. Các nút như **Chơi ngẫu nhiên — tất cả màn** nằm thành một hàng ô phía trên. Mở một bộ màn sẽ thấy các màn dạng lưới thẻ có ảnh xem trước thay vì danh sách chữ. Thẻ đầu tiên **Chơi ngẫu nhiên — bộ này** chỉ xáo các màn của bộ đó (không hiện với bộ chỉ có màn Last Frontier). Di chuyển bằng phím mũi tên hoặc tay cầm: trái/phải đi lần lượt, lên/xuống đi theo cột. Ghim, huy hiệu và tìm kiếm của Experience Optimization / Search Tool vẫn dùng được. Thanh tìm kiếm của OC2DIYLevelSearchTool được thu nhỏ vào góc trên bên phải để không che lưới, và chỉ nhận chữ khi đã bấm chọn ô tìm kiếm (trước đây mọi phím bấm trong menu đều bị gõ vào).
+Danh sách bộ màn trong More Levels là lưới thẻ: mỗi bộ có ảnh bìa (ảnh màn đầu tiên có ảnh), tên, phiên bản, tác giả và số màn. Các nút như **Chơi ngẫu nhiên — tất cả màn** nằm thành một hàng ô phía trên. Mở một bộ màn sẽ thấy các màn dạng lưới thẻ có ảnh xem trước thay vì danh sách chữ. Thẻ đầu tiên **Chơi ngẫu nhiên — bộ này** chỉ xáo các màn của bộ đó. Di chuyển bằng phím mũi tên hoặc tay cầm: trái/phải đi lần lượt, lên/xuống đi theo cột. Ghim, huy hiệu và tìm kiếm của Experience Optimization / Search Tool vẫn dùng được. Thanh tìm kiếm của OC2DIYLevelSearchTool được thu nhỏ vào góc trên bên phải để không che lưới, và chỉ nhận chữ khi đã bấm chọn ô tìm kiếm (trước đây mọi phím bấm trong menu đều bị gõ vào).
 
 Ảnh lấy từ ảnh chụp màn trong file `info_*` của bộ màn, chỉ đọc từng ảnh rồi đóng file ngay. Ảnh thu nhỏ được lưu ở `BepInEx\cache\LevelBrowser\`; lần mở sau đọc từ đây. Khi đổi bộ màn, file cache cũ tự không dùng nữa; xóa thư mục này lúc nào cũng được. Màn không có ảnh chỉ hiện khung tối. Đặt `General.LevelGrid = false` để quay về danh sách của pack (danh sách bộ màn đổi khi mở lại game).
 
@@ -66,7 +66,6 @@ Checklist trong game:
 - Mở một bộ màn: lưới thẻ có ảnh, chọn bằng bàn phím, tay cầm và chuột; cuộn theo thẻ đang chọn. Chọn một thẻ rồi chọn ô lưu thì màn tải bình thường. Thẻ **Chơi ngẫu nhiên — bộ này** chỉ ra màn của bộ đó. Tắt `LevelGrid` thì trở lại danh sách chữ.
 - Chơi xong hai màn liên tiếp: Continue chuyển thẳng sang màn khác, điểm và sao vẫn lưu vào ô đã chọn.
 - Gợi ý **F7 — Về menu chính** tự hiện khi bảng kết quả xuất hiện; không có khung menu, nút bấm hay thông tin bổ sung. F7 chỉ có hiệu lực sau khi hoạt ảnh kết quả hoàn tất. Vào màn mới thì gợi ý ẩn.
-- Với Chef Cam ở chế độ nhiều màn hình, gợi ý F7 hiện ở góc trên bên phải của mọi màn hình có người chơi, không chỉ màn hình chính.
 - Restart tại bảng kết quả và Restart trong menu tạm dừng giữ nguyên màn; không tiêu thụ thêm màn trong lượt ngẫu nhiên.
 - Không có bảng điều khiển của LevelBrowser trong lúc chơi; F8 vẫn chuyển thẳng sang màn khác, không hiện bảng kết quả hay ghi điểm cho ván dở. Thử cả khi đang tạm dừng.
 - Bấm F8 nhiều lần hoặc Restart ngay sau F8 chỉ tải một lần; sau khi màn mới bắt đầu và hết thời gian chờ, có thể bỏ qua tiếp.

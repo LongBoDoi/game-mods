@@ -25,11 +25,11 @@ fires with the chefs' own controls, like a player with a pad.
   press only takes your chef back. Until then the bot plays on from level to level, and the spot and skill screens
   don't wait for you. Alt, Cmd, the Windows key and Tab don't count, so you can switch to another window, and nor
   do presses while a menu is open. The results screen and the map still need the host to press Continue. As
-  a guest online you can do the same when both you and the host have Chef Bots 1.2.0 or later. Not in Versus or Last Frontier.
+  a guest online you can do the same when both you and the host have Chef Bots 1.2.0 or later. Not in Versus.
 - **Online**: to the game a bot is one of the host's players, so guests see it in the lobby and in the
   kitchen and don't need Chef Bots. It uses a place in the room: with three bots a room is full, so remove
   one to let a friend in. Joining someone else's game takes your bots out.
-- **When they cook**: co-op kitchens (story levels, Arcade co-op). In Versus, the Last Frontier mode and
+- **When they cook**: co-op kitchens (story levels, Arcade co-op). In Versus and
   story scenes without orders a bot's chef stands still. In the online Arcade lobby a bot picks Random as
   its theme as soon as anyone picks.
 - **Rules**: a bot is a player, so a kitchen with bots plays by the game's own rules for that many chefs:
@@ -231,8 +231,8 @@ follows TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.t
 
 - **A bot playing for you** needs SlotPicker 1.2.0 and the ChefSkills of the same release for their screens not to
   wait for you: you keep your spot, and the last skills you picked.
-- **ChefSkills** shows no card for bots on its skill screen, and **ChefCam** gives them no camera (both from
-  the releases that come with Chef Bots; older ones wait for a bot's card, or split the screen for bots).
+- **ChefSkills** shows no card for bots on its skill screen (from the release that comes with Chef Bots; older ones
+  wait for a bot's card).
 - **SlotPicker** shows a bot's spot with its name, ready from the start: a bot doesn't pick, but a player
   can trade spots with it (SlotPicker 1.1.4 and later; older ones wait for the bot to confirm). Its screen also has
   **ADD BOT**, which calls `Team.AddLevelBot` by name with a chef SlotPicker kept (`Team.LevelSeats` says whether to show it).

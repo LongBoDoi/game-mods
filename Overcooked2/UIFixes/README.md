@@ -53,7 +53,7 @@ Messages that come and go, such as **+20**, **Ready** and tutorials, don't.
 
 At the highest tip, the game burns a fire two tiles high over the coins. It is half as big now and stays at its coin.
 
-Left alone are Last Frontier's world and DIY levels with a camera for each chef: those cameras go along with the
+Left alone are DIY levels with a camera for each chef: those cameras go along with the
 chefs, so what is under the HUD comes out as they walk.
 
 ## Settings
@@ -74,8 +74,6 @@ TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.tsv`, kep
 
 ## Other mods
 
-- **ChefCam**: every view of a split screen shows the signs of the utensils this way. With **Follow chefs** off, its
-  still views make room for the HUD like the game's own camera. Views that follow a chef stay as they are.
 - **ChefSkills**: a skill bar that is **ON SCREEN** counts as HUD, so no station stands under it either. Kitchens that
   reach down to it are shown a little smaller for it (by 2% on average in the game's own kitchens, 4% in DIY ones).
   Set the bar to **OVER HEAD** or **HIDDEN** to get that room back.

@@ -1,11 +1,11 @@
 """One HTML file that shows a kitchen from above, for the user to look at without the game: areas, the way a chef walks for each
 dish, how busy each station is, left against right. Everything is inside the file; it opens with a double click.
-  kitchen_map.py highland                                    a level module of lvgen -> Overcooked2/CustomLevels/<level>-map.html (in git),
+  kitchen_map.py highland                                    a module of lvgen/levels -> CustomLevels/levels/highland/map.html (in git),
                                                              and the layout's data as shots/<level>-<version>.json
   kitchen_map.py highland --before OLD.json                  the same, with a switch to the older layout that such a file holds
   kitchen_map.py highland --photo FILE.png "What it shows"   adds a photo of the probe (can be given more than once; the first is shown large)
 Start it with scripts/py, as a background command: drawing 100 dishes takes some minutes. For levels with zones (ZONES).
-The page is kitchen_map.html next to this file. The names of dishes and areas are in <layout>.map.json next to the layout,
+The page is kitchen_map.html next to this file. The names of dishes and areas are in names.json next to the layout,
 and what is in the space that the stations close in ("space")."""
 import argparse
 import base64
@@ -20,15 +20,16 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEVELS = os.environ.get("LEVELS") or os.path.join(HERE, "../../../../Overcooked2/CustomLevels")
-sys.path.insert(0, LEVELS)
+sys.path.insert(0, os.path.join(LEVELS, "generator"))
 import build_market as bm  # noqa: E402
-from lvgen import clay, food as F, inside  # noqa: E402
+from lvgen import clay
+from lvgen.dishes import food as F, inside  # noqa: E402
 
 CELL = 96
 
 
 def level(name):
-    lv = importlib.import_module("lvgen." + name)
+    lv = importlib.import_module("lvgen.levels." + name)
     importlib.import_module(getattr(lv, "BUILD", "build_market"))  # the script of its set gives the version and the letters
     return lv
 
@@ -117,7 +118,7 @@ def main():
     ap.add_argument("--photo", nargs=2, action="append", default=[])
     a = ap.parse_args()
     lv = level(a.level)
-    words, file = os.path.join(LEVELS, os.path.splitext(lv.LAYOUT)[0] + ".map.json"), lv.NAME.replace(" ", "").lower()
+    words, file = os.path.join(LEVELS, os.path.dirname(lv.LAYOUT), "names.json"), lv.NAME.replace(" ", "").lower()
     said = json.load(open(words, encoding="utf-8")) if os.path.exists(words) else {}
     now = layout(lv, said)
     shots = os.path.join(LEVELS, "shots")
@@ -133,7 +134,7 @@ def main():
     for key, value in (("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")), ("__DISHES__", dishes), ("__FOOD__", foods)):
         assert page.count(key) == 1, key
         page = page.replace(key, value)
-    out = os.path.join(LEVELS, file + "-map.html")
+    out = os.path.join(LEVELS, os.path.dirname(lv.LAYOUT), "map.html")
     open(out, "w", encoding="utf-8").write(page)
     json.dump(now, open(os.path.join(shots, f"{file}-{bm.VERSION}.json"), "w", encoding="utf-8"), ensure_ascii=False)
     print(os.path.abspath(out), f"{len(page) / 1e6:.1f} MB")

@@ -30,10 +30,9 @@ for m in mods:
         open(f"{files}/{dll}.dll", "wb").write(was[f"files/{dll}.dll"])
     if os.path.exists(f"{src}/{m}/README.md"): shutil.copyfile(f"{src}/{m}/README.md", f"{files}/README-{m}.md")
 shutil.copyfile(src + "/ModUpdater/ModUpdater.ps1", files + "/ModUpdater.ps1")
-for s in sorted(os.listdir(src + "/CustomLevels")):
-    d = f"{src}/CustomLevels/{s}"
+for s in sorted(os.listdir(src + "/CustomLevels/sets")):
+    d = f"{src}/CustomLevels/sets/{s}"
     if os.path.isdir(d) and any(f.startswith("info_") for f in os.listdir(d)): shutil.copytree(d, f"{files}/levels/{s}")
-shutil.copytree(src + "/LastFrontier/levels/lastfrontier", files + "/LastFrontier/levels/lastfrontier")
 for f in os.listdir(src + "/installer"):
     if f != "plugins": shutil.copyfile(f"{src}/installer/{f}", (stage if f == "Install.cmd" else files) + "/" + f)
 shutil.copyfile(src + "/README.md", files + "/README.md")

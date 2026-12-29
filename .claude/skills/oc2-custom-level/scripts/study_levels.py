@@ -14,10 +14,10 @@ import statistics
 import sys
 
 sys.dont_write_bytecode = True
-LEVELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../Overcooked2/CustomLevels")
+LEVELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../Overcooked2/CustomLevels/generator")
 sys.path.insert(0, LEVELS)
 KNOWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../references/known-levels.txt")
-OURS, T, N4 = {"orbitgalley", "floatingmarket", "deepsea", "lastfrontier"}, 1.2, ((1, 0), (-1, 0), (0, 1), (0, -1))
+OURS, T, N4 = {"orbitgalley", "floatingmarket", "deepsea"}, 1.2, ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 # a station's kind and letter by the start of its asset's name; the first that fits counts
 KINDS = [("bin", "bin", "T"), ("mixerbowl", None, ""), ("mixer", "mixer", "M"), ("oven", "oven", "O"), ("fryingstation", "fryer", "F"),

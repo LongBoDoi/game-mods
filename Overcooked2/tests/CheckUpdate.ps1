@@ -52,7 +52,8 @@ try {
     Copy-Item -LiteralPath $bepInEx -Destination (Join-Path $root 'BepInEx\core\BepInEx.dll')
     foreach ($stub in 'ChefSkills\ChefSkills.dll', 'ModUpdater\ModUpdater.dll', 'OC2Tweaks\OC2Tweaks.dll',
                       'RandomLevel\RandomLevel.dll', 'RandomLevel\keep.txt', 'DIYChefFix\DIYChefFix.dll',
-                      'OC2DIYLevel\OC2DIYLevel.dll', 'OC2DIYLevel\levels\manhl_relay_kitchen\info_manhl_relay') {
+                      'OC2DIYLevel\OC2DIYLevel.dll', 'OC2DIYLevel\levels\manhl_relay_kitchen\info_manhl_relay',
+                      'ChefCam\ChefCam.dll', 'LastFrontier\LastFrontier.dll', 'OC2DIYLevel\levels\lastfrontier\info_lastfrontier') {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $plugins $stub)) | Out-Null
         Set-Content -LiteralPath (Join-Path $plugins $stub) -Value 'old' -Encoding Ascii
     }
@@ -70,10 +71,11 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $plugins 'RandomLevel\keep.txt')) 'other files in its folder kept'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\manhl_relay_kitchen'))) 'retired Relay Kitchen level removed'
     Check (Installed 'EmoteSync') 'update installed EmoteSync'
-    Check (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\lastfrontier\info_lastfrontier')) 'LastFrontier brought its scenes'
-    Check ((Get-Content -LiteralPath (Join-Path $config 'com.manhl.overcooked2.customlevels.manifest')) -notcontains 'lastfrontier') 'the scenes are not part of CustomLevels'
     Check (Installed 'GraphicsPlus') 'update installed GraphicsPlus'
     Check (-not (Installed 'DIYChefFix')) 'retired DIYChefFix removed'
+    Check (-not (Installed 'ChefCam')) 'retired ChefCam removed'
+    Check (-not (Installed 'LastFrontier')) 'retired LastFrontier removed'
+    Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2DIYLevel\levels\lastfrontier'))) 'retired LastFrontier scenes removed'
 
     # --- -Add installs the mods named along with the update ------------------------------------
     Check ((Invoke-Installer '-Update', '-Add', 'TiengViet,EmoteSync') -eq 0) 'update -Add exited 0'

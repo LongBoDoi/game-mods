@@ -42,7 +42,7 @@ echo Building EmoteSync.dll...
   /resource:"%~dp0lang.tsv",EmoteSync.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
-  "%~dp0*.cs"
+  "%~dp0src\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

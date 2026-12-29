@@ -71,7 +71,7 @@ $BepInExFallback = '5.4.23.2'
 # Requires: a plugin DLL the mod cannot load without (third-party, or one of ours), looked for anywhere under
 # BepInEx\plugins. Without it the mod is skipped.
 # Mod Updater's Catalog.cs lists the same mods (Kind = Mod and Levels, except ModUpdater) for its MOD Settings page.
-# Kind = Levels: our own DIY level sets (CustomLevels\<set> in the repo, levels\<set> in the release zip),
+# Kind = Levels: our own DIY level sets (CustomLevels\sets\<set> in the repo, levels\<set> in the release zip),
 # copied into the OC2DIYLevel pack's levels folder.
 $Targets = @(
     [pscustomobject]@{ Key = 'ThirdParty'; Name = 'Third-party mods'; Kind = 'Pack'
@@ -86,9 +86,6 @@ $Targets = @(
     [pscustomobject]@{ Key = 'SlotPicker'; Kind = 'Mod'
         Blurb = 'pick your starting spot in each kitchen; everyone online needs it'
         Id = 'com.manhl.overcooked2.slotpicker'; LegacyId = $null; Files = @(); Requires = $null }
-    [pscustomobject]@{ Key = 'ChefCam'; Kind = 'Mod'
-        Blurb = 'a camera per player that follows their chef: split screen or a monitor each'
-        Id = 'com.manhl.overcooked2.chefcam'; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'EmoteSync'; Kind = 'Mod'
         Blurb = 'Arcade MOD (HostTools) emote texts follow each player, synced online'
         Id = 'com.manhl.overcooked2.emotesync'; LegacyId = $null; Files = @(); Requires = $null }
@@ -113,9 +110,6 @@ $Targets = @(
     [pscustomobject]@{ Key = 'CustomLevels'; Kind = 'Levels'
         Blurb = 'our own DIY levels, three sets in More Levels; everyone online needs them'
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
-    [pscustomobject]@{ Key = 'LastFrontier'; Kind = 'Mod'
-        Blurb = 'its own game mode: co-op farm, restaurant and trips; everyone online needs it'
-        Id = 'com.manhl.overcooked2.lastfrontier'; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
         Blurb = 'installs new releases while the game starts; add or remove mods in MOD Settings'
         Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null
@@ -134,7 +128,7 @@ $PackageVersionName = 'com.manhl.overcooked2.package.txt'
 # again takes it off the list. Mod Updater's ModUpdater.ps1 writes it too.
 $RemovedListName = 'com.manhl.overcooked2.uninstalled.txt'
 # Older releases kept such a list as removed.txt (Mod Updater before 3.1, and 5.7.11). Deleted, so
-# a mod those left out (LastFrontier, say) comes in with the next update; only what is uninstalled
+# a mod those left out comes in with the next update; only what is uninstalled
 # from now on stays out.
 $LegacyRemovedList = 'com.manhl.overcooked2.removed.txt'
 
@@ -184,11 +178,11 @@ function Remove-RenamedMod($key) {
 
 <#
     Mods no longer in this collection. Release 4.3.0 installed OC2Tweaks for everyone it
-    updated, and DIYChefFix was dropped later, so every install takes them back out: the plugin DLL (and its folder when nothing
-    else is in it) and the Relay Kitchen level. Their settings are left alone.
+    updated, and DIYChefFix, ChefCam and LastFrontier were dropped later, so every install takes them back out: the plugin DLL
+    (and its folder when nothing else is in it), the Relay Kitchen level and LastFrontier's scenes. Their settings are left alone.
 #>
-$RetiredMods = @('OC2Tweaks', 'DIYChefFix')
-$RetiredLevel = 'OC2DIYLevel\levels\manhl_relay_kitchen'
+$RetiredMods = @('OC2Tweaks', 'DIYChefFix', 'ChefCam', 'LastFrontier')
+$RetiredLevels = @('manhl_relay_kitchen', 'lastfrontier')
 
 function Remove-RetiredMods {
     foreach ($old in $RetiredMods) {
@@ -199,10 +193,11 @@ function Remove-RetiredMods {
         if (-not (Get-ChildItem -LiteralPath $oldDir -Force)) { Remove-Item -LiteralPath $oldDir -Force }
         Write-Note "Removed $old, which is no longer part of these mods."
     }
-    $level = Get-PluginDir $RetiredLevel
-    if (Test-Path -LiteralPath $level) {
+    foreach ($name in $RetiredLevels) {
+        $level = Get-PluginDir "OC2DIYLevel\levels\$name"
+        if (-not (Test-Path -LiteralPath $level)) { continue }
         Remove-Item -LiteralPath $level -Recurse -Force
-        Write-Note 'Removed the Relay Kitchen level, which is no longer part of these mods.'
+        Write-Note "Removed the level set $name, which is no longer part of these mods."
     }
 }
 
@@ -718,7 +713,7 @@ $LevelsManifestName = 'com.manhl.overcooked2.customlevels.manifest'
 function Get-LevelsManifestPath { return (Join-Path $configDir $LevelsManifestName) }
 
 # A set is a folder holding its info_* bundle. Release zip: levels\ next to this script.
-# Repo checkout: ..\CustomLevels, where the build_*.py scripts write them. Otherwise the release download.
+# Repo checkout: ..\CustomLevels\sets, where the build_*.py scripts write them. Otherwise the release download.
 function Get-LevelSetsIn($dir) {
     if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return @() }
     return @(Get-ChildItem -LiteralPath $dir -Directory | Where-Object {
@@ -726,7 +721,7 @@ function Get-LevelSetsIn($dir) {
     })
 }
 function Find-LevelSets {
-    foreach ($dir in (Join-Path $here 'levels'), (Join-Path $here '..\dist\levels'), (Join-Path $here '..\CustomLevels')) {
+    foreach ($dir in (Join-Path $here 'levels'), (Join-Path $here '..\dist\levels'), (Join-Path $here '..\CustomLevels\sets')) {
         $sets = Get-LevelSetsIn $dir
         if ($sets.Count) { return $sets }
     }
@@ -739,38 +734,6 @@ function Get-InstalledLevelSets {
     $manifest = Get-LevelsManifestPath
     if (-not (Test-Path -LiteralPath $manifest)) { return @() }
     return @(Get-Content -LiteralPath $manifest | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_-]+$' })
-}
-
-# LastFrontier's scenes: part of that mod, not of CustomLevels. The loader only reads its own levels folder,
-# so they are copied there, and removed again, with LastFrontier.dll. They lie in LastFrontier\levels in the
-# release zip and in the repo alike.
-$FrontierSet = 'lastfrontier'
-
-function Find-FrontierScenes {
-    foreach ($dir in $here, (Join-Path $here '..\dist'), (Join-Path $here '..')) {
-        $set = Get-LevelSetsIn (Join-Path $dir 'LastFrontier\levels') | Where-Object Name -eq $FrontierSet
-        if ($set) { return $set }
-    }
-    $release = Get-ReleaseDir
-    if ($release) { return Get-LevelSetsIn (Join-Path $release 'LastFrontier\levels') | Where-Object Name -eq $FrontierSet }
-}
-
-function Install-FrontierScenes {
-    $set = Find-FrontierScenes
-    if (-not $set) { Write-Warn "LastFrontier's scenes ($FrontierSet) are not in the release; it cannot start without them."; return $false }
-    $root = Get-PluginDir "$PackName\levels"
-    if (-not (Test-Path -LiteralPath $root)) { Write-Warn "LastFrontier's scenes skipped: the $PackName pack has no levels folder."; return $false }
-    $dest = Join-Path $root $FrontierSet
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
-    Copy-Item -LiteralPath $set.FullName -Destination $root -Recurse -Force
-    Unblock-Copied $dest
-    Write-Note "LastFrontier scenes: $FrontierSet"
-    return $true
-}
-
-function Remove-FrontierScenes {
-    $dir = Get-PluginDir "$PackName\levels\$FrontierSet"
-    if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
 }
 
 function Install-CustomLevels {
@@ -931,7 +894,6 @@ function Invoke-Remove($selected) {
                 $patcher = Join-Path $GameDir "BepInEx\patchers\$($target.Patcher)"
                 if (Test-Path -LiteralPath $patcher) { Remove-Item -LiteralPath $patcher -Force }
             }
-            if ($target.Key -eq 'LastFrontier') { Remove-FrontierScenes }
             Write-Note "$($target.Key) removed."
             # Tidy up the folder the installer made, but never one with anything else in it.
             if ((Test-Path -LiteralPath $pluginDir) -and -not (Get-ChildItem -LiteralPath $pluginDir -Force)) {
@@ -1143,10 +1105,6 @@ function Invoke-Install($selected) {
     if ($packInstalled -and -not $levelsTarget -and @(Get-InstalledLevelSets).Count) {
         $levelsTarget = $Targets | Where-Object { $_.Kind -eq 'Levels' } | Select-Object -First 1
     }
-    $frontier = $Targets | Where-Object Key -eq 'LastFrontier'
-    if ($packInstalled -and (Get-InstalledDll $frontier) -and -not ($payloads.Target.Key -contains 'LastFrontier')) {
-        Install-FrontierScenes | Out-Null
-    }
     $levelsInstalled = $false
     if ($levelsTarget) {
         if (Test-Requirement $levelsTarget) {
@@ -1179,7 +1137,6 @@ function Invoke-Install($selected) {
         }
         Remove-RenamedMod $target.Key
         if ($target.Patcher) { Install-Patcher $target.Patcher }
-        if ($target.Key -eq 'LastFrontier') { Install-FrontierScenes | Out-Null }
 
         # The mod's GUID changed when it moved into this repo. BepInEx names the config after the
         # GUID, so carry the old file over rather than leaving the user's key binding behind.
@@ -1220,9 +1177,6 @@ function Invoke-Install($selected) {
     }
     if ($installedNames -contains 'CustomLevels') {
         Write-Note 'CustomLevels : More Levels -> Orbit Galley, Markets of Vietnam, Kingdom of the Deep. Everyone in the match needs the same levels.'
-    }
-    if ($installedNames -contains 'LastFrontier') {
-        Write-Note 'LastFrontier : Story -> LAST FRONTIER, then a save slot. The host''s PC keeps the campaign.'
     }
     if ($installedNames -contains 'LevelBrowser') {
         Write-Note 'LevelBrowser : More Levels -> a set shows its levels as pictures. Choi ngau nhien = random levels:'

@@ -1,4 +1,4 @@
-# Windows port of run.sh. Builds ChefBots, ChefCam and BotProbe and lets the bots play a kitchen (SCENE, BOTS, LEVELBOTS,
+# Windows port of run.sh. Builds ChefBots and BotProbe and lets the bots play a kitchen (SCENE, BOTS, LEVELBOTS,
 # SECONDS, MAP, RAYS, FIRE, LIST from the environment) in a private copy of the game, .tools\oc2-probe-game in the main
 # checkout (-2 and -3 beside it when runs overlap), refreshed from the Steam install each run. The player's own game, plugins,
 # saves and settings are only read, so they can play while a probe runs. A copy runs on a hidden desktop (never on screen,
@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $P = $PSScriptRoot; $Mod = Split-Path $P; $Repo = Split-Path (Split-Path $Mod); $Work = Join-Path $Repo '.tools\chefbots-work'
 $Tester = 'BotProbe'; $Source = Join-Path $P 'BotProbe.cs'
 if ($Set) {
-    $Levels = Join-Path (Split-Path $Mod) 'CustomLevels'; $SetDir = Join-Path $Levels $Set
+    $Levels = Join-Path (Split-Path $Mod) 'CustomLevels'; $SetDir = Join-Path $Levels "sets\$Set"
     [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'   # the copying, the compiler and the game inherit it
     $Work = Join-Path (Split-Path $Mod) '.tools\levelprobe'; $Tester = 'LevelProbe'; $Source = Join-Path $Levels 'probe\Probe.cs'
     if (-not $Steps) { $Steps = Join-Path $Levels 'probe\steps.txt' }
@@ -37,11 +37,11 @@ if (-not (Get-Process steam -ErrorAction SilentlyContinue)) { throw 'start Steam
 New-Item -ItemType Directory -Force $Work | Out-Null
 $env:TEMP = $env:TMP = Join-Path $Work 'tmp'   # build.cmd compiles in %TEMP%: a run from another checkout must not swap DLLs with this one
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-if (-not $Set) { foreach ($build in @(@{ Dir = $Mod; Out = 'out' }, @{ Dir = (Join-Path (Split-Path $Mod) 'ChefCam'); Out = 'chefcam-out' })) {   # ChefCam with its bot filter
-    $env:OC2_BUILD_OUT = Join-Path $Work $build.Out
-    cmd /c "`"$(Join-Path $build.Dir 'build.cmd')`"" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "build failed: $($build.Dir)" }
-} }
+if (-not $Set) {
+    $env:OC2_BUILD_OUT = Join-Path $Work 'out'
+    cmd /c "`"$(Join-Path $Mod 'build.cmd')`"" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "build failed: $Mod" }
+}
 Remove-Item Env:OC2_BUILD_OUT -ErrorAction SilentlyContinue
 $M = Join-Path $Main 'Overcooked2_Data\Managed'; $C = Join-Path $Main 'BepInEx\core'
 $refs = Get-ChildItem $M -Filter *.dll | Where-Object { $_.Name -notin 'Mono.Security.dll', 'GalaxyCSharp.dll' } | ForEach-Object { "/r:$($_.FullName)" }
@@ -68,9 +68,9 @@ $Plugins = Join-Path $G 'BepInEx\plugins'; $Probe = Join-Path $G 'BepInEx\probe'
 $Save = Join-Path $env:USERPROFILE "AppData\LocalLow\Team17\$Name"; $Prefs = "HKCU\Software\Team17\$Name"
 $game = $null
 try {
-    # the player's install minus what costs or reaches out (GraphicsPlus, OptiScaler, Mod Updater); the copy's own files stay
+    # the player's install minus what costs or reaches out (GraphicsPlus, OptiScaler, Mod Updater) and the retired ChefCam, which moves the camera; the copy's own files stay
     robocopy $Main $G /MIR "/MT:$(if ($Set) { 2 } else { 16 })" /R:1 /W:1 /NFL /NDL /NJH /NJS /NP `
-        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins $Tester) `
+        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\plugins\ChefCam') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins $Tester) `
         /XF dxgi.dll OptiScaler.ini Remove_OptiScaler.bat setup_windows.bat steam_appid.txt LogOutput.log .probe-lock globalgamemanagers globalgamemanagers.orig | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "could not refresh the probe copy from $Main (robocopy $LASTEXITCODE)" }
     $ggm = Join-Path $G 'Overcooked2_Data\globalgamemanagers'; $orig = "$ggm.orig"; $src = Join-Path $Main 'Overcooked2_Data\globalgamemanagers'
@@ -121,7 +121,6 @@ try {
     else {
         New-Item -ItemType Directory -Force (Join-Path $Plugins 'ChefBots') | Out-Null
         Copy-Item (Join-Path $Work 'out\ChefBots.dll') (Join-Path $Plugins 'ChefBots') -Force
-        if (Test-Path (Join-Path $Plugins 'ChefCam')) { Copy-Item (Join-Path $Work 'chefcam-out\ChefCam.dll') (Join-Path $Plugins 'ChefCam\ChefCam.dll') -Force }
         $env:CHEFBOTS_TRACE = '1'; $env:CHEFBOTS_PROBE = '1'
     }
     $log = Join-Path $G 'BepInEx\LogOutput.log'

@@ -52,7 +52,7 @@ echo Building GraphicsPlus.dll...
   /resource:"%~dp0Bundles\mac\graphicsplus-shaders",GraphicsPlus.shaders.mac ^
   /resource:"%~dp0Bundles\windows\graphicsplus-shaders",GraphicsPlus.shaders.windows ^
   @"%OUT%\previews.rsp" ^
-  "%~dp0*.cs" "%~dp0Benchmark\*.cs"
+  "%~dp0src\*.cs" "%~dp0src\Benchmark\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

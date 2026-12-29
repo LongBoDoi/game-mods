@@ -1,18 +1,18 @@
 """Writes what the offline kitchen (Kitchen.cs) has to know about a level: the map and its zones, what each crate gives, what the
-cookers of each zone take, and the dishes. Usage: kitchen.py <file to write> [module of CustomLevels/lvgen, default floating]"""
+cookers of each zone take, and the dishes. Usage: kitchen.py <file to write> [module of CustomLevels/generator/lvgen/levels, default floating]"""
 import importlib, os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3, "CustomLevels"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3, "CustomLevels", "generator"))
 import build_level as bl
-from lvgen import menu
+from lvgen.dishes import menu
 
 
 def text(food):
     return food if isinstance(food, str) else f"({food[0]} {' '.join(map(text, food[1:]))})"
 
 
-lv = importlib.import_module("lvgen." + (sys.argv[2] if len(sys.argv) > 2 else "floating"))
-layout = os.path.join(bl.HERE, lv.LAYOUT)
+lv = importlib.import_module("lvgen.levels." + (sys.argv[2] if len(sys.argv) > 2 else "floating"))
+layout = os.path.join(bl.ROOT, lv.LAYOUT)
 grid, crates = bl.load_layout(layout)
 zones = [line.split()[1] for line in open(layout, encoding="utf-8") if line.startswith("#!zones")]
 assert list(map(len, zones)) == list(map(len, grid)), "the zones' map must be as large as the kitchen's"

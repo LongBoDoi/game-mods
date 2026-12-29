@@ -153,14 +153,13 @@ public class LevelProbe : BaseUnityPlugin
         else if (a == "STACKS") foreach (ServerPlateStackBase t in FindObjectsOfType<ServerPlateStackBase>()) Logger.LogInfo("STACKS " + t.GetType().Name + " " + t.GetPlatingStep().name + " x" + t.GetSize() + " at " + t.transform.position);
         else if (a.StartsWith("POS:")) foreach (Transform t in FindObjectsOfType<Transform>().Where(t => t.name.StartsWith(a.Substring(4)))) Logger.LogInfo("POS " + t.name + " " + t.position + " " + t.eulerAngles);
         else if (a == "RENDER") RenderTime();
-        else if (a == "PLAIN") foreach (var mod in BepInEx.Bootstrap.Chainloader.PluginInfos.Values.Where(m => m.Metadata.Name.StartsWith("Chef Cam") || m.Metadata.Name.StartsWith("ChefCam") || m.Metadata.Name.Replace(" ", "") == "SlotPicker"))
-        {   // the level's own camera and a round that starts by itself; not written to the mods' settings files
+        else if (a == "PLAIN") foreach (var mod in BepInEx.Bootstrap.Chainloader.PluginInfos.Values.Where(m => m.Metadata.Name.Replace(" ", "") == "SlotPicker"))
+        {   // a round that starts by itself; not written to the mod's settings file
             mod.Instance.Config.SaveOnConfigSet = false;
-            foreach (var key in mod.Instance.Config.Keys.Where(k => k.Key == "Enabled" || k.Key == "Mode").ToArray())
+            foreach (var key in mod.Instance.Config.Keys.Where(k => k.Key == "Enabled").ToArray())
             {
-                var set = mod.Instance.Config[key];
-                set.BoxedValue = key.Key == "Enabled" ? false : Enum.Parse(set.SettingType, "SplitScreen");  // Monitors keeps the camera even when off
-                Logger.LogInfo("PLAIN " + mod.Metadata.Name + " " + key.Key + "=" + set.BoxedValue);
+                mod.Instance.Config[key].BoxedValue = false;
+                Logger.LogInfo("PLAIN " + mod.Metadata.Name + " " + key.Key + "=False");
             }
         }
         else if (a == "FIRE") { var cfg = GameUtils.GetLevelConfig(); Logger.LogInfo("FIRE config=" + (cfg != null) + " fire=" + (cfg != null && cfg.m_hazardInfo != null && cfg.m_hazardInfo.FireConfigData != null)); }

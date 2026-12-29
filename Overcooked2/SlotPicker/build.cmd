@@ -44,7 +44,7 @@ echo Building SlotPicker.dll...
   /resource:"%~dp0lang.tsv",SlotPicker.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
-  "%~dp0*.cs"
+  "%~dp0src\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

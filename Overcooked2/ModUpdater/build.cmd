@@ -42,7 +42,7 @@ for %%F in ("%~dp0News\*.jpg") do echo /resource:"%%~fF",ModUpdater.news.%%~nxF>
   /resource:"%~dp0lang.tsv",ModUpdater.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\Mono.Cecil.dll" ^
-  "%~dp0*.cs"
+  "%~dp0src\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

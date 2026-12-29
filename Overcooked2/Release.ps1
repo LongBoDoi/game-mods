@@ -8,7 +8,7 @@
 
     1. Checks the mod sources are committed and pushed (so the tag matches what was built) and that
        the saved GitHub login works. Takes the changes of all but the last 5 releases out of Mod
-       Updater's what's new (ModUpdater\News.cs) and commits that.
+       Updater's what's new (ModUpdater\src\News.cs) and commits that.
     2. Builds every <Mod>\build.cmd into a temporary folder (OC2_BUILD_OUT).
     3. Downloads the newest release and compares each DLL with it (ignoring compile timestamps and
        GUIDs). All the same = nothing is released.
@@ -220,14 +220,14 @@ function Push-IfAhead([bool] $NoAsk) {
 }
 
 # --- Per-mod versions ------------------------------------------------------------------------
-# A mod's version lives in its Plugin.cs (AssemblyVersion, BepInPlugin, Version const) and, for
+# A mod's version lives in its src\Plugin.cs (AssemblyVersion, BepInPlugin, Version const) and, for
 # the dotnet-built ones, its .csproj. Raises the patch number everywhere; returns the changed
 # files (repo-relative) and the new version.
 function Step-ModVersion([string] $ModName, [version] $Current) {
     $cur = "$($Current.Major).$($Current.Minor).$($Current.Build)"
     $new = "$($Current.Major).$($Current.Minor).$($Current.Build + 1)"
     $files = @()
-    foreach ($name in 'Plugin.cs', "$ModName.csproj") {
+    foreach ($name in 'src\Plugin.cs', "$ModName.csproj") {
         $path = Join-Path (Join-Path $gameDir $ModName) $name
         if (-not (Test-Path -LiteralPath $path)) { continue }
         $enc = New-Object Text.UTF8Encoding($false)
@@ -239,7 +239,7 @@ function Step-ModVersion([string] $ModName, [version] $Current) {
                 $r
             } else { $_ }
         }) -join ''
-        if ($hit) { [IO.File]::WriteAllText($path, $out, $enc); $files += "$Game/$ModName/$name" }
+        if ($hit) { [IO.File]::WriteAllText($path, $out, $enc); $files += "$Game/$ModName/$($name -replace '\\', '/')" }
     }
     [pscustomobject]@{ Version = $new; Files = $files }
 }
@@ -249,7 +249,7 @@ function Step-ModVersion([string] $ModName, [version] $Current) {
 # files (repo-relative); with $Dry nothing is written.
 function Remove-OldNews([string] $ModDir, [int] $Keep, [bool] $Dry) {
     $enc  = New-Object Text.UTF8Encoding($false)
-    $file = Join-Path $ModDir 'News.cs'
+    $file = Join-Path $ModDir 'src\News.cs'
     $text = [IO.File]::ReadAllText($file)
     # A row runs up to the next one, or to the end of the list.
     $rows = [regex]::Matches($text, '(?ms)^[ \t]*new Change\("(\d+\.\d+\.\d+)", "[^"]*", (?:null|"([^"]+)"),.*?(?=^[ \t]*(?:new Change\(|\};))')
@@ -259,7 +259,7 @@ function Remove-OldNews([string] $ModDir, [int] $Keep, [bool] $Dry) {
     if ($drop -and -not $Dry) {
         $old = @($rows | Where-Object { $drop -contains [version]$_.Groups[1].Value })
         foreach ($row in ($old | Sort-Object Index -Descending)) { $text = $text.Remove($row.Index, $row.Length) }
-        [IO.File]::WriteAllText($file, $text, $enc); $files += "$Game/ModUpdater/News.cs"
+        [IO.File]::WriteAllText($file, $text, $enc); $files += "$Game/ModUpdater/src/News.cs"
         foreach ($name in @($old | ForEach-Object { $_.Groups[2].Value } | Where-Object { $_ } | Select-Object -Unique)) {
             $picture = Join-Path $ModDir "News\$name.jpg"
             if ($text.Contains("`"$name`"") -or -not (Test-Path -LiteralPath $picture)) { continue }   # a newer row shows it too
@@ -316,11 +316,11 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         Row 'Newest release' $(if ($newest) { $newest } else { '(none yet)' })
         Row 'This release would be' $tag 'White'
         # Mod Updater shows players what an update changed, from the rows in News.cs.
-        $news = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $gameDir 'ModUpdater\News.cs')), 'new Change\("(\d+\.\d+\.\d+)"') |
+        $news = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $gameDir 'ModUpdater\src\News.cs')), 'new Change\("(\d+\.\d+\.\d+)"') |
             Where-Object { $v = [version]$_.Groups[1].Value; $v -le [version]$Ver -and (-not $newest -or $v -gt [version]($newest -replace "^$Game-v", '')) })
-        if ($news) { Ok "$($news.Count) change(s) to show players after the update (ModUpdater\News.cs)" }
+        if ($news) { Ok "$($news.Count) change(s) to show players after the update (ModUpdater\src\News.cs)" }
         else {
-            Warn "ModUpdater\News.cs has nothing new for $Ver, so players won't see what this release changes."
+            Warn "ModUpdater\src\News.cs has nothing new for $Ver, so players won't see what this release changes."
             if (-not $NoAsk -and -not $Dry -and -not (Ask-YesNo 'Release without it?')) { return 1 }
         }
         $old = Remove-OldNews (Join-Path $gameDir 'ModUpdater') 5 $Dry
@@ -360,22 +360,17 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         }
         Write-Progress -Activity 'Building mods' -Completed
         if ($failed) { Bad "Build failed: $($failed -join ', '). Nothing was released."; return 1 }
-        # Our DIY level sets are committed already built (CustomLevels\build_level.py); the installer's
+        # Our DIY level sets are committed already built (CustomLevels\generator); the installer's
         # CustomLevels option copies them from levels\ in the zip. A set is a folder with an info_* bundle.
-        $levelSets = @(Get-ChildItem -LiteralPath (Join-Path $gameDir 'CustomLevels') -Directory -ErrorAction SilentlyContinue |
+        $levelSets = @(Get-ChildItem -LiteralPath (Join-Path $gameDir 'CustomLevels\sets') -Directory -ErrorAction SilentlyContinue |
             Where-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter 'info_*' })
         foreach ($set in $levelSets) {
             New-Item -ItemType Directory -Force -Path (Join-Path $dist 'levels') | Out-Null
             Copy-Item -LiteralPath $set.FullName -Destination (Join-Path $dist 'levels') -Recurse
             Ok ('{0,-14} level set copied' -f $set.Name)
         }
-        # LastFrontier's scenes belong to that mod, so they get a folder of their own, the same as in the repo.
-        $frontierLevels = Join-Path $dist 'LastFrontier\levels'
-        New-Item -ItemType Directory -Force -Path $frontierLevels | Out-Null
-        Copy-Item -LiteralPath (Join-Path $gameDir 'LastFrontier\levels\lastfrontier') -Destination $frontierLevels -Recurse
-        Ok ('{0,-14} scenes copied' -f 'LastFrontier')
         $built = @(Get-ChildItem -LiteralPath $dist -Filter *.dll)
-        $levelFiles = @(Get-ChildItem -LiteralPath (Join-Path $dist 'levels'), $frontierLevels -Recurse -File -ErrorAction SilentlyContinue)
+        $levelFiles = @(Get-ChildItem -LiteralPath (Join-Path $dist 'levels') -Recurse -File -ErrorAction SilentlyContinue)
 
         # 3 -------------------------------------------------------------------------------
         Step 3 $total $(if ($newest) { "Comparing $($built.Count) DLLs with $newest" } else { 'Comparing with the previous release' })
@@ -412,12 +407,12 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
                         }
                     }
                     # Level bundles are rebuilt byte for byte, so plain bytes compare them.
-                    # Zip entries are "<tag or files>/[LastFrontier/]levels/<set>/<file>" with / or \ (Windows-built zips);
+                    # Zip entries are "<tag or files>/levels/<set>/<file>" with / or \ (Windows-built zips);
                     # match on the part after the first folder.
                     $oldLevels = @{}
                     foreach ($e in $z.Entries) {
                         $rel = ($e.FullName -replace '/', '\') -replace '^[^\\]+\\', ''
-                        if ($rel -match '^(LastFrontier\\)?levels\\' -and $e.Name) { $oldLevels[$rel] = $e }
+                        if ($rel -match '^levels\\' -and $e.Name) { $oldLevels[$rel] = $e }
                     }
                     foreach ($f in $levelFiles) {
                         $rel = $f.FullName.Substring($dist.Length + 1)

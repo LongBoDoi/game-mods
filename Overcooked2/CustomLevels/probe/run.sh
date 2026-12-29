@@ -10,7 +10,7 @@ set -u
 P="$(cd "$(dirname "$0")" && pwd)"; W="$(dirname "$P")"; G="$(dirname "$(dirname "$W")")/.tools/oc2-probe-game"
 MAIN="$HOME/Library/Application Support/Steam/steamapps/common/Overcooked! 2"; SAVES="$HOME/Library/Application Support"
 M="$MAIN/Overcooked2.app/Contents/Resources/Data/Managed"; C="$MAIN/BepInEx/core"; NAME=unity.Team17.OC2BotProbe
-SET="$W/${SET:-orbitgalley}"; STEPS="${STEPS:-$P/steps.txt}"
+SET="$W/sets/${SET:-orbitgalley}"; STEPS="${STEPS:-$P/steps.txt}"
 [ -d "$SET" ] && [ -f "$STEPS" ] || { echo "no built set $SET, or no steps $STEPS"; exit 1; }
 exec 9>> "$G.lock"   # held until this script and its game are gone
 for i in $(seq 1 120); do
@@ -34,7 +34,7 @@ PY
 rm -rf "$SAVES/$NAME"; cp -Rp "$SAVES/unity.Team17.Overcooked2" "$SAVES/$NAME"
 defaults export unity.Team17.Overcooked2 - | defaults import $NAME -
 L="BepInEx/plugins/OC2DIYLevel/levels/$(basename "$SET")"; rm -rf "$L"; cp -Rp "$SET" "$L" || exit 1
-rm -rf BepInEx/probe BepInEx/patchers BepInEx/plugins/ModUpdater   # no updates in the copy
+rm -rf BepInEx/probe BepInEx/patchers BepInEx/plugins/ModUpdater BepInEx/plugins/ChefCam   # no updates in the copy, nor the retired ChefCam, which moves the camera
 mkdir -p BepInEx/plugins/LevelProbe BepInEx/probe
 cp "$P/LevelProbe.dll" BepInEx/plugins/LevelProbe/; cp "$STEPS" BepInEx/probe/steps.txt; : > BepInEx/LogOutput.log
 taskpolicy -b ./run_bepinex.sh -batchmode -NSAppSleepDisabled YES > /dev/null 2>&1 &

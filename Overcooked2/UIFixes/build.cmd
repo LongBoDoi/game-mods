@@ -38,7 +38,7 @@ echo Building UIFixes.dll...
   /resource:"%~dp0lang.tsv",UIFixes.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
-  "%~dp0*.cs"
+  "%~dp0src\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.

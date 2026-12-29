@@ -1,5 +1,5 @@
 """Do travelling things (boats, carts...) run into the scenery anywhere on their route? No game needed.
-  scripts/py check_route.py floating      the name of a level module in Overcooked2/CustomLevels/lvgen, such as floating or highland
+  scripts/py check_route.py floating      the name of a level module in Overcooked2/CustomLevels/generator/lvgen/levels, such as floating or highland
 Surfaces are compared on a 0.1 m grid in two layers above the route: hulls and wheels (up to 0.7 m) and people, roofs (up to 2.6 m).
 It looks at ROUND with its TRAFFIC and at every way in SWIM.
 shortcut: a way is compared at the height where it starts, so one that climbs or sinks isn't checked; rocking (about 6 cm), SWAY and LIFE (the game's own
@@ -12,7 +12,7 @@ import sys
 import numpy as np
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../Overcooked2/CustomLevels"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../Overcooked2/CustomLevels/generator"))
 from lvgen import motion  # noqa: E402
 
 G, HALF = 0.1, 40.0
@@ -69,7 +69,7 @@ def collisions(b):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    found = collisions(importlib.import_module("lvgen." + sys.argv[1]))
+    found = collisions(importlib.import_module("lvgen.levels." + sys.argv[1]))
     for (m, t, x, z), (n, at) in sorted(found.items(), key=lambda k: -k[1][0]):
         print(f"{m} runs into {t} at ({x}, {z}): {n} cells of 0.1 m when it is at {at}")
     print("COLLISIONS" if found else "OK: nothing in the way on the whole route")

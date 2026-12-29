@@ -6,14 +6,14 @@
         powershell -NoProfile -ExecutionPolicy Bypass -File tests\BuildPart.ps1 -Modules Movement.cs
         powershell -NoProfile -ExecutionPolicy Bypass -File tests\BuildPart.ps1 -Modules *      (every module)
 
-    Module files live in ChefSkills\Specials\Modules\.
+    Module files live in ChefSkills\src\Specials\Modules\.
 #>
 param(
     [Parameter(Mandatory = $true)][string[]]$Modules,
     [string]$GameDir = 'E:\Steam\steamapps\common\Overcooked! 2'
 )
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $PSScriptRoot '..\ChefSkills'
+$root = Join-Path $PSScriptRoot '..\ChefSkills\src'
 $managed = Join-Path $GameDir 'Overcooked2_Data\Managed'
 $core = Join-Path $GameDir 'BepInEx\core'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'

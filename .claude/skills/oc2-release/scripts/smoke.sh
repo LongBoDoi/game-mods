@@ -12,7 +12,8 @@ refs=(); for f in "$M"/*.dll; do case "$(basename "$f")" in Mono.Security.dll|Ga
 mcs -langversion:5 -nostdlib+ -target:library -out:"$P/LevelProbe/LevelProbe.dll" "${refs[@]}" -r:"$C/BepInEx.dll" -r:"$C/0Harmony.dll" "$R/Overcooked2/CustomLevels/probe/Probe.cs" 2>&1 | grep error && exit 1
 for f in "$F"/*.dll; do m="$(basename "$f" .dll)"; [ "$m" = ModUpdater.Preloader ] || { mkdir -p "$P/$m"; cp "$f" "$P/$m/"; }; done
 cp "$F/ModUpdater.ps1" "$P/ModUpdater/"
-for s in "$F"/levels/* "$F"/LastFrontier/levels/*; do rm -rf "$P/OC2DIYLevel/levels/$(basename "$s")"; cp -R "$s" "$P/OC2DIYLevel/levels/"; done
+rm -rf "$P/ChefCam" "$P/LastFrontier" "$P/OC2DIYLevel/levels/lastfrontier"   # retired: the installer takes them out too
+for s in "$F"/levels/*; do rm -rf "$P/OC2DIYLevel/levels/$(basename "$s")"; cp -R "$s" "$P/OC2DIYLevel/levels/"; done
 cp "$STEPS" "$G/BepInEx/probe/steps.txt"
 V="$(tr -d '\r\n' < "$F/version.txt")"; printf "state=applied\ninstalled=$V\ntime=2026-01-01T10:00:00\nadded=\nfailed=\nremoved=\nlatest=$V\nfrom=$3\n" > "$G/BepInEx/cache/ModUpdater/state.txt"
 cd "$G" || exit 1

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds ChefBots, ChefCam, SlotPicker, ChefSkills and BotProbe and lets the bots play a kitchen (settings: BotProbe.cs, from the
+# Builds ChefBots, SlotPicker, ChefSkills and BotProbe and lets the bots play a kitchen (settings: BotProbe.cs, from the
 # environment) in a private copy of the game, .tools/oc2-probe-game, made anew each run. The player's own game, saves and settings
 # are only read. The copy runs without a window or sound, at the priority of a backup, under its own name (its saves and settings
 # are unity.Team17.OC2BotProbe). The log, trace.tsv (report.py reads it) and screenshots go to .tools/chefbots-work/probe-out/.
@@ -16,7 +16,6 @@ mkdir -p "$WORK"; exec 9>> "$G.lock"   # held until this script and its game are
   [ $i -eq 120 ] && { echo "game busy for 10 min; abort"; exit 1; }; sleep 5
 done
 "$MOD/build.sh" "$WORK/ChefBots.dll" > /dev/null || exit 1
-[ -z "${SHOTS:-}" ] || "$S/ChefCam/build.sh" "$WORK/ChefCam.dll" > /dev/null || exit 1   # with its Chef Bots filter
 refs=(); for f in "$M"/*.dll; do case "$(basename "$f")" in Mono.Security.dll|GalaxyCSharp.dll) ;; *) refs+=("-r:$f");; esac; done
 build() {  # <name> <mcs arguments...>
   rm -f "$WORK/$1.dll"
@@ -24,9 +23,9 @@ build() {  # <name> <mcs arguments...>
   [ -f "$WORK/$1.dll" ] || { echo "$1 doesn't build"; exit 1; }
 }
 build BotProbe "$P/BotProbe.cs"
-build SlotPicker "-resource:$S/SlotPicker/lang.tsv,SlotPicker.lang.tsv" "$S"/SlotPicker/*.cs
+build SlotPicker "-resource:$S/SlotPicker/lang.tsv,SlotPicker.lang.tsv" "$S"/SlotPicker/src/*.cs
 build ChefSkills "-resource:$S/ChefSkills/lang.tsv,ChefSkills.lang.tsv" "-resource:$S/ChefSkills/Art/SpecialIcons.png,ChefSkills.SpecialIcons.png" \
-  "$S"/ChefSkills/*.cs "$S"/ChefSkills/Specials/*.cs "$S"/ChefSkills/Specials/Modules/*.cs
+  "$S"/ChefSkills/src/*.cs "$S"/ChefSkills/src/Specials/*.cs "$S"/ChefSkills/src/Specials/Modules/*.cs
 rm -rf "$G"; cp -cRp "$MAIN" "$G" || exit 1   # an APFS clone: takes no space
 cd "$G" || exit 1
 rm -rf BepInEx/cache BepInEx/probe
@@ -46,7 +45,7 @@ PY
 SAVES="$HOME/Library/Application Support"
 rm -rf "$SAVES/$NAME"; cp -Rp "$SAVES/unity.Team17.Overcooked2" "$SAVES/$NAME"
 defaults export unity.Team17.Overcooked2 - | defaults import $NAME -
-for m in ChefBots ${SHOTS:+ChefCam} SlotPicker ChefSkills BotProbe; do mkdir -p "BepInEx/plugins/$m"; cp "$WORK/$m.dll" "BepInEx/plugins/$m/$m.dll"; done
+for m in ChefBots SlotPicker ChefSkills BotProbe; do mkdir -p "BepInEx/plugins/$m"; cp "$WORK/$m.dll" "BepInEx/plugins/$m/$m.dll"; done
 [ -z "${SET:-}" ] || { L=BepInEx/plugins/OC2DIYLevel/levels; rm -rf $L; mkdir $L; cp -R "$SET" $L/; }   # alone, so the game starts sooner
 : > BepInEx/LogOutput.log
 CHEFBOTS_PROBE=1 CHEFBOTS_TRACE=1 taskpolicy -b ./run_bepinex.sh -batchmode $([ -n "${SHOTS:-}" ] || echo -nographics) -NSAppSleepDisabled YES > /dev/null 2>&1 &   # no App Nap while the screen is locked

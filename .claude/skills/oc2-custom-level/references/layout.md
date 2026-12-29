@@ -67,7 +67,7 @@ Order life 300 s, round 600 s, always 8 open orders, 9 plates on each of 4 piles
 
 ## Stars
 
-The rule: every star, the fourth too, asks for a bit less than ChefBots' bots score on their own, because people often can't play as fast; different for each number of players, ChefBots bots included. `menu.stars(bots, seconds, zones)` in `lvgen/menu.py` calculates them; `build_market.py` shows how to call it, and `--check` prints them.
+The rule: every star, the fourth too, asks for a bit less than ChefBots' bots score on their own, because people often can't play as fast; different for each number of players, ChefBots bots included. `menu.stars(bots, seconds, zones)` in `lvgen/dishes/menu.py` calculates them; `build_market.py` shows how to call it, and `--check` prints them.
 
     fourth star = offline bot score x 1.17 (REAL) x 0.9 (TOP)
     stars 1, 2, 3 = 0.65, 0.78, 0.9 (SHARE) of the fourth; all rounded to 50
@@ -79,5 +79,5 @@ Example, Floating Market with 4 players: 14760 x 1.17 x 0.9 = 15550, so 10100 / 
 - **The fourth star** is `TOP` = 0.9 times what the bots score in the game, the others 0.65, 0.78 and 0.9 of it. So bots left alone normally get all four. 1.2 and 1.1 were too hard for the user (25 December 2026). It leaves one chef 5.0-5.6 s for each ingredient of a dish in Floating Market; the pack's fourth stars allow 5.8 / 6.6 / 6.7 s with 2 / 3 / 4 players in the middle and 3.9 / 4.8 / 5.2 in the hardest twentieth.
 - **The board must never be empty**: `min_orders` = `max_orders` = 8, so a new order comes the moment one goes out. A pause between orders caps the score: 6 s in a 600 s round make at most 108 dishes, and the fourth star of four players needs about 150 in Floating Market.
 - **The stations must allow it**: the function stops with "too few stations" if a step would be busy more than 80 % of the round in any zone. Add stations rather than lower the stars.
-- **Bots**: added in the lobby they are players, and the level loads for all of them. A bot added on SlotPicker's spot screen joins after loading; `ChefBots/Stars.cs` then counts it in the results, but only if `timeBetweenOrders` is the same for all numbers of players and they share one scene. Keep it that way.
+- **Bots**: added in the lobby they are players, and the level loads for all of them. A bot added on SlotPicker's spot screen joins after loading; `ChefBots/src/Stars.cs` then counts it in the results, but only if `timeBetweenOrders` is the same for all numbers of players and they share one scene. Keep it that way.
 - When people have really played one of ours, correct `TOP` or `SHARE` and rebuild. The player's results are in `BepInEx/config/OC2HostUtilities/Data/PointsRecord/records.json` of the game (score, dishes, tips, stars; it doesn't say whether a bot stood in for the player, `LogOutput.log` does).

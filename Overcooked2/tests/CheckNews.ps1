@@ -51,7 +51,7 @@ Invoke-Expression $function.Extent.Text
 $Game = 'Overcooked2'
 $copy = Join-Path ([IO.Path]::GetTempPath()) ('oc2news-' + [Guid]::NewGuid().ToString('N'))
 try {
-    New-Item -ItemType Directory -Force -Path (Join-Path $copy 'News') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $copy 'News'), (Join-Path $copy 'src') | Out-Null
     $cs = "return new[]`r`n            {`r`n"; $tsv = "en`tzh-CN`tzh-TW`r`nOK`ta`tb`r`n"
     # 1.0.10 is newer than 1.0.9; 1.0.4 shares its picture with 1.0.10; 1.0.5 has none, and a tricky text.
     foreach ($n in 10, 9, 8, 7, 6, 5, 4) {
@@ -62,7 +62,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $copy "News\p$n.jpg"), 'x')
     }
     $cs += "            };`r`n"
-    $newsFile = Join-Path $copy 'News.cs'; $tableFile = Join-Path $copy 'lang.tsv'
+    $newsFile = Join-Path $copy 'src\News.cs'; $tableFile = Join-Path $copy 'lang.tsv'
     [IO.File]::WriteAllText($newsFile, $cs); [IO.File]::WriteAllText($tableFile, $tsv)
 
     $dry = Remove-OldNews $copy 5 $true

@@ -42,7 +42,7 @@ def group_colour(n):
 
 def read_names():
     import re
-    path = os.path.join(HERE, "..", "Specials", "Catalog.cs")
+    path = os.path.join(HERE, "..", "src", "Specials", "Catalog.cs")
     text = open(path, encoding="utf-8").read()
     enum = re.search(r"enum Special\s*\{(.*?)\}", text, re.S).group(1)
     ids = {m.group(1): int(m.group(2)) for m in re.finditer(r"(\w+)\s*=\s*(\d+)", enum)}

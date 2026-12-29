@@ -21,7 +21,7 @@ Commands (run with Python 3, -I):
     export <Mod> <code> <file>  English<TAB>wording rows of one language, for translating
     import <Mod> <code> <file>  read such rows back into the table
 
-Without a mod, sync and check cover every mod that has a Lang.cs.
+Without a mod, sync and check cover every mod that has a src/Lang.cs.
 """
 import os
 import re
@@ -34,7 +34,7 @@ CALLS = ("T", "F", "Setting", "Both", "BothF", "Part", "En", "Key")
 
 
 def mods():
-    return sorted(d for d in os.listdir(ROOT) if os.path.isfile(os.path.join(ROOT, d, "Lang.cs")) and d != "TiengViet")
+    return sorted(d for d in os.listdir(ROOT) if os.path.isfile(os.path.join(ROOT, d, "src", "Lang.cs")) and d != "TiengViet")
 
 
 # ---- C# source -----------------------------------------------------------------------------

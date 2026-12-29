@@ -1,6 +1,6 @@
 <#
     Checks that the installed Arcade MOD (HostTools) still has what EmoteSync looks up at runtime: its names
-    are scrambled in each build, so the two methods are found by their signature (EmoteSync\HostTools.cs).
+    are scrambled in each build, so the two methods are found by their signature (EmoteSync\src\HostTools.cs).
 
         powershell -NoProfile -File tests\CheckEmoteSync.ps1
 #>

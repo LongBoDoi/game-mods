@@ -13,7 +13,7 @@ It plays in a private copy of the game, `.tools/oc2-probe-game`, made anew each 
 So nothing is installed yet. When the level is good, with the game closed:
 
     L="$HOME/Library/Application Support/Steam/steamapps/common/Overcooked! 2/BepInEx/plugins/OC2DIYLevel/levels/<set>"
-    pgrep -f "common/Overcooked! 2/Overcooked2.app" || { rsync -a --delete Overcooked2/CustomLevels/<set>/ "$L/" && diff -r Overcooked2/CustomLevels/<set> "$L"; }
+    pgrep -f "common/Overcooked! 2/Overcooked2.app" || { rsync -a --delete Overcooked2/CustomLevels/sets/<set>/ "$L/" && diff -r Overcooked2/CustomLevels/sets/<set> "$L"; }
 
 **Windows** (Steam must be running)
 
@@ -48,7 +48,7 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 
 | Action | Tells |
 |---|---|
-| PLAIN | switches off mods that change camera or start (always first) |
+| PLAIN | switches off SlotPicker, so the round starts by itself (always first) |
 | GRID | stations nobody could use: `bad=0` |
 | MENU (20 s after LOAD; at 4 s nearly everything is still "bad") | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
 | COOK, COOK:3; RAW, RAW:3 | fills every utensil with the first or the fourth thing made in it, cooked or not yet, for a photo in the next step |
@@ -79,4 +79,4 @@ For belts and teleporters: CONV, BELT, BELTPOS. `Probe.cs` has the rest.
 - Leave at least 1 s between two photos. A row of them without a pause crashed the game.
 - Look at the photos yourself. A clean log does not show boats in houses, white leaves or a bird over the stove.
 
-Don't use the other probes here for a level: those of ChefCam, ChefMemory and LastFrontier open a window.
+Don't use the other probes here for a level: that of ChefMemory opens a window.

@@ -6,7 +6,7 @@
 # 2. Rounds with 1, 2, 3 and 4 bots: averages of the score, dishes served, food burnt, orders expired, presses the game would refuse (a dish
 #    nobody ordered among them) and jobs dropped on the way there, then the score of each round. Round n has the same orders every time.
 # 3. As 1, in the same kitchen twice with a wall between: two halls, the bot in the left one, a dish of each zone (Halls.cs).
-# Usage: run.sh, one at a time. Settings come from the environment: LEVEL=<module of CustomLevels/lvgen, or sushi> (floating), RUNS=<rounds
+# Usage: run.sh, one at a time. Settings come from the environment: LEVEL=<module of CustomLevels/generator/lvgen/levels, or sushi> (floating), RUNS=<rounds
 # for each number of bots> (8), SECONDS=<length of a round> (600; give 150 for story 1-1); TRACE=<bots>: instead of the checks, round RUNS (1) job
 # by job, with CHEFBOTS_TRACE=1 also the planner's own notes.
 # Not in this kitchen: throws, fire, belts, moving floors, human players, dirty plates, the big pot, fires that burn down; nor sauces, pizza
@@ -22,10 +22,10 @@ if [ -f "$P/$LEVEL.txt" ]; then cp "$P/$LEVEL.txt" "$WORK/kitchen.txt"
 else "$S/.tools/python/bin/python3" -B "$P/kitchen.py" "$WORK/kitchen.txt" "$LEVEL"; fi
 {
   echo "using System.Collections.Generic; namespace ChefBots { internal static partial class Kitchen {"
-  awk '/ bool Same\(/ { on = 1 } / bool LetsIn\(/ { exit } on' "$MOD/Kitchen.cs"   # the rules for food, from Same to Does
+  awk '/ bool Same\(/ { on = 1 } / bool LetsIn\(/ { exit } on' "$MOD/src/Kitchen.cs"   # the rules for food, from Same to Does
   echo "} }"
 } > "$WORK/Rules.cs"
-mcs -optimize+ -langversion:5 -nowarn:0649,0660,0661 -out:"$WORK/sim.exe" "$P"/*.cs "$WORK/Rules.cs" "$MOD"/{Brain,Schedule,Combo,Bases,Ahead,Halls}.cs
+mcs -optimize+ -langversion:5 -nowarn:0649,0660,0661 -out:"$WORK/sim.exe" "$P"/*.cs "$WORK/Rules.cs" "$MOD"/src/{Brain,Schedule,Combo,Bases,Ahead,Halls}.cs
 sim=(nice mono "$WORK/sim.exe" "$WORK/kitchen.txt")
 if [ -n "${TRACE:-}" ]; then "${sim[@]}" "$TRACE" "${RUNS:-1}" "$ROUND" trace; exit; fi
 bad=0; "${sim[@]}" || bad=1
