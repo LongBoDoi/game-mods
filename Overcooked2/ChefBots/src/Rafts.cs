@@ -53,12 +53,21 @@ namespace ChefBots
         // null when the target's motion over the flight is known: moving steadily, or still and staying so
         private string Motion(Toss t)
         {
+            if (t.Land != null && (Nav.Steered(Kitchen.Pusher(t.Land)) || (t.Land.Block != null && (t.Land.Block.Away || Team.Bots.Exists(b => b.driving && b.hauled == t.Land.Block))))) return "chờ đứng yên";   // a chef pushes the big pot, or steers the block it is on: where it stops nobody knows
+            if (t.Land != null && t.Land.Stops.Count > 0)
+            {
+                Vector3 p, here = t.Land.Go.transform.position;
+                Quaternion q;
+                if (t.Land.Reel.At(t.Land.Go.transform, Mathf.CeilToInt((Time.time + flightSecs + 0.1f) / Reel.Step), out p, out q) && Flat(p, here + aimVel * flightSecs) > 0.3f) return "chờ đứng yên";   // it turns, stops or sets off under the flight
+            }
             if (t.Land != null && t.Land.Clock < 0 && t.Land.Deck < 0 && Time.time > aimSampled && aimVel.sqrMagnitude < 0.0025f && Flat(Target(t), aimWas) < 0.02f) { aimVel = Vector3.zero; return null; }   // nothing moves it (a button's animation has no clock): no need to watch it stand still
             if (aimSamples < 2 || !aimSteady) return "chờ đứng yên";
             if (aimVel.sqrMagnitude > 0.0025f) return null;
             aimVel = Vector3.zero;
             int clock = t.How == Catch ? Nav.ClockOf(t.By.Chef.transform) : t.How == Floor ? Nav.ClockAt(t.Spot) : t.Land.Clock;
-            return clock >= 0 && Nav.MovesIn(clock) < flightSecs + 0.3f ? "chờ đứng yên" : null;   // it would start moving under the flight
+            int deck = t.How == Catch ? Nav.LayerOf(Nav.Index(t.By.Chef.transform.position)) : t.How == Floor ? Nav.LayerOf(t.Spot) : t.Land.Deck;
+            Vector3 by;
+            return (clock >= 0 && deck < 0 && Nav.MovesIn(clock) < flightSecs + 0.3f) || !Nav.Sails(deck, Target(t), out by, flightSecs + 0.1f) || by.sqrMagnitude > 0.09f ? "chờ đứng yên" : null;   // it would start moving under the flight; a carrying floor: as read ahead (its queue may wait for good for the end of a clip that never plays, and says now all the while)
         }
 
         private string retryKey;
@@ -137,7 +146,7 @@ namespace ChefBots
         /// <summary>With floors apart, a plate no bot walks to the pass, or (a dish that cooks) to a pot, serves nothing.</summary>
         private static bool Adrift(Thing plate, bool cooks)
         {
-            if (!Nav.Apart || plate.HeldByHuman) return false;
+            if (!Nav.Apart || plate.HeldByHuman || s_shifters.Count > 0) return false;   // parts that buttons move: over a counter that both sides get to in turn (Shift.cs)
             bool served = false, cooked = true;
             if (cooks) foreach (Thing v in s_things) if (v.Kind == Kind.Vessel) { cooked = false; break; }   // no pots at all: it cooks some other way
             foreach (Bot b in Team.Bots)
@@ -147,7 +156,7 @@ namespace ChefBots
                 if (!cooked) foreach (Thing v in s_things) if (v.Kind == Kind.Vessel && Walks(b, v)) { cooked = true; break; }
                 if (served && cooked) return false;
             }
-            return true;
+            return !cooked || !Handed(plate, Spot.Pass);
         }
 
         // the bot gets to it on foot: in its hands, on a station it reaches, or loose where it walks

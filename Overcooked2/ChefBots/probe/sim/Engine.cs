@@ -39,6 +39,7 @@ namespace UnityEngine
     {
         public Vector3 min, max;
         public Bounds(Vector3 center, Vector3 size) { min = center - size * 0.5f; max = center + size * 0.5f; }
+        public Vector3 size { get { return max - min; } set { Vector3 mid = (min + max) * 0.5f; min = mid - value * 0.5f; max = mid + value * 0.5f; } }
         public void Encapsulate(Bounds b) { throw new NotImplementedException(); }   // no station here is made of two shapes
     }
 
@@ -46,6 +47,7 @@ namespace UnityEngine
     {
         public static float Abs(float a) { return Math.Abs(a); }
         public static float Min(float a, float b) { return a < b ? a : b; }
+        public static int Min(int a, int b) { return a < b ? a : b; }
         public static float Max(float a, float b) { return a > b ? a : b; }
         public static int Max(int a, int b) { return a > b ? a : b; }
         public static int RoundToInt(float a) { return (int)Math.Round(a); }
@@ -57,6 +59,7 @@ namespace UnityEngine
 
     public class GameObject
     {
+        public T GetComponent<T>() where T : class { return null; }
         private static int s_ids;
         private readonly int id = ++s_ids;
         public string name;
@@ -115,6 +118,10 @@ public class ServerCookingHandler
 internal class ServerMixingHandler { public Thing Bowl; public float AccessMixingTime = 12f; public bool IsMixed() { return Bowl.Mixed >= 1f; } }
 internal class ServerCleanPlateStack { public Thing Top; public int GetSize() { return Top.Pile; } public string GetPlatingStep() { return Top.Plating; } }
 public class ServerCarryableItem { }
+public class AttachStation { }
+public class WorkableItem { public GameObject GetNextPrefab() { return null; } }   // food here says itself what it chops into
+public class CookablePreparationContainer { }
+public class CookingHandler { public CookingStationType m_stationType; }
 public class PickupItemSpawner { public GameObject m_itemPrefab; }
 public class PlayerControls { public GameObject gameObject = new GameObject(); public Transform transform { get { return gameObject.transform; } } }
 public class TeamMonitor { public class TeamScoreStats { public int Score, TotalMultiplier, Dishes, Burnt, Expired, Wrong, Dropped; } }
@@ -164,14 +171,22 @@ namespace ChefBots
 
     // the mod's files for rafts, walkways, cannons, lilies, sauces, pizza and campfires: nothing of that here
     internal static class Lilies { internal static bool On(int cell) { return false; } }
+    internal static class Reel { internal const int Far = 60; internal const float Step = 0.25f; internal static void Run() { } internal static void Refresh() { } internal static bool Unread(Transform t) { return false; } }
+    internal sealed class Stop { internal float From, To; internal bool Passes; }
+    internal sealed class Block { }
     internal static partial class Brain
     {
         private static void Guns() { }
+        private static void Packs() { }
         private static void Sauces() { }
+        private static void Coal() { }
         private static readonly Dictionary<GameObject, AssembledDefinitionNode> s_dipNow = new Dictionary<GameObject, AssembledDefinitionNode>();
         private static void Ferry() { }
         private static void Pilot() { }
         private static void Stoke(Thing v, float prio, string why) { }
+        private static void Kindle(Thing v, float prio, string why) { }
+        private static Station FuelCrate() { return null; }
+        private static bool Burns(AssembledDefinitionNode n) { return false; }
         private static bool Unservable(Ticket t) { return false; }
         private static bool Cooks(Ticket t) { return false; }
         private static bool Stranded(Thing t) { return false; }
@@ -179,14 +194,65 @@ namespace ChefBots
         private static bool Usable(Thing t) { return Mine(t); }
         private static float Rides(Thing t) { return 0f; }
         private static bool Afar(Station s) { return false; }
+        private static int Crew() { return -1; }
+        private static readonly List<Station> s_helms = new List<Station>();
+        private static bool Ferried { get { return false; } }
+        private static bool Meets { get { return false; } }
+        private static bool Homeward(Station pot, Station pass) { return false; }
+        private static void Blocks() { }
+        private static void Haul() { }
+        private static void Ask(Station s, float prio) { }
+        internal static void Berthed(Station s, Vector3 off, List<int> into) { }
+        private static bool Scarce(int deck) { return false; }
         private static bool Passing(Thing t) { return false; }
         private static bool Leads(Station belt, int hall) { return false; }
         private static bool Joins(int from, int to) { return false; }
         private static bool ToBelt(Thing t) { return false; }
         private static bool GoesBy(Thing t, bool own) { return false; }
-        private static void ToPass(Thing t, float prio, string why) { }
+        private static bool ToPass(Thing t, float prio, string why) { return true; }
         private static bool PressFor(AssembledDefinitionNode part, float prio, string why) { return false; }
         private static bool Dip(AssembledDefinitionNode part, Thing into, float prio, string why) { return false; }
         private static bool Saucy(AssembledDefinitionNode p) { return false; }
+
+        // nor of kitchens that change their layout (Reels.cs, Shift.cs, Along.cs)
+        private static readonly List<Station> s_shifters = new List<Station>();
+        private static readonly List<object> s_layouts = new List<object>();
+        private static Nav s_shiftersOf;
+        private static readonly bool s_along = false;
+        private const float Near = float.MaxValue;
+        private static void Foresee() { }
+        private static void Shifters() { s_shiftersOf = Nav; }
+        private static void Shift() { }
+        private static void Along() { }
+        private static bool Elsewhere(Station s) { return false; }
+        private static bool Walled(Station s) { return s.Stand.Count == 0; }
+        private static bool Deserts(Bot b, Job j, float secs, HashSet<Bot> gone) { return false; }
+        private const bool Turning = false;
+        private static bool s_button;
+        private static bool Slides(Station s) { return false; }
+        private static bool Sinks(Station s) { return false; }
+        private static readonly object s_layout = null;
+        private static bool Belts(object layout, Job j) { return false; }
+        private static bool Rests(Job j) { return false; }
+        private static bool Minds(Bot b, Job j) { return false; }
+        private static void Posts() { }
+        private static bool Strays(Bot b, Job j, float secs) { return false; }
+        private static Job Post(Bot b) { return null; }
+        private static void Shove(Station s, float prio, string why) { }
+        private static bool Later(Station s) { return false; }
+        private static float Leaves(Station s, float burns) { return float.MaxValue; }
+        private static float Soon(Station s, Vector3 near) { return Away(s.Pos, near); }
+        private static bool Belted() { return false; }
+        private static bool Ends(Station belt) { return false; }
+        private static Station RunsInto(Station belt) { return null; }
+        private static bool CutOff(Thing t, Station dest) { return false; }
+        private static bool OnThisSide(AssembledDefinitionNode part, Station dest) { return false; }
+        private static Station BoardFor(Thing raw, Station crate, Vector3 goal) { return FreeSlot(Spot.Board, raw != null ? raw.Pos : crate.Pos, null, null, null, goal); }
+        private static Job Board(Bot b) { return null; }
+        private const string ByCounter = "đi cùng quầy: ";
+        private static bool Theirs(Bot b, Job j) { return false; }
+        private static bool Strait() { return false; }
+        private static bool Abroad(Thing pot, Thing plate) { return false; }
+        private static bool Apart(Station a, Station b) { return false; }
     }
 }

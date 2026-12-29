@@ -14,25 +14,25 @@
 
 Columns that need a word: `own` = dishes made by the set itself; `rooms` = separate floors on which chefs start; `one_wide` = percent of the floor where only one chef fits; `crate_board`, `cooker_pass` = median steps; `props` = scenery pieces, `moving` = animators; `every` = seconds between orders for 1/2/3/4 players. A level made for certain player counts has leftover numbers for the others. `?` = no plain floor (rafts, moving ground): look at it in the game's own pictures instead. Levels with few crates and many dishes get their food from belts or spawners.
 
-## Lessons from the 202 levels of December 2026
+## Lessons from the 215 levels of December 2026
 
-**Size.** Medians by number of dishes:
+**Size.** Medians by number of dishes, of all sets installed on 29 December 2026:
 
 | dishes | levels | own dishes | foods | crates | floor tiles | passes | floor per pass | boards | seconds between orders 1/2/3/4p | round | orders open |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| under 10 | 65 | 0 | 5 | 5 | 92 | 1 | 81 | 2 | 15/10/10/10 | 240 | 5 |
-| 10-19 | 38 | 5 | 12 | 13 | 90 | 2 | 57 | 4 | 10/10/10/10 | 300 | 5 |
-| 20-39 | 54 | 0 | 21 | 22 | 126 | 2 | 63 | 8 | 10/8/6/5 | 300 | 6 |
-| 40-59 | 31 | 8 | 29 | 37 | 139 | 2 | 59 | 9 | 11/9/7/7 | 389 | 8 |
-| 60 and more | 14 | 38 | 49 | 84 | 256 | 6 | 52 | 18 | 15/10/7/6 | 900 | 9 |
+| under 10 | 68 | 0 | 5 | 5 | 92 | 1 | 82 | 2 | 15/10/10/10 | 240 | 5 |
+| 10-19 | 39 | 5 | 13 | 13 | 90 | 2 | 56 | 4 | 10/10/10/10 | 300 | 5 |
+| 20-39 | 56 | 0-1 | 21 | 22 | 125 | 2 | 60 | 8 | 10/8/6/5 | 300 | 6 |
+| 40-59 | 33 | 9 | 29 | 37 | 134 | 2 | 59 | 9 | 11/9/8/7 | 389 | 8 |
+| 60 and more | 19 | 34 | 46 | 68 | 224 | 4 | 59 | 16 | 15/10/7/6 | 900 | 9 |
 
-- The bigger the menu, the more the kitchen is one room: 35 of 45 levels with 40 or more dishes, 12 of 14 with 60 or more. Small levels are split about half the time.
-- Big menus drop everything that costs time without being cooking. With 60 or more dishes no level has a belt or a teleporter, and 13 of 14 return the plates clean. Small levels live from such a mechanic: washing up in 76 of the 103 with under 20 dishes.
-- Foods grow much slower than dishes: 1.2 dishes for each food at 20-39 dishes, 2.2 at 60 or more. The basics then stand in several crates.
+- The bigger the menu, the more the kitchen is one room: 37 of 52 levels with 40 or more dishes, 14 of 19 with 60 or more. Small levels are split about half the time.
+- Big menus drop everything that costs time without being cooking. With 60 or more dishes only `star_3`, `star_6`, `star_7` and `star_9` have belts or teleporters, and 15 of 19 return the plates clean. Small levels live from such a mechanic: washing up in 78 of the 107 with under 20 dishes.
+- Foods grow much slower than dishes: 1.2 dishes for each food at 20-39 dishes, 2.0 at 60 or more. The basics then stand in several crates.
 - From 20 dishes on, a board is one step from its crate and a cooker 4-5 steps from a pass. Tiny levels are far (4 and 7): there the walk is the difficulty.
 - One player's 4-star score is about 0.3 of four players', in small levels 0.4. Ours are set by what bots score, see "Stars" in layout.md.
 - Feasts keep the board full: about a quarter of the levels with 40 or more dishes have as many orders open at least as at most (8-8, 9-9, 10-10), most others at least 3-6.
-- Scenery and size exclude each other in the pack: people stand in 60 of the 103 small levels but in none with 60 or more dishes, and the big ones have about 12 props. A feast that is also lively is what the pack lacks; that is where ours can be better.
+- Scenery and size exclude each other in the pack: people stand in 61 of the 107 small levels but in none with 60 or more dishes, and the big ones have about 10 props. A feast that is also lively is what the pack lacks; that is where ours can be better.
 - Some themes come as two maps, one for 1-2 and one for 3-4 players (`dongsanyueshuang`, `nono_4/5`, `patrick_3-6`, `young_1/2`).
 
 **Shapes worth looking at**, by map:

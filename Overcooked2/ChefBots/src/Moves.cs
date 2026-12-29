@@ -94,25 +94,34 @@ namespace ChefBots
 
         // --- floors and stations on the game's clock -------------------------------------------------------
 
-        private static readonly FieldInfo QueueF = AccessTools.Field(typeof(ServerTimedQueue), "m_timedQueue");
-        private static readonly FieldInfo DelayF = AccessTools.Field(typeof(ServerTimedQueue), "m_delayTimer");
-        private static readonly FieldInfo NextF = AccessTools.Field(typeof(ServerTimedQueue), "m_nextIndex");
-        private static readonly FieldInfo TimerF = AccessTools.Field(typeof(ServerTriggerTimer), "m_timer");
-        private static readonly FieldInfo TimerDefF = AccessTools.Field(typeof(ServerTriggerTimer), "m_triggerTimer");
+        internal static readonly FieldInfo QueueF = AccessTools.Field(typeof(ServerTimedQueue), "m_timedQueue");
+        internal static readonly FieldInfo DelayF = AccessTools.Field(typeof(ServerTimedQueue), "m_delayTimer");
+        internal static readonly FieldInfo NextF = AccessTools.Field(typeof(ServerTimedQueue), "m_nextIndex");
+        internal static readonly FieldInfo TimerF = AccessTools.Field(typeof(ServerTriggerTimer), "m_timer");
+        internal static readonly FieldInfo TimerDefF = AccessTools.Field(typeof(ServerTriggerTimer), "m_triggerTimer");
 
         private sealed class Clock
         {
             internal ServerTimedQueue Queue;
             internal ServerTriggerTimer Starter;   // the timer that starts the queue, if any
             internal Transform Root;               // what its animation moves
+            internal Animator Plays;               // the animator that does; null: not there yet
             internal float First;                  // the first event's delay once started
             internal Clock Also;                   // another queue that runs the same animation
             internal int Parent = -1;              // the clock of an animation this one sits inside
+            internal Reel Reel;                    // a floor by itself, moved by an animation read ahead (Parent: the queue it was on till then)
+            internal Transform Lead;               // the part of it that is read
+            internal bool Seen;                    // chefs have walked on it, where:
+            internal Vector3 Up, Was;              // Was, StillAt: where it was when it last moved
+            internal Quaternion UpTurn;
+            internal float StillAt, From = float.MaxValue, Till;   // from when to when it (next) lies there
+            internal int ReadAt;                   // the step that was worked out at
+            internal readonly Dictionary<int, float> Cells = new Dictionary<int, float>();   // the cells chefs walk on while it lies there, and their heights
         }
 
         // seconds: a crossing ends this long before the move; a spot to work at stays this long after arriving;
         // a chef still on the piece leaves with this much to spare
-        private const float Cross = 3f, Stay = 6f, Spare = 2f;
+        private const float Cross = 2f, Stay = 6f, Spare = 1.2f;
 
         private readonly List<Clock> clocks = new List<Clock>();
         private readonly Dictionary<Collider, int> pieceFloor = new Dictionary<Collider, int>();
@@ -131,7 +140,7 @@ namespace ChefBots
                 TimedQueue q = QueueF.GetValue(sq) as TimedQueue;
                 Transform root = q != null ? Root(q) : null;
                 if (root == null || clocks.Count == 100) continue;
-                var clock = new Clock { Queue = sq, Root = root };
+                var clock = new Clock { Queue = sq, Root = root, Plays = root.GetComponent<Animator>() };
                 try { clock.First = q.GetQueueLength() > 0f ? q.GetDelay(0) : 0f; }
                 catch (System.Exception) { }
                 if (TimerF != null && TimerDefF != null && !string.IsNullOrEmpty(q.m_startTrigger))
@@ -191,10 +200,10 @@ namespace ChefBots
             float now = Time.time;
             for (int g = 0; g < clocks.Count; g++)
             {
-                float at = float.MaxValue;   // waits for a switch or another trigger: seen once it starts
+                float at = clocks[g].Reel == null || clocks[g].Lead == null ? float.MaxValue : Lies(g);   // MaxValue: waits for a switch or another trigger, seen once it starts
                 for (Clock c = clocks[g]; c != null; c = c.Also)   // queues on one animation: the first to move it
                 {
-                    if (c.Queue == null) continue;
+                    if (c.Queue == null || (c.Plays != null && !c.Plays.isActiveAndEnabled)) continue;   // switched off it moves nothing, and its queue waits for good for the end of a clip that never plays
                     if ((int)NextF.GetValue(c.Queue) >= 0) at = Mathf.Min(at, now + Mathf.Max(0f, (float)DelayF.GetValue(c.Queue)));
                     else if (c.Starter != null)
                     {
@@ -204,16 +213,210 @@ namespace ChefBots
                 }
                 clockAt[g] = at;
             }
+            rising.Clear();
+            for (int g = 0; g < clocks.Count; g++) if (clocks[g].From > now && clocks[g].From < now + 8f) rising.Add(g);
             for (int g = 0; g < clocks.Count; g++)   // an animation it sits inside moves its pieces too
-                for (int p = clocks[g].Parent; p >= 0; p = clocks[p].Parent) clockAt[g] = Mathf.Min(clockAt[g], clockAt[p]);
+                for (int p = clocks[g].Reel != null && clocks[g].Lead != null && clocks[g].Reel.Reads(clocks[g].Lead) ? -1 : clocks[g].Parent; p >= 0; p = clocks[p].Parent) clockAt[g] = Mathf.Min(clockAt[g], clockAt[p]);
+        }
+
+        // until when a floor that is read ahead stays where chefs walk on it (now: it isn't there); before any has: when it next moves
+        private float Lies(int g)
+        {
+            Clock c = clocks[g];
+            Vector3 p = c.Lead.position;
+            if ((p - c.Was).sqrMagnitude > 0.01f) { c.Was = p; c.StillAt = Time.time; }
+            int now = Reel.Now;
+            if (!c.Reel.Reads(c.Lead)) { c.From = float.MaxValue; c.ReadAt = 0; return c.Parent >= 0 ? float.MaxValue : c.Reel.SetsOff(c.Lead); }
+            if (!c.Seen) return c.Reel.SetsOff(c.Lead);
+            if (c.ReadAt != now)
+            {
+                bool there = c.From <= Time.time;
+                c.ReadAt = now;
+                c.From = c.Till = float.MaxValue;
+                for (int n = now; n <= c.Reel.Till; n++)
+                {
+                    Quaternion q;
+                    c.Reel.At(c.Lead, n, out p, out q);
+                    bool up = (p - c.Up).sqrMagnitude < 0.09f && Quaternion.Angle(q, c.UpTurn) < 5f;
+                    if (up && c.From == float.MaxValue) c.From = n == now ? 0f : n * Reel.Step;
+                    else if (!up && c.From < float.MaxValue) { c.Till = n * Reel.Step; break; }
+                }
+                if (!there && c.From == 0f) foreach (int i in new List<int>(c.Cells.Keys)) Look(i);   // it is back: at once, not as the probes come round
+            }
+            return c.From <= Time.time ? c.Till : Time.time;
+        }
+
+        private readonly List<int> rising = new List<int>();   // the clocks whose floor isn't there now, but will be within 8 s
+
+        // a cell of a floor that lies still is open
+        private void Raised(int idx)
+        {
+            Clock c = clocks[Piece[idx]];
+            if (c.Lead == null || Time.time - c.StillAt < 0.3f) return;
+            Vector3 p = c.Lead.position;
+            if (!c.Seen || (p - c.Up).sqrMagnitude > 0.04f) { c.Seen = true; c.Up = p; c.UpTurn = c.Lead.rotation; c.ReadAt = 0; c.Cells.Clear(); }
+            c.Cells[idx] = floorY[idx];
+        }
+
+        // no floor there now, but one within 8 s: its clock (the first, where several take turns), or -1
+        private int Rising(int c)
+        {
+            int best = -1;
+            if (rising.Count == 0 || (Cost[c] >= 0f && (Piece[c] < 0 || clockAt[Piece[c]] > Time.time))) return best;
+            foreach (int g in rising) if (clocks[g].Cells.ContainsKey(c) && (best < 0 || clocks[g].From < clocks[best].From)) best = g;
+            return best;
+        }
+
+        private bool Rises(int c) { return Rising(c) >= 0; }
+
+        // the height a chef walks at there, by the time it can
+        private float Level(int c)
+        {
+            int g = Rising(c);
+            return g >= 0 ? clocks[g].Cells[c] : floorY[c];
+        }
+
+        // floors that carry no chefs and that an animation moves (platforms that sink, floes that drift off): once it is known
+        // that they will go, each is on a clock of its own
+        private List<Collider> loose;
+        private float looseAt;
+
+        private void Loose()
+        {
+            if (Time.time < looseAt) return;
+            looseAt = Time.time + 0.25f;
+            if (loose == null)
+            {
+                loose = new List<Collider>();
+                foreach (Collider c in Object.FindObjectsOfType<Collider>())
+                    if (Ground(c) && Layer(c) < 0 && c.GetComponentInParent<Animator>() != null) loose.Add(c);
+            }
+            for (int i = loose.Count - 1; i >= 0; i--)
+            {
+                Transform t = loose[i] != null ? loose[i].transform : null;
+                Reel r = t != null ? Reel.Of(t) : null;
+                ObjectContainer box = r != null && carried ? t.GetComponentInParent<ObjectContainer>() : null;
+                if (box != null && r.Restless(t) && s_drifts.Add(box.transform)) Stale = true;   // a floe
+                if (r == null || r.SetsOff(t) <= Time.time + 1f || !r.Goes(loose[i])) continue;   // one that never rests is no piece to get off in time
+                Transform by = r.Mover(t);
+                int g = clocks.FindIndex(c => c.Reel == r && c.Root == by), queue;
+                if (g < 0)
+                {
+                    if (clocks.Count == 100) return;
+                    g = clocks.Count;
+                    clocks.Add(new Clock { Reel = r, Root = by, Lead = t, Parent = pieceFloor.TryGetValue(loose[i], out queue) ? queue : -1 });
+                    System.Array.Resize(ref clockAt, clocks.Count);
+                }
+                if (Piece == null)
+                {
+                    Piece = new sbyte[Flags.Length];
+                    for (int k = 0; k < Piece.Length; k++) Piece[k] = -1;
+                }
+                pieceFloor[loose[i]] = g;   // its cells are marked as they are probed again
+                loose.RemoveAt(i);
+                if (Brain.Trace) Plugin.Log.LogInfo("sàn " + t.name + " sẽ tự đi: đồng hồ " + g);
+            }
+        }
+
+        // ---- kill volumes that travel (a cannon's rocks, carts, cars): no hole in the floor, a chef lets them pass ----
+        private sealed class Roller { internal RespawnCollider Kill; internal Collider Box; internal Vector3 At, Speed, Half; internal Reel Reel; internal bool Live; }
+        private readonly List<Roller> rollers = new List<Roller>();
+        private readonly List<Bounds> pits = new List<Bounds>();   // kill volumes that stay where they are
+        private float rolledAt;
+
+        /// <summary>Small enough to travel by itself; larger is the water round a floor that travels.</summary>
+        internal static bool Rolls(RespawnCollider rc)
+        {
+            Collider c = rc.GetComponent<Collider>();
+            return c != null && c.bounds.size.x < 4f && c.bounds.size.z < 4f && rc.GetComponentInParent<Animator>() != null;
+        }
+
+        private void Rollers()
+        {
+            foreach (RespawnCollider rc in Object.FindObjectsOfType<RespawnCollider>())
+                if ((rc.m_respawnFilter.value & (1 << chefLayer)) == 0) continue;
+                else if (Rolls(rc)) rollers.Add(new Roller { Kill = rc, Box = rc.GetComponent<Collider>(), At = rc.GetComponent<Collider>().bounds.center });
+                else if (rc.GetComponent<Collider>() != null && rc.GetComponentInParent<Animator>() == null) pits.Add(rc.GetComponent<Collider>().bounds);
+            if (rollers.Count > 0 && Brain.Trace) Plugin.Log.LogInfo("vật lăn chết người: " + rollers.Count);
+        }
+
+        private void Roll()
+        {
+            float dt = Time.time - rolledAt;
+            if (dt < 0.1f) return;
+            rolledAt = Time.time;
+            foreach (Roller r in rollers)
+            {
+                if (r.Box == null) continue;
+                Vector3 p = r.Box.bounds.center, v = (p - r.At) / dt;
+                r.At = p;
+                if (v.sqrMagnitude < 400f) r.Speed = v;   // faster: it leapt back to its start
+                r.Half = r.Box.bounds.extents;
+                r.Reel = Reel.Of(r.Kill.transform);
+                if (r.Reel != null && !r.Reel.Reads(r.Kill.transform)) r.Reel = null;
+                r.Live = r.Kill.isActiveAndEnabled && (r.Reel != null || r.Speed.sqrMagnitude > 0.1f);
+            }
+        }
+
+        internal bool Rolling { get { return rollers.Count > 0; } }
+
+        private bool Going(RespawnCollider rc) { return rollers.Exists(r => r.Kill == rc && r.Speed.sqrMagnitude > 0.1f); }
+
+        /// <summary>A kill volume that travels meets a chef here who goes this way (metres a second; zero: stands still), the first 0.3 s in a dash or not, and stands after a time. held: from him to what he holds, before him as he goes.</summary>
+        internal bool Struck(Vector3 pos, Vector3 go, Vector3 held, bool dash = false, float within = 0.8f, float moves = 99f)
+        {
+            if (go != Vector3.zero) held = go.normalized * held.magnitude;
+            for (float t = 0f; t < within; t += 0.05f)
+                if (Meets(pos + go * (Mathf.Min(t, moves) + (dash ? 0.3f - 0.3f * (1f - Mathf.Min(t / 0.3f, 1f)) * (1f - Mathf.Min(t / 0.3f, 1f)) : 0f)), t, held)) return true;   // a dash is quickest at first
+            return false;
+        }
+
+        /// <summary>A kill volume that travels is at this spot so many seconds from now, or where what the chef holds is then (zero: nothing in hand).</summary>
+        internal bool Meets(Vector3 p, float t, Vector3 held)
+        {
+            foreach (Roller r in rollers)
+            {
+                if (!r.Live || r.Box == null) continue;
+                Vector3 a = Place(r, t - 0.1f), way = Place(r, t + 0.1f) - a, d = p - a - way * 0.5f, half = r.Half;   // a moment sooner or later than read
+                if (way.sqrMagnitude < 9f) half += new Vector3(Mathf.Abs(way.x), 0f, Mathf.Abs(way.z)) * 0.5f;
+                else d = p - a;   // it leaps back to its start
+                if (Mathf.Abs(d.y) < half.y + 1.5f && (Touch(d, half) || Touch(d + held, half))) return true;
+            }
+            return false;
+        }
+
+        private Vector3 Place(Roller r, float t) { return r.Reel != null ? r.Box.bounds.center - r.Kill.transform.position + r.Reel.Soon(r.Kill.transform, t) : r.At + r.Speed * (t + Time.time - rolledAt); }
+
+        private static bool Touch(Vector3 d, Vector3 half) { return Mathf.Abs(d.x) < half.x + 0.6f && Mathf.Abs(d.z) < half.z + 0.6f; }
+
+        /// <summary>When one next passes this spot, from so many seconds on and within 3 s from now; MaxValue: none does.</summary>
+        internal float Hit(Vector3 p, float from, Vector3 held)
+        {
+            for (float t = from; t < 3f; t += 0.1f) if (Meets(p, t, held)) return t;
+            return float.MaxValue;
+        }
+
+        /// <summary>In the way of one: the nearest cell out of it, once it is time to go there, or -1.</summary>
+        internal int Aside(Field f, Vector3 pos, float speed, Vector3 held)
+        {
+            float hit = rollers.Count == 0 || f.Start < 0 ? float.MaxValue : Hit(pos, 0f, held);
+            if (hit == float.MaxValue) return -1;
+            int best = -1;
+            for (float far = 4f; best < 0 && far < 99f; far *= 2f)   // near ones first: each look costs
+                for (int c = 0; c < f.Time.Length; c++)
+                    if (f.Time[c] < far && (best < 0 || f.Time[c] < f.Time[best]) && Hit(Pos(c), f.Time[c] * Cell / speed, (Pos(c) - pos).normalized * held.magnitude) == float.MaxValue) best = c;
+            return best >= 0 && hit < f.Time[best] * Cell / speed + 0.5f ? best : -1;
         }
 
         // every frame, from Belts
         private void Moves()
         {
+            Loose();
+            if (rollers.Count > 0) Roll();
             if (windNow != null) Gusts();
             if (clockAt != null) Ticks();
             if (decks != null) Decks();
+            if (s_stood.Count > 0) Watch();
         }
 
         private void MarkPiece(int idx, Collider c)
@@ -225,17 +428,19 @@ namespace ChefBots
         // entering cell n this many plain steps from the start: its piece moves before the chef is across
         private bool Late(int n, Field f, float steps)
         {
-            int g = Piece[n];
+            int g = Piece[n], up = Rising(n);
+            if (up >= 0) return Mathf.Max(steps * Cell / 6f, clocks[up].From - Time.time) + Cross > clocks[up].Till - Time.time;
             if (g < 0 || g == f.Ride) return false;
             float spare = f.Start >= 0 && Piece[f.Start] == g ? Spare : Cross;   // already on it: getting off in time is what counts (as Leave)
             return steps * Cell / 6f + spare > clockAt[g] - Time.time;
         }
 
-        /// <summary>A spot on a piece that moves before a chef walking there now gets its work done.</summary>
-        internal bool Shaky(int c, Field f)
+        /// <summary>A spot on a piece that moves before a chef walking there now gets its work done; press: he only lifts something off there.</summary>
+        internal bool Shaky(int c, Field f, bool press = false)
         {
+            if (c >= 0 && Comes(c, f.Time[c] * Cell / 6f, 3f)) return true;
             if (Piece == null || c < 0 || Piece[c] < 0 || Piece[c] == f.Ride) return false;
-            return f.Time[c] * Cell / 6f + Stay > clockAt[Piece[c]] - Time.time;
+            return f.Time[c] * Cell / 6f + (press ? Cross + 0.5f : Stay) > clockAt[Piece[c]] - Time.time;
         }
 
         /// <summary>On a floor the game's clock moves: no place to wait or idle on.</summary>
@@ -267,10 +472,14 @@ namespace ChefBots
         /// <summary>On a piece that moves soon: the cell to head for to get off it in time, or -1 (stay, or nowhere to go).</summary>
         internal int Leave(Vector3 pos, Field f, float speed)
         {
-            if (Piece == null) return -1;
             int here = Index(pos);
-            if (here < 0 || Piece[here] < 0 || Piece[here] == f.Ride) return -1;
-            float left = clockAt[Piece[here]] - Time.time;
+            if (here >= 0 && Comes(here, 0f, 0.8f)) return NearestOpen(pos, c => !Comes(c, 0f, 3f) && !Closet(c));
+            if (Piece == null) return -1;
+            int g = here < 0 ? -1 : Piece[here];
+            if (here >= 0 && g < 0 && linkHead != null)   // on a floor that stays, right by one that goes: its edge would take the chef along
+                for (int l = linkHead[here]; l >= 0 && g < 0; l = linkNext[l]) g = Piece[linkTo[l]];
+            if (g < 0 || g == f.Ride) return -1;
+            float left = clockAt[g] - Time.time;
             if (left > 10f) return -1;
             int exit = OffPiece(here);
             if (exit < 0) return -1;
@@ -284,7 +493,7 @@ namespace ChefBots
         private int seenGen;
         private readonly List<int> queue = new List<int>();
 
-        // the nearest open cell off every piece, over the pieces' open cells (-1: none); prevOf leads back to start
+        // the nearest open cell off every piece, over the pieces' open cells (-1: none), or well on a floor that carries chefs and lies there; prevOf leads back to start
         private int OffPiece(int start)
         {
             if (seenAt == null) { seenAt = new int[Flags.Length]; prevOf = new int[Flags.Length]; }
@@ -304,7 +513,15 @@ namespace ChefBots
                     if (seenAt[n] == seenGen || Cost[n] < 0f || (Open(cur) && !Step(cur, n))) continue;   // a start pressed into a counter has no height to step from
                     seenAt[n] = seenGen;
                     prevOf[n] = cur;
-                    if (Piece[n] < 0) return n;
+                    if (Piece[n] < 0 && (LayerOf(n) < 0 || Within(n))) return n;
+                    queue.Add(n);
+                }
+                for (int l = linkHead != null ? linkHead[cur] : -1; l >= 0; l = linkNext[l])
+                {
+                    int n = linkTo[l];
+                    if (seenAt[n] == seenGen || linkFrom[l] > Time.time || LayerOf(n) < 0 || Cost[n] < 0f || Clears(LayerOf(n))) continue;
+                    seenAt[n] = seenGen;
+                    prevOf[n] = cur;
                     queue.Add(n);
                 }
             }

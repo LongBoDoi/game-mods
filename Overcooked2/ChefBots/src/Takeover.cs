@@ -275,6 +275,7 @@ namespace ChefBots
             var bot = new Bot(chef, index);
             bot.Pad.Install();
             Team.Bots.Add(bot);
+            Kitchen.Humans.Remove(chef);   // that list is read again only with the next think: till then the bot would step aside for itself
             if (Team.Bots.Count == 1) Brain.LevelLoaded();
             else if (Brain.Nav != null) bot.Field = Brain.Nav.NewField();
             s_seats.Add(new Seat { Bot = bot, Guest = guest });

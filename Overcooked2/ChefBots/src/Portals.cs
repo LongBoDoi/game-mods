@@ -21,7 +21,7 @@ namespace ChefBots
             internal bool Off;            // banned since it was built
             internal Exit Exit;
             internal int Rest;            // which of the exit's rests it lands at
-            internal Cannon Gun;          // a cannon ride (Cannons.cs): Only, when set, is the one field that may take it; NotFor never
+            internal Cannon Gun;          // a cannon ride (Cannons.cs): Only, when set, is the one whose turn it is (the others ride after it); NotFor never
             internal Field Only, NotFor;
         }
 
@@ -123,7 +123,7 @@ namespace ChefBots
                         for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
                         {
                             int i = z * W + x;
-                            if (!Open(i) || floorY[i] < m.Lo || floorY[i] > m.Hi) continue;
+                            if (!Open(i) || High(i) < m.Lo || High(i) > m.Hi) continue;
                             Vector3 v = Pos(i) - m.C;
                             v.y = 0f;
                             float d = v.magnitude;
@@ -237,9 +237,10 @@ namespace ChefBots
         {
             for (Jump j = jumpAt[cur]; j != null; j = j.Next)
             {
-                if (j.Off || Cost[j.To] < 0f || (j.Only != null && j.Only != f) || j.NotFor == f) continue;
-                float nd = k + j.Cost + f.Extra[j.To];
-                if (nd < f.Dist[j.To]) { f.Dist[j.To] = nd; f.Time[j.To] = f.Time[cur] + j.Cost; f.Parent[j.To] = cur; f.Push(j.To, nd); }
+                if (j.Off || Cost[j.To] < 0f || j.NotFor == f) continue;
+                float cost = j.Only != null && j.Only != f ? 2f * j.Cost : j.Cost;   // another bot climbs in: its ride first, as with one that sits in it (Cannons)
+                float nd = k + cost + f.Extra[j.To];
+                if (nd < f.Dist[j.To]) { f.Dist[j.To] = nd; f.Time[j.To] = f.Time[cur] + cost; f.Wait[j.To] = f.Wait[cur]; f.Parent[j.To] = cur; f.Push(j.To, nd); }
             }
         }
 
@@ -247,6 +248,13 @@ namespace ChefBots
         {
             if (jumpAt == null || from < 0) return null;
             for (Jump j = jumpAt[from]; j != null; j = j.Next) if (j.To == to && !j.Off) return j;
+            return null;
+        }
+
+        /// <summary>The same ride in this think, or null when it is gone. Where it lands may change: floors pass by there.</summary>
+        internal Jump JumpOf(Jump was)
+        {
+            for (Jump j = jumpAt != null ? jumpAt[was.From] : null; j != null; j = j.Next) if (j.Gun == was.Gun && j.Portal == was.Portal && j.Rest == was.Rest && !j.Off) return j;
             return null;
         }
 
@@ -289,7 +297,7 @@ namespace ChefBots
                         if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
                         int nb = nz * W + nx;
                         if (walkPart[nb] >= 0 || Cost[nb] < 0f || !Step(cur, nb)) continue;
-                        if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f)) continue;
+                        if (d >= 4 && (Cost[z0 * W + nx] < 0f || Cost[nz * W + x0] < 0f) && !Fits(cur, nb, z0 * W + nx, nz * W + x0)) continue;
                         walkPart[nb] = r;
                         walkQueue[tail++] = nb;
                     }
@@ -347,7 +355,7 @@ namespace ChefBots
                     for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(W - 1, cx + r); x++)
                     {
                         int i = z * W + x;
-                        if (!Open(i) || floorY[i] > p.y + 0.65f || floorY[i] < p.y - 1.5f) continue;
+                        if (!Open(i) || High(i) > p.y + 0.65f || High(i) < p.y - 1.5f) continue;
                         Vector3 q = Pos(i);
                         float d = (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z);
                         if (d < bestD) { bestD = d; best = i; }
@@ -384,7 +392,7 @@ namespace ChefBots
         {
             if (hop.Gun != null) { Load(pos); return; }
             // the ride went away (a ban, the exit left, the portal switched off: a dead trigger's bounds sit at the world's origin): route again
-            if (hop.Trigger == null || hop.Portal == null || !hop.Trigger.enabled || !hop.Portal.isActiveAndEnabled || Nav.JumpOf(hop.From, hop.To) == null)
+            if (hop.Trigger == null || hop.Portal == null || !hop.Trigger.enabled || !hop.Portal.isActiveAndEnabled || Nav.JumpOf(hop) == null)
             {
                 hop = null;
                 fresh = true;

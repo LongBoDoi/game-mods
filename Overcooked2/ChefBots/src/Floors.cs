@@ -7,12 +7,12 @@ namespace ChefBots
 {
     /// <summary>
     /// Lily pads (DLC13 lotus pads, TriggerZone): a pad sinks about 2 s after a chef touches it, even one who only
-    /// walks over it, drops whoever is on it then, and comes up again. Bots never wait on one, go over a row of them when
+    /// walks over it, drops whoever is on it then, and comes up again. Bots never wait on one (but where no firm floor is near: there they go from pad to pad), go over a row of them when
     /// none will be down as they come to it and nobody comes the other way, and get off one that sinks under them or leads nowhere now.
     /// </summary>
     internal static class Lilies
     {
-        private sealed class Lily { internal Animator Pad; internal Bounds Zone; internal float Since = -99f; }   // when it was touched
+        private sealed class Lily { internal Animator Pad; internal Bounds Zone; internal float Rim, Since = -99f; }   // how far it reaches past its zone, when it was touched
 
         // shortcut: the only kind of pad there is (tutu_11, tutu_13, rw_7): touched, it holds 1.75 s and is up again after 5.3. Another kind reads
         // as always up till its states are added here
@@ -38,8 +38,8 @@ namespace ChefBots
             if (nav == s_nav) return;
             s_nav = nav;
             s_at.Clear();
-            s_all.Clear();
-            if (nav == null) return;
+            if (nav == null) { s_all.Clear(); return; }
+            s_all.RemoveAll(l => l.Pad == null || !l.Pad.gameObject.activeInHierarchy);
             foreach (TriggerZone z in Object.FindObjectsOfType<TriggerZone>())
             {
                 // a plain pressure plate has no timer on its animator: only pads that sink
@@ -47,13 +47,20 @@ namespace ChefBots
                 Animator pad = timer != null ? (Animator)PadF.GetValue(timer) : null;
                 Collider c = z.GetComponent<Collider>();
                 if (pad == null || c == null || !c.enabled) continue;
-                s_all.Add(new Lily { Pad = pad, Zone = c.bounds });
+                int was = s_all.FindIndex(l => l.Pad == pad);
+                if (was >= 0 && Begins(pad.GetCurrentAnimatorStateInfo(0).shortNameHash) >= 0f) continue;   // a new grid while it is under: it comes up where it was
+                if (was >= 0) s_all.RemoveAt(was);
+                // its floor reaches 0.15 m past its zone on a small pad, 0.45 on a large one. By its size: under water the collider is off and its bounds are empty
+                BoxCollider floor = System.Array.Find(pad.GetComponentsInChildren<BoxCollider>(true), b => !b.isTrigger);
+                s_all.Add(new Lily { Pad = pad, Zone = c.bounds, Rim = floor != null ? 0.5f * floor.size.x * floor.transform.lossyScale.x - c.bounds.extents.x : 0.15f * z.transform.lossyScale.x });
             }
             foreach (Lily l in s_all)
-                foreach (int i in Cells(l, 0.15f)) if (!s_at.ContainsKey(i)) s_at[i] = new List<Lily> { l };
+                foreach (int i in Cells(l, l.Rim)) if (!s_at.ContainsKey(i)) s_at[i] = new List<Lily> { l };
             List<Lily> here;
             foreach (Lily l in s_all)   // beside the seam of two pads half a chef is over the other one, and one push takes him there: such a cell needs both
-                foreach (int i in Cells(l, 0.5f)) if (s_at.TryGetValue(i, out here) && !here.Contains(l)) here.Add(l);
+                foreach (int i in Cells(l, 0.5f))
+                    if (s_at.TryGetValue(i, out here)) { if (!here.Contains(l)) here.Add(l); }
+                    else if (!nav.Open(i) || nav.Cracks.Contains(i)) s_at[i] = new List<Lily> { l };   // a strip of water a chef steps over goes with its pad, also one a raft closes later
             if (Brain.Trace && s_all.Count > 0) Plugin.Log.LogInfo("lá sen: " + s_all.Count + " lá, " + s_at.Count + " ô");
         }
 
@@ -88,6 +95,13 @@ namespace ChefBots
             }
         }
 
+        /// <summary>A pad's own animation: a chef's step sets it off, no clock.</summary>
+        internal static bool Moves(Animator a)
+        {
+            Build();
+            return s_all.Exists(l => l.Pad == a);
+        }
+
         internal static bool On(int cell)
         {
             Build();
@@ -106,6 +120,12 @@ namespace ChefBots
         internal static bool Down(int cell, float secs)
         {
             return Wait(cell, secs) > 0f;
+        }
+
+        /// <summary>A pad that bears a chef who comes to it <paramref name="secs"/> from now, and long enough to go on from there.</summary>
+        internal static bool Bears(int cell, float secs)
+        {
+            return On(cell) && !Down(cell, secs) && !Down(cell, secs + 1.2f);
         }
 
         internal static bool Any { get { Build(); return s_at.Count > 0; } }
@@ -153,12 +173,17 @@ namespace ChefBots
         /// <summary>The route goes on over lily pads that can't be crossed now: wait on firm floor till they can, out of the way of a chef who comes off them, but never for long.</summary>
         private bool PadAhead(int next, int at, Vector3 dir)
         {
+            if (Lilies.On(at))   // no firm floor near (OffPad): better wait on this pad, till it sinks too, than walk on into the water
+            {
+                padWait = -1f;
+                return goalsFor != this && PadsShut(Speed) && comer == null;
+            }
             // a bot that waits there already: stop well behind it, or what this one carries pushes it into the water
             Vector3 pos = Chef.transform.position;
             Bot front = Team.Bots.Find(b => b != this && b.PadWaits && b.Chef != null && Flat(b.Chef.transform.position, pos) < 2.3f && Vector3.Dot(b.Chef.transform.position - pos, dir) > 0f);
             // the next step too: it may cut a corner of the route. Behind another bot only once the pads are up now: that one starts first.
             // And who waits for these pads with a more urgent job goes first, or they are under again for that one
-            if (Lilies.On(at) || !(front != null || Lilies.On(next))
+            if (!(front != null || Lilies.On(next))
                 || !(PadsShut(Speed) || (front != null && PadsShut(1000f)) || Lilies.Down(next, 0.1f) || Team.Bots.Exists(b => b.PadWaits && b.padFront != this && First(b) && b.row.Exists(row.Contains)))) { padWait = -1f; return false; }
             if (!PadWaits) padWait = Time.time;
             padFrame = Time.frameCount;
@@ -184,11 +209,15 @@ namespace ChefBots
             return its > own || (its == own && o.Index < Index);
         }
 
-        // a straight run to there, off the route's own cells, crosses a pad that is down by then
+        // a straight run to there, off the route's own cells, crosses a pad that is down by then, or the corner of a lift that goes under
         private bool Sinks(Vector3 a, Vector3 b, float speed)
         {
             float len = Flat(a, b);
-            for (float d = 0f; d < len; d += 0.2f) if (Lilies.Down(Nav.Index(Vector3.Lerp(a, b, d / len)), d / speed)) return true;
+            for (float d = 0f; d < len; d += 0.2f)
+            {
+                Vector3 p = Vector3.Lerp(a, b, d / len);
+                if (Lilies.Down(Nav.Index(p), d / speed) || Nav.Dives(p, d / speed)) return true;
+            }
             return false;
         }
 
@@ -232,7 +261,7 @@ namespace ChefBots
             return Flat(c.transform.position, at) < 0.9f && Vector3.Angle(way, at - last) > 120f && Vector3.Dot(way, Chef.transform.position - c.transform.position) > 0f;
         }
 
-        /// <summary>On a lily pad that is about to sink, and not just running over it, or with the way on over the next ones shut: step off to the nearest firm floor.</summary>
+        /// <summary>On a lily pad that is about to sink, and not just running over it, or with the way on over the next ones shut: step off to the nearest firm floor, or with none near on to another pad before this one sinks.</summary>
         private bool OffPad()
         {
             Vector3 pos = Chef.transform.position;
@@ -241,17 +270,24 @@ namespace ChefBots
             if (pad == null) { onPad = null; onPadSince = 0f; return false; }
             bool leaving = onPadSince < 0f;   // on its way off: all the way to firm floor
             if (pad != onPad) { onPad = pad; if (!leaving) onPadSince = Time.time; }
-            bool sinks = (Job == null || Time.time - onPadSince > 0.5f) && Lilies.Down(at, 0.5f);
-            if (Field == null || (!leaving && !sinks && (Job == null || phase != Phase.Walk || fresh || !PadsShut(Speed)))) return false;
+            bool soon = Lilies.Down(at, 0.5f), sinks = soon && (Job == null || phase != Phase.Walk || Time.time - onPadSince > 0.5f);
+            bool hops = goalsFor == this && goals.Count == 1 && pad != Lilies.Of(goals[0]) && Lilies.Bears(goals[0], 0f);   // on its way to another pad: all the way, also over a third one
+            if (Field == null || (!leaving && !hops && !sinks && (Job == null || phase != Phase.Walk || fresh || !PadsShut(Speed)))) return false;
             int best = -1;
             float bestD = float.MaxValue;
             s_cells.Clear();
             Nav.Near(pos, 0f, 4f, s_cells);
             foreach (int c in s_cells)
-                if (!Lilies.On(c) && Field.Dist[c] < bestD && Free(c)) { bestD = Field.Dist[c]; best = c; }   // where a chef stands it would stop short, on the pad
+            {
+                bool on = Lilies.On(c);
+                if (on && !((soon || hops) && Lilies.Of(c) != pad && Field.Wait[c] == 0f && Lilies.Bears(c, Secs(c)))) continue;
+                float d = Field.Dist[c] + (on ? 1000f : 0f);
+                if (d < bestD && Free(c)) { bestD = d; best = c; }   // where a chef stands it would stop short, on the pad
+            }
             if (best < 0) return false;
-            if (Brain.Trace && !leaving) Plugin.Log.LogInfo("máy " + (Index + 1) + ": rời lá sen ở " + pos.ToString("F1"));
-            onPadSince = -99f;
+            bool firm = !Lilies.On(best);
+            if (Brain.Trace && !leaving && !hops) Plugin.Log.LogInfo("máy " + (Index + 1) + (firm ? ": rời lá sen ở " : ": sang lá sen khác từ ") + pos.ToString("F1"));
+            if (firm) onPadSince = -99f;
             ReleaseUse();
             goals.Clear();
             goals.Add(best);
@@ -275,6 +311,22 @@ namespace ChefBots
             iceSeen = true;
             return true;
         }
+
+        /// <summary>Stand still: on ice that takes a stick against the slide; in the wind or on a walkway a step back once carried off the spot
+        /// (any push of the stick is a full run: leaning against a light gust ran chefs off the edge).</summary>
+        private void Halt()
+        {
+            Vector3 pos = Chef.transform.position, off = stoodAt - pos;
+            off.y = 0f;
+            float d = off.magnitude;
+            if (Time.time > stoodTill || d > 1f) { stoodAt = pos; d = 0f; }
+            stoodTill = Time.time + 0.3f;
+            if (d < 0.2f || Nav.DriftAt(pos) == Vector3.zero) off = Vector3.zero;
+            if (!Glide(off, off.magnitude)) Pad.Steer(off);
+        }
+
+        private Vector3 stoodAt;
+        private float stoodTill;
 
         /// <summary>On ice: a speed the chef can still stop from in <paramref name="room"/> metres, held by pulsing the stick
         /// (any push is a full run: GetControlAxis normalises it). False off ice: the caller steers as usual.</summary>

@@ -44,10 +44,12 @@ def rot(yaw=0, pitch=0, roll=0):
 
 
 LOD = 0  # 1 halves the balls' detail: tickets are drawn finely, the models in the kitchen are small on screen
+fewer = lambda n: max(5, round(n * 0.6)) if LOD else n  # sides of something round, for the same reason
+GLOW = 2.0  # this gloss, or more: the triangles shine by themselves, whatever the light, in the game (own.materials) and on the ticket
 
 
 class Clay:
-    """A bag of coloured triangles: P (n,3,3) corners, N (n,3,3) corner normals, C (n,3) colours, G (n) gloss 0..1."""
+    """A bag of coloured triangles: P (n,3,3) corners, N (n,3,3) corner normals, C (n,3) colours, G (n) gloss 0..1, or GLOW."""
 
     def __init__(self):
         self.p, self.n, self.c, self.g = [], [], [], []
@@ -70,6 +72,10 @@ class Clay:
     def arrays(self):
         return (np.concatenate(self.p), np.concatenate(self.n), np.concatenate(self.c), np.concatenate(self.g)) if self.p \
             else (np.zeros((0, 3, 3)), np.zeros((0, 3, 3)), np.zeros((0, 3)), np.zeros(0))
+
+    def shining(self):
+        """Which triangles glow."""
+        return self.arrays()[3] >= GLOW
 
     def put(self, other, at=(0, 0, 0), yaw=0, pitch=0, roll=0, scale=1.0):
         """Add a copy of another model."""
@@ -230,6 +236,21 @@ class Clay:
         return p.min(0), p.max(0)
 
 
+class Painted(Clay):
+    """A shape that wears a picture of its own instead of the palette's colours, such as a sea floor with pools of light: seen from
+    above the picture covers x0 to x1 and z0 to z1, north up. paint: a function that makes the picture. An RGBA picture makes it
+    see-through and as bright as painted: the light round a lamp."""
+
+    def __init__(self, paint, x0, z0, x1, z1):
+        super().__init__()
+        self.paint, self.span = paint, (x0, z0, x1, z1)
+
+    def uvs(self):
+        """The place in the picture of every corner: (n, 3, 2), from 0 to 1, up and to the right."""
+        (x0, z0, x1, z1), p = self.span, self.arrays()[0]
+        return np.stack([(p[..., 0] - x0) / (x1 - x0), (p[..., 2] - z0) / (z1 - z0)], -1)
+
+
 _ICO = {}
 
 
@@ -347,6 +368,8 @@ def picture(clay, size=256, pitch=48, yaw=0, outline="#3a2416", over=4):
     spec = np.clip(n @ h, 0, 1) ** 42 * G[t] * (0.25 + 0.75 * lit)
     rim = (1 - np.clip(n @ toeye, 0, 1)) ** 3 * 0.10
     col = np.clip(alb * light + spec[:, None] * 0.85 + rim[:, None] * alb, 0, 1)
+    glows = G[t] >= GLOW
+    col[glows] = np.clip(alb[glows] * (1.0 + 0.12 * diff[glows, None]), 0, 1)
     img = np.zeros((S, S, 4))
     img[on, :3], img[on, 3] = col, 1
     # inner lines where the depth jumps, then the outline round the whole dish
@@ -364,6 +387,20 @@ def picture(clay, size=256, pitch=48, yaw=0, outline="#3a2416", over=4):
     fat = np.asarray(solid.filter(ImageFilter.GaussianBlur(grow / 3)).point(lambda v: 255 if v > 22 else 0)) > 0
     ring = fat & ~on
     img[ring, :3], img[ring, 3] = rgb(outline), 1
+    if glows.any():  # light spills over what stands beside it, and a little way into the air
+        shine = np.zeros((S, S, 4))
+        shine[on] = np.concatenate([col, np.ones((len(col), 1))], 1) * glows[:, None]
+        for r in (S // 60, S // 30, S // 24):
+            shine = np.stack([_blur(shine[..., i], r) for i in range(4)], -1)
+        hue, far = shine[..., :3] / np.maximum(shine[..., 3:], 1e-6), np.clip(shine[..., 3:] * 1.7, 0, 1)
+        edge = np.clip(np.minimum(np.arange(S), np.arange(S)[::-1]) / (S * 0.045), 0, 1)
+        far = far * np.minimum(edge[:, None], edge[None, :])[..., None]  # it fades before the picture ends
+        lit = on.copy()
+        lit[on] = ~glows
+        img[lit, :3] = 1 - (1 - img[lit, :3]) * (1 - hue[lit] * far[lit] * 0.45)
+        img[ring, :3] = img[ring, :3] * (1 - far[ring] * 0.7) + hue[ring] * far[ring] * 0.6
+        air = ~(on | ring)
+        img[air, :3], img[air, 3:] = hue[air], far[air] * 0.8
     pic = Image.fromarray((img * 255).astype(np.uint8), "RGBA")
     # premultiply before shrinking so the transparent pixels don't darken the rim
     a = np.asarray(pic).astype(np.float32) / 255
@@ -387,10 +424,31 @@ def hollow(clay, yaw=0, pitch=48, size=160):
 
 
 def on_plate(clay):
-    """The dish laid into the game's plate: its middle stands 4 mm above y = 0 and its rim rises, so what lies flat would be hidden under it."""
-    (p, *rest), laid = clay.arrays(), Clay()
-    p[..., 1] += np.interp(np.hypot(p[..., 0], p[..., 2]), (0.1, 0.25, 0.265, 0.36), (0.006, 0.031, 0.037, 0.05))
-    laid.p, laid.n, laid.c, laid.g = ([a] for a in (p, *rest))
+    """The dish laid into the game's plate: its middle stands 4 mm above y = 0 and its rim rises, so what lies flat would be hidden under it. A bowl, or
+    what else stands in the hollow, rises as a whole; what reaches the rim bends with it. What a dish has below y = 0 is hidden in the plate on purpose."""
+    rise = lambda p: np.interp(np.hypot(p[..., 0], p[..., 2]), (0.1, 0.25, 0.265, 0.36), (0.006, 0.031, 0.037, 0.05))
+    (p, n, col, gloss), laid = clay.arrays(), Clay()
+    whole = (rise(p) - p[..., 1])[p[..., 1] > -0.001].max()
+    if whole < 0.03:
+        laid.p, laid.n, laid.c, laid.g = [p + (0, whole, 0)], [n], [col], [gloss]
+        return laid
+    for _ in range(40):  # large faces are halved until they bend like the small ones under and above them, or thin layers would come through each other
+        i, b = np.arange(len(p)), p[:, [1, 2, 0]]
+        off = np.abs(rise((p + b) / 2) - (rise(p) + rise(b)) / 2)
+        k, fine = np.linalg.norm(p - b, axis=2).round(6).argmax(1), off.max(1) < 0.0015  # across the longest side: so all of them end up small. Rounded: of two alike it is the first on every computer
+        laid.p.append(p[fine]), laid.n.append(n[fine]), laid.c.append(col[fine]), laid.g.append(gloss[fine])
+        halves = []
+        for a in (p, n):
+            one, two, three = (a[i, (k + j) % 3][~fine] for j in range(3))
+            mid = (one + two) / 2
+            if a is n:  # as long as the others; between two that look opposite ways it is the first
+                long = np.linalg.norm(mid, axis=1, keepdims=True)
+                mid = np.where(long > 0.1, mid / np.maximum(long, 0.1), one)
+            halves.append(np.concatenate([np.stack([one, mid, three], 1), np.stack([mid, two, three], 1)]))
+        (p, n), col, gloss = halves, np.tile(col[~fine], (2, 1)), np.tile(gloss[~fine], 2)
+    assert not len(p), "a face that cannot be bent to the plate"
+    for p in laid.p:
+        p[..., 1] += rise(p)
     return laid
 
 
@@ -398,9 +456,10 @@ def on_plate(clay):
 class Palette:
     """One little texture for every dish: each colour used is one texel."""
     levels = 31  # 5 bits a channel: shades nobody can tell apart share a texel. A set with wide soft gradients asks for 255
+    width = 64  # texels: room for 4096 colours
 
-    def __init__(self, width=64):
-        self.w, self.idx = width, {}
+    def __init__(self):
+        self.w, self.idx = self.width, {}
 
     def uv(self, c):
         k = tuple(int(round(v * self.levels)) for v in np.clip(c, 0, 1))
@@ -421,11 +480,15 @@ def mesh_tree(clay, palette, template, name):
     import copy
     P, N, C, _ = clay.arrays()
     assert (np.linalg.norm(N, axis=2) > 0.5).all(), f"{name}: corners without a normal are drawn white"
-    seen, verts, idx = {}, [], []
-    uvs = [palette.uv(c) for c in C]
-    for i in range(len(P)):
+    seen, verts, idx, part = {}, [], [], []  # part: where the indices of a second material begin
+    painted = isinstance(clay, Painted)
+    glow = clay.shining() & (not painted)  # what is painted wears its one picture
+    uvs = clay.uvs() if painted else [[palette.uv(c)] * 3 for c in C]
+    for i in np.argsort(glow, kind="stable"):  # what glows comes last
+        if glow[i] and not part:
+            part = [len(idx)]
         for j in range(3):
-            v = (*np.round(P[i, j] * 4096) / 4096, *np.round(N[i, j] * 128) / 128, *uvs[i])  # powers of two: the bundle packs 15 % smaller
+            v = (*np.round(P[i, j] * 4096) / 4096, *np.round(N[i, j] * 128) / 128, *uvs[i][j])  # powers of two: the bundle packs 15 % smaller
             if v not in seen:
                 seen[v] = len(verts)
                 verts.append(v)
@@ -437,9 +500,10 @@ def mesh_tree(clay, palette, template, name):
     chan = [{"stream": 0, "offset": 0, "format": 0, "dimension": 0} for _ in t["m_VertexData"]["m_Channels"]]
     for k, off, dim in ((0, 0, 3), (1, 12, 3), (3, 24, 2)):  # 2017.4: 0 position, 1 normal, 2 colour, 3 uv0
         chan[k].update(offset=off, dimension=dim)
+    ends = [0, *(n for n in part if n), len(idx)]
     t.update(m_Name=name, m_IndexFormat=0, m_IndexBuffer=struct.pack(f"<{len(idx)}H", *idx), m_LocalAABB=aabb, m_MeshCompression=0,
-             m_SubMeshes=[{**t["m_SubMeshes"][0], "firstByte": 0, "indexCount": len(idx), "topology": 0, "baseVertex": 0,
-                           "firstVertex": 0, "vertexCount": len(verts), "localAABB": aabb}])
+             m_SubMeshes=[{**t["m_SubMeshes"][0], "firstByte": 2 * a, "indexCount": b - a, "topology": 0, "baseVertex": 0,
+                           "firstVertex": min(idx[a:b]), "vertexCount": max(idx[a:b]) + 1 - min(idx[a:b]), "localAABB": aabb} for a, b in zip(ends, ends[1:])])
     t["m_VertexData"] = {**t["m_VertexData"], "m_CurrentChannels": 0b1011, "m_VertexCount": len(verts), "m_Channels": chan,
                          "m_DataSize": b"".join(struct.pack("<8f", *v) for v in verts)}
     return t

@@ -33,7 +33,10 @@ namespace ChefBots
                 if (g == null || !g.isActiveAndEnabled || g.m_target == null || g.m_attachPoint == null || g.m_button == null) continue;
                 Vector3 aim = g.m_target.position, fly = aim - g.transform.position;   // read live: a terminal turns some
                 fly.y = 0f;
-                int to = NearestOpen(aim + fly.normalized * 0.4f);   // the landing slides the chef on a little
+                Vector3 land = aim + fly.normalized * 0.4f;   // the landing slides the chef on a little
+                int to = NearestOpen(land), firm = LayerOf(to) >= 0 ? Around(WorldIndex(land), land, c => LayerOf(c) < 0) : -1;   // NearestOpen looks round only on the floor that lies there
+                // not a floor that passes by there. Of a stream of floes another one lies there by the time he lands, and he runs straight on over it: to the shore beside it
+                if (firm >= 0 && (Floe(to) || (Pos(firm) - land).magnitude < 2f * Cell)) to = firm;
                 if (to < 0) continue;
                 key = Drops(to, key);
                 float until;
@@ -66,10 +69,9 @@ namespace ChefBots
                     gunSides[g] = sides;
                     if (Brain.Trace && told.Add(g)) Plugin.Log.LogInfo("pháo " + g.name + " ở " + g.transform.position.ToString("F1") + " bắn tới " + Pos(to).ToString("F1") + ", nút " + button + ", " + sides.Count + " chỗ vào");
                 }
-                float cost = (0.5f + Mathf.Max(1.5f, walk) + 0.8f + 0.5f) * 6f / Cell;   // climb in, wait for the gunner and the light, fly, land
+                float cost = (0.5f + Mathf.Max(1.5f, walk) + 0.8f + 0.5f) * 6f / Cell + Brain.Flat(land, Pos(to)) / Cell;   // climb in, wait for the gunner and the light, fly, land, and on to the shore
                 if (inside != null) cost *= 2f;   // a bot sits in it: its ride first (the next rider waits beside it, Load)
                 else if (Flying(g)) cost += 1.3f * 6f / Cell;   // the flight under way lands first
-                Jump door = null;
                 foreach (int i in sides)
                 {
                     if (!Open(i) || (sideBan.TryGetValue(i, out until) && until > Time.time)) continue;
@@ -81,9 +83,8 @@ namespace ChefBots
                     jumpAt[i] = j;
                     Jumps.Add(j);
                     key = key * 31 + i * 7919 + to;
-                    if (door == null) door = j;
+                    if (walkPart == null || !doors.Exists(d => d.Gun == g && walkPart[d.From] == walkPart[i])) doors.Add(j);   // for Across: one in each region beside it, for behind it may lie a strip no chef gets to
                 }
-                if (door != null) doors.Add(door);
             }
             return key;
         }
@@ -144,6 +145,28 @@ namespace ChefBots
         {
             ServerInteractable i = g.GetComponent<ServerInteractable>();
             return i != null && i.CanInteract(chef.gameObject);
+        }
+
+        /// <summary>A chef fired now comes down on floor: where floors pass by under the target (a stream of islands), one lies there by then.</summary>
+        internal bool Lands(Cannon g)
+        {
+            Vector3 at = g.m_target.position, fly = at - g.transform.position;
+            fly.y = 0f;
+            at += fly.normalized * 0.4f;
+            int c = WorldIndex(at);
+            if (decks == null || (c >= 0 && Open(c))) return true;
+            bool known = false;
+            foreach (Deck d in decks)
+            {
+                if (d.Reel == null || Blind(d)) continue;
+                known = true;
+                Placed(d, Mathf.RoundToInt((Time.time + 0.95f) / Reel.Step));   // the flight's time
+                c = CellOn(decks.IndexOf(d), at);
+                bool on = c >= 0 && Within(c);
+                Placed(d);
+                if (on) return true;
+            }
+            return !known;
         }
 
         /// <summary>The cannon's button is lit: a press now fires it.</summary>
@@ -245,11 +268,11 @@ namespace ChefBots
         private void Load(Vector3 pos)
         {
             Cannon g = hop.Gun;
-            Nav.Jump ride = Nav.JumpOf(hop.From, hop.To);
-            // gone (banned, a player in it, no gunner now), another bot's (the one that came first), or this bot must fire it: route again
-            if (g == null || ride == null || (ride.Only != null && ride.Only != Field) || ride.NotFor == Field) { hop = null; fresh = true; Pad.Steer(Vector3.zero); return; }
-            // a bot in it or its flight under way: wait here for the turn (the 1.5 s below don't run)
-            if (Nav.Loaded(g) != null || Nav.Flying(g)) { hopSince = Time.time; Pad.Steer(Vector3.zero); return; }
+            Nav.Jump ride = Nav.JumpOf(hop);
+            // gone (banned, a player in it, no gunner now), or this bot must fire it: route again
+            if (g == null || ride == null || ride.NotFor == Field) { hop = null; fresh = true; Pad.Steer(Vector3.zero); return; }
+            // another bot's turn (the one that came first), one in it or its flight under way: wait here (the 1.5 s below don't run)
+            if ((ride.Only != null && ride.Only != Field) || Nav.Loaded(g) != null || Nav.Flying(g)) { hopSince = Time.time; Pad.Steer(Vector3.zero); return; }
             if (Time.time - hopSince > 1.5f)
             {
                 if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": pháo không nhận ở " + pos.ToString("F1"));
@@ -265,6 +288,9 @@ namespace ChefBots
             GameObject held = Kitchen.Held(Chef);
             bool aimed = held != null ? Kitchen.Targets(Chef, g.gameObject) && Kitchen.WouldPlace(Chef, g.gameObject)
                 : Kitchen.InteractableIs(Chef, g.gameObject) && Nav.Takes(g, Chef);
+            // straight on, what he holds can stop him a hand's breadth out of the scan's reach: side on it sticks out less. Away from the button, which the scan would take
+            if (!aimed && held != null && Time.time - hopSince > 0.4f && !NearDeadly(Nav.Index(pos), 2))
+                to = Quaternion.Euler(0f, Vector3.Cross(to, g.m_button.transform.position - pos).y < 0f ? 50f : -50f, 0f) * to;
             if (!aimed || Vector3.Angle(Chef.transform.forward, to) > 60f) { Pad.Steer(to); return; }   // turn to it; the cannon stops the chef
             Pad.Steer(Vector3.zero);
             if (Time.time - hopSince < 0.25f) return;   // a think sees it boarding first: two bots climbing into two cannons at once were each other's only gunner
@@ -292,7 +318,7 @@ namespace ChefBots
             Station s = j.To;
             if (!Approach(s, s.Target, s.Pos, true)) return;
             Still(s);
-            if (Time.time < nextPickup || !Kitchen.InteractableIs(Chef, g.m_button) || !Nav.Armed(g, Chef)) return;   // not lit yet: wait there
+            if (Time.time < nextPickup || !Kitchen.InteractableIs(Chef, g.m_button) || !Nav.Armed(g, Chef) || !Nav.Lands(g)) return;   // not lit yet: wait there
             nextPickup = Time.time + 0.5f;
             if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": bấm nút pháo " + g.name);
             Pad.Use.Tap();

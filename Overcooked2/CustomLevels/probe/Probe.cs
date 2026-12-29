@@ -138,8 +138,9 @@ public class LevelProbe : BaseUnityPlugin
             { if (a == "CLICK:confirm") d.Confirm(); else if (a == "CLICK:decline") d.Decline(); else d.Cancel(); }
         else if (a.StartsWith("LANG:")) AppDomain.CurrentDomain.SetData("com.manhl.overcooked2.language", a.Substring(5));
         else if (a == "MENU") Menu();
-        else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0, true);
-        else if (a.StartsWith("RAW")) Cook(a.Length > 4 ? int.Parse(a.Substring(4)) : 0, false);
+        else if (a.StartsWith("COOK")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0, 1f);
+        else if (a.StartsWith("RAW")) Cook(a.Length > 4 ? int.Parse(a.Substring(4)) : 0, 0f);
+        else if (a.StartsWith("BURN")) Cook(a.Length > 5 ? int.Parse(a.Substring(5)) : 0, 2.2f);
         else if (a == "HEAT") foreach (ServerCookingHandler h in ServerCookingHandler.GetCookingHandlers()) { var own = Own(Seen(h)); Logger.LogInfo("HEAT " + h.name + " " + h.transform.position + " " + h.GetCookingProgress() + " s of " + h.AccessCookingTime + ", the client has " + h.GetComponent<ClientCookingHandler>().GetCookingProgress() + " and shows " + (own != null ? own.name : "nothing of ours")); }
         else if (a == "INSIDE") { var all = Utensils(); var sum = new[] { 0, 0, all.Length }; foreach (var box in all) StartCoroutine(Inside(box, sum)); }
         else if (a == "SERVE") Serve();
@@ -462,7 +463,7 @@ public class LevelProbe : BaseUnityPlugin
                                 {
                                     station = stations.First(s => s != null && s.InspectItem() == box.gameObject);
                                     food = box.gameObject;
-                                    Fill(box, boxes[box].First(j => AssembledDefinitionNode.Matching(j, part)), true);
+                                    Fill(box, boxes[box].First(j => AssembledDefinitionNode.Matching(j, part)), 1f);
                                 }
                                 if (food == null)
                                 {
@@ -567,13 +568,14 @@ public class LevelProbe : BaseUnityPlugin
         return bowl && job is CookedCompositeOrderNode ? ((CompositeOrderNode)job.m_composition[0]).m_composition : job.m_composition;
     }
 
-    private static void Fill(ServerIngredientContainer box, CompositeOrderNode job, bool done)
+    // share: of the time that it takes: 0 raw, 1 ready, more than 2 burnt
+    private static void Fill(ServerIngredientContainer box, CompositeOrderNode job, float share)
     {
         var mix = box.GetComponent<ServerMixingHandler>(); var hob = box.GetComponent<ServerCookingHandler>();
         box.Empty();
         bool baked = job is CookedCompositeOrderNode;
-        if (mix != null) mix.SetMixingProgress(done || baked ? mix.AccessMixingTime : 0f);
-        if (hob != null) hob.SetCookingProgress(done && baked ? hob.AccessCookingTime * 1.01f : 0f); // cooked only above its time
+        if (mix != null) mix.SetMixingProgress(mix.AccessMixingTime * (baked ? 1f : share));
+        if (hob != null) hob.SetCookingProgress(baked ? hob.AccessCookingTime * 1.01f * share : 0f); // cooked only above its time
         foreach (var c in Raw(job, mix != null)) box.AddIngredient(c.Convert());
     }
 
@@ -583,15 +585,15 @@ public class LevelProbe : BaseUnityPlugin
             .OrderBy(b => b.transform.position.x + 100 * b.transform.position.z).ToArray();
     }
 
-    // COOK, COOK:3: fill every pot, pan... with the first or the fourth thing that is made in it, ready to serve. RAW, RAW:3: not cooked yet.
-    private void Cook(int which, bool done)
+    // COOK, COOK:3: fill every pot, pan... with the first or the fourth thing that is made in it, ready to serve. RAW, RAW:3: not cooked yet. BURN: burnt.
+    private void Cook(int which, float share)
     {
         foreach (ServerIngredientContainer box in Utensils())
         {
             var jobs = Jobs(box);
             if (jobs.Length == 0) continue;
             var pick = jobs[(which + (int)Mathf.Abs(box.transform.position.x * 7f)) % jobs.Length];
-            Fill(box, pick, done);
+            Fill(box, pick, share);
             Logger.LogInfo("COOK " + box.name + " " + box.transform.position + " " + pick.name);
         }
     }
@@ -615,7 +617,7 @@ public class LevelProbe : BaseUnityPlugin
         foreach (CompositeOrderNode job in Jobs(box))
             foreach (bool done in new[] { false, true })
             {
-                Fill(box, job, done);
+                Fill(box, job, done ? 1f : 0f);
                 Transform own = null; Transform[] seen = null; bool good = false;
                 for (int i = 0; i < 20 && !good; i++)  // the game may need some frames to tell its client what is in there
                 {
@@ -683,7 +685,7 @@ public class LevelProbe : BaseUnityPlugin
                 {
                     OrderDefinitionNode dish = Dishes().FirstOrDefault(d => d.m_platingStep == kind && AssembledDefinitionNode.Matching(d, job));
                     if (dish == null) continue;
-                    Fill(box, job, true);
+                    Fill(box, job, 1f);
                     var empty = new ServerPlate.IngredientContainerAdapter(plate.GetComponent<ServerIngredientContainer>());  // the test puts the food in it
                     Logger.LogInfo("POUR " + dish.name + " " + box.name + " " + box.transform.position + " " + kind.name + " " + plate.GetComponent<Plate>().CanPlaceOnPlate(box.gameObject, empty));
                 }

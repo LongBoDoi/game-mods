@@ -1,7 +1,8 @@
 """Put our own dishes into an info bundle: for each a CustomRecipeSO, its model and its ticket icon.
 
 Object types (and the CustomRecipeSO script) that the bundle lacks are taken from another installed set's info bundle;
-only the types, never its content. Models are lvgen.clay meshes that share one palette texture and one material."""
+only the types, never its content. Models are lvgen.clay meshes that share one palette texture and two materials, clay and glow;
+a clay.Painted has its own."""
 import copy
 import hashlib
 import math
@@ -13,7 +14,8 @@ from UnityPy.export.Texture2DConverter import image_to_texture2d
 
 from lvgen import clay
 
-BUILTIN, DIFFUSE = "resources/unity_builtin_extra", 7  # Legacy Shaders/Diffuse: in every Mac and Windows player, so we ship no shader
+BUILTIN = "resources/unity_builtin_extra"  # Unity's own shaders, in every Mac and Windows player, so we ship none:
+SHADERS = dict(clay=7, glow=6, light=10770)  # Legacy Shaders/Diffuse; VertexLit, to which that one falls back; UI/Default, which can be seen through
 NONE = {"m_FileID": 0, "m_PathID": 0}
 C01, C02, C03 = "cab-4558fbec2b8aed34ce01f9819ecf7c45", "cab-fda47fdffa73dbc8c09f84c1b164339b", "cab-8def1e947f120a70ff0092bb160ac4c0"  # common01 to common03
 # What is done to food: CustomRecipeSO.type (1 put together, 2 cooked, 3 mixed), the cooking step, its sign on the ticket
@@ -48,10 +50,18 @@ def local(name):
     return {"m_FileID": 0, "m_PathID": pid_of(name)}
 
 
+def materials(name, shape):
+    """The materials that a mesh wears, one for each of its parts as clay.mesh_tree writes them."""
+    if isinstance(shape, clay.Painted):
+        return [name + "/paint"]
+    glow = shape.shining()
+    return [m for m, on in (("clay", not glow.all()), ("glow", glow.any())) if on]
+
+
 class Adder:
     def __init__(self, sf, tts, source=None):
         """sf: the info bundle's file; tts: its edited typetrees {pathID: tree}; source: the bundle to take types from."""
-        self.sf, self.tts, self.kind, self.made = sf, tts, {}, {}  # made: recipe name -> uID
+        self.sf, self.tts, self.kind, self.made, self.wears = sf, tts, {}, {}, {}  # made: recipe name -> uID; wears: mesh name -> its materials
         if source:
             self.src = [f for f in list(UnityPy.load(source).files.values())[0].files.values() if hasattr(f, "objects")][0]
 
@@ -168,17 +178,20 @@ class Adder:
                         m_Pivot=dict(x=0.5, y=0.5), m_Extrude=1, m_IsPolygon=False, m_AtlasTags=[], m_SpriteAtlas=dict(NONE), m_RD=rd, m_PhysicsShape=[],
                         m_RenderDataKey=[{f"data[{i}]": k for i, k in enumerate(key)}, 21300000])
 
-    def material(self, name, texture):
+    def material(self, name, texture, kind="clay"):
+        """kind: one of SHADERS. glow shines by itself: its shader doubles what it gets, so emission 0.45 and a bit of daylight show the texture about as bright as it is."""
         tex = ["_MainTex", dict(m_Texture=local(texture), m_Scale=dict(x=1.0, y=1.0), m_Offset=dict(x=0.0, y=0.0))]
-        return self.add(name, "Material", m_Name=name, m_Shader={"m_FileID": self.fid(BUILTIN), "m_PathID": DIFFUSE}, m_ShaderKeywords="", m_LightmapFlags=4,
+        grey = lambda name, k: [name, dict(r=k, g=k, b=k, a=1.0)]
+        return self.add(name, "Material", m_Name=name, m_Shader={"m_FileID": self.fid(BUILTIN), "m_PathID": SHADERS[kind]}, m_ShaderKeywords="", m_LightmapFlags=4,
                         m_EnableInstancingVariants=False, m_DoubleSidedGI=False, m_CustomRenderQueue=-1, stringTagMap=[], disabledShaderPasses=[],
-                        m_SavedProperties=dict(m_TexEnvs=[tex], m_Floats=[], m_Colors=[["_Color", dict(r=1.0, g=1.0, b=1.0, a=1.0)]]))
+                        m_SavedProperties=dict(m_TexEnvs=[tex], m_Floats=[], m_Colors=[grey("_Color", 0.15), grey("_Emission", 0.45), grey("_SpecColor", 0.0)] if kind == "glow" else [grey("_Color", 1.0)]))
 
     def mesh(self, name, shape, palette):
         sample, _ = self.sample("Mesh")
+        self.wears[name] = materials(name, shape)
         self.add(name + "/mesh", "Mesh", **clay.mesh_tree(shape, palette, sample.read_typetree(), name))
 
-    def model(self, name, material, *meshes, scale=1.0):
+    def model(self, name, *meshes, scale=1.0):
         """A prefab showing meshes: (mesh name, x, y, z, yaw). One mesh at the origin needs no children."""
         def node(key, mesh, at, yaw, father, kids):
             size = 1.0 if father else float(scale)
@@ -189,7 +202,7 @@ class Adder:
                      m_LocalScale=dict(x=size, y=size, z=size), m_Children=[local(k + "/tr") for k in kids], m_Father=local(father + "/tr") if father else dict(NONE))
             if mesh:
                 self.add(key + "/mf", "MeshFilter", m_GameObject=local(key), m_Mesh=local(mesh + "/mesh"))
-                self.add(key + "/mr", "MeshRenderer", m_GameObject=local(key), m_Enabled=True, m_Materials=[local(material)], m_StaticBatchInfo=dict(firstSubMesh=0, subMeshCount=0),
+                self.add(key + "/mr", "MeshRenderer", m_GameObject=local(key), m_Enabled=True, m_Materials=[local(m) for m in self.wears[mesh]], m_StaticBatchInfo=dict(firstSubMesh=0, subMeshCount=0),
                          m_StaticBatchRoot=dict(NONE), m_ProbeAnchor=dict(NONE), m_LightProbeVolumeOverride=dict(NONE), m_AdditionalVertexStreams=dict(NONE))
         if len(meshes) == 1 and not any(meshes[0][1:]):
             return node(name, meshes[0][0], (0.0, 0.0, 0.0), 0, None, [])

@@ -83,6 +83,17 @@ namespace ChefBots
 
         internal bool Steering { get { return MoveX.Amount != 0f || MoveY.Amount != 0f; } }
 
+        /// <summary>The world direction Steer last set (zero: stands).</summary>
+        internal Vector3 Way
+        {
+            get
+            {
+                PlayerControls.MovementData m = Chef.Movement;
+                return new Vector3(m.XAxisAllignment == PlayerControls.InversionType.Inverted ? -MoveX.Amount : MoveX.Amount, 0f,
+                    m.YAxisAllignment == PlayerControls.InversionType.Inverted ? MoveY.Amount : -MoveY.Amount);
+            }
+        }
+
         internal void ReleaseAll()
         {
             Pickup.Hold(false);

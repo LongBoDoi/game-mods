@@ -194,6 +194,7 @@ public class BotProbe : BaseUnityPlugin
     // where a chef went in its last two seconds before it fell off the kitchen
     private void Falls(float t)
     {
+        if (t < 1f) return;   // at the start they hang a metre up
         foreach (PlayerControls c in chefs)
         {
             if (c == null) continue;
@@ -960,7 +961,7 @@ public class BotProbe : BaseUnityPlugin
         {
             GameObject pf = sp.m_itemPrefab;
             string parts = "";
-            if (pf != null) foreach (Component c in pf.GetComponentsInChildren<Component>(true)) if (!(c is Transform) && !(c is Renderer) && !(c is MeshFilter)) parts += " " + c.GetType().Name + (c.gameObject != pf ? "@" + c.gameObject.name : "");
+            if (pf != null) foreach (Component c in pf.GetComponentsInChildren<Component>(true)) if (c != null && !(c is Transform) && !(c is Renderer) && !(c is MeshFilter)) parts += " " + c.GetType().Name + (c.gameObject != pf ? "@" + c.gameObject.name : "");
             Logger.LogInfo("PROBE crate " + sp.name + " gives " + (pf != null ? pf.name : "null") + ":" + parts);
         }
         // the level-variant patch: what a one-player load would get for this scene now that bots are counted

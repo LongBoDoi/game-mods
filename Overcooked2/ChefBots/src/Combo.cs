@@ -5,17 +5,18 @@ namespace ChefBots
 {
     internal static partial class Brain
     {
-        // shortcut: stuck = no job a bot can do for 20 s, so a pot cooking past 28 s (Soon's 8 s) counts too; count its pot on the heat as work if combos break there
-        private const float NoLeadWait = 20f;
+        // stuck = nothing of it on the heat and no job a bot can do for so long. Where the kitchen changes its layout a place that is free now is gone by then
+        private static float NoLeadWait { get { return s_along || s_shifters.Count > 0 ? 6f : 20f; } }
 
         private static readonly Dictionary<GameObject, Vector2> s_waits = new Dictionary<GameObject, Vector2>();
         private static uint s_leadId;        // the leftmost ticket when last planned
         private static float s_leadWorkAt;   // when it last had a job some bot can do
+        private static float s_leadPlateAt;  // when it last had a plate, or a clean one it could be given
 
         /// <summary>From Plan, for the leftmost ticket: its jobs this tick are s_jobs from <paramref name="from"/> on.</summary>
         private static void LeadWork(Ticket t, int from)
         {
-            bool work = t.Id.m_id != s_leadId;
+            bool work = t.Id.m_id != s_leadId || s_things.Exists(v => v.Count > 0 && (OnCooker(v) ? v.Progress < 1f : OnMixer(v) && v.Mixed < 1f) && s_potNow.ContainsKey(v.Go) && s_potNow[v.Go] == t.Id.m_id);
             for (int i = from; i < s_jobs.Count && !work; i++)
                 foreach (Bot b in Team.Bots)
                     if (b.Chef != null && b.Cost(s_jobs[i]) < float.MaxValue) { work = true; break; }

@@ -1,11 +1,9 @@
 """What each of the dishes of Turtleback Reef looks like: something from the sea, made of what the dish is made of. Put together from
-lvgen.food as in looks.py. x is right, z is away from the chef."""
+lvgen.food as in looks.py. x is right, z is away from the chef. Lantern Festival takes its parts and helpers from here too."""
 from lvgen.dishes import food, inside
 from lvgen.dishes.looks_highland import *  # noqa: F401,F403  the parts of food.py, and lay(), soup(), drink(), around(), wedge(), cut()...
-from lvgen.clay import curve, mix, rgb, rot
+from lvgen.clay import curve, fewer, mix, rgb, rot
 from lvgen import clay
-
-fewer = lambda n: max(5, round(n * 0.6)) if clay.LOD else n  # sides of something round: the models in the kitchen are small on screen
 
 
 # ---- what sea animals are made of. All of them stand on y = 0
@@ -1620,13 +1618,17 @@ def _drink_band(colour, low, high, n=80, turn=(0, TAU), gloss=0.8, out=1.008):
     return Clay().grid(np.stack([r * s, y, r * k], 2), colour, gloss, normals=np.tile(np.stack([s, 0 * s - 0.1, k], 2), (1, 2, 1)))
 
 
-def _drink_seen(c, *things):
-    """Things in the drink, seen through the glass. things: (model, angle in degrees, 0 is the front, height): what lies flat on y = 0 is bent round the drink, +z becomes up."""
+def _drink_seen(c, *things, wall=None):
+    """Things in the drink, seen through the glass. things: (model, angle in degrees, 0 is the front, height): what lies flat on y = 0 is bent round the drink, +z becomes up.
+    wall(height): the radius of what they are bent round, if it isn't the drink."""
     for m, turn, y in things:
         p, n, col, g = m.arrays()
-        up, a = np.clip(y + p[..., 2], 0.014, cup_top() - 0.002), math.radians(turn) + p[..., 0] / _drink_wall(y)
-        r, s, k = _drink_wall(up) * 1.012 + p[..., 1], np.sin(a), np.cos(a)
-        c.add(np.stack([r * s, up, -r * k], -1), np.stack([n[..., 0] * k + n[..., 1] * s, n[..., 2], n[..., 0] * s - n[..., 1] * k], -1), col, g[0])
+        up, a = y + p[..., 2], math.radians(turn) + p[..., 0] / (wall or _drink_wall)(y)
+        up = up if wall else np.clip(up, 0.014, cup_top() - 0.002)
+        r, s, k = (wall(up) if wall else _drink_wall(up) * 1.012) + p[..., 1], np.sin(a), np.cos(a)
+        q, nn = np.stack([r * s, up, -r * k], -1), np.stack([n[..., 0] * k + n[..., 1] * s, n[..., 2], n[..., 0] * s - n[..., 1] * k], -1)
+        for gloss in np.unique(g):  # what shines goes on shining
+            c.add(q[g == gloss], nn[g == gloss], col[g == gloss], gloss)
     return c
 
 

@@ -51,7 +51,7 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 | PLAIN | switches off SlotPicker, so the round starts by itself (always first) |
 | GRID | stations nobody could use: `bad=0` |
 | MENU (20 s after LOAD; at 4 s nearly everything is still "bad") | every dish gets its own model, and there is a crate and a utensil for each part and step: `bad=0` |
-| COOK, COOK:3; RAW, RAW:3 | fills every utensil with the first or the fourth thing made in it, cooked or not yet, for a photo in the next step |
+| COOK, COOK:3; RAW, RAW:3; BURN | fills every utensil with the first or the fourth thing made in it, cooked, not yet or burnt, for a photo in the next step |
 | HEAT, some seconds after COOK | how long each thing has cooked: more than its own time (`12.3 s of 10`) means that the station heats it; needed for a utensil on a station the game doesn't use it on. It also tells what the player's side knows and which model it shows ("done" once it is ready) |
 | INSIDE (wait 60 s, 100 on a busy computer; no `looks=` line in the log means the next step cut it off; never beside COOK or POUR, which fill the same utensils) | everything that is made in a utensil shows our model there, raw and done, and not the game's: `bad=0` |
 | CLICK:confirm, CLICK:decline, CLICK:cancel | presses that button of the dialog on screen (decline: the middle one) |
@@ -75,7 +75,7 @@ For belts and teleporters: CONV, BELT, BELTPOS. `Probe.cs` has the rest.
 - `UNITY ...` lines are the game's errors, with a stack. First find out whose they are: `UI.Image.get_mainTexture` comes from the game's menu and appears without our level too. A `NullReferenceException` in `PseudoPrefab...` is ours: a wrong path ID or a missing bundle.
 - `unresolved level references` means a null in one of the level's lists, and the level doesn't start.
 - "Default audio device was changed" is the computer, not the level.
-- On a Mac, in `hud.png` the cooking signs over the pots stand too far out sideways, because the game without a window thinks the screen is 4:3. That is the photo's fault. Trust the panels and the kitchen.
+- On a Mac, in `hud.png` the cooking signs over the pots stand too far out sideways, because the game without a window thinks the screen is 4:3. On Windows the pluses and signs stand too far out and up when the computer's screen isn't 16:9 at that moment (`screen=1680x1050` in the log). That is the photo's fault: a player sees them right above their station. Trust the panels and the kitchen.
 - Leave at least 1 s between two photos. A row of them without a pause crashed the game.
 - Look at the photos yourself. A clean log does not show boats in houses, white leaves or a bird over the stove.
 

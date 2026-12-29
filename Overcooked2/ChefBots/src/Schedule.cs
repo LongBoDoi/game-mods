@@ -34,6 +34,12 @@ namespace ChefBots
             s_order.Clear();
             s_order.AddRange(Kitchen.Tickets);
             s_order.Sort(delegate (Ticket a, Ticket b) { bool x = Doomed(a), y = Doomed(b); return x != y ? (x ? 1 : -1) : a.Index.CompareTo(b.Index); });
+            if (s_row)
+            {
+                var waits = new Dictionary<uint, int>();
+                foreach (Ticket t in s_order) waits[t.Id.m_id] = Waits(t);
+                s_order.Sort((a, b) => waits[a.Id.m_id].CompareTo(waits[b.Id.m_id]));
+            }
             if (Trace) foreach (Ticket t in s_order) if (Doomed(t)) s_why.Append(" | không kịp " + t.Def.name + " (cần " + s_etaWas[t.Id.m_id].ToString("F0") + "s)");
             return s_order;
         }
@@ -61,8 +67,8 @@ namespace ChefBots
         private static float Left(Thing v, AssembledDefinitionNode part, bool mixing)
         {
             float s = mixing && v.Mix != null ? Mathf.Max(0f, 1f - v.Mixed) * MixTime(v) : 0f;
-            if (part is CookedCompositeAssembledNode && v.Cook != null)   // a fire burnt low gets the bellows (Stoke): the middle speed, 0.66
-                s += Mathf.Max(0f, 1f - v.Progress) * (Kitchen.HeatFor(v) > 0f && s_things.Exists(t => t.Kind == Kind.Bellows && Inside(t, s_in)) ? Mathf.Min(v.Time, v.Cook.AccessCookingTime / 0.66f) : v.Time);
+            if (part is CookedCompositeAssembledNode && v.Cook != null)   // a fire burnt low gets the bellows or wood (Stoke): the middle speed, 0.66
+                s += Mathf.Max(0f, 1f - v.Progress) * (Kitchen.HeatFor(v) > 0f && (FuelCrate() != null || s_things.Exists(t => t.Kind == Kind.Bellows && Inside(t, s_in))) ? Mathf.Min(v.Time, v.Cook.AccessCookingTime / 0.66f) : v.Time);
             return s;
         }
 
@@ -75,7 +81,12 @@ namespace ChefBots
         {
             float left = mixing ? Mathf.Max(0f, 1f - v.Mixed) * MixTime(v) : Mathf.Max(0f, 1f - v.Progress) * v.Time;
             if (depth == 0 && !(mixing && SelfMix(v, part)) && Comes(v, part, into)) { s_pots.Add(new KeyValuePair<Thing, float>(v, left)); return; }   // the plate comes to it (Collect)
-            if (depth == 0) s_wantsPlate = true;   // it comes to the plate, which is there by then
+            if (depth == 0)
+            {
+                // it comes to the plate, which is there by then. A batter that has yet to ride to its oven meets it over there, once it bakes
+                s_wantsPlate |= !mixing || !SelfMix(v, part) || Kitchen.Stations.Exists(s => s.Kind == Spot.Cooker && Kitchen.Heats(s, v) && !BakesByPass(s.Pos));
+                if (v.On.Pot != null) { s_farPot = v.On; s_farDue = Mathf.Max(0f, left - 4f); }   // a big pot can't: the plate goes to its side (Plan), in time for a bot there to bring it up
+            }
             if (left <= 0f || left > 8f) return;
             if (mixing && SelfMix(v, part))   // a cake's batter: on to an oven
             {
@@ -100,13 +111,13 @@ namespace ChefBots
             return best < float.MaxValue && best + 1f < Mathf.Max(j.Wait, j.Due);
         }
 
-        // a plate can still come to a ticket that has none: a clean one, one to wash, or one on its way back from the pass
-        private static bool PlatesComing()
+        // a plate can still come to a ticket that has none: a clean one, one to wash, one on its way back from the pass, or one with food on it, which is served before long
+        private static bool PlatesComing(bool fed = true)
         {
-            if (Kitchen.CleanPlates > 0) return true;
+            if (fed && Kitchen.CleanPlates > 0) return true;
             // a delivered plate is only a timer until the level's return time is up (PlateReturnController.FoodDelivered)
             if (HarmonyLib.Traverse.Create(Kitchen.Flow).Field("m_plateReturnController").Field("m_platesToReturn").Property("Count").GetValue<int>() > 0) return true;
-            foreach (Thing t in Kitchen.Things) if (t.Kind == Kind.DirtyStack) return true;
+            foreach (Thing t in Kitchen.Things) if (t.Kind == Kind.DirtyStack || (fed && t.Kind == Kind.Plate && t.Count > 0)) return true;
             foreach (Station s in Kitchen.Stations) if (s.Kind == Spot.Sink && Kitchen.SinkPlates(s) > 0) return true;
             return false;
         }

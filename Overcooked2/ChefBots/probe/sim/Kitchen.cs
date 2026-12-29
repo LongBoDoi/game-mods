@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace ChefBots
 {
-    internal enum Spot { Counter, Crate, Board, Cooker, Mixer, Pass, Return, Sink, Rack, Bin, Other, Conveyor, Switch }
-    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Bellows, Ladle, Other }
+    internal enum Spot { Counter, Crate, Board, Cooker, Mixer, Pass, Return, Sink, Rack, Bin, Other, Conveyor, Switch, Blade }
+    internal enum Kind { Plate, CleanStack, DirtyStack, Vessel, Bowl, Raw, Food, Extinguisher, Bellows, Ladle, Can, Other }
 
     internal sealed class Station
     {
@@ -25,11 +25,23 @@ namespace ChefBots
         internal PlayerControls BusyBy;
         internal ServerCookingHandler Pot;                     // the big pot that stays on its burner: none here
         internal Station Next;                                 // where a belt leads: none here
-        internal bool OnGrid = true, GivesChop, GivesBase, Fire, Shut;
-        internal int Deck = -1;
+        internal readonly List<Station> Moves = new List<Station>();   // the belts a button turns: none here
+        internal bool OnGrid = true, GivesChop, GivesBase, Fire, Shut, Lost;
+        internal int Deck = -1, Clock = -1;
+        internal Block Block;
+        internal float StoodAt, Passed = -99f;
+        internal Bot Giver;
         internal readonly List<int> Stand = new List<int>();   // the cells it is used from: the planner finds them
+        internal readonly List<int> Quay = new List<int>();    // and those on a floor beside its own: none here
+        internal readonly List<Stop> Stops = new List<Stop>(); // where it goes: nowhere
+        internal readonly object Reel = null;
+        internal int Over, Overs;
         internal Vector3 Pos { get { return Go.transform.position; } set { Go.transform.position = value; } }
         internal bool Free { get { return Item == null && !Fire; } }
+        internal readonly GameObject Machine = null;           // no guillotines here
+        internal readonly Station Button = null;
+        internal bool Chops { get { return Kind == Spot.Board; } }
+        internal readonly bool Drifts = false;                 // no counters that go round here
         public override string ToString() { return Go.name; }
     }
 
@@ -104,6 +116,7 @@ namespace ChefBots
         private const int Board = 8;                // orders on the board
 
         internal static readonly List<Station> Stations = new List<Station>();
+        internal static List<Station> Larder { get { return Stations; } }   // no backpacks here
         internal static readonly List<Thing> Things = new List<Thing>();
         internal static readonly List<Ticket> Tickets = new List<Ticket>();
         internal static readonly List<Vector3> Fires = new List<Vector3>();
@@ -114,6 +127,7 @@ namespace ChefBots
         internal static TeamMonitor.TeamScoreStats Score;
         internal static float RoundLeft;
         internal static int CleanPlates, StationsGen;
+        internal static readonly List<KeyValuePair<Vector3, float>> Stirred = new List<KeyValuePair<Vector3, float>>();   // nothing moves here
         internal static bool Trace;
 
         private static readonly List<string> Rows = new List<string>(), Zones = new List<string>();
@@ -417,6 +431,7 @@ namespace ChefBots
 
         internal static void Reset() { }
         internal static bool Live() { return true; }
+        internal static bool CanPress(Station s, PlayerControls chef) { return false; }
         internal static GameObject Held(PlayerControls chef) { return Team.Bots.Find(b => b.Chef == chef).Hand; }
         internal static Thing ThingOf(GameObject go) { return (Thing)go; }
         internal static GameObject TopPlate(ServerCleanPlateStack pile) { return pile.Top; }

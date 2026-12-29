@@ -1,5 +1,6 @@
 """What swims and crawls round Turtleback Reef: a whale shark, two mantas, the turtle's children, shoals, jellyfish, seahorses, a puffer fish, crabs and
-bubbles; and the axolotls and fish of the palace (palace.py). Fronts point to -z. A body is a skin over a few keys along z, a fin lies between its two edges, dots and patches lie on either."""
+bubbles; and the axolotls and fish of the palace (palace.py). Fronts point to -z. A body is a skin over a few keys along z, a fin lies between its two edges, dots and patches lie on either.
+The swimmers of Lantern Festival (parade.py) are made with its body, eyes and weave too."""
 import math
 import random
 

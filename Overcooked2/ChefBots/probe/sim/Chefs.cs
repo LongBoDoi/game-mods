@@ -15,7 +15,8 @@ namespace ChefBots
         private static Nav s_nav;                               // the floor is the same every round
         internal readonly int W = Kitchen.Width * 3, H = Kitchen.Height * 3;
         internal readonly Vector2[] Drift;                      // walkways: none
-        internal bool Apart, InParts, Fixed = true;             // in one piece, and nothing moves
+        internal bool HasGuns, Apart, InParts, Stale, Carries, Moors, Fixed = true;   // in one piece, and nothing moves
+        internal readonly int DeckCount = 0;
         private readonly Vector3 corner = Kitchen.Tile(0, Kitchen.Height - 1);
         private readonly bool[] open;                           // where a chef can be
         private readonly KeyValuePair<int, float>[][] steps;    // from each open cell to those round it, with the length
@@ -40,9 +41,21 @@ namespace ChefBots
         internal void Roll(int cells) { }
         internal void Transport() { }
         internal void Remeasure() { }
+        internal void Taken() { }
+        internal void Closets() { }
+        internal int LayerOf(int c) { return -1; }
+        internal float MovesIn(int clock) { return float.MaxValue; }
+        internal bool OnFoot(Vector3 p, Station s) { return true; }   // as in a kitchen without portals and cannons
+        internal void Over(Vector3 p, int layer, List<int> into) { }
+        internal void Moored(Bounds b, List<int> into) { }
         internal float Across(Vector3 a, Vector3 b) { return -1f; }
+        internal bool Sunk(int deck) { return false; }
+        internal bool OnPiece(int c) { return false; }
         internal int LevelOf(float y) { return 0; }
         internal void Regions() { }
+        internal bool Steering(int k) { return false; }
+        internal void Suppose(int k, int p) { }
+        internal bool Joins(int a, List<int> cells) { return true; }
         internal int RegionOf(int c) { return Open(c) ? Array.FindIndex(Row(c), d => d < float.MaxValue) : -1; }   // a floor by its first cell
         internal int NearestOpen(Vector3 p, Predicate<int> of = null) { return Cells.Where(c => of == null || of(c)).OrderBy(c => (Pos(c) - p).sqrMagnitude).First(); }
 
@@ -59,7 +72,7 @@ namespace ChefBots
         /// <summary>The open cell a chef is in, or the nearest one.</summary>
         internal int Here(Vector3 p) { return Open(Index(p)) ? Index(p) : Cells.OrderBy(c => (Pos(c) - p).sqrMagnitude).First(); }
 
-        internal void Near(Vector3 p, float lo, float hi, List<int> into, int deck = -1)
+        internal void Near(Vector3 p, float lo, float hi, List<int> into, int deck = -1, float then = 0f)
         {
             into.AddRange(Cells.Where(c => Brain.Flat(Pos(c), p) >= lo && Brain.Flat(Pos(c), p) <= hi));
         }
@@ -91,6 +104,9 @@ namespace ChefBots
         }
 
         /// <summary>Metres from one station to another.</summary>
+        internal float Onward(Station a, Station b, float at) { return 0f; }
+        internal int[] Docked(float within) { return null; }
+
         internal float Between(Station a, Station b)
         {
             float d = float.MaxValue;
@@ -167,6 +183,18 @@ namespace ChefBots
         internal void Stop() { }
         internal bool Throws(Job j) { return false; }
         internal Bot Catcher(Job j) { return null; }
+        internal float Idle(Job j) { return 0f; }
+        internal float Idle(Station s) { return 0f; }
+        internal float Slack(Job j, float secs) { return float.MaxValue; }
+        internal bool Mans(Job j) { return false; }
+        internal bool Tangled { get { return false; } }
+        internal bool Steers { get { return false; } }
+        internal float Stands(Station s) { return 0f; }
+        internal float Closes(Station s) { return float.MaxValue; }
+        internal bool Here(Station s) { return Reach(s) < float.MaxValue; }
+        internal bool Fills(Station s) { return false; }
+        internal bool Gets(Stop p) { return true; }
+        internal void Dodge() { }
         internal bool SprayAt(Job j, out Vector3 fire) { fire = Vector3.zero; return false; }
         internal static void Landings(HashSet<Station> into) { }
         internal static Station Into(GameObject item) { return null; }
@@ -183,6 +211,7 @@ namespace ChefBots
         }
 
         internal float PickupCost(Job j) { return Reach(Source(j)); }
+        internal float Fetch(Station s) { return Reach(s); }
 
         internal float Reach(Station s)
         {

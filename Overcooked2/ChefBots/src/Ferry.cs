@@ -41,14 +41,11 @@ namespace ChefBots
         {
             if (!Belted()) return;
             CatchPlates();
+            CatchPots();
             s_ferryJobs.Clear();
             foreach (Job j in s_jobs)
             {
-                if (j.Act != Act.Carry || j.To == null || (j.To.Kind == Spot.Conveyor && !Ends(j.To))) continue;
-                if (j.Item != null && (j.Item.Flying || j.Item.HeldByHuman || Passing(j.Item))) continue;   // riding already: caught as a belt item
-                // a free counter over there is only a parking spot: worth the ride for a plate (the dishes are made by the pass), or a base baked over there
-                if (j.To.Kind == Spot.Counter && j.To.Free && (j.Item != null ? j.Item.Kind != Kind.Plate && !OvenOver(j.Item) : j.From == null || Kitchen.CleanStackOn(j.From) == null)) continue;
-                Job over = Doable(j) ? null : Over(j);
+                Job over = !ByBelt(j) || Doable(j) ? null : Over(j);
                 if (over != null) s_ferryJobs.Add(over);
             }
             if (s_ferryJobs.Count == 0) return;
@@ -72,12 +69,18 @@ namespace ChefBots
                 Thing item = j.Item;
                 ServerCleanPlateStack stack = item == null && j.From != null ? Kitchen.CleanStackOn(j.From) : null;
                 if (stack != null) item = Kitchen.ThingOf(Kitchen.TopPlate(stack));   // off a stack: its top plate, so the leg keeps its belt cell once lifted
-                var leg = new Job { Act = Act.Carry, Item = item, From = j.From, Only = j.Only };
+                var leg = new Job { Act = Act.Carry, Item = item, From = j.From, Only = j.Only, Wait = j.Wait };
                 for (int i = 0; i < n; i++)
                 {
                     Bot b = Team.Bots[i];
                     s_toOk[i] = ReachOf(i, j.To) < float.MaxValue;
                     s_pick[i] = j.Only != null && j.Only != b ? float.MaxValue : item != null && item.HeldBy == b ? -1f : b.PickFor(leg);
+                }
+                if (j.To.Block != null && OnlyCarried(j))   // the block goes there once it is over; who has it and gets there himself needs no belt
+                {
+                    int has = 0, gets = Getters(j.To, null);
+                    for (int i = 0; i < n; i++) if (s_pick[i] < float.MaxValue) has |= 1 << Team.Bots[i].Index;
+                    for (int i = 0; i < n; i++) s_toOk[i] = (has & gets) == 0 && (gets & 1 << Team.Bots[i].Index) != 0;
                 }
                 if (j.To.Kind == Spot.Bin) { SideBin(j); continue; }   // any bin does: one on its own side, not a ride
                 Station keep;
@@ -116,6 +119,15 @@ namespace ChefBots
                 leg.For = j.For;   // the plate stays that ticket's (PickPlate)
                 if (say) Plugin.Log.LogInfo("qua băng: " + j + " đặt lên " + a + ", bắt sau " + Secs(now));
             }
+        }
+
+        // a carry worth a ride on a belt
+        private static bool ByBelt(Job j)
+        {
+            if (j.Act != Act.Carry || j.To == null || (j.To.Kind == Spot.Conveyor && !Ends(j.To))) return false;
+            if (j.Item != null && (j.Item.Flying || j.Item.HeldByHuman || Passing(j.Item))) return false;   // riding already: caught as a belt item
+            // a free counter over there is only a parking spot: worth the ride for a plate (the dishes are made by the pass), an extinguisher or water gun that is wanted there (SendOver), or a base baked over there
+            return j.To.Kind != Spot.Counter || !j.To.Free || (j.Item != null ? j.Item.Kind == Kind.Plate || j.Item.Kind == Kind.Extinguisher || OvenOver(j.Item) : j.From != null && Kitchen.CleanStackOn(j.From) != null);
         }
 
         // the job itself, but between halls a pot (no pizza) stays by its stove: its plate goes over to it, once it has all that can be
@@ -215,7 +227,9 @@ namespace ChefBots
                 if (a.Kind != Spot.Conveyor || a.Stand.Count == 0 || a.Turning || s_turning.Contains(a)) continue;
                 if (a != keep && (!a.Free || s_slots.Contains(a))) continue;
                 Station end = RunsInto(a);
-                if (end != null && end.Kind == Spot.Pass && end != j.To && !Reachable(end)) continue;   // what nobody catches in time blocks the belt for good
+                bool blocks = end != null && end.Kind == Spot.Pass && end != j.To && !Reachable(end);   // what nobody catches in time blocks the belt for good
+                if (blocks && !(s_row && collect)) continue;   // in a row it is the way once a button has turned it back from the pass
+                bool gone = end != null && end.Kind == Spot.Bin;   // missed there it is lost, and nobody sets out for it before it rides (Bot.CatchAt)
                 float c1 = float.MaxValue;
                 for (int i = 0; i < Team.Bots.Count; i++)
                 {
@@ -225,18 +239,22 @@ namespace ChefBots
                     c1 = Mathf.Min(c1, s_pick[i] < 0f ? r : s_pick[i] + 0.5f + Mathf.Max(Flat(from, a.Pos) * 1.3f / 6f, r - s_pick[i]));   // as Bot.WalkCost
                 }
                 if (c1 == float.MaxValue) continue;
+                c1 = Mathf.Max(c1, j.Wait);   // a pot sent for ahead: not before it is done
                 Kitchen.Ride(a, 0f, s_ferryRide);
                 for (int h = 0; h < s_ferryRide.Count; h++)
                 {
                     Kitchen.Hop hop = s_ferryRide[h];
                     if (collect) s_ferryWays.Add(hop.At);
+                    if (blocks) continue;
                     if (s_turning.Contains(hop.At)) break;   // about to turn: where it goes then is not known
                     float at = float.MaxValue;
                     for (int i = 0; i < Team.Bots.Count; i++)
                     {
                         if (!s_toOk[i]) continue;
                         float r = ReachOf(i, hop.At);
-                        if (r < float.MaxValue && r * 1.3f + 0.3f <= c1 + hop.Out) at = Mathf.Min(at, Mathf.Max(r, c1 + hop.In));
+                        float late = gone ? 0.4f + (Kitchen.Held(Team.Bots[i].Chef) != null ? 3f : 0f) : -c1;   // from where he is now: two thinks and a put-down late
+                        if (r < float.MaxValue && r * 1.3f + 0.3f + late <= hop.Out
+                            && (!gone || Mathf.Max(r, c1 + hop.In) + (j.To.Kind == Spot.Pass || j.To.Item != null ? 3f : 0.5f) < Nav.Swept(hop.At.Stand, Team.Bots[i].Field))) at = Mathf.Min(at, Mathf.Max(r, c1 + hop.In));   // still there when it comes, and to do something with it
                     }
                     if (hop.At.Next == j.To && hop.Out < float.MaxValue) at = Mathf.Min(at, c1 + hop.Out);   // it runs into the oven itself
                     if (at == float.MaxValue) continue;
@@ -264,7 +282,7 @@ namespace ChefBots
             foreach (Station m in sw.Moves)
             {
                 if (s_ferryWays.Contains(m)) on = true;
-                if (m.Alt == null) known = false;
+                if (!Kitchen.OtherWay(m)) known = false;
             }
             if (!on) return float.MaxValue;   // it turns no belt on a ride the item could start
             float press = float.MaxValue;
@@ -279,7 +297,7 @@ namespace ChefBots
                 Station was = m.Next;
                 m.Next = m.Alt;
                 m.Alt = was;
-                m.Lost = m.Next.Kind == Spot.Bin;
+                m.Lost = m.Next != null && m.Next.Kind == Spot.Bin;
             }
             bool pressing = s_pressing.Contains(sw);   // its turn is the one being weighed: not a turn whose way is unknown
             if (pressing) foreach (Station m in sw.Moves) s_turning.Remove(m);
@@ -309,19 +327,36 @@ namespace ChefBots
             }
         }
 
+        // a ticket's pot on its way into a bin, and no bot can do its next job: sent over empty, or its hob is taken or went off with a press. Off
+        // the belt on the side it rides to, before its parts are thrown after it into the bin
+        private static void CatchPots()
+        {
+            foreach (Thing v in s_things)
+            {
+                if ((v.Kind != Kind.Vessel && v.Kind != Kind.Bowl) || Rides(v) == 0f || !s_used.Contains(v.Go) || HasJob(v.Go)) continue;
+                Station end = RunsInto(v.On);
+                if (end == null || end.Kind != Spot.Bin) continue;
+                float prio = 560f + Rides(v);
+                foreach (Job j in s_jobs) if (j.To == v.On) prio = Mathf.Max(prio, j.Prio + 100f);   // first the pot, then what goes in it
+                ToPass(v, prio, "đón nồi trên băng", Lands(v));
+            }
+        }
+
         // a plate goes to a free counter by the pass that a bot there gets to: one only the far side reaches is nearer the pass at
         // times, and would leave it stranded or let its sender take it back. From a belt it is caught on the side it rides to
-        private static void ToPass(Thing p, float prio, string why)
+        private static bool ToPass(Thing p, float prio, string why, Station near = null)   // near: there, not by the pass. False: no counter for it
         {
             bool rides = Passing(p);
-            Station pass = Nearest(Spot.Pass, rides ? Lands(p).Pos : p.Pos, null);
+            Station pass = near ?? Nearest(Spot.Pass, rides ? Lands(p).Pos : p.Pos, null);
             if (pass != null && !Reachable(pass)) pass = null;   // only a belt goes there
+            if (pass == null && Rides(p) == 0f) return true;   // in hand, or on a counter: nothing to catch
             Bot by = null;
             float soon = float.MaxValue, secs = 0f;
             foreach (Bot b in Team.Bots) if ((pass == null || b.Reach(pass) < float.MaxValue) && (!rides || b.CatchAt(p, out secs) != null) && secs < soon) { soon = secs; by = b; }
-            Station to = by != null ? FreeSlot(Spot.Counter, (pass ?? p.On).Pos, null, null, by) : null;
-            if (to != null && by.Reach(to) == float.MaxValue) { s_slots.Remove(to); s_noRoom = true; }
-            else if (to != null) Add(new Job { Act = Act.Carry, Item = p, From = p.On, To = to, Prio = prio, Why = why });
+            Station to = by != null ? FreeSlot(Spot.Counter, (pass ?? p.On).Pos, p, null, by) : null;
+            if (to != null && (by.Reach(to) == float.MaxValue || (to.Block != null && !rides && (p.On == null || p.On.Block != to.Block)))) { s_slots.Remove(to); s_noRoom = true; }   // nor one on a block for a plate from ashore: steered to where that shore gets to it, it was no longer the pick, and went to and fro
+            else if (to != null) { Add(new Job { Act = Act.Carry, Item = p, From = p.On, To = to, Prio = prio, Why = why }); return true; }
+            return false;
         }
 
         // a belt's end: what comes there stays till it is taken off
@@ -355,6 +390,8 @@ namespace ChefBots
             // a raft or moving floor cuts its plate off only till it comes back
             if (p == null || p.Kind != Kind.Plate || p.On == null || p.Loose || p.On.Deck >= 0 || p.On.Clock >= 0 || !Belted()) return false;
             if (Passing(p)) return true;
+            if (s_row) return !Inside(p.On, s_in);
+            if (p.On == s_fillsHere) return false;
             if (s_strandedAt != s_thought) { s_strandedAt = s_thought; s_stranded.Clear(); }
             bool far;
             if (s_stranded.TryGetValue(p.Go, out far)) return far;

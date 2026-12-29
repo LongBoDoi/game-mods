@@ -68,11 +68,23 @@ def so_names():
 def inside_name(lv, f, turn=""):
     """The model that FoodInside.cs shows in a utensil: the step, then the names of the objects that stand for what is in it."""
     parts = (f[1] if f[0] == "bake" else f)[1:]  # a bowl in the oven still holds what was mixed in it
-    return f"inside/{f[0]}/" + "+".join(sorted(so_names()[lv.INGREDIENTS[p]] if isinstance(p, str) else label(p) for p in parts)) + turn
+    k = f[0], inside.contents(f)
+    first = next(inside.states(other)[k][1] for other in LEVELS if k in inside.states(other))
+    where = "" if first is inside.states(lv)[k][1] else lv.KEY + "/"  # an earlier level makes another dish of the same food; the plugin reads what follows the last /
+    return f"inside/{where}{f[0]}/" + "+".join(sorted(so_names()[lv.INGREDIENTS[p]] if isinstance(p, str) else label(p) for p in parts)) + turn
+
+
+@functools.lru_cache(None)
+def scenery(lv):
+    """The level's scenery as it stands in the game: {mesh name: shape}."""
+    before, clay.LOD, food.SHELL = (clay.LOD, food.SHELL), 1, False
+    shapes = {name: make() for name, make in lv.SCENERY.items()}
+    clay.LOD, food.SHELL = before
+    return shapes
 
 
 def ways(lv):
-    """What travels: (name of the way, its points, seconds for one round, the meshes on it). The level's main way first, then any others it has."""
+    """What travels: (name of the way, its points, seconds for one round, the meshes on it, evenly spread; None leaves a gap). The level's main way first, then any others it has."""
     return [(lv.ROUTE, lv.ROUND, lv.ROUND_SECONDS, lv.TRAFFIC), *getattr(lv, "SWIM", ())]
 
 
@@ -95,24 +107,29 @@ def own(adder):
     def shown(model, shape):
         """A model of one mesh that a utensil shows."""
         adder.mesh(model, shape, palette)
-        adder.model(model, "clay", (model, 0, 0, 0, 0))
+        adder.model(model, (model, 0, 0, 0, 0))
         used.append(model)
 
     common = list(list(UnityPy.load(bl.L + "../common01").files.values())[0].files.values())[0].objects
     clip, ctrl = common[motion.CLIP], common[motion.CONTROLLER]
     for lv in LEVELS:
-        for name, make in lv.SCENERY.items():
-            adder.mesh("scenery/" + name, make(), palette)
+        for name, shape in scenery(lv).items():
+            adder.mesh("scenery/" + name, shape, palette)
             used.append(f"scenery/{name}/mesh")
+            if isinstance(shape, clay.Painted):
+                painting = shape.paint()
+                adder.texture(f"scenery/{name}/paint/tex", painting)
+                adder.material(f"scenery/{name}/paint", f"scenery/{name}/paint/tex", "light" if painting.mode == "RGBA" else "clay")
+                used.append(f"scenery/{name}/paint")
         for state in sorted(menu.unfinished(lv), key=len):  # single parts first: the dishes made of them find them here by name
             parts = state[1:]
             what = parts[0] if len(parts) == 1 and not isinstance(parts[0], str) else state
             if label(what) not in adder.made:
-                adder.model("plate/" + label(what), "clay", *[("piece/" + label(p), x, 0, z, 0) for p, (x, z) in zip(parts, SPOTS[len(parts)])], scale=DISH)
+                adder.model("plate/" + label(what), *[("piece/" + label(p), x, 0, z, 0) for p, (x, z) in zip(parts, SPOTS[len(parts)])], scale=DISH)
                 adder.recipe(what, lv.INGREDIENTS, dish="plate", model="plate/" + label(what))
         for name, f in lv.OURS.items():
             drink = f[0] == "blend"
-            adder.model("meal/" + name, "clay", ("dish/" + name, 0, 0, 0, 0), scale=DRINK if drink else DISH)
+            adder.model("meal/" + name, ("dish/" + name, 0, 0, 0, 0), scale=DRINK if drink else DISH)
             adder.recipe(f, lv.INGREDIENTS, name, menu.score(f), "glass" if drink else "plate", "meal/" + name, "icon/" + name)
         for step in STEPS:
             for f in menu.takes(lv, step)[0].values() if step != "plate" else ():
@@ -132,17 +149,20 @@ def own(adder):
                 for turn, shape in inside.look(f, dish).items():
                     shown(inside_name(lv, f, turn), shape)
         for way, points, seconds, travellers in ways(lv):
-            adder.copied(way, clip, motion.path_clip(clip.read_typetree(), way, points, seconds, 180))
-            for i in range(len(travellers)):
+            adder.copied(way, clip, motion.path_clip(clip.read_typetree(), way, points, seconds, 180, lean=way in getattr(lv, "LEANING", ())))
+            for i in (i for i, mesh in enumerate(travellers) if mesh):
                 adder.copied(f"{way}/{i}", ctrl, motion.controller(ctrl.read_typetree(), f"{way}/{i}", local(way), offset=i / len(travellers)))
                 used.append(f"{way}/{i}")
         for i, (_, seconds, late, keys) in enumerate(getattr(lv, "SWAY", ())):  # what stays in its place and moves there
             name = f"sway {lv.KEY} {i}"
-            adder.copied(name, clip, motion.clip(clip.read_typetree(), name, [(seconds * k / len(keys), key) for k, key in enumerate([*keys, keys[0]])], seconds))
+            adder.copied(name, clip, motion.clip(clip.read_typetree(), name, [(seconds * k / len(keys), key) for k, key in enumerate([*keys, motion.closing(keys)])], seconds))
             adder.copied(f"{name}/0", ctrl, motion.controller(ctrl.read_typetree(), f"{name}/0", local(name), offset=late))
             used.append(f"{name}/0")
     adder.texture("palette", palette.image(), point=True)
     adder.material("clay", "palette")
+    if any("glow" in worn for worn in adder.wears.values()):
+        adder.material("glow", "palette", "glow")
+        used.append("glow")
     return sorted({*used, "clay"})
 
 
@@ -194,7 +214,7 @@ def zone_stations(lv, grid, crates):
 
 def apart(tiles):
     """Those that no chain of neighbours joins to the first."""
-    run = {tiles[0]}
+    run = set(tiles[:1])
     for _ in tiles:
         run |= {(c, r) for c, r in tiles if any((c + dc, r + dr) in run for dc, dr in bl.N4)}
     return [t for t in tiles if t not in run]
@@ -255,9 +275,9 @@ def reach(lv, grid, crates):
 
     def walk(a, b):
         seen, edge, n = set(), set(beside(a)), 0
-        while not edge & set(beside(b)):
+        while edge and not edge & set(beside(b)):
             seen, edge, n = seen | edge, {q for p in edge for q in beside(p)} - seen, n + 1
-        return n
+        return n if edge else 99  # no way there
     out = []
     for i, dishes in enumerate(lv.ZONES):
         at = collections.defaultdict(list)
@@ -268,7 +288,7 @@ def reach(lv, grid, crates):
         for d in dishes:
             f = lv.FOODS[d]
             need = [at[letter[x]] for x in set(menu.leaves(f))] + [at[steps[n[0]]] for n in menu.nodes(f) if n[0] != "plate"]
-            far.append(max((min(walk(a, b) for a in x for b in y) for x in need for y in need), default=0))
+            far.append(max((min((walk(a, b) for a in x for b in y), default=99) for x in need for y in need), default=0))
         boards = sorted(((min((walk(t, b) for b in at["B"]), default=99), crates[ch]) for ch in at if ch in crates for t in at[ch]), reverse=True)
         out.append((sum(far) / len(far), max(far), boards))
     return out
@@ -284,7 +304,7 @@ def problems(lv, grid, crates):
     bad += [((c, r), ch, "one can walk out here") for r, row in enumerate(grid) for c, ch in enumerate(row) if ch in bl.STAND and any(at(c + dc, r + dr) == " " for dc, dr in bl.N4)]
     bad += [((0, 0), k, f"chef {k} starts {count[k]} times") for k in "1234" if count[k] != 1]
     bad += [((0, 0), k, "missing") for k in [*DISHES, *"BXQqTE", *("Z" if count["Y"] else "")] if not count[k]]
-    bad += [((0, 0), ch, "a crate has the letter of a station") for ch in crates if ch in {*STATIONS, *UTENSILS, *DISHES, *bl.STAND, *"BXxNnqSs "}]
+    bad += [((0, 0), ch, "a crate has the letter of a station") for ch in crates if ch in {*STATIONS, *UTENSILS, *DISHES, *bl.STAND, *bl.BELT, *"BXxNnqSs "}]
     bad += [((0, 0), ch, f"unknown ingredient {name}") for ch, name in crates.items() if name not in lv.INGREDIENTS]
     bad += [((0, 0), " ", f"no crate gives {name}") for name in lv.INGREDIENTS if not any(crates.get(ch) == name for ch in count)]
     floor = lambda *tiles: all(at(*t) in bl.STAND for t in tiles)
@@ -327,7 +347,6 @@ def build(lv):
                     done = [(step, f) for f in lv.RAW_DONE[step] if f in foods.values()]
                     t["models"] = [mine(f"in a {step}/{k}") for k in foods] + [mine(f"in a {step}/{label(f)}") for f in done]
                     t["allowedIngredientSOs"] += [mine(label(f)) for f in done]
-                    t["models"] += [{"m_FileID": 0, "m_PathID": 0}] if ch == "Y" else []  # more models than foods: FoodInside.cs knows our level by that
                 else:  # behind the entries the loader knows: what FoodInside.cs shows. A mixing bowl goes into the oven too
                     t["models"] = [mine(f"raw/{k}") if step in RAW_PARTS else {"m_FileID": 0, "m_PathID": 0} for k in foods]
                     fits = lambda f: f[0] == step and set(map(menu.key, f[1:])) <= set(map(menu.key, foods.values())) or step == "mix" and f[0] == "bake" and fits(f[1])
@@ -382,14 +401,14 @@ def build(lv):
     stage.move(river, 0.0, lv.WATERLINE, 0.0)
 
     def show(mesh, parent, x=0.0, y=0.0, z=0.0, yaw=0, scale=1.0):
-        g = s.copy_subtree(plain, floor, parent)
+        g, shape = s.copy_subtree(plain, floor, parent), scenery(lv)[mesh]
         s.tt(g).update(m_Name=mesh, m_Layer=0)
         stage.move(g, x, y, z, yaw, size(scale))
         for c in s.components(g):
             if s.class_name(c) == "MeshFilter":
                 s.tt(c)["m_Mesh"] = mine(f"scenery/{mesh}/mesh")
             elif s.class_name(c) == "MeshRenderer":
-                s.tt(c).update(m_Materials=[mine("clay")], m_CastShadows=1, m_ReceiveShadows=1)
+                s.tt(c).update(m_Materials=[mine(m) for m in lvgen.own.materials("scenery/" + mesh, shape)], m_CastShadows=int(shape.shining().mean() < 0.5), m_ReceiveShadows=1)  # a lamp throws no shadow
 
     def rocking(parent, x=0.0, z=0.0):
         g = s.copy_subtree(waves, wave, parent)
@@ -413,11 +432,15 @@ def build(lv):
                 s.tt(c).update(m_Controller=mine(by), m_CullingMode=0)
         return g
 
-    for n, (way, points, i, mesh) in enumerate((way, points, i, mesh) for way, points, _, travellers in ways(lv) for i, mesh in enumerate(travellers)):
+    both = lambda mesh: mesh if isinstance(mesh, tuple) else (mesh,)  # several meshes that move as one: a lamp and the light round it
+    for n, (way, points, i, mesh) in enumerate((way, points, i, mesh) for way, points, _, travellers in ways(lv) for i, mesh in enumerate(travellers) if mesh):
         g = moving(f"traffic {n}", river, points[0], f"{way}/{i}")
-        show(mesh, rocking(g) if lv.WATER and way not in getattr(lv, "STEADY", ()) else g)
+        for m in both(mesh):
+            show(m, rocking(g) if lv.WATER and way not in getattr(lv, "STEADY", ()) else g)
     for i, (mesh, _, _, keys) in enumerate(getattr(lv, "SWAY", ())):
-        show(mesh, moving(f"sway {i}", art, keys[0][:3], f"sway {lv.KEY} {i}/0"))
+        g = moving(f"sway {i}", art, keys[0][:3], f"sway {lv.KEY} {i}/0")
+        for m in both(mesh):
+            show(m, g)
     for so, name, x, y, z, yaw, scale in lv.LIFE:
         place("stub", so, nm(name), x, y, z, yaw, river, size(scale))
     if lv.WATER:
@@ -442,6 +465,8 @@ def build(lv):
     for c in s.components(cam):
         if s.objs[c].type.name == "MonoBehaviour" and "m_minDistance" in s.tt(c):
             s.tt(c).update(m_minDistance=36.0, m_maxDistance=37.0)
+    if hasattr(lv, "PROFILE"):  # one of the game's own: it tints the picture and darkens its corners. It is on the lens, a child of the camera
+        s.tt(next(c for g in s.subtree(cam) for c in s.components(g) if s.class_name(c) == "PostProcessingBehaviour"))["profile"] = stage.ptr(*lv.PROFILE)
     s.delete_subtree(stage.hold)
     return s
 
@@ -554,6 +579,8 @@ def main():
         return compile_dll()
     names = [name for lv in LEVELS for name in lv.OURS]
     assert len(set(names)) == len(names), "two levels have a dish of the same name"
+    twice = [n for n, k in collections.Counter(n for lv in LEVELS for n in [*("scenery/" + mesh for mesh in lv.SCENERY), *(way for way, *_ in ways(lv))]).items() if k > 1]
+    assert not twice, f"two levels have scenery or a way of the same name: {twice}"
     words = os.path.join(bl.ROOT, "..", "TiengViet", "mods.tsv")  # players read the names in Vietnamese and Traditional Chinese from there
     if os.path.exists(words):  # a copy of this folder alone, to compare two builds, has none
         with open(words, encoding="utf-8") as table:
@@ -561,7 +588,6 @@ def main():
         for name, zh in [(NAME, NAME_ZH), *((lv.NAME, lv.NAME_ZH) for lv in LEVELS)]:
             assert any(row[2] == name and row[4] == zh and row[3] and row[5] for row in rows), f"TiengViet/mods.tsv needs a Text row with {name}, {zh} and the Vietnamese and Traditional Chinese"
     for what, pairs in (("mean different things by the ingredient", {i for lv in LEVELS for i in lv.INGREDIENTS.items()}),
-                        ("show the same food in a cooker in different ways:", {(k, dish) for lv in LEVELS for k, (_, dish) in inside.states(lv).items()}),
                         ("show the same food in a pan or on a skewer in different ways:", {((step, f), how) for lv in LEVELS for step, foods in lv.RAW_DONE.items() for f, how in foods.items()})):
         twice = [k for k, n in collections.Counter(k for k, _ in pairs).items() if n > 1]
         assert not twice, f"two levels {what} {twice}"

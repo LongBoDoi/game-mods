@@ -1,7 +1,9 @@
 """What a dish looks like while it stands in the pot, basket, steamer, mixing bowl or blender it is made in. The pan needs
 only in_pan: the game itself shows any model in it. Sizes are the utensils' own: y = 0 is their underside."""
+import numpy as np
+
 from lvgen.dishes import food, looks, menu
-from lvgen.clay import Clay, TAU, mix, rgb
+from lvgen.clay import GLOW, Clay, TAU, mix, rgb
 from lvgen.dishes.food import (SOUP_Y, apple_slices, baguette, baguette_lid, banana, beans, blackberry, boiled_egg, bun, carrot, cheese, chocolate, corn_bits, drizzle, fish, fish_fillet,
                         herbs, leaf_mat, melon, mushroom, noodles, onion_rings, pie, pineapple_bits, potato_bits, prawns, rice, roll, sausage, scatter, shredded, strawberry, tomato)
 from lvgen.dishes.looks import drink, lay, stew_bits
@@ -115,9 +117,9 @@ def mixture(f):
 
 
 def raw(c):
-    """The same, before it is fried, steamed or baked: pale."""
+    """The same, before it is fried, steamed or baked: pale, and no part of it shines yet."""
     out = Clay().put(c)
-    out.c = [k * 0.45 + rgb("#f6e9c8") * 0.55 for k in out.c]
+    out.c, out.g = [k * 0.45 + rgb("#f6e9c8") * 0.55 for k in out.c], [np.where(g < GLOW, g, 0.3) for g in out.g]
     return out
 
 
@@ -151,10 +153,13 @@ def turns(f):
     return ["", " done"] if f[0] == "fry" or f[0] == "steam" and "mix" in contents(f) else [""]
 
 
+OTHERWISE = {"bap_luoc", "banh_mi", "cha_gio", "banh_trang_nuong", "banh_chuoi"}  # Floating Market's dishes that look otherwise in their utensil than on the plate
+
+
 def look(f, dish=None):
     """{turn: the model} for each of turns(f). dish: the function that makes it, if it is one of our dishes."""
     step, what = f[0], contents(f)
-    ours = {"pot": SOUPS, "blend": SMOOTHIES, "fry": FRIED, "steam": STEAMED, "bake": BAKED}.get(step, {})
+    ours = {} if dish and dish.__name__ not in OTHERWISE else {"pot": SOUPS, "blend": SMOOTHIES, "fry": FRIED, "steam": STEAMED, "bake": BAKED}.get(step, {})
     assert step == "mix" or what in ours or dish, f"no model for {what} in the {step}: lvgen/inside.py needs one"
     mat = leaf_mat(0.29)
     keep = food.DISHES, food.SHELL

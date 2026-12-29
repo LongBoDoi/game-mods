@@ -43,8 +43,9 @@ def stream(keys):
     return list(struct.unpack("<%dI" % (len(b) // 4), b))
 
 
-def path_clip(template, name, points, seconds, yaw0=0.0, step=0.5):
-    """yaw0: turn of the model so that its bow points along +z (180 for lvgen.market's boats, whose bow is at -z)."""
+def path_clip(template, name, points, seconds, yaw0=0.0, step=0.5, lean=False):
+    """yaw0: turn of the model so that its bow points along +z (180 for lvgen.market's boats, whose bow is at -z).
+    lean: a model whose front is at -z also looks up and down along its way, so that the parts of a long animal don't part like steps."""
     pts = smooth(points, step)
     run = [0.0]
     for a, b in zip(pts, pts[1:]):
@@ -54,7 +55,9 @@ def path_clip(template, name, points, seconds, yaw0=0.0, step=0.5):
     yaw = [head[0]]
     for h in head[1:]:                                           # unwrapped, or the boat would spin round at +-180
         yaw.append(yaw[-1] + (h - yaw[-1] + 180) % 360 - 180)
-    return clip(template, name, [(seconds * r / run[-1], [*p, 0.0, y + yaw0, 0.0]) for r, p, y in zip(run, pts, yaw)], seconds)
+    rise = [math.degrees(math.atan2(b[1] - a[1], math.hypot(b[0] - a[0], b[2] - a[2]))) if lean else 0.0 for a, b in zip(pts, pts[1:])]
+    rise.append(rise[0] if points[0] == points[-1] else rise[-1])
+    return clip(template, name, [(seconds * r / run[-1], [*p, up, y + yaw0, 0.0]) for r, p, y, up in zip(run, pts, yaw, rise)], seconds)
 
 
 def swing(at, move=(0, 0, 0), turn=(0, 0, 0), rest=(0, 0, 0), late=0.0, n=24):
@@ -62,6 +65,17 @@ def swing(at, move=(0, 0, 0), turn=(0, 0, 0), rest=(0, 0, 0), late=0.0, n=24):
     side of where it rests. late: by which part of the round the turning follows the moving."""
     s = [math.sin(math.tau * i / n) for i in range(n)], [math.sin(math.tau * (i / n - late)) for i in range(n)]
     return [[*(a + m * u for a, m in zip(at, move)), *(r + q * v for r, q in zip(rest, turn))] for u, v in zip(*s)]
+
+
+def spin(at):
+    """The same for something that turns round and round."""
+    return [[*at, 0.0, 15.0 * i, 0.0] for i in range(24)]
+
+
+def closing(keys):
+    """The key that follows the last one: the first again, after a whole turn if they went round."""
+    a, b = keys[0], keys[-1]
+    return [*a[:3], *(p + 360 * round((q - p) / 360) for p, q in zip(a[3:], b[3:]))]
 
 
 def clip(template, name, keys, seconds):

@@ -69,7 +69,7 @@ namespace ChefBots
         {
             var seen = new HashSet<GameObject>();
             var todo = new List<GameObject> { from };
-            for (int i = 0; i < todo.Count && i < 64; i++)
+            for (int i = 0; i < todo.Count; i++)   // to the end, each looked into once: a button that turns seven rooms names the first two over and over
             {
                 GameObject go = todo[i];
                 if (go == null || !seen.Add(go)) continue;
@@ -79,6 +79,8 @@ namespace ChefBots
                     if (o.m_targetObjects != null) todo.AddRange(o.m_targetObjects);
                 }
                 foreach (TriggerOnAnimator a in go.GetComponents<TriggerOnAnimator>()) if (a.m_targetAnimator != null) todo.Add(a.m_targetAnimator.gameObject);
+                foreach (TriggerToggleOnAnimator a in go.GetComponents<TriggerToggleOnAnimator>()) if (a.m_targetAnimator != null) todo.Add(a.m_targetAnimator.gameObject);
+                foreach (TriggerQueue q in go.GetComponents<TriggerQueue>()) todo.Add(q.m_targetType == TriggerQueue.TriggerType.Object ? q.m_targetObject : q.m_animator != null ? q.m_animator.gameObject : null);
                 foreach (MonoBehaviour m in go.GetComponents<MonoBehaviour>())   // the community levels' button relay (CustomStub.ButtonLogicRelay)
                 {
                     FieldInfo f = m != null ? m.GetType().GetField("m_targetNames") : null;
@@ -171,9 +173,33 @@ namespace ChefBots
         /// have turned it since). True for any other station.</summary>
         internal static bool SauceOk(Station to, GameObject held)
         {
-            if (to == null || held == null || to.Go == null || to.Go.GetComponent<ServerPlacementItemSpawner>() == null) return true;
+            if (to == null || held == null || to.Go == null || to.Go.GetComponent<ServerPlacementItemSpawner>() == null || Burns(Kitchen.NodeOf(to.Go))) return true;   // coal is always coal
             AssembledDefinitionNode want;
             return s_dipFor.TryGetValue(held, out want) && Kitchen.Same(Kitchen.NodeOf(to.Go), want);
+        }
+
+        /// <summary>Where to stand for what is in a backpack: beside one on the floor (a press there puts it on, and only a fall takes it off again),
+        /// behind the chef who wears it. A bot turns its back to who comes for it (Bot.Lends): any side of it will do when a wall is behind it.</summary>
+        private static void Packs()
+        {
+            foreach (Station p in Kitchen.Packs)
+            {
+                PlayerControls on = p.Wearer;
+                Vector3 at = on != null ? on.transform.position : p.Pos;
+                var cells = new List<int>();
+                if (p.Go.activeInHierarchy) Nav.Near(at, on != null ? 1f : 0.3f, on != null ? 1.7f : 0.9f, cells);   // it fell: away till it is back at its place
+                Good(cells, at, at.y);
+                if (on != null)
+                {
+                    float half = p.Pack.m_pickupAngle * 0.5f - 30f;   // the game measures from the backpack, a little behind his middle, and nobody stands right on a cell's middle
+                    System.Predicate<int> behind = c => { Vector3 d = at - Nav.Pos(c); d.y = 0f; return Vector3.Angle(on.transform.forward, d) < half; };
+                    if (Team.IsBot(on.gameObject)) Keep(cells, behind); else cells.RemoveAll(c => !behind(c));
+                }
+                if (cells.Count == p.Stand.Count && cells.TrueForAll(p.Stand.Contains)) continue;
+                p.Stand.Clear();
+                p.Stand.AddRange(cells);
+                p.Overs++;   // who is on his way there looks at its spots again (Bot.Approach)
+            }
         }
     }
 }

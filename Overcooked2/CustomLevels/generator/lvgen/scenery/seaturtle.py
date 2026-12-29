@@ -1,5 +1,6 @@
 """The giant sea turtle that carries the kitchen of Turtleback Reef: its shell under and round the floor, head, flippers and tail. It swims to the
-east (+x). What moves is modelled with its joint in the origin and points to +z; the level turns it into its place (SWAY in turtleback.py)."""
+east (+x). What moves is modelled with its joint in the origin and points to +z; the level turns it into its place (SWAY in turtleback.py).
+floor() also lays the tiles of Lantern Festival."""
 import math
 import random
 

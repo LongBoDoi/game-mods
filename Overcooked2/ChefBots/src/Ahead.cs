@@ -66,7 +66,8 @@ namespace ChefBots
         {
             CompositeAssembledNode c = part as CompositeAssembledNode;
             if (c == null) return;
-            if (!Kitchen.Things.Exists(v => (v.Kind == Kind.Vessel || v.Kind == Kind.Bowl) && Kitchen.Does(v, part) && Kitchen.LetsIn(v, part))) return;   // no pot for it anywhere: its parts would fill the counters for good
+            Thing pot = Kitchen.Things.Find(v => (v.Kind == Kind.Vessel || v.Kind == Kind.Bowl) && Kitchen.Does(v, part) && Kitchen.LetsIn(v, part));
+            if (pot == null) return;   // no pot for it anywhere: its parts would fill the counters for good
             if (!s_ahead)
             {
                 if (s_staged.Count >= 2 && !s_staged.Contains(s_ticket)) return;
@@ -75,21 +76,46 @@ namespace ChefBots
                 return;
             }
             Vector3 was = s_near;
-            // shortcut: by the mixer or hob nearest the pass, not one of the part's own kind; upgrade for kitchens whose pans and pots stand far apart
-            Station at = Nearest(part is MixedCompositeAssembledNode ? Spot.Mixer : Spot.Cooker, PassPos(), null);
+            Station at = part is MixedCompositeAssembledNode ? Nearest(Spot.Mixer, PassPos(), null) : InTurn(part) ?? Nearest(Spot.Cooker, Ferried && pot.On != null ? pot.On.Pos : PassPos(), null, pot);   // rooms with steered floors between them: by the pots, not in the room of the pass
             s_near = at != null ? at.Pos : PassPos();
             foreach (AssembledDefinitionNode p in c.m_composition) Provide(p, null, prio, why, depth + 1);
             s_near = was;
         }
 
+        // big pots stay where they are: the tickets without one get them in turn, as the dishes before theirs are taken out, and what is made for one waits by that pot,
+        // or it crosses the kitchen twice. shortcut: in the order of the tickets, by the seconds each still cooks once a later one is often out first
+        private static Station InTurn(AssembledDefinitionNode part)
+        {
+            List<Thing> pots = Kitchen.Things.FindAll(v => v.On != null && v.On.Pot != null && Kitchen.Does(v, part) && Kitchen.LetsIn(v, part) && Inside(v, s_in) && Reachable(v.On));
+            if (pots.Count == 0) return null;
+            pots.Sort((a, b) => InLine(a.Go).CompareTo(InLine(b.Go)));
+            int n = s_stages.FindAll(x => Kitchen.Does(pots[0], x.Part)).FindIndex(x => x.Id == s_ticket);
+            return pots[n < 0 ? pots.Count - 1 : Mathf.Min(n, pots.Count - 1)].On;   // a guessed order comes last
+        }
+
+        // the place in line of the ticket whose dish is in this pot; -1: nobody's
+        private static int InLine(GameObject pot)
+        {
+            uint id;
+            return s_potNow.TryGetValue(pot, out id) ? s_order.FindIndex(t => t.Id.m_id == id) : -1;
+        }
+
         // made ahead (or from a crate, when item is null): it waits on a counter by where it goes, out of a bot's hands and off a board
         private static void Park(Thing item, Station crate, AssembledDefinitionNode part, float prio, string why)
         {
+            if (item != null && (item.Kind == Kind.Vessel || item.Kind == Kind.Bowl) && Rides(item) > 0f && RunsInto(item.On) != null && RunsInto(item.On).Kind == Spot.Bin) { ToPass(item, CarryPrio(item, prio), why); return; }   // no plate down for it yet: off the belt before the bin takes it
             if (item != null && (item.Kind == Kind.Vessel || item.Kind == Kind.Bowl || (item.On != null && item.On.Kind == Spot.Counter))) { Why("có sẵn, chờ chỗ cho", part); return; }
             if (item != null) Room(true);
             Station to;
             if (item == null || !s_keep.TryGetValue(item.Go, out to) || to.Kind != Spot.Counter)
                 to = FreeCounters(s_in, PassPos()) > 1 ? FreeSlot(Spot.Counter, s_ahead ? s_near : PassPos(), null, null, item != null ? item.HeldBy : null) : null;
+            // out of a crate that goes off with the next press, and no bot gets it to that counter: one on the crate's side, from where the belt takes it over once its plate is down
+            Station pass = item == null && to != null && s_layout != null && Slides(crate) ? Nearest(Spot.Pass, crate.Pos, null) : null;
+            if (pass != null && Belts(s_layout, new Job { Act = Act.Carry, From = crate, To = pass }) && !Doable(new Job { Act = Act.Carry, From = crate, To = to }))
+            {
+                s_slots.Remove(to);
+                to = FreeCounters(s_in, crate.Pos) > 3 ? FreeSlot(Spot.Counter, crate.Pos, null, null, Team.Bots.Find(b => b.Reach(crate) < float.MaxValue)) : null;
+            }
             if (to != null) Add(new Job { Act = Act.Carry, Item = item, From = item != null ? item.On : crate, To = to, Prio = prio, Why = (item == null ? "lấy " : "") + why });
         }
 
@@ -100,14 +126,15 @@ namespace ChefBots
             return !s_ahead || s_room-- > 0 || begun;
         }
 
-        // on this side of a kitchen in two parts (story 4-5): those over the wall are no place for the plate that comes over the belt
+        // on this side of a kitchen in two parts (story 4-5): those over the wall are no place for the plate that comes over the belt. Nor one that drifts by, gone with what
+        // is laid on it: counted, food fetched ahead filled all five that stay, and a full pan had nowhere to go for 30 s
         private static int FreeCounters(int hall, Vector3 near)
         {
             Station at = At(near);
             List<Bot> here = at != null ? Team.Bots.FindAll(b => b.Reach(at) < float.MaxValue) : Team.Bots;
             int n = 0;
             foreach (Station s in Kitchen.Stations)
-                if (s.Kind == Spot.Counter && s.Free && !s.Shut && s.Stand.Count > 0 && !s_slots.Contains(s) && (here.Count == 0 ? Reachable(s) : here.Exists(b => b.Reach(s) < float.MaxValue)) && Inside(s, hall)) n++;
+                if (s.Kind == Spot.Counter && s.Free && !s.Shut && !s.Drifts && s.Stand.Count > 0 && !s_slots.Contains(s) && (here.Count == 0 ? Reachable(s) : here.Exists(b => b.Reach(s) < float.MaxValue)) && Inside(s, hall)) n++;
             return n;
         }
 
@@ -194,7 +221,7 @@ namespace ChefBots
             catch (Exception) { All.Clear(); Next.Clear(); }   // a round of another kind (a custom level): no guessing
         }
 
-        private static object Get(object o, string field)
+        internal static object Get(object o, string field)
         {
             return AccessTools.Field(o.GetType(), field).GetValue(o);
         }

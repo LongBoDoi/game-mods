@@ -4,7 +4,7 @@ Full notes, only on some computers (see SKILL.md): `.tools/level-work/feast/matc
 
 ## A food
 
-An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake grill mix blend plate griddle roast`; `griddle` is a flat pan on a hob and `roast` a tray in an oven (12 s each, letters `J` and `D`, which `build_deepsea.py` sets up); `grill` is a skewer on the game's own barbecue, never on a hob (the user turned that down). A cold barbecue cooks at a third of the speed (36 s instead of 12), so bellows belong beside it: each puff adds a third of the heat, and full heat is gone after 20 s. ChefBots' bots don't pump.
+An ingredient's name, or `(step, food, food...)`. Steps: `pot pan fry steam bake grill mix blend plate griddle roast`; `griddle` is a flat pan on a hob and `roast` a tray in an oven (12 s each, letters `J` and `D`, which `build_deepsea.py` sets up); `grill` is a skewer on the game's own barbecue, never on a hob (the user turned that down). A cold barbecue cooks at a third of the speed (36 s instead of 12), so bellows belong beside it: each puff adds a third of the heat, and full heat is gone after 20 s.
 
 ```python
 pho_bo=("pot", "Noodles", "Meat", "Onion")
@@ -12,7 +12,7 @@ banh_xeo=("pan", ("mix", "Flour", "Egg", "Prawn"))
 com_tam=("plate", ("pot", "Rice"), ("pan", "Meat"), "Cucumber")
 ```
 
-All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/highland.py`, `lvgen/levels/trainstreet.py`, `lvgen/levels/turtleback.py`): `OURS` has our dishes (each name is a function in the module it calls `LOOKS`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
+All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/highland.py`, `lvgen/levels/trainstreet.py`, `lvgen/levels/turtleback.py`, `lvgen/levels/lanterntrench.py`, `lvgen/levels/lanternfestival.py`): `OURS` has our dishes (each name is a function in the module it calls `LOOKS`), `READY` those of the game and the pack, `INGREDIENTS` what a crate gives. Everything else follows from them: scores, what each utensil takes and how much, the half-filled plates.
 
 ## Rules the game sets (`menu.check()` tests the first three)
 
@@ -36,7 +36,7 @@ All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/hi
 | Block | Set |
 |---|---|
 | 770000000 | floatingmarket (all its levels, 508 used) |
-| 770001000 | deepsea (322 used) |
+| 770001000 | deepsea (473 used) |
 
 ## Path IDs
 
@@ -47,15 +47,17 @@ All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/hi
 
 ## Models and ticket pictures
 
-Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/dishes/food.py`, dishes from `lvgen/dishes/looks.py`, `looks_highland.py`, `looks_trainstreet.py`, `looks_turtleback.py` (eyes, fins, claws, shells: dishes that look like animals) and `looks_lanterntrench.py` (deep-sea animals, submarines, helmets, chimneys, which its scenery uses too). 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. The game's plate really stands 4 mm higher in the middle and its rim rises by 5 cm from a radius of 0.22 on, so what lies flat out there is hidden (a turtle's flippers, the white of an egg): a new set's build script says `bm.LAID = True`, as `build_deepsea.py` does, and every dish is laid into the plate. x is right, z is away from the chef.
+Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/dishes/food.py`, dishes from `lvgen/dishes/looks.py`, `looks_highland.py`, `looks_trainstreet.py`, `looks_turtleback.py` (eyes, fins, claws, shells: dishes that look like animals), `looks_lanterntrench.py` (deep-sea animals, submarines, helmets, chimneys, which its scenery uses too) and `looks_lanternfestival.py` (dishes that look like lights, with the flames and lamps of `lvgen/scenery/lights.py`). 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. The game's plate really stands 4 mm higher in the middle and its rim rises by 5 cm from a radius of 0.22 on, so what lies flat out there is hidden (a turtle's flippers, the white of an egg): a new set's build script says `bm.LAID = True`, as `build_deepsea.py` does, and every dish is laid into the plate. x is right, z is away from the chef.
+
+A dish can look good on its ticket and poor on its plate, because the game's sun stands above and a little behind the kitchen. Faces that look to the chef are dark there (a rainbow's yellow turned olive): let them lean back 50 to 60 degrees. What leans back as a whole lifts its feet off the plate and seems to float: `_seen_lower()` in `looks_lanternfestival.py` leans it and leaves its foot flat. What is slender is tiny at the usual height of 0.355: give it up to 0.46 (`TALL`). So look at dishes on the plate too, with the probe's PLATES.
 
 - Reuse the parts in `food.py`; most new dishes are one line of `lay(...)`, `soup(...)` or `rice_plate(...)`.
 - A dish shows what is in it, so that a player can tell it from its neighbours: change broth, bowl trim and topping, not just the name. Herbs, scallions and chilli are free decoration.
 - White food on a white bowl can't be seen: give it a coloured or earthen bowl.
-- All models share one palette texture and one material with the shader `Legacy Shaders/Diffuse`, the only one that works on both Mac and Windows. It ignores vertex colours. Never use a material with a shader from the pack's bundles: it has no Mac code.
+- All models share one palette texture (only painted scenery, `clay.Painted`, wears a picture of its own, see scenery.md) and use Unity's own shaders, which every Mac and Windows player has (`own.SHADERS`): `Legacy Shaders/Diffuse` for nearly everything, `VertexLit` with emission for what shines (gloss `clay.GLOW` or more, in a dish too: Lantern Festival). They ignore vertex colours. Never use a material with a shader from the pack's bundles: it has no Mac code.
 - The root's position and rotation are ignored, its scale is kept. Drinks stand in the game's own glass (`food.SHELL` draws a glass for the ticket only).
 - White leaves or tips in the game mean normals of length zero where a shape narrows to a point. `Clay.add` repairs that; keep it.
 
-**Inside the utensils** the user wants every dish to have its own model too. The loader can only do that for the pan and the skewer: in a pot, fryer basket, mixing bowl or blender the game shows a coloured liquid, in a steamer nothing. So `lvgen/dishes/inside.py` makes the models (soups without their bowl, batters, raw and fried, baked in the bowl, done on the griddle or in the tray), `build()` puts them behind the utensil's own models in the scene, and a small plugin, `FoodInside.cs`, shows the one named after what is in the utensil. `build_market.py --dll` compiles it into the set's folder, where BepInEx finds it and the installer copies it along; compile it again only after a change to the source. Each set has its own copy, and of equal versions the game loads the one in the first folder: so raise the version in `FoodInside.cs` with every change and run `--dll` with `build_market.py` and with `build_deepsea.py`. A half-filled utensil still shows the liquid. The game shuts a steamer's lid and an oven's door while something cooks in them: that food is seen before and after. The plugin works for any level whose utensils carry `inside/...` models. A new dish needs nothing if it is a soup, a drink or a mix from known foods; otherwise `inside.check()` stops and says which model is missing or too wide.
+**Inside the utensils** the user wants every dish to have its own model too. The loader can only do that for the pan and the skewer: in a pot, fryer basket, mixing bowl or blender the game shows a coloured liquid, in a steamer nothing. So `lvgen/dishes/inside.py` makes the models (soups without their bowl, batters, raw and fried, baked in the bowl, done on the griddle or in the tray), `build()` puts them behind the utensil's own models in the scene, and a small plugin, `FoodInside.cs`, shows the one named after what is in the utensil. `build_market.py --dll` compiles it into the set's folder, where BepInEx finds it and the installer copies it along; compile it again only after a change to the source. Each set has its own copy, and the game loads the highest version among them (of equal ones the first folder's): so raise the version in `FoodInside.cs` with every change and run `--dll` with the script of the set that needs it. The other sets can keep their older copies. A half-filled utensil still shows the liquid. The game shuts a steamer's lid and an oven's door while something cooks in them: that food is seen before and after. The plugin works for any level whose utensils carry `inside/...` models. A new dish needs nothing if it is a soup, a drink or a mix from known foods; otherwise `inside.check()` stops and says which model is missing or too wide.
 
 To see them all at once, write `clay.picture(getattr(lv.LOOKS, name)())` for every dish into one sheet in the scratch folder and look at it. `picture()` gives 256 px with a transparent background. It draws both sides of a surface, the game only the front: `ticket()` in `build_market.py` stops at a dish that is inside out (nine of Turtleback Reef's were, and looked right on every sheet). Models in a cooker and scenery aren't checked.

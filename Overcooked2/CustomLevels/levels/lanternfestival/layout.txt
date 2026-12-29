@@ -1,0 +1,53 @@
+# Lantern Festival, 27 x 15 tiles (1.2 m each): one room bent round a stage, on a plateau of basalt at the bottom of the sea. North is up.
+# . floor  1-4 chefs  C counter  B board  H pot  P pan  D roasting tray  G steamer  F fryer  M mixer  O oven  L blender  Y barbecue
+# Z counter with the bellows  Xx pass  R plates come back  r glasses come back  Q clean plates  q clean glasses  T bin  E extinguisher
+# the rest: crates. The empty tiles in the middle of the north wall are the stage, where the great lotus opens (show.py).
+# The room lies round the stage like the seats of a theatre, and in it stands one long table on each side, bent round the stage as well. So there is
+# a way along the stage, one behind the tables, and one between them down the middle. The one before the stage and the one down the middle are three
+# tiles wide, the others two, but for the corners (4,11), (6,12), (20,12) and (22,11), where it is 1.4.
+# Nothing tall stands before the stage: the barbecues, blenders and boards there are as low as a counter. Two passes stand at the back of the
+# stage's sides, two on the slanting corners in the south, each with the plates that come back close by. A pass's hood leans away from the
+# middle of the picture, so the plates come back on the side of a pass that is nearer to the middle: there it doesn't hide them.
+# The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
+# (build_market.py checks it). West cooks 51 dishes (fritters, skewers, steamed dishes, soups), east 49 (cakes, drinks, pans, roasting trays):
+# so cakes, drinks and soups each lie in another corner than in our other levels.
+# Ovens look to the camera over free floor. They hide what is low and stands behind them, so only a pile of plates and one of glasses do. An empty
+# mixer's plus covers the tile behind it: plates, an empty counter, and the bananas and melons, which half of one is enough to know.
+# Every dish has one zone with all its crates and cookers, at most 6 steps apart. The other zones' cookers take its food
+# too (ZONES in lvgen/levels/lanternfestival.py; build_market.py checks it). A search placed everything for the shortest ways:
+# 19 to 37 steps a dish, the mean of each zone as the kitchen map counts them.
+#!crates a=Apple b=Bacon c=Banana d=Beans e=BokChoy f=Carrot g=Cheese h=Cherry i=Chicken j=Chocolate k=Corn l=Cucumber
+#!crates m=Egg o=Fish p=Flour t=Grapes u=Honey *=Ice w=Lettuce y=Meat z=Melon A=Milk I=Mushroom U=Noodles
+#!crates V=Onion W=Orange 5=Peach 6=Potato 7=Prawn 8=Raspberry 9=Sausage 0=Tomato
+# The zone of each tile, as in the map below: 1 cakes and buns from the oven  2 skewers from the barbecue  3 pan  4 roasting trays
+# 5 fritters  6 drinks  7 soups and noodles  8 steamed dishes  . everybody's
+#!zones .777777.............444444.
+#!zones 7.........................4
+#!zones 7.........................4
+#!zones ...77..7...........4..44...
+#!zones 8..7...................4..3
+#!zones 8..82..2...........6..63..3
+#!zones 8..82...222.2.6.666...63..3
+#!zones 8..82.................63..3
+#!zones 8..82.................63..3
+#!zones 8...82...............63...3
+#!zones 8.....222......6..666.....3
+#!zones 8......55555...11111......3
+#!zones ...........................
+#!zones .....5...............1.....
+#!zones ......555555551111111......
+ deAUHH             DD60io
+m......X           X......V
+I......x           x......I
+E..fB..o           y..Bf..E
+d..7T..R           R..Ta..C
+y..IV..B           B..5w..y
+e..i0...YYYZBEBrLLL...Wg..b
+m..7k.....1.....2.....8l..9
+B..fy....3.......4....A0..B
+p...Bi...............*B...m
+G....Q7I9QCC...aqQcztQ....P
+G......FFMMk...aOOMM......P
+ XxR...................RXx
+    Ti...............uT
+      VmpgB6f7hjBWpmA

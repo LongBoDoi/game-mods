@@ -35,11 +35,26 @@ namespace ModUpdater
             return new[]
             {
                 new Change("5.7.24", "CustomLevels", "lantern-trench", Lang.T(
-                    "New level: Lantern Trench, the deck of a research station in the deep sea, among fire-spitting vents and glowing gardens. A submarine goes round it, and there are 96 new dishes, from diving helmet pie to anglerfish ramen. It's in More Levels, in the set Kingdom of the Deep.",
-                    "Màn mới: Vực Đèn Lồng (Lantern Trench), sàn một trạm nghiên cứu dưới biển sâu, giữa những miệng phun lửa và khu vườn phát sáng. Có tàu ngầm chạy quanh bếp và 96 món mới, từ bánh nướng mũ thợ lặn đến mì ramen cá cần câu. Màn này nằm trong Thêm màn chơi (More Levels), bộ Vương quốc biển sâu (Kingdom of the Deep).")),
+                    "New level: Lantern Trench, the deck of a research station in the deep sea, among fire-spitting vents and glowing gardens. A submarine goes round it, and there are 96 new dishes, from diving helmet pie to anglerfish ramen. It's in More Levels, in the set Kingdom of the Deep. Everyone in the room needs this version.",
+                    "Màn mới: Vực Đèn Lồng (Lantern Trench), sàn một trạm nghiên cứu dưới biển sâu, giữa những miệng phun lửa và khu vườn phát sáng. Có tàu ngầm chạy quanh bếp và 96 món mới, từ bánh nướng mũ thợ lặn đến mì ramen cá cần câu. Màn này nằm trong Thêm màn chơi (More Levels), bộ Vương quốc biển sâu (Kingdom of the Deep). Cả phòng đều cần phiên bản này.")),
+                new Change("5.7.24", "CustomLevels", "lantern-festival", Lang.T(
+                    "New level: Lantern Festival, a kitchen at the bottom of the deep sea on the night of a festival of lights. A giant lotus opens on the stage right beside you, a lantern dragon flies round the kitchen, and all 100 dishes glow, from a candle cake to a red lantern bun. It's in More Levels, in the set Kingdom of the Deep. Everyone in the room needs this version.",
+                    "Màn mới: Hội Hoa Đăng (Lantern Festival), căn bếp dưới đáy biển sâu trong đêm hội hoa đăng. Đóa sen khổng lồ nở trên sân khấu ngay cạnh bếp, rồng đèn lồng lượn quanh bếp, và cả 100 món đều phát sáng, từ bánh kem cắm nến đến bánh bao đèn lồng đỏ. Màn này nằm trong Thêm màn chơi (More Levels), bộ Vương quốc biển sâu (Kingdom of the Deep). Cả phòng đều cần phiên bản này.")),
+                new Change("5.7.24", "ChefBots", "bot-layouts", Lang.T(
+                    "Bot chefs now cook in kitchens that change during the round: floors that sink, turn or drift apart, counters that slide, bridges and gates moved by buttons. They look ahead, wait at the edge and get off in time. They also use backpacks and guillotines, and put wood on campfires.",
+                    "Đầu bếp máy giờ nấu được ở những bếp thay đổi giữa màn: sàn chìm, xoay hay trôi ra xa, quầy trượt qua lại, cầu và cổng đóng mở bằng nút. Chúng biết tính trước, chờ ở mép sàn và rời đi kịp lúc. Chúng còn biết dùng ba lô, máy chém để cắt đồ và thêm củi vào lửa trại.")),
+                new Change("5.7.24", "ChefBots", null, Lang.T(
+                    "Every player on one PC can now hand their chef to a bot with their own emote button, in the pause menu or on the CHOOSE YOUR SPOT screen. The bot plays until you press any key or the level ends. Two players sharing a keyboard each use their own half on that screen.",
+                    "Mỗi người chơi chung máy giờ đều giao được đầu bếp của mình cho máy bằng nút biểu cảm của mình, trong menu tạm dừng hoặc ở màn hình CHỌN CHỖ ĐỨNG. Máy chơi thay đến khi bạn bấm phím bất kỳ hoặc hết màn. Hai người chung bàn phím thì mỗi người dùng nửa bàn phím của mình ở màn hình đó.")),
+                new Change("5.7.24", "UIFixes", null, Lang.T(
+                    "UI Fixes: the pictures of what is in a pot, pan or mixer are bigger now and fill that pot's place.",
+                    "UI Fixes: hình nguyên liệu trong nồi, chảo, máy trộn giờ to hơn, phủ vừa đúng chỗ của nồi đó.")),
+                new Change("5.7.24", "ModUpdater", null, Lang.T(
+                    "Chef Cam and Last Frontier are no longer part of this collection. This update has removed them from your game.",
+                    "Chef Cam và Last Frontier không còn trong bộ mod này. Bản cập nhật đã gỡ hai mod đó khỏi game của bạn.")),
                 new Change("5.7.24", "CustomLevels", null, Lang.T(
-                    "More mixers: in all our own levels, each area now has as many mixers as ovens, pans, fryers and steamers that wait for mixed food. Some ingredient crates and stations moved to make room.",
-                    "Thêm máy trộn: trong tất cả các màn của chúng tôi, mỗi khu giờ có số máy trộn bằng số lò nướng, chảo, nồi chiên và nồi hấp cần nguyên liệu đã trộn. Một số thùng nguyên liệu và dụng cụ được dời chỗ để có đủ chỗ.")),
+                    "More mixers: in all our own levels, each area now has as many mixers as ovens, pans, fryers and steamers that wait for mixed food. Some ingredient crates and stations moved to make room. Everyone in the room needs this version.",
+                    "Thêm máy trộn: trong tất cả các màn của chúng tôi, mỗi khu giờ có số máy trộn bằng số lò nướng, chảo, nồi chiên và nồi hấp cần nguyên liệu đã trộn. Một số thùng nguyên liệu và dụng cụ được dời chỗ để có đủ chỗ. Cả phòng đều cần phiên bản này.")),
                 new Change("5.7.24", "CustomLevels", null, Lang.T(
                     "In the Markets of Vietnam and Turtleback Reef, cookers of the same kind now all take the same food. Each dish still has its crates and cookers close together, but you can also cook it with ingredients and cookers from other parts of the kitchen.",
                     "Ở bộ Chợ Việt Nam (Markets of Vietnam) và Rạn san hô Lưng Rùa (Turtleback Reef), các dụng cụ nấu cùng loại giờ đều nhận nguyên liệu như nhau. Mỗi món vẫn có thùng nguyên liệu và bếp ở gần nhau, nhưng bạn cũng có thể nấu bằng nguyên liệu và bếp ở khu khác.")),

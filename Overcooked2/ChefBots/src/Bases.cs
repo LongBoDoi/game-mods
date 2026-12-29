@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace ChefBots
 {
@@ -15,9 +16,18 @@ namespace ChefBots
             CompositeAssembledNode c = part as CookedCompositeAssembledNode;
             if (c == null) return false;
             foreach (AssembledDefinitionNode child in c.m_composition)
-                foreach (Station s in Kitchen.Stations)
+                foreach (Station s in Kitchen.Larder)
                     if (s.Kind == Spot.Crate && s.GivesBase && Kitchen.Same(s.Gives, child)) { Provide(child, null, prio + 30f, why, depth + 1); return true; }
             return false;
+        }
+
+        // the ovens that bake what comes of chopping this (dough); Invalid: no base
+        private static CookingStationType Bakes(GameObject raw)
+        {
+            WorkableItem w = raw != null ? raw.GetComponent<WorkableItem>() : null;
+            GameObject next = w != null ? w.GetNextPrefab() : null;
+            CookingHandler h = next != null && next.GetComponent<CookablePreparationContainer>() != null ? next.GetComponent<CookingHandler>() : null;
+            return h != null ? h.m_stationType : CookingStationType.Invalid;
         }
 
         // a base with parts to come goes to a counter first, and its parts are made meanwhile

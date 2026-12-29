@@ -26,6 +26,7 @@ namespace ChefBots
         // the spot a belt hands its item to: the game's own pick (GetAdjacentReceiver is wrong while a turntable turns)
         private static void ReadBelt(Station s)
         {
+            s.Speed = Mathf.Max(0.05f, s.Belt.GetConveySpeed());   // a button may change it
             object rc = AdjacentF != null ? AdjacentF.GetValue(s.Belt) : s.Belt.GetAdjacentReceiver();
             Station n = null;
             if (rc != null && !s_receivers.TryGetValue(rc, out n))
@@ -35,9 +36,10 @@ namespace ChefBots
             }
             if (rc == null && s.OnGrid)   // a pass off the grid (star_2) takes what a belt brings all the same
             {
-                Vector3 end = s.Grid.GetPosFromGridLocation(s.Belt.GetNextGridIndex());
-                n = Stations.Find(p => p.Kind == Spot.Pass && !p.OnGrid && Brain.Flat(p.Pos, end) < 0.7f);
+                n = PassOff(s.Grid.GetPosFromGridLocation(s.Belt.GetNextGridIndex()));
             }
+            if (n != null) s.LedAt = Time.time;
+            else if (Time.time - s.LedAt < 6f && !Stations.Exists(w => w.Moves.Contains(s))) n = s.Next;   // a lift leads nowhere while it is down for its next load: it is back in a moment, by itself. shortcut: Ride leaves out the wait for it (2 s), count it in where a bot must catch something behind a lift
             if (n != s.Next)
             {
                 if (s.Next != null && Brain.Trace) Plugin.Log.LogInfo("băng " + s + " quay: " + s.Next + " -> " + (n != null ? n.ToString() : "-"));
@@ -113,7 +115,7 @@ namespace ChefBots
             return false;
         }
 
-        // what each button turns: the belts its triggers reach, or whose own animator they reach (community levels)
+        // what each button turns: the belts its triggers reach, or whose own animator they reach (community levels); and the guillotines it sets off
         private static void Wire()
         {
             s_receivers.Clear();
@@ -124,12 +126,36 @@ namespace ChefBots
                 HashSet<GameObject> on = Brain.Reached(s.Go);
                 foreach (Station b in Stations)
                 {
+                    AutoWorkstation m = b.Kind == Spot.Other || b.Kind == Spot.Blade ? b.Go.GetComponentInParent<AutoWorkstation>() : null;
+                    if (m != null && on.Contains(m.gameObject)) { b.Kind = Spot.Blade; b.Machine = m.gameObject; b.Button = s; }
                     if (b.Kind != Spot.Conveyor) continue;
                     Animator a = b.Go.GetComponentInParent<Animator>();
-                    if (on.Contains(b.Go) || (a != null && on.Contains(a.gameObject))) s.Moves.Add(b);
+                    if (on.Contains(b.Go) || (a != null && on.Contains(a.gameObject) && !Stations.Exists(o => o.Kind != Spot.Conveyor && o.Kind != Spot.Switch && o.Go.transform.IsChildOf(a.transform)))) s.Moves.Add(b);   // a room it moves takes its belts along
                 }
                 if (Brain.Trace && s.Moves.Count > 0) Plugin.Log.LogInfo("nút " + s + " quay: " + string.Join(", ", s.Moves.ConvertAll(m => m.ToString()).ToArray()));
             }
+        }
+
+        // a pass off the grid (star_2) at this spot
+        private static Station PassOff(Vector3 at) { return Stations.Find(p => p.Kind == Spot.Pass && !p.OnGrid && Brain.Flat(p.Pos, at) < 0.7f); }
+
+        /// <summary>Where a button's belt goes once turned (Alt): the way it was last seen to go, else the one neighbour that takes things and
+        /// doesn't hand them to it; none: a dead end. False: more than one may be it, only a press tells.</summary>
+        internal static bool OtherWay(Station b)
+        {
+            if (b.Alt != null || !b.OnGrid) return b.Alt != null;
+            Station way = null;
+            for (int k = 0; k < 4; k++)
+            {
+                GridIndex at = new GridIndex(b.Cell.X + (k == 0 ? 1 : k == 1 ? -1 : 0), b.Cell.Y, b.Cell.Z + (k == 2 ? 1 : k == 3 ? -1 : 0));
+                GameObject go = b.Grid.GetGridOccupant(at);
+                Station n = go == null ? PassOff(b.Grid.GetPosFromGridLocation(at)) : go.GetComponent<TabletopConveyenceReceiver>() != null ? StationOf(go) : null;
+                if (n == null || n == b.Next || n.Next == b) continue;
+                if (way != null) return false;
+                way = n;
+            }
+            b.Alt = way;
+            return true;
         }
 
         /// <summary>A button a chef can press now: lit (the game darkens it while what it set off runs), nothing on it, not just pressed.</summary>
@@ -183,9 +209,13 @@ namespace ChefBots
             Station s = Job.To;
             if (Pad.Use.Tapping) { Still(s); return; }   // the game reads the tap over the next frames
             if (s == null || Kitchen.Held(Chef) != null || !Kitchen.CanPress(s, Chef)) { Done(); return; }   // pressed: it went dark
-            if (!Approach(s, s.Target, s.Pos, true)) return;
+            if (!Approach(s, s.Target, s.Pos, true)) { helmWait = -1f; return; }
             Still(s);
+            if (helmWait < 0f) helmWait = Time.time;
+            if (Brain.Shifts(s) && Time.time - helmWait < 3f && (Crossing() || Brain.Strands(this, s))) return;   // it would part the floors under another chef's feet, or take one away from its work
+            helmWait = -1f;
             s.PressedAt = Time.time;
+            s.Presses++;
             if (Brain.Trace) Plugin.Log.LogInfo("máy " + (Index + 1) + ": nhấn " + s);
             Pad.Use.Tap();
         }
