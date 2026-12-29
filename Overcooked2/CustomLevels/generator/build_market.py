@@ -1,5 +1,5 @@
 """Generate the set "Markets of Vietnam" (OC2DIYLevel): big kitchens with a market round them and about 100 dishes each, most of them
-our own (recipe, model and ticket picture). Each dish is cooked in one of its kitchen's six zones (ZONES of the level).
+our own (recipe, model and ticket picture). Each dish has all it needs in one of its kitchen's six zones (ZONES of the level), and can be cooked in the others too.
 
 A level is a module in lvgen/levels with its menu, its scenery and its sound, and a folder of the same name in ../levels: layout.txt (the kitchen), picture.png
 (for the menu), names.json and map.html (kitchen_map.py). Uses build_level.py for the layout file and its reach check, and from lvgen: dishes/menu.py (compares foods, counts
@@ -34,7 +34,7 @@ from lvgen.own import C01, C02, PLATES, STEPS, label, local, pid_of
 from lvgen.scene import Stage, rebuild_preload, relink
 
 LEVELS = (floating, highland, trainstreet)
-SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.4.1", "Markets of Vietnam", "越南市集"
+SET, VERSION, NAME, NAME_ZH = "floatingmarket", "1.4.2", "Markets of Vietnam", "越南市集"
 CAB = "CAB-" + hashlib.md5(b"floatingmarket-info-v1").hexdigest()
 OWN = "cab-5532a29ff4f336d166080004ecfe83a7"  # the template scene's info bundle: relink() turns this name into our CAB
 OUT, TEMPLATES = os.path.join(bl.ROOT, "sets", SET), bl.L + "test_level/info_test_level"
@@ -201,16 +201,18 @@ def apart(tiles):
 
 
 def one_place(lv, grid, crates):
-    """Each dish has all it needs in its own zone and can't be cooked in another, not even with ingredients carried there; a zone's
-    cookers stand side by side, equal ones too, no ingredient lies in it twice, and nothing a dish needs is far from the rest."""
+    """Each dish has all it needs in its own zone (other zones may cook it too, with what lies there or is carried there); a zone's
+    cookers stand side by side, equal ones too, no ingredient lies in it twice, and nothing a dish needs is far from the rest,
+    and there are as many mixers as cookers that take what was mixed."""
     of, places = zones(lv, grid), zone_stations(lv, grid, crates)
-    _, whole = menu.elsewhere(lv, [food for food, *_ in places])
     bad = [((c, r), ch, "belongs to no zone") for r, row in enumerate(grid) for c, ch in enumerate(row) if (ch in crates or ch in COOKERS) and (c, r) not in of]
-    bad += [((0, 0), " ", f"{d} can be cooked outside its zone too") for d in whole]
     for i, (food, does, boards, cookers) in enumerate(places):
         has = lambda f: set(menu.leaves(f)) <= set(food) and {n[0] for n in menu.nodes(f)} <= set(does) | {"plate"}
         bad += [((0, 0), " ", f"{d} can't be cooked in zone {i + 1}") for d in lv.ZONES[i] if not has(lv.FOODS[d]) or not boards]
         bad += [((0, 0), " ", f"{n} crates of {f} in zone {i + 1}") for f, n in food.items() if n > 1]
+        takes = {n[0] for d in lv.ZONES[i] for n in menu.nodes(lv.FOODS[d]) if any(x[0] == "mix" for x in n[1:] if not isinstance(x, str))}
+        if does["mix"] != sum(does[step] for step in takes - {"plate"}):
+            bad.append(((0, 0), " ", f"zone {i + 1} has {does['mix']} mixers for {sum(does[step] for step in takes - {'plate'})} cookers of mixed food"))
         kinds = {grid[r][c] for c, r in cookers}
         for row, what in ((cookers, "the other cookers"), *(([t for t in cookers if grid[t[1]][t[0]] == ch], "those of its kind") for ch in kinds)):
             bad += [((c, r), grid[r][c], f"stands apart from {what} of zone {i + 1}") for c, r in apart(row)]
@@ -238,8 +240,8 @@ def fair(lv, grid):
     bad = [((c, r), ch, "nothing like it on the mirrored tile") for r, row in enumerate(grid) if 0 < r < len(grid) - 1 for c, ch in enumerate(row) if not same(ch, row[W - 1 - c])]
     bad += [((c, r), grid[r][c], "nothing like it on the mirrored tile") for r in (0, len(grid) - 1) for c in range(W)
             if (what(grid[r][c]) in ("cooker", *"BTQE") or what(grid[r][c]) == "X" and abs(c - W // 2) > 1) and not same(grid[r][c], grid[r][W - 1 - c])]  # a pass in the middle has no mirror tile
-    few, many = (f(sum(row.count(ch) for row in grid) for ch in used) for f in (min, max))
-    bad += [((0, 0), " ", f"cookers of a kind: {few} to {many}")] if few < 2 or many - few > 2 else []
+    few, many = (f(sum(row.count(ch) for row in grid) for ch in used - {"M"}) for f in (min, max))  # mixers: as many as the cookers they fill
+    bad += [((0, 0), " ", f"cookers of a kind: {few} to {many}")] if few < 2 or many - few > 3 else []
     west, east = work(lv, grid)
     return bad + [((0, 0), " ", f"{k} west and east: {west[k]} and {east[k]}") for k in west if abs(west[k] - east[k]) > max(4, 0.05 * (west[k] + east[k]))]
 
@@ -274,7 +276,7 @@ def reach(lv, grid, crates):
 
 def problems(lv, grid, crates):
     """build_level's reach check plus what build() relies on: known tiles, one start for each chef, a crate for every
-    ingredient, a utensil for every step, one place for every dish, and a place to serve from and to get plates and glasses back."""
+    ingredient, a utensil for every step, one place with all of it for every dish, and a place to serve from and to get plates and glasses back."""
     count = collections.Counter(ch for row in grid for ch in row)
     known = set(STATIONS) | set(UTENSILS) | set(DISHES) | set(crates) | set(bl.STAND) | set("BXxNnq ")
     bad = [((c, r), ch, "unknown tile") for r, row in enumerate(grid) for c, ch in enumerate(row) if ch not in known]
@@ -299,7 +301,6 @@ def build(lv):
     bad = problems(lv, grid, crates)
     assert not bad, lv.LAYOUT + " problems:\n" + "\n".join(f"col {c} row {r} {ch!r}: {why}" for (c, r), ch, why in bad)
     H, W = len(grid), len(grid[0])
-    zone = zones(lv, grid)
     pos = lambda c, r: ((c - W // 2) * T, (H // 2 - r) * T)
     stage = Stage(bl.L)
     s, place, nm = stage.s, stage.place, stage.name
@@ -319,7 +320,7 @@ def build(lv):
             if ch in UTENSILS:
                 so, name, step = UTENSILS[ch]
                 _, st = place("utensil", so, nm(name), x, 0.1 if step == "roast" else 0.6, z, yaw + STATIONS[ch][2] if ch == "Y" else 0, stage.utensils)  # a tray stands inside its oven
-                foods, most = menu.takes(lv, step, lv.ZONES[zone[c, r]])  # only what its own zone cooks, so no dish can be made elsewhere
+                foods, most = menu.takes(lv, step)  # the same in every zone: players can't tell which of two equal pots would refuse their food
                 t = s.tt(st)
                 t.update(capacity=most, allowedIngredientSOs=[asset(f) for f in foods.values()], models=[], modelSOs=[])
                 if step in lv.RAW_DONE:  # a second entry for each of our foods: how it looks when it is done
@@ -450,7 +451,8 @@ BACK = {1: 7, 2: 7, 3: 6, 4: 6}  # seconds until a plate comes back
 
 
 def stars(lv):
-    return menu.stars(lv.BOTS, ROUND_TIME, [(does, [lv.FOODS[d] for d in dishes]) for dishes, (_, does, *_) in zip(lv.ZONES, zone_stations(lv, *layout(lv)))])
+    bots = {n: score * getattr(lv, "EASE", 1) for n, score in lv.BOTS.items()}  # EASE: a level the user wants easier than the others
+    return menu.stars(bots, ROUND_TIME, [(does, [lv.FOODS[d] for d in dishes]) for dishes, (_, does, *_) in zip(lv.ZONES, zone_stations(lv, *layout(lv)))])
 
 
 def configs(lv):
@@ -541,8 +543,6 @@ def report(lv):
     for i, (mean, most, boards) in enumerate(reach(lv, grid, crates)):
         print(f"zone {i + 1}: {len(lv.ZONES[i])} dishes, farthest crate or cooker of a dish {mean:.1f} steps on average, {most} at most; from a board:", *(f"{food} {n}," for n, food in boards[:4]))
     print("to do west and east:", *work(lv, grid))
-    parts, _ = menu.elsewhere(lv, [food for food, *_ in zone_stations(lv, grid, crates)])
-    print("a part could also be cooked in another zone, the dish could not:", *(f"{d} ({', '.join(map(menu.key, p))})" for d, p in parts.items()))
     for n, s in stars(lv).items():
         print(f"stars, {n} players:", *s)
     print(len(lv.FOODS), "dishes;", bad or "OK")

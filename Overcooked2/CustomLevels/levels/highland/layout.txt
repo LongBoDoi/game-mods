@@ -4,20 +4,20 @@
 # A space that stations close in is a pond: neither floor nor a way through (lvgen/scenery/hills.py, ponds).
 # The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
 # (build_market.py checks it), and each half cooks 50 dishes. The cookers stand round the ponds, the passes in the four corners.
-# Every dish has one zone with all its crates and cookers, at most 6 steps apart, and can't be cooked in another, not even with
-# ingredients carried there (ZONES in lvgen/levels/highland.py; build_market.py checks it). A search placed the crates for the shortest
+# Every dish has one zone with all its crates and cookers, at most 6 steps apart. The other zones' cookers take its
+# food too (ZONES in lvgen/levels/highland.py; build_market.py checks it). A search placed the crates for the shortest
 # way between the things a dish needs.
 #!crates i=Rice m=Meat k=Chicken f=Salmon e=Egg o=Flour A=Cheese l=Lettuce u=Cucumber t=Tomato g=Onion h=Mushroom a=Potato d=Chocolate y=Honey
 #!crates J=Strawberry 8=Sausage p=Bacon b=Beans z=Noodles j=Corn c=BokChoy D=Orange I=Peach U=Grapes 5=Apple 6=Cherry 7=Blackberry w=Milk W=Ice
 # The zone of each tile, as in the map below: 1 cakes and breads  2 fruit and drinks  3 rice, breakfasts, salads
 # 4 everything fried  5 hotpots, soups, congee  6 skewers and sticky rice  . everybody's
-#!zones ...44.444444.111111.11...
+#!zones ...444444444.111111111...
 #!zones .........................
 #!zones 5.......................2
 #!zones ....444444.....111111....
 #!zones 5...5....4.....1....2...2
 #!zones 5...5....4.....1....2...2
-#!zones 5...5....4.....1....2...2
+#!zones 5...5...............2...2
 #!zones 5...5....4.....1....2...2
 #!zones 5...5....6.....3....2...2
 #!zones 5...5...............2...2
@@ -26,13 +26,13 @@
 #!zones 6........................
 #!zones .........................
 #!zones ...666666666.333333333...
-KXxkfQBaoejmE76eowBQdAXxK
+KXxkfjBaoeAmE5yeowB6dAXxK
 R.......................R
 B.......................B
 T...yFFFMM.....MMOOOJ...T
-i...f    A.....y    6...D
-k...z    h.2.1.5    5...I
-c...B    B.4.3.B    B...U
+i...f    M.....M    6...D
+k...z    h.2.1.7    5...I
+c...B    Q.4.3.Q    B...U
 m...h    B.....B    w...W
 j...H    B.....B    L...J
 b...H    T.....T    L...7

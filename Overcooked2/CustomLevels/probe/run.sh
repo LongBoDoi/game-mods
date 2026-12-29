@@ -34,7 +34,7 @@ PY
 rm -rf "$SAVES/$NAME"; cp -Rp "$SAVES/unity.Team17.Overcooked2" "$SAVES/$NAME"
 defaults export unity.Team17.Overcooked2 - | defaults import $NAME -
 L="BepInEx/plugins/OC2DIYLevel/levels/$(basename "$SET")"; rm -rf "$L"; cp -Rp "$SET" "$L" || exit 1
-rm -rf BepInEx/probe BepInEx/patchers BepInEx/plugins/ModUpdater BepInEx/plugins/ChefCam   # no updates in the copy, nor the retired ChefCam, which moves the camera
+rm -rf BepInEx/probe BepInEx/patchers BepInEx/plugins/ModUpdater   # no updates in the copy
 mkdir -p BepInEx/plugins/LevelProbe BepInEx/probe
 cp "$P/LevelProbe.dll" BepInEx/plugins/LevelProbe/; cp "$STEPS" BepInEx/probe/steps.txt; : > BepInEx/LogOutput.log
 taskpolicy -b ./run_bepinex.sh -batchmode -NSAppSleepDisabled YES > /dev/null 2>&1 &

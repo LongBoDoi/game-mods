@@ -64,18 +64,15 @@ namespace UIFixes
         protected static float Limit(float size) { return Mathf.Clamp(size, 0.4f, 1f); }
     }
 
-    /// <summary>The ingredients: a row of up to three, from the fourth on two rows.</summary>
+    /// <summary>The ingredients, packed into the tile as big as they fit: one alone, two side by side, three as a pyramid, more in rows of two and three.</summary>
     internal sealed class ContentsSign : UtensilSign
     {
         private const float Icon = 0.04f;      // the game's own size, in screen heights
-        private const float Overlap = 0.25f;
+        private const float Across = 0.7f, Down = 0.6f;   // from one icon's middle to the next one's, in icons: only their white rims overlap
 
         private RectTransformExtension shape;
-        private Vector2 full, gap;
-        private AnchorGridLayoutGroup rows;
-        private TextAnchor middle;
-        private AnchorGridLayoutGroup.Constraint rule;
-        private int columns;
+        private Vector2 full;
+        private AnchorGridLayoutGroup grid;
         private int icons = 1;
         private bool cooks;
 
@@ -92,18 +89,26 @@ namespace UIFixes
         internal override void End()
         {
             shape.scale = full;
-            rows.childAlignment = middle; rows.constraint = rule; rows.constraintCount = columns; rows.spacing = gap;
+            grid.enabled = true;   // it places the icons again
             base.End();
         }
 
-        internal void Show(AnchorGridLayoutGroup grid, int count)
+        internal void Show(AnchorGridLayoutGroup own, List<Image> images, int count)
         {
-            if (rows == null) { rows = grid; middle = grid.childAlignment; rule = grid.constraint; columns = grid.constraintCount; gap = grid.spacing; }
-            icons = count;
-            grid.childAlignment = TextAnchor.MiddleCenter;
-            grid.constraint = AnchorGridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = Columns(count);
-            grid.spacing = -Overlap * grid.cellSize;
+            grid = own; icons = count;
+            grid.enabled = false;   // it can't centre a shorter row
+            for (int i = 0, row = 0, rows = Rows(count); row < rows; row++)
+            {
+                int inRow = (count + row) / rows;   // the longer rows below
+                for (int n = 0; n < inRow; n++, i++)
+                {
+                    var middle = new Vector2((n - (inRow - 1) / 2f) * Across, ((rows - 1) / 2f - row) * Down);
+                    RectTransform icon = images[i].rectTransform;
+                    icon.anchorMin = new Vector2(0.5f, 0.5f) + Vector2.Scale(middle - new Vector2(0.5f, 0.5f), grid.cellSize);
+                    icon.anchorMax = icon.anchorMin + grid.cellSize;
+                    icon.anchoredPosition = icon.sizeDelta = Vector2.zero;
+                }
+            }
             LateUpdate();
             Fit();
         }
@@ -115,23 +120,23 @@ namespace UIFixes
             Sign.SetAnchorOffset(new Vector2(0f, Up(Tile, icons, cooks)));
         }
 
-        /// <summary>How big the icons are; 1 is the game's own size. The rows of two utensils side by side never touch.</summary>
+        /// <summary>How big the icons are; 1 is the game's own size. The icons of two utensils side by side never touch.</summary>
         internal static float Size(Vector2 tile, int icons)
         {
-            return Limit(Mathf.Min(0.9f * tile.x / Side(Columns(icons)), (Rows(icons) == 1 ? 0.62f : 0.8f) * tile.y / Side(Rows(icons))));
+            return Limit(Mathf.Min(0.97f * tile.x / Wide(icons), 1.05f * tile.y / Tall(icons)));
         }
 
-        /// <summary>The icons' middle over the utensil: they stand on the cooking bar, or at the tile's front edge, in front of the food.</summary>
+        /// <summary>The icons' middle over the utensil: they stand on the cooking bar, which covers their lower rim, or at the tile's front edge.</summary>
         internal static float Up(Vector2 tile, int icons, bool cooks)
         {
-            return Size(tile, icons) * Side(Rows(icons)) / 2f - (cooks ? 0.2f : 0.5f) * tile.y;
+            return Size(tile, icons) * Tall(icons) / 2f - (cooks ? 0.35f : 0.5f) * tile.y;
         }
 
-        internal static int Rows(int icons) { return (icons + 2) / 3; }
-        internal static int Columns(int icons) { return Mathf.CeilToInt((float)icons / Rows(icons)); }
+        private static int Rows(int icons) { return icons < 3 ? 1 : Mathf.Max(2, (icons + 2) / 3); }
 
-        /// <summary>The length of so many icons in the game's own size, in screen heights.</summary>
-        internal static float Side(int icons) { return Icon * (icons - (icons - 1) * Overlap); }
+        /// <summary>The icons' width and height together in the game's own size, in screen heights.</summary>
+        internal static float Wide(int icons) { return Icon * (1f + (Mathf.CeilToInt((float)icons / Rows(icons)) - 1) * Across); }
+        internal static float Tall(int icons) { return Icon * (1f + (Rows(icons) - 1) * Down); }
     }
 
     /// <summary>The cooking bar at the utensil's foot; the tick and the burn warning on the utensil.</summary>
@@ -206,7 +211,7 @@ namespace UIFixes
                 sign = __instance.gameObject.AddComponent<ContentsSign>();
                 sign.Begin();
             }
-            sign.Show(_container.GetComponent<AnchorGridLayoutGroup>(), shown);
+            sign.Show(_container.GetComponent<AnchorGridLayoutGroup>(), ___m_icons, shown);
         }
     }
 

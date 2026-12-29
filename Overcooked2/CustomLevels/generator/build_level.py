@@ -37,7 +37,7 @@ def pack_levels():
 
 
 L = pack_levels()
-SET, VERSION = "orbitgalley", "1.1.0"
+SET, VERSION = "orbitgalley", "1.1.1"
 CAB = "CAB-" + hashlib.md5(b"orbitgalley-info-v1").hexdigest()
 C01 = "archive:/cab-4558fbec2b8aed34ce01f9819ecf7c45/cab-4558fbec2b8aed34ce01f9819ecf7c45"
 T = 1.2  # tile

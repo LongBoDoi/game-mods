@@ -68,9 +68,9 @@ $Plugins = Join-Path $G 'BepInEx\plugins'; $Probe = Join-Path $G 'BepInEx\probe'
 $Save = Join-Path $env:USERPROFILE "AppData\LocalLow\Team17\$Name"; $Prefs = "HKCU\Software\Team17\$Name"
 $game = $null
 try {
-    # the player's install minus what costs or reaches out (GraphicsPlus, OptiScaler, Mod Updater) and the retired ChefCam, which moves the camera; the copy's own files stay
+    # the player's install minus what costs or reaches out (GraphicsPlus, OptiScaler, Mod Updater); the copy's own files stay
     robocopy $Main $G /MIR "/MT:$(if ($Set) { 2 } else { 16 })" /R:1 /W:1 /NFL /NDL /NJH /NJS /NP `
-        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\plugins\ChefCam') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins $Tester) `
+        /XD (Join-Path $Main 'BepInEx\plugins\GraphicsPlus') (Join-Path $Main 'BepInEx\plugins\ModUpdater') (Join-Path $Main 'BepInEx\cache') (Join-Path $Main 'OptiScaler') $Probe (Join-Path $Plugins $Tester) `
         /XF dxgi.dll OptiScaler.ini Remove_OptiScaler.bat setup_windows.bat steam_appid.txt LogOutput.log .probe-lock globalgamemanagers globalgamemanagers.orig | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "could not refresh the probe copy from $Main (robocopy $LASTEXITCODE)" }
     $ggm = Join-Path $G 'Overcooked2_Data\globalgamemanagers'; $orig = "$ggm.orig"; $src = Join-Path $Main 'Overcooked2_Data\globalgamemanagers'

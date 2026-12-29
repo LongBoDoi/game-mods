@@ -18,14 +18,14 @@ fires with the chefs' own controls, like a player with a pad.
   restart the level, which then loads for the whole team (order pace, star scores), and leave when you go to another one.
   A community level made for a set number of players (its round lasts a second for any other number) loads once more
   when everyone is ready, for the whole team with its bots; the screen then opens again with the same picks.
-- **A bot plays for you**: when you are busy, open the pause menu in a level and pick **LET A BOT PLAY FOR ME**
-  (players who don't see the menu's buttons press confirm there), or, with SlotPicker 1.2.0 or later, press the
-  emote button on the CHOOSE YOUR SPOT screen, move onto your own spot and confirm. A bot takes over your chef where
-  it stands, with what it holds, and a **BOT** tag shows over it. **Press any key or button to play again**: that
-  press only takes your chef back. Until then the bot plays on from level to level, and the spot and skill screens
-  don't wait for you. Alt, Cmd, the Windows key and Tab don't count, so you can switch to another window, and nor
-  do presses while a menu is open. The results screen and the map still need the host to press Continue. As
-  a guest online you can do the same when both you and the host have Chef Bots 1.2.0 or later. Not in Versus.
+- **A bot plays for you**: when you are busy, open the pause menu in a level and press your **emote button** (its key
+  or button is shown at the bottom right). Every player on the PC can, with their own button, whoever paused. Or, with
+  SlotPicker 1.2.0 or later, press the emote button on the CHOOSE YOUR SPOT screen, move onto your own spot and
+  confirm. A bot takes over your chef where it stands, with what it holds, and a **BOT** tag shows over it. **Press any
+  key or button to play again**: that press only takes your chef back. The bot plays until the level ends: after a
+  restart, or in the next level, you play again and the spot and skill screens wait for you. Alt, Cmd, the Windows key
+  and Tab don't count, so you can switch to another window, and nor do presses while a menu is open. As a guest online
+  you can do the same when both you and the host have Chef Bots 1.2.0 or later. Not in Versus.
 - **Online**: to the game a bot is one of the host's players, so guests see it in the lobby and in the
   kitchen and don't need Chef Bots. It uses a place in the room: with three bots a room is full, so remove
   one to let a friend in. Joining someone else's game takes your bots out.
@@ -363,7 +363,9 @@ A chef that falls off the kitchen logs where it went in its last two seconds; wa
 each fire with what it started on, are logged too. `CHEFBOTS_TRACE=1` (always set by the probe) logs every
 job a bot takes and, every five seconds, why parts get no job. The result line also gives how much the bots
 turn and weave per metre walked. `AWAY=1` has a bot play for the probe's player: chosen on the spot screen,
-taken back with a key, handed over again from the pause menu.
+taken back with a key. `LOCALS=split` or `LOCALS=pads` (with `BOTS=0`) plays two people on this PC, on one keyboard or on
+a keyboard and a pretend gamepad, through the spot screen, the pause menu and a restart, and logs each check as
+`PROBE ok` or `PROBE WRONG`.
 
 `probe/run.ps1 [limitSeconds]` does the same on Windows (Steam running; the game is found through Steam's
 library folders, or `GAME_DIR`), but in a copy of the game of its own: `.tools\oc2-probe-game` in the main

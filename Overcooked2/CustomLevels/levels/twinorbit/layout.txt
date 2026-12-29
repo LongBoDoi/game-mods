@@ -11,10 +11,10 @@
 KabcdtunK       KmnihglqK
 M.......B       B.......F
 M.GG.OO.B       B.PP.P..F
-P.......C       C.......C
-E..@.1..>>>v v<<<..2.&..E
-C.......C  v v  C.......C
-KCBCTCCCK  v v  KCCTCBCCK
+M.......C       C.......C
+M..@.1..>>>v v<<<..2.&..E
+M.......C  v v  C.......C
+KPBETCCCK  v v  KCCTCBCCK
            v v
       KopkjCCCefrCK
       B...........X

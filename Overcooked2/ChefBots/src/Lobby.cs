@@ -177,6 +177,20 @@ namespace ChefBots
         }
     }
 
+    /// <summary>Split Pad splits the first player who isn't split yet: never a bot, which has no pad.</summary>
+    [HarmonyPatch(typeof(FrontendPlayerLobby), "GetFirstUnsplitUser")]
+    internal static class SplitPadPatch
+    {
+        private static void Postfix(ref User __result)
+        {
+            if (!Team.IsBot(__result)) return;
+            __result = null;
+            FastList<User> users = ServerUserSystem.m_Users;
+            for (int i = 0; i < users.Count && __result == null; i++)
+                if (users._items[i].Split == User.SplitStatus.NotSplit && !Team.IsBot(users._items[i])) __result = users._items[i];
+        }
+    }
+
     [HarmonyPatch(typeof(FrontendPlayerLobby), "OnRemovePlayer")]
     internal static class RemoveBotPatch
     {

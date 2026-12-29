@@ -363,17 +363,23 @@ namespace SlotPicker
         }
 
         /// <summary>
-        /// The icon for a game button in a legend row: the pad icon, or on the keyboard the bound
+        /// The icons for a game button in a legend row, one for each kind of device the players here use: the pad icon, or on the keyboard the bound
         /// key's keycap (the game's picture of it, else a keycap with its name); <paramref name="fallbackName"/>
         /// only when nothing else is known.
         /// </summary>
-        internal static void AddButtonIcon(Transform row, PlayerInputLookup.LogicalButtonID id, PlayerInputLookup.Player player,
+        internal static void AddButtonIcons(Transform row, PlayerInputLookup.LogicalButtonID id, List<PlayerInputLookup.Player> players,
             float size, string fallbackName, Font font)
 
         {
-            Sprite icon = ButtonIcon(id, player);
-            string key = icon == null ? KeyFor(id, player) : null;
-            AddIcon(row, icon != null ? icon : KeySprite(key), size, key != null ? KeyLabel(key) : fallbackName, font);
+            var shown = new HashSet<string>();   // once per kind of device: two pads have the same button
+            foreach (PlayerInputLookup.Player player in players)
+            {
+                PlayerInputLookup.LogicalButtonID own = SlotScreen.ButtonFor(id, player);
+                Sprite icon = ButtonIcon(own, player);
+                string key = icon == null ? KeyFor(own, player) : null;
+                if (!shown.Add(icon != null ? icon.name : key ?? fallbackName)) continue;
+                AddIcon(row, icon != null ? icon : KeySprite(key), size, key != null ? KeyLabel(key) : fallbackName, font);
+            }
         }
 
         /// <summary>An icon in a legend row, or, when there is none, a keycap with <paramref name="label"/> on it.</summary>

@@ -8,32 +8,32 @@
 # The zone of each tile, as in the map below: 1 pho, noodle soups, congee, stews  2 sticky rice, rice rolls, buns  3 moon cakes, breads, cakes
 # 4 drinks and fruit  5 fried rice, patties, dry noodles  6 spring rolls, fritters, snacks  . everybody's
 #!zones ..544444444441111111113..
-#!zones 5........................
 #!zones 5.......................3
-#!zones 5......4..44441111......3
+#!zones 5.......................3
+#!zones 5..5...4..44441111......3
 #!zones 5..5...4.........1...3..3
-#!zones 5..5...4.........1...3..3
 #!zones 5..5.................3..3
 #!zones 5..5.................3..3
 #!zones 5..5.................3..3
-#!zones 5..5...6.........2...3..3
+#!zones 5..5.................3..3
+#!zones 5..5.................3..3
 #!zones 5..6...6.........2...2..3
-#!zones 5..6...66.......22...2..3
+#!zones 5..6...666.....222...2..3
 #!zones 6........................
 #!zones .........................
 #!zones ..666666666662222222222..
-KTkIDUByWJABbBfimjBtkbVTK
-l.......................C
-m.......................b
-B..Q...LqrwdeipzeH...Q..B
-e..H...L         H...O..u
-i..M...L         H...O..w
-z..P...Q         Q...O..o
-c..P..1X         X2..M..U
-j..P..3x         x4..M..e
-p..f...F         G...y..d
-V..A...F         G...b..A
-B..y...FMRXxRXxRMG...V..B
+KTfIDUByWJABbBfemjBikbVTK
+B.......................B
+l.......................b
+k..z...LqrwdeiptzH...C..u
+c..H...L         H...O..A
+p..H...Q         Q...O..w
+j..P...Q         Q...O..o
+m..P..1X         X2..M..U
+e..M..3x         x4..M..e
+i..M...R         R...M..d
+V..A...F         G...b..y
+B..y...FMMXxRXxMMG...V..B
 a.......................C
 E.......................E
-KTBbfpuoeBmckphBmegoiyBTK
+KTBbfpuoeBmckphBmogeiyBTK

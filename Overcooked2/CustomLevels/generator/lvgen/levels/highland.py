@@ -75,8 +75,8 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
     Fry_Chips=((C01, -2351951517835746060), ("plate", ("fry", "Potato"))), Soup_Mushroom=((C01, -8286950848758818611), ("pot", "Mushroom", "Mushroom", "Mushroom")),
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
-BOTS = {1: 3217, 2: 7296, 3: 10584, 4: 12891}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=highland RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
-ZONES = (  # where each dish is cooked: the zones of levels/highland/layout.txt, 1 to 6. Every dish has one place, and each side of the kitchen has 50
+BOTS = {1: 3294, 2: 7335, 3: 10945, 4: 13407}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=highland RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
+ZONES = (  # where each dish is cooked: the zones of levels/highland/layout.txt, 1 to 6. Every dish has all it needs in one of them, and each side of the kitchen has 50
     # north-east, mixer and oven: cakes, breads and pies
     ("banh_dau_tay banh_pho_mai banh_pho_mai_dau banh_sua banh_tam_giac_mach banh_mi_pho_mai banh_sua_man banh_tao_mat_ong banh_rung_den banh_socola "
      "banh_trung_sua banh_man_mat_ong FruitPie_Apple FruitPie_Cherry FruitPie_Blackberry FruitPie_AppleCherry FruitPie_AppleBlackberry").split(),

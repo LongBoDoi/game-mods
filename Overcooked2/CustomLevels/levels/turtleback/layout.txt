@@ -7,8 +7,8 @@
 # (build_market.py checks it), and each half cooks 50 dishes. No plate has a hole in it, and no pass stands free.
 # Ovens look to the camera over free floor, so that one sees which door is shut because something bakes, and they have only the wall or free
 # counters behind them, since they hide what stands there.
-# Every dish has one zone with all its crates and cookers, at most 6 steps apart, and can't be cooked in another, not even with
-# ingredients carried there (ZONES in lvgen/levels/turtleback.py; build_market.py checks it). A search placed the crates for the shortest way between the
+# Every dish has one zone with all its crates and cookers, at most 6 steps apart. The other zones' cookers take its
+# food too (ZONES in lvgen/levels/turtleback.py; build_market.py checks it). A search placed the crates for the shortest way between the
 # things a dish needs: 21 to 32 steps a dish, the mean of each zone.
 #!crates a=Bacon b=Banana c=Blueberry d=Broccoli e=Carrot f=Cheese g=Chicken h=Chocolate i=Corn j=Cucumber k=Egg l=Fish m=Flour
 #!crates o=Grapes p=Honey t=Ice u=Meat w=Milk y=Mushroom z=Onion A=Orange I=Pasta U=Pineapple V=Potato W=Prawn 5=Rice

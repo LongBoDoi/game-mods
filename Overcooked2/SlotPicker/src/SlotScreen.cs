@@ -249,7 +249,7 @@ namespace SlotPicker
             foreach (Card card in cards) card.Removable = host && card.Bot && IsLevelBot(card.Seats[0].Chef);   // kept through a restart
             _offerBots = host && (RemovableBots(cards) > 0 || (Spares.Free > 0 && botSeats > 0));
             _offerSelf = locals.Exists(delegate(Card c) { return Stand("CanLeave", c.Player); });
-            _view = SlotView.Build(art, locals[0].Player, anySolo,
+            _view = SlotView.Build(art, locals.ConvertAll(delegate(Card c) { return c.Player; }), anySolo,
                 _sync != null && _sync.IsHost
                     ? Lang.T("HOLD: LOBBY SPOTS FOR ALL", "GIỮ: CẢ PHÒNG VỀ CHỖ BAN ĐẦU")
                     : Lang.T("HOLD: LOBBY SPOTS", "GIỮ: VỀ CHỖ BAN ĐẦU"),
@@ -544,7 +544,7 @@ namespace SlotPicker
             {
                 if (spot.Number == from) continue;
                 Seat holder = HolderOf(seats, spot.Number);
-                if (forBot ? !BotTarget(holder, seat) : holder != null && holder != seat && Locked(holder, seat)) continue;
+                if (forBot ? !BotTarget(holder, seat) || PickedByOther(seats, seat, spot.Number) : holder != null && holder != seat && Locked(holder, seat)) continue;
                 Vector2 point;
                 if (!_view.TryScreen(spot.WorldPosition, out point)) continue;
                 Vector2 offset = point - origin;
@@ -747,16 +747,41 @@ namespace SlotPicker
 
         // --- input ------------------------------------------------------------------------------
 
+        /// <summary>
+        /// The button this player uses for one of the game's menu buttons: the same one, except on half a keyboard, where the
+        /// game's Space, Esc and arrows are both halves' at once. There each half has its own: pick up confirms, chop goes
+        /// back (held: skips, as a pad's Back does), and its movement keys move (<see cref="Toward"/>).
+        /// </summary>
+        internal static PlayerInputLookup.LogicalButtonID ButtonFor(PlayerInputLookup.LogicalButtonID id, PlayerInputLookup.Player player)
+        {
+            if (!HalfKeyboard(player)) return id;
+            if (id == PlayerInputLookup.LogicalButtonID.UISelectNotStart) return PlayerInputLookup.LogicalButtonID.PickupAndDrop;
+            return id == PlayerInputLookup.LogicalButtonID.UICancel || id == PlayerInputLookup.LogicalButtonID.UISkip ? PlayerInputLookup.LogicalButtonID.WorkstationInteract : id;
+        }
+
+        private static bool HalfKeyboard(PlayerInputLookup.Player player)
+        {
+            PlayerGameInput input = PlayerInputLookup.GetInputConfig().GetInputData(player);
+            return input != null && input.Side != PadSide.Both && KeyboardUtils.IsKeyboard(input);
+        }
+
+        private static ILogicalButton Toward(PlayerInputLookup.LogicalButtonID id, PlayerInputLookup.LogicalValueID axis, float sign, PlayerInputLookup.Player player)
+        {
+            if (!HalfKeyboard(player)) return PlayerInputLookup.GetButton(id, player);
+            return new ValueThresholdButton(PlayerInputLookup.GetValue(axis, player),
+                sign > 0f ? ValueThresholdButton.ThresholdType.Greater : ValueThresholdButton.ThresholdType.LessThan, 0.75f * sign);
+        }
+
         private static void SetUpInput(Card card)
         {
             PlayerInputLookup.Player player = card.Player;
-            card.Left = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UILeft, player);
-            card.Right = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIRight, player);
-            card.Up = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIUp, player);
-            card.Down = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UIDown, player);
-            card.Select = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player);
-            card.Cancel = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UICancel, player);
-            card.Skip = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.UISkip, player);
+            card.Left = Toward(PlayerInputLookup.LogicalButtonID.UILeft, PlayerInputLookup.LogicalValueID.MovementX, -1f, player);
+            card.Right = Toward(PlayerInputLookup.LogicalButtonID.UIRight, PlayerInputLookup.LogicalValueID.MovementX, 1f, player);
+            card.Up = Toward(PlayerInputLookup.LogicalButtonID.UIUp, PlayerInputLookup.LogicalValueID.MovementY, -1f, player);   // down is positive
+            card.Down = Toward(PlayerInputLookup.LogicalButtonID.UIDown, PlayerInputLookup.LogicalValueID.MovementY, 1f, player);
+            card.Select = PlayerInputLookup.GetButton(ButtonFor(PlayerInputLookup.LogicalButtonID.UISelectNotStart, player), player);
+            card.Cancel = PlayerInputLookup.GetButton(ButtonFor(PlayerInputLookup.LogicalButtonID.UICancel, player), player);
+            card.Skip = PlayerInputLookup.GetButton(ButtonFor(PlayerInputLookup.LogicalButtonID.UISkip, player), player);
             card.Switch = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.PlayerSwitch, player);
             card.Bots = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.Curse, player);
             // Start on the chef the game has selected.
@@ -957,7 +982,21 @@ namespace SlotPicker
                 return true;
             }
             if (card.Placing == 0) return false;
-            if (card.Ready || !BotTarget(HolderOf(seats, card.Placing), seat)) card.Placing = card.Ready ? 0 : NearestFree(seats, seat);
+            if (card.Ready) card.Placing = 0;
+            else if (!BotTarget(HolderOf(seats, card.Placing), seat))
+            {
+                // Someone else took the spot, or the last bot: on to another free spot, never onto a bot or the player's own
+                // spot, where the confirm they are about to press would do something else.
+                card.Placing = NearestFree(seats, seat);
+                if (HolderOf(seats, card.Placing) != null) card.Placing = 0;
+                if (card.Placing == 0)
+                {
+                    card.DeniedAt = Time.unscaledTime;
+                    PlaySound(GameOneShotAudioTag.UIBack);
+                    ClaimAll(card);
+                    return true;
+                }
+            }
             if (card.Placing == 0) return false;
 
             if (card.Cancel.JustPressed())
@@ -998,7 +1037,7 @@ namespace SlotPicker
             return true;
         }
 
-        /// <summary>The spot of the seat's team nearest the seat's own that the bot button can pick, else its own; 0: none.</summary>
+        /// <summary>The spot of the seat's team nearest the seat's own that the bot button can pick, a free one before a bot's, else its own; 0: none.</summary>
         private static int NearestFree(List<Seat> seats, Seat seat)
         {
             Spot from = Spots.ByNumber(seat.Spot);
@@ -1006,8 +1045,10 @@ namespace SlotPicker
             float bestDistance = float.MaxValue;
             foreach (Spot spot in TeamSpots(seat.Team))
             {
-                if (spot.Number == seat.Spot || !BotTarget(HolderOf(seats, spot.Number), seat)) continue;
+                Seat holder = HolderOf(seats, spot.Number);
+                if (spot.Number == seat.Spot || !BotTarget(holder, seat) || PickedByOther(seats, seat, spot.Number)) continue;
                 float distance = from != null ? (spot.WorldPosition - from.WorldPosition).sqrMagnitude : spot.Number;
+                if (holder != null) distance += 1e6f;
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
@@ -1023,6 +1064,12 @@ namespace SlotPicker
         {
             if (holder == null) return _offerBots && Spares.Free > 0 && BotSeats() > 0;
             return holder.Owner.Removable || (holder.Owner == seat.Owner && Stand("CanLeave", seat.Owner.Player));
+        }
+
+        /// <summary>Another player here is picking this spot with their bot button: two confirms on it would add a bot and take it out again.</summary>
+        private static bool PickedByOther(List<Seat> seats, Seat seat, int spot)
+        {
+            return seats.Exists(delegate(Seat s) { return s.Owner != seat.Owner && s.Owner.Placing == spot; });
         }
 
         private static int RemovableBots(List<Card> cards)
@@ -1144,7 +1191,8 @@ namespace SlotPicker
             Card placing = null;
             foreach (Card card in cards)
             {
-                if (card.Local && !card.Ready && card.Placing != 0 && placing == null) placing = card;
+                // with several placing, the legend and the preview follow the one who moved last
+                if (card.Local && !card.Ready && card.Placing != 0 && (placing == null || card.PunchAt > placing.PunchAt)) placing = card;
                 if (card.Bot) continue;   // always ready: the count is of the people
                 if (StatusOf(card) != SlotView.Status.NoMod) counted++;
                 if (card.Ready) ready++;

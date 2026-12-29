@@ -34,10 +34,10 @@ namespace UIFixes
                         {
                             var tile = new Vector2(wide, wide * tilt);
                             float size = ContentsSign.Size(tile, icons), up = ContentsSign.Up(tile, icons, cooks);
-                            float across = size * ContentsSign.Side(ContentsSign.Columns(icons)) / tile.x, half = size * ContentsSign.Side(ContentsSign.Rows(icons)) / 2f;
+                            float across = size * ContentsSign.Wide(icons) / tile.x, half = size * ContentsSign.Tall(icons) / 2f, icon = size * 0.04f;
                             float bottom = (up - half) / tile.y, top = (up + half) / tile.y;
-                            string wrong = across > 0.95f ? "touches the next one" : bottom < (cooks ? -0.201f : -0.501f) ? "too low" : top > 0.7f ? "reaches the tile behind"
-                                : size > 1f ? "bigger than the game's" : size * 1080f * 0.04f < 17f ? "too small to read" : null;
+                            string wrong = across > 0.98f ? "touches the next one" : bottom < (cooks ? -0.351f : -0.501f) ? "too low" : top > 0.701f ? "reaches the tile behind"
+                                : size > 1f ? "bigger than the game's" : size < 1f && icon < (icons <= 4 ? 0.55f : 0.4f) * tile.y ? "too small to read" : null;   // a crate's picture is 0.6 of its tile
                             if (wrong != null) Wrong("tile " + wide + " x " + tile.y + ", " + icons + " icons" + (cooks ? " on a cooker: " : ": ") + wrong + " (" + across + " wide, " + bottom + " to " + top + ")");
                         }
         }

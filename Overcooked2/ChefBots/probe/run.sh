@@ -48,12 +48,12 @@ defaults export unity.Team17.Overcooked2 - | defaults import $NAME -
 for m in ChefBots SlotPicker ChefSkills BotProbe; do mkdir -p "BepInEx/plugins/$m"; cp "$WORK/$m.dll" "BepInEx/plugins/$m/$m.dll"; done
 [ -z "${SET:-}" ] || { L=BepInEx/plugins/OC2DIYLevel/levels; rm -rf $L; mkdir $L; cp -R "$SET" $L/; }   # alone, so the game starts sooner
 : > BepInEx/LogOutput.log
-CHEFBOTS_PROBE=1 CHEFBOTS_TRACE=1 taskpolicy -b ./run_bepinex.sh -batchmode $([ -n "${SHOTS:-}" ] || echo -nographics) -NSAppSleepDisabled YES > /dev/null 2>&1 &   # no App Nap while the screen is locked
+CHEFBOTS_PROBE=1 CHEFBOTS_TRACE=1 taskpolicy -b ./run_bepinex.sh -batchmode $([ -n "${SHOTS:-}" ] || echo -nographics) -logFile ../chefbots-work/Player.log -NSAppSleepDisabled YES > /dev/null 2>&1 &   # no App Nap while the screen is locked; the log's path is relative: run_bepinex.sh splits it at spaces
 GAME=$!
 trap 'kill $GAME 2>/dev/null' EXIT; trap 'exit 1' INT TERM HUP
 for i in $(seq 1 $((${1:-3600} / 3))); do   # real seconds: in the background a second of the game takes 7 to 10
   sleep 3; grep -q "PROBE DONE" BepInEx/LogOutput.log && break
-  kill -0 $GAME 2>/dev/null || { echo "the game quit (see ~/Library/Logs/Unity/Player.log)"; break; }
+  kill -0 $GAME 2>/dev/null || { echo "the game quit (see $WORK/Player.log)"; break; }
 done
 sleep 4
 OUT="$WORK/probe-out"; rm -rf "$OUT"; mkdir -p "$OUT"

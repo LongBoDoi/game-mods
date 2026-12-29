@@ -5,6 +5,7 @@ using HarmonyLib;
 using Team17.Online;
 using Team17.Online.Multiplayer.Messaging;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace ChefBots
@@ -13,8 +14,8 @@ namespace ChefBots
     /// A bot plays for a player who is busy ("away"), until that player presses any key. The player keeps their
     /// place in the game and their chef; only the chef's controller changes (<see cref="BotPad"/>), so it works in
     /// the middle of a level. Every bot is planned on the host's machine: a guest's chef is lent to the host
-    /// (<see cref="Handover"/>). Players leave from the pause menu (<see cref="PauseRow"/>) or SlotPicker's spot
-    /// screen, and stay away from level to level. SlotPicker and ChefSkills find <see cref="CanLeave"/>,
+    /// (<see cref="Handover"/>). Players leave from the pause menu (<see cref="PauseKey"/>) or SlotPicker's spot
+    /// screen, for that level only: after a restart, or in another level, everyone plays again. SlotPicker and ChefSkills find <see cref="CanLeave"/>,
     /// <see cref="IsAway"/> and <see cref="Leave"/> by name.
     /// </summary>
     internal static class Takeover
@@ -36,7 +37,7 @@ namespace ChefBots
         // --- who is away -----------------------------------------------------------------------------------
 
         /// <summary>This machine's players (not bots): the game numbers them by their place among its local users.</summary>
-        internal static List<PlayerInputLookup.Player> Players(GamepadUser pad = null)
+        internal static List<PlayerInputLookup.Player> Players()
         {
             var players = new List<PlayerInputLookup.Player>();
             FastList<User> users = ClientUserSystem.m_Users;
@@ -45,7 +46,7 @@ namespace ChefBots
             {
                 User user = users._items[i];
                 if (!user.IsLocal) continue;
-                if (!Team.IsBot(user) && (pad == null || user.GamepadUser == pad)) players.Add((PlayerInputLookup.Player)n);
+                if (!Team.IsBot(user)) players.Add((PlayerInputLookup.Player)n);
                 n++;
             }
             return players;
@@ -66,6 +67,8 @@ namespace ChefBots
         {
             if (!CanLeave(player) || !s_away.Add(player)) return;
             s_armed.Remove(player);
+            s_played = false;
+            s_scene = SceneManager.GetActiveScene().name;
             Plugin.Log.LogInfo("Người chơi " + ((int)player + 1) + " bận: máy chơi thay.");
         }
 
@@ -81,6 +84,7 @@ namespace ChefBots
             {
                 if (s_away.Count > 0)
                 {
+                    s_played |= InLevel();
                     int players = 0;
                     foreach (PlayerInputLookup.Player p in Players()) players |= 1 << (int)p;
                     if (players != s_players) s_away.Clear();   // someone joined or left: the numbers mean other people now
@@ -92,18 +96,32 @@ namespace ChefBots
                     s_players = 0;
                     foreach (PlayerInputLookup.Player p in Players()) s_players |= 1 << (int)p;
                 }
-                PauseRow.Poll();
+                PauseKey.Poll();
                 if (Team.Hosting()) Share();
                 Handover.Tick();
             }
             catch (Exception error) { Plugin.Fail("Takeover", error); }
         }
 
-        internal static void SceneChanged()
+        private static bool s_played;   // the level the players left in has started
+        private static string s_scene;
+
+        /// <summary>The bots play for the players until the level ends or restarts. One loaded again before it started
+        /// (<see cref="Team.LoadForAll"/>) is still the same level.</summary>
+        internal static void SceneChanged(string scene)
         {
+            if (s_played || (scene != "Loading" && scene != s_scene)) s_away.Clear();
             s_seats.Clear();
             s_waiting.Clear();
             Handover.SceneChanged();
+        }
+
+        /// <summary>The game keeps this for this machine's players, on the host's machine and a guest's.</summary>
+        private static bool InLevel()
+        {
+            FastList<User> users = ClientUserSystem.m_Users;
+            for (int i = 0; i < users.Count; i++) if (users._items[i].IsLocal && !Team.IsBot(users._items[i])) return users._items[i].GameState == GameState.InLevel;
+            return false;
         }
 
         // --- any key ---------------------------------------------------------------------------------------
@@ -120,7 +138,8 @@ namespace ChefBots
         };
         private static readonly ControlPadInput.Value[] LeftSticks =
         {
-            ControlPadInput.Value.LStickX, ControlPadInput.Value.LStickY, ControlPadInput.Value.DPadX, ControlPadInput.Value.DPadY
+            // Not the d-pad's values: its buttons are in LeftButtons, and a split keyboard has the right half's Up and Down there.
+            ControlPadInput.Value.LStickX, ControlPadInput.Value.LStickY
         };
         private static readonly ControlPadInput.Value[] RightSticks = { ControlPadInput.Value.RStickX, ControlPadInput.Value.RStickY };
 
@@ -147,14 +166,18 @@ namespace ChefBots
                 if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr) || Input.GetKey(KeyCode.Tab)
                     || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand)
                     || Input.GetKey(KeyCode.LeftWindows) || Input.GetKey(KeyCode.RightWindows)) return false;
-                if (input.Side == PadSide.Both)
-                {
-                    down = AnyKey();
-                    return true;
-                }
             }
-            down = (input.Side != PadSide.Right && Any(input.Pad, LeftButtons, LeftSticks)) || (input.Side != PadSide.Left && Any(input.Pad, RightButtons, RightSticks));
+            down = Pressing(player);
             return true;
+        }
+
+        /// <summary>Any of this player's own keys or buttons is down.</summary>
+        internal static bool Pressing(PlayerInputLookup.Player player)
+        {
+            PlayerGameInput input = PlayerInputLookup.GetInputConfig().GetInputData(player);
+            if (input == null) return false;
+            if (input.Side == PadSide.Both && PCPadInputProvider.IsKeyboard(input.Pad)) return AnyKey();
+            return (input.Side != PadSide.Right && Any(input.Pad, LeftButtons, LeftSticks)) || (input.Side != PadSide.Left && Any(input.Pad, RightButtons, RightSticks));
         }
 
         private static bool AnyKey()
@@ -364,103 +387,128 @@ namespace ChefBots
         }
     }
 
-    /// <summary>LET A BOT PLAY FOR ME in the pause menu of a level. Only the first player on a machine sees the menu's
-    /// buttons; the others see who paused, with a line on which button does the same.</summary>
+    /// <summary>In the pause menu of a level, each player's emote button (as on SlotPicker's spot screen) lets a bot play for
+    /// them at once, whoever opened the menu; a line at the bottom right shows it, for each kind of device in use.</summary>
     [HarmonyPatch(typeof(InGamePauseMenu), "Show")]
-    internal static class PauseRow
+    internal static class PauseKey
     {
-        private const string ButtonName = "ChefBots_Leave";
-        private static readonly Dictionary<PlayerInputLookup.Player, ILogicalButton> s_confirm = new Dictionary<PlayerInputLookup.Player, ILogicalButton>();
+        private static readonly Dictionary<PlayerInputLookup.Player, ILogicalButton> s_buttons = new Dictionary<PlayerInputLookup.Player, ILogicalButton>();
+        private static readonly HashSet<PlayerInputLookup.Player> s_pressed = new HashSet<PlayerInputLookup.Player>();
+        private static GameObject s_hint;
 
-        private static void Postfix(InGamePauseMenu __instance, GamepadUser currentGamer, bool __result)
+        private static void Postfix(InGamePauseMenu __instance, bool __result)
         {
             if (!__result) return;
-            try { Show(__instance, currentGamer); }
-            catch (Exception error) { Plugin.Fail("PauseRow", error); }
+            try { Show(__instance); }
+            catch (Exception error) { Plugin.Fail("PauseKey", error); }
         }
 
-        private static void Show(InGamePauseMenu menu, GamepadUser pad)
+        private static void Show(InGamePauseMenu menu)
         {
-            s_confirm.Clear();
-            // Halves of a split pad are one pad to the menu; a guest's menu doesn't know whose pad opened it (null).
-            List<PlayerInputLookup.Player> players = Takeover.Players(pad);
-            if (players.Count == 0) players = Takeover.Players();
-            foreach (PlayerInputLookup.Player p in players) Takeover.Back(p);   // opening the menu is a key press too
-            players.RemoveAll(delegate(PlayerInputLookup.Player p) { return !Takeover.CanLeave(p); });
-            bool buttons = menu.m_buttons.activeSelf;
-            foreach (Transform child in menu.m_buttons.transform) if (child.name.StartsWith(ButtonName, StringComparison.Ordinal)) child.gameObject.SetActive(false);
-            foreach (PlayerInputLookup.Player p in players)
+            Clear();
+            foreach (PlayerInputLookup.Player p in Takeover.Players())
             {
-                if (buttons)
-                {
-                    GameObject row = Row(menu, p);
-                    if (row == null) return;
-                    row.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(players.Count == 1 ? Lang.T("LET A BOT PLAY FOR ME", "ĐỂ MÁY CHƠI THAY")
-                        : Lang.F("LET A BOT PLAY FOR PLAYER {0}", "ĐỂ MÁY CHƠI THAY NGƯỜI CHƠI {0}", (int)p + 1));
-                    row.SetActive(true);
-                    continue;
-                }
-                ILogicalButton confirm = PlayerInputLookup.GetUIButton(PlayerInputLookup.LogicalButtonID.UISelectNotStart, p);
-                confirm.JustPressed();   // held already: not a press here
-                s_confirm[p] = confirm;
+                if (Takeover.Pressing(p)) Takeover.Back(p);   // opening the menu is a key press too
+                if (!Takeover.CanLeave(p) || Takeover.IsAway(p)) continue;
+                ILogicalButton button = PlayerInputLookup.GetButton(PlayerInputLookup.LogicalButtonID.Curse, p);
+                button.JustPressed();   // held already: not a press here
+                s_buttons[p] = button;
             }
-            if (s_confirm.Count > 0)
-                menu.m_PausedText.SetNonLocalizedText(menu.m_PausedText.text + "\n" + Lang.T("Press confirm to let a bot play for you", "Bấm nút xác nhận để máy chơi thay bạn"));
+            if (s_buttons.Count > 0) s_hint = Hint(menu);
         }
 
-        /// <summary>The menu has room for five rows above the chefs (Graphics Plus adds one too): more shrink to fit.</summary>
-        internal static void Fit(InGamePauseMenu menu)
+        private static void Clear()
         {
-            int rows = 0;
-            foreach (Transform child in menu.m_buttons.transform) if (child.gameObject.activeSelf) rows++;
-            Lobby.Scale(menu.m_buttons.transform as RectTransform, Mathf.Min(1f, 5f / Mathf.Max(rows, 1)));
+            s_buttons.Clear();
+            s_pressed.Clear();
+            if (s_hint != null) UnityEngine.Object.Destroy(s_hint);
+            s_hint = null;
         }
 
-        private static GameObject Row(InGamePauseMenu menu, PlayerInputLookup.Player player)
-        {
-            Transform buttons = menu.m_buttons.transform;
-            string name = ButtonName + (int)player;
-            Transform mine = buttons.Find(name), model = buttons.Find("Controls"), quit = buttons.Find("Quit");
-            if (mine != null) return mine.gameObject;
-            if (model == null) return null;
-            GameObject row = UnityEngine.Object.Instantiate(model.gameObject, buttons, false);
-            row.name = name;
-            if (quit != null) row.transform.SetSiblingIndex(quit.GetSiblingIndex());
-            T17Button click = row.GetComponent<T17Button>();
-            click.onClick = new Button.ButtonClickedEvent();   // drop the copied "open Controls"
-            click.onClick.AddListener(delegate { Choose(player); });
-            T17Text label = row.GetComponentInChildren<T17Text>(true);
-            label.resizeTextForBestFit = true;   // longer than the game's own rows
-            label.resizeTextMaxSize = label.fontSize;
-            label.resizeTextMinSize = 10;
-            return row;
-        }
-
-        /// <summary>Every frame: a player who sees no buttons presses confirm.</summary>
+        /// <summary>Every frame. Acts as the button is let go: still held as the menu closes, it would open the emote wheel.</summary>
         internal static void Poll()
         {
-            if (s_confirm.Count == 0) return;
+            if (s_buttons.Count == 0) return;
             T17InGameFlow flow = T17InGameFlow.Instance;
-            if (flow == null || !flow.IsPauseMenuOpen()) { s_confirm.Clear(); return; }
-            foreach (KeyValuePair<PlayerInputLookup.Player, ILogicalButton> c in s_confirm)
-                if (c.Value.JustPressed()) { Choose(c.Key); return; }
+            if (flow == null || flow.m_Rootmenu.GetCurrentOpenMenu() == null) { Clear(); return; }
+            bool here = flow.IsPauseMenuOpen() && !T17DialogBoxManager.HasAnyOpenDialogs();   // not in Controls or "Quit?"
+            if (s_hint != null && s_hint.activeSelf != here) s_hint.SetActive(here);
+            foreach (KeyValuePair<PlayerInputLookup.Player, ILogicalButton> b in s_buttons)
+            {
+                if (b.Value.JustPressed() && here) s_pressed.Add(b.Key);
+                if (!s_pressed.Contains(b.Key) || b.Value.IsDown()) continue;
+                s_pressed.Remove(b.Key);
+                if (!here) continue;
+                Takeover.Leave(b.Key);
+                Clear();
+                flow.RequestClosePauseMenu();
+                return;
+            }
         }
 
-        private static void Choose(PlayerInputLookup.Player player)
+        private static GameObject Hint(InGamePauseMenu menu)
         {
-            Takeover.Leave(player);
-            if (T17InGameFlow.Instance != null) T17InGameFlow.Instance.RequestClosePauseMenu();
+            var hint = new GameObject("ChefBots_Hint", typeof(RectTransform));
+            var rect = (RectTransform)hint.transform;
+            rect.SetParent(menu.GetComponentInParent<Canvas>().transform, false);   // the menu's own canvas: it is drawn over the root one, and black bars cover the root's edges
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 48f);   // level with the game's own strip of buttons at the bottom left
+            hint.AddComponent<Image>().color = new Color(0.2f, 0.42f, 0.55f, 1f);
+            HorizontalLayoutGroup row = hint.AddComponent<HorizontalLayoutGroup>();
+            row.padding = new RectOffset(24, 40, 4, 4);
+            row.spacing = 12f;
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childForceExpandWidth = row.childForceExpandHeight = false;
+            ContentSizeFitter fit = hint.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var shown = new HashSet<string>();   // two pads have the same button
+            foreach (PlayerInputLookup.Player p in s_buttons.Keys) AddButton(rect, menu.m_header.font, p, shown);
+            AddText(rect, menu.m_header.font, Lang.T("LET A BOT PLAY FOR ME", "ĐỂ MÁY CHƠI THAY"));
+            foreach (Graphic g in hint.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            return hint;
         }
-    }
 
-    /// <summary>After Show, the game picks which of its own rows this pause has.</summary>
-    [HarmonyPatch(typeof(InGamePauseMenu), "SetPauseType")]
-    internal static class PauseFitPatch
-    {
-        private static void Postfix(InGamePauseMenu __instance)
+        /// <summary>This player's emote button: the game's picture of it on a pad, the bound key's name on the keyboard.</summary>
+        private static void AddButton(Transform row, Font font, PlayerInputLookup.Player player, HashSet<string> shown)
         {
-            try { PauseRow.Fit(__instance); }
-            catch (Exception error) { Plugin.Fail("PauseFit", error); }
+            PlayerGameInput input = PlayerInputLookup.GetInputConfig().GetInputData(player);
+            if (input == null) return;
+            bool keyboard = KeyboardUtils.IsKeyboard(input);
+            foreach (ControlPadInput.Button button in PlayerInputLookup.GetRealButtons(PlayerInputLookup.LogicalButtonID.Curse, input.Side))
+            {
+                List<InControl.Key> keys = keyboard ? PCPadInputProvider.GetBindings(button, input.Side != PadSide.Both) : null;
+                if (keyboard && (keys == null || keys.Count == 0)) continue;
+                if (keyboard)
+                {
+                    string key = keys[0].ToString();
+                    if (key.Length > 1) key = Localization.Get("Text.ControlsMenu." + key.ToUpperInvariant(), new LocToken[0]);
+                    if (shown.Add(key)) AddText(row, font, "[" + key + "]");
+                    return;
+                }
+                Sprite icon = GameUtils.RequireManager<ControllerIconLookup>().GetIcon(button, ControllerIconLookup.IconContext.Bordered, ControllerIconLookup.DeviceContext.Pad);
+                if (icon == null) continue;
+                if (!shown.Add(icon.name)) return;
+                Image image = new GameObject("Icon", typeof(RectTransform)).AddComponent<Image>();
+                image.transform.SetParent(row, false);
+                image.sprite = icon;
+                image.preserveAspect = true;
+                LayoutElement size = image.gameObject.AddComponent<LayoutElement>();
+                size.preferredWidth = size.preferredHeight = 42f;
+                return;
+            }
+        }
+
+        private static void AddText(Transform row, Font font, string value)
+        {
+            Text text = new GameObject("Text", typeof(RectTransform)).AddComponent<Text>();
+            text.transform.SetParent(row, false);
+            text.font = font;
+            text.fontSize = 32;
+            text.color = Color.white;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.text = value;
         }
     }
 }

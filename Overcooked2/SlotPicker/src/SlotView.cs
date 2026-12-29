@@ -104,13 +104,13 @@ namespace SlotPicker
         }
 
         /// <param name="botsLabel">The label of ChefBots' add-bots button; null: not shown.</param>
-        internal static SlotView Build(GameArt art, PlayerInputLookup.Player legendPlayer, bool showSwitch, string skipLabel, string botsLabel)
+        internal static SlotView Build(GameArt art, List<PlayerInputLookup.Player> players, bool showSwitch, string skipLabel, string botsLabel)
         {
             var view = new SlotView();
             view._art = art;
             view.BuildCanvas();
             view.BuildTop();
-            view.BuildLegend(legendPlayer, showSwitch, skipLabel, botsLabel);
+            view.BuildLegend(players, showSwitch, skipLabel, botsLabel);
             view._openedAt = Time.unscaledTime;
             view.ApplyOpen(Time.unscaledTime);
             return view;
@@ -165,38 +165,39 @@ namespace SlotPicker
             tagBox.anchoredPosition = new Vector2(total / 2f - TagWidth / 2f, -58f);
         }
 
-        private void BuildLegend(PlayerInputLookup.Player player, bool showSwitch, string skipLabel, string botsLabel)
+        private void BuildLegend(List<PlayerInputLookup.Player> players, bool showSwitch, string skipLabel, string botsLabel)
         {
             _legend = Child("Legend", _root.transform);
             _legend.anchorMin = _legend.anchorMax = new Vector2(0.5f, 0f);
             _legend.pivot = new Vector2(0.5f, 0f);
-            _legend.sizeDelta = new Vector2(1500f, 56f);
+            float width = players.Count > 2 ? 1800f : 1500f;   // room for a third kind of device's icons
+            _legend.sizeDelta = new Vector2(width, 56f);
             _legend.anchoredPosition = new Vector2(0f, 24f);
             AddImage(_legend, _art.Get(GameArt.LegendSprite), new Color(0.2f, 0.42f, 0.55f, 1f));
-            RectTransform items = Child("Items", _legend, new Vector2(0f, 2f), new Vector2(1460f, 50f));
+            RectTransform items = Child("Items", _legend, new Vector2(0f, 2f), new Vector2(width - 40f, 50f));
             _legendItems = items.gameObject;
             HorizontalLayoutGroup row = MakeRow(items, 8f);
 
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
+            GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, players, 38f, "SELECT", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("CONFIRM", "CHỐT"));
             Spacer(row.transform, 16f);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 38f, "BACK", _art.Header);
+            GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, players, 38f, "BACK", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("UNDO", "BỎ CHỐT"));
             if (showSwitch)
             {
                 Spacer(row.transform, 16f);
-                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.PlayerSwitch, player, 38f, "SWITCH", _art.Header);
+                GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.PlayerSwitch, players, 38f, "SWITCH", _art.Header);
                 AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("SWITCH CHEF", "ĐỔI ĐẦU BẾP"));
             }
             if (botsLabel != null)
             {
                 Spacer(row.transform, 16f);
-                GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.Curse, player, 38f, "Y", _art.Header);
+                GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.Curse, players, 38f, "Y", _art.Header);
                 _botsLabel = AddLabel(row.transform, _art.Header, 26, BotColour, botsLabel);
-                BuildBotLegend(player);
+                BuildBotLegend(players);
             }
             Spacer(row.transform, 16f);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, player, 38f, "SKIP", _art.Header);
+            GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.UISkip, players, 38f, "SKIP", _art.Header);
             Text skip = AddLabel(row.transform, _art.Header, 26, TitleColour, skipLabel);
 
             // Fills under the skip label while the button is held, like the game's cutscene skip.
@@ -222,14 +223,14 @@ namespace SlotPicker
         /// While a bot is being placed: the legend says what each button does now, and a line under the plate says
         /// what is going on (the rest of the screen is still the kitchen, with every free spot marked "+ BOT").
         /// </summary>
-        private void BuildBotLegend(PlayerInputLookup.Player player)
+        private void BuildBotLegend(List<PlayerInputLookup.Player> players)
         {
             RectTransform items = Child("BotItems", _legend, new Vector2(0f, 2f), new Vector2(1460f, 50f));
             HorizontalLayoutGroup row = MakeRow(items, 8f);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, player, 38f, "SELECT", _art.Header);
+            GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.UISelectNotStart, players, 38f, "SELECT", _art.Header);
             _botSelect = AddLabel(row.transform, _art.Header, 26, BotColour, Lang.T("ADD THE BOT HERE", "THÊM ĐẦU BẾP MÁY Ở ĐÂY"));
             Spacer(row.transform, 16f);
-            GameArt.AddButtonIcon(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, player, 38f, "BACK", _art.Header);
+            GameArt.AddButtonIcons(row.transform, PlayerInputLookup.LogicalButtonID.UICancel, players, 38f, "BACK", _art.Header);
             AddLabel(row.transform, _art.Header, 26, TitleColour, Lang.T("CANCEL", "THÔI"));
             _botLegend = items.gameObject;
             _botLegend.SetActive(false);

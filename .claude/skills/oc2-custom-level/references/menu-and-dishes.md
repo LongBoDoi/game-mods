@@ -17,7 +17,7 @@ All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/hi
 ## Rules the game sets (`menu.check()` tests the first three)
 
 1. **No two dishes of the same content.** Only content and steps count, not order or name; the second one would be ordered and never shown. Compare with `READY` too.
-2. A mixer and a blender give the same result, so a batter can't also be a drink, and a drink can be made in any mixing bowl that takes its parts (the game's smoothie of three bananas in the bowl for banana cakes): `menu.elsewhere` counts that as a second place for the dish. Ice in the drink prevents it.
+2. A mixer and a blender give the same result, so a batter can't also be a drink, and a drink can be made in any mixing bowl that takes its parts (the game's smoothie of three bananas in the bowl for banana cakes). That is fine, a dish may have more than one place.
 3. Only a mix goes on into another utensil. Boiling something and then frying it is not possible.
 4. One part alone on a plate *is* that part.
    No two ingredients of a level with the same picture either: `RiceSO` and `SushiRiceSO`, or `FishSO` and `SushiFishSO` (salmon), look the same as crate, food and ticket symbol, so nobody understands why a steamer takes one and not the other.
@@ -36,7 +36,7 @@ All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/hi
 | Block | Set |
 |---|---|
 | 770000000 | floatingmarket (all its levels, 508 used) |
-| 770001000 | deepsea (168 used) |
+| 770001000 | deepsea (322 used) |
 
 ## Path IDs
 
@@ -47,7 +47,7 @@ All of it is in the level's module (`lvgen/levels/floating.py`, `lvgen/levels/hi
 
 ## Models and ticket pictures
 
-Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/dishes/food.py`, dishes from `lvgen/dishes/looks.py`, `looks_highland.py`, `looks_trainstreet.py` and `looks_turtleback.py` (eyes, fins, claws, shells: dishes that look like animals). 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. The game's plate really stands 4 mm higher in the middle and its rim rises by 5 cm from a radius of 0.22 on, so what lies flat out there is hidden (a turtle's flippers, the white of an egg): a new set's build script says `bm.LAID = True`, as `build_deepsea.py` does, and every dish is laid into the plate. x is right, z is away from the chef.
+Shapes come from `lvgen/clay.py` (lathe, ball, tube, slice, leaf, `put`), parts of food from `lvgen/dishes/food.py`, dishes from `lvgen/dishes/looks.py`, `looks_highland.py`, `looks_trainstreet.py`, `looks_turtleback.py` (eyes, fins, claws, shells: dishes that look like animals) and `looks_lanterntrench.py` (deep-sea animals, submarines, helmets, chimneys, which its scenery uses too). 1 unit = 1 m, y = 0 is the plate, the dish fits in a circle of radius 0.34. The game's plate really stands 4 mm higher in the middle and its rim rises by 5 cm from a radius of 0.22 on, so what lies flat out there is hidden (a turtle's flippers, the white of an egg): a new set's build script says `bm.LAID = True`, as `build_deepsea.py` does, and every dish is laid into the plate. x is right, z is away from the chef.
 
 - Reuse the parts in `food.py`; most new dishes are one line of `lay(...)`, `soup(...)` or `rice_plate(...)`.
 - A dish shows what is in it, so that a player can tell it from its neighbours: change broth, bowl trim and topping, not just the name. Herbs, scallions and chilli are free decoration.

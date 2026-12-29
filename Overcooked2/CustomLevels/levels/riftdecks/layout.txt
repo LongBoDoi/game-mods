@@ -31,7 +31,7 @@ KCC.CBBvBC.....BBFFCBvBERCK
        v     v       v     
        v     v       v     
 KCE.CPPCPPC..CXxC    v     
-C................CMMCCGGCKK
+C................MMMMCMGGKK
 K@....4....CCC...........&K
 C....HHCH...2......OOP....C
 C.........................C

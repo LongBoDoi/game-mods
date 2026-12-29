@@ -15,13 +15,15 @@ With UI Fixes, everything about a utensil stays **on its own tile**, in a size t
 
 | Sign | Where it is now |
 |---|---|
-| Ingredients in a pot, pan, steamer, blender, mixer... | one row over it, just above its cooking bar; two rows from the fourth ingredient on. The rows of two pots side by side never touch |
-| Ingredients of a plate, a glass or chopped food | at the front edge of its tile, so the food itself stays in sight |
+| Ingredients in a pot, pan, steamer, blender, mixer... | on the utensil, standing on its cooking bar. The icons of two pots side by side never touch |
+| Ingredients of a plate, a glass or chopped food | on its tile, from the front edge up |
 | Cooking and mixing bar | at the utensil's foot |
 | Tick and burn warning | on the utensil, over its icons |
 
-The signs are never bigger than the game's own, so small kitchens keep nearly the same sizes, and never smaller
-than 40% of them.
+The ingredients fill the tile, so they are as big as they can be there: one icon alone, two side by side, three as a
+pyramid, more in rows of two and three. In the biggest kitchens a single icon still has the game's own size, and up to
+four are about as big as the pictures on the crates. The signs are never bigger than the game's own, so small kitchens
+keep nearly the same sizes, and never smaller than 40% of them.
 
 The **+** signs are fewer, too: an empty utensil shows none, and one that takes more food shows a single **+**
 after what is in it. The game shows one on every empty utensil and one for each free place.
@@ -90,7 +92,7 @@ TiengViet's **LANGUAGE / NGÔN NGỮ** choice. The Chinese is in `lang.tsv`, kep
 
 `probe/check.sh` (Mac) needs no running game and takes a second. For kitchens from huge to small it checks that
 one to six icons stay on their tile, off the cooking bar and off the next utensil's icons, and are never bigger
-than the game's own or too small to read. For 400 made-up kitchens it checks that the HUD hides no station from any
+than the game's own or too small to read (up to four: about as big as a crate's picture). For 400 made-up kitchens it checks that the HUD hides no station from any
 place where the camera may be, and that the camera stays where it was if nothing was hidden. It also checks the size
 of an order against sizes measured in the game.
 

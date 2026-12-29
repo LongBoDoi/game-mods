@@ -59,28 +59,10 @@ def steps(lv):
     return {n[0] for f in lv.FOODS.values() for n in nodes(f)}
 
 
-def takes(lv, step, dishes=None):
-    """What goes into the utensil that does this step, for these dishes (or all): {label: food}, and the most of it at once."""
-    used = [n for d in dishes or lv.FOODS for n in nodes(lv.FOODS[d]) if n[0] == step]
+def takes(lv, step):
+    """What goes into every utensil that does this step: {label: food}, and the most of it at once."""
+    used = [n for f in lv.FOODS.values() for n in nodes(f) if n[0] == step]
     return {label(p): p for n in used for p in n[1:]}, max((len(n) - 1 for n in used), default=0)
-
-
-def elsewhere(lv, zones):
-    """What could be cooked outside its zone, also with ingredients carried there: {dish: [its parts that could]}, and the dishes
-    that could be made without their zone at all. zones: the ingredients that lie in each zone of lv.ZONES."""
-    into = [{step: {key(p) for p in takes(lv, step, z)[0].values()} for step in COOKING} for z in lv.ZONES]
-    for i in into:
-        i["mix"] = i["blend"] = i["mix"] | i["blend"]  # the game takes a mixing bowl and a blender for the same
-    parts, whole = {}, []
-    for own, dishes in enumerate(lv.ZONES):
-        for d in dishes:
-            cooked = [n for n in nodes(lv.FOODS[d]) if n[0] not in ("plate", "bake")]  # an oven takes any bowl: what counts is who can mix it
-            can = [n for n in cooked if any({key(p) for p in n[1:]} <= i[n[0]] for z, i in enumerate(into) if z != own)]
-            if can:
-                parts[d] = can
-            if len(can) == len(cooked) and (cooked or any(set(leaves(lv.FOODS[d])) <= set(z) for i, z in enumerate(zones) if i != own)):
-                whole.append(d)
-    return parts, whole
 
 
 def unfinished(lv):

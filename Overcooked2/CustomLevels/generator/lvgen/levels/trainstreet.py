@@ -39,7 +39,7 @@ OURS = dict(  # the names are functions in lvgen/looks_trainstreet.py
     xoi_nam=("steam", "Rice", "Mushroom", "Onion"), banh_cuon_thit=rolled("Flour", "Meat", "Mushroom"), banh_cuon_trung=rolled("Flour", "Egg", "Mushroom"), banh_cuon_tom=rolled("Flour", "Prawn", "Mushroom"),
     banh_gio=rolled("Flour", "Meat", "Onion"), banh_bao_lap_xuong=rolled("Flour", "Egg", "Pepperoni"), banh_com=rolled("Flour", "Rice", "Beans"), banh_dau_xanh=rolled("Flour", "Beans", "Honey"),
     gio_trung=rolled("Meat", "Egg", "Onion"), trung_hap_tom=("steam", "Egg", "Prawn"), tom_hap_hanh=("steam", "Prawn", "Onion"),
-    # from the oven: moon cakes, breads, cakes. Each has milk, chocolate, dried fruit or cheese with sausage, or no other mixing bowl could be kept from making it
+    # from the oven: moon cakes, breads, cakes.
     banh_mi_lap_xuong=baked("Flour", "Milk", "Pepperoni"), banh_mi_que=baked("Flour", "Cheese", "Pepperoni"), banh_mi_o_mai=baked("Flour", "Milk", "DriedFruit"), banh_trung_muoi=baked("Flour", "Egg", "Milk", "Cheese"),
     banh_nuong_thap_cam=baked("Flour", "Honey", "DriedFruit"), banh_nuong_trung=baked("Flour", "Egg", "DriedFruit"), banh_pia_dau=baked("Flour", "Milk", "Beans"), banh_chuoi_nuong=baked("Flour", "Banana", "DriedFruit"),
     banh_chuoi_sua=baked("Flour", "Milk", "Honey", "Banana"), banh_socola_chuoi=baked("Flour", "Chocolate", "Banana"), banh_socola_o_mai=baked("Flour", "Chocolate", "DriedFruit"), banh_quy_socola=baked("Flour", "Honey", "Chocolate"),
@@ -69,7 +69,7 @@ READY = dict(  # dishes of the game and of the pack: the SO, and what it is made
     Salad_Plain=((C01, 3628688913488709961), ("plate", "Lettuce")), Fry_Chips=((C01, -2351951517835746060), ("plate", ("fry", "Potato"))),
 )
 FOODS = {**OURS, **{k: food for k, (_, food) in READY.items()}}
-BOTS = {1: 3738, 2: 8170, 3: 11664, 4: 14242}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=trainstreet RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
+BOTS = {1: 3793, 2: 8391, 3: 12865, 4: 15521}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=trainstreet RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
 ZONES = (  # where each dish is cooked: the zones of levels/trainstreet/layout.txt, 1 to 6
     # 1 pot: phở, noodle soups, congee, stews
     ("pho_bo_tai pho_ga_ta pho_trung_chan bun_thang bun_ca_ha_noi bun_sot_vang mi_van_than bun_tom_hai_phong chao_suon chao_ca_hanh chao_tom chao_trung chao_dau bo_sot_vang ca_sot_ca_chua "

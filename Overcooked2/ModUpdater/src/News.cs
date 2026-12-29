@@ -34,6 +34,15 @@ namespace ModUpdater
         {
             return new[]
             {
+                new Change("5.7.24", "CustomLevels", "lantern-trench", Lang.T(
+                    "New level: Lantern Trench, the deck of a research station in the deep sea, among fire-spitting vents and glowing gardens. A submarine goes round it, and there are 96 new dishes, from diving helmet pie to anglerfish ramen. It's in More Levels, in the set Kingdom of the Deep.",
+                    "Màn mới: Vực Đèn Lồng (Lantern Trench), sàn một trạm nghiên cứu dưới biển sâu, giữa những miệng phun lửa và khu vườn phát sáng. Có tàu ngầm chạy quanh bếp và 96 món mới, từ bánh nướng mũ thợ lặn đến mì ramen cá cần câu. Màn này nằm trong Thêm màn chơi (More Levels), bộ Vương quốc biển sâu (Kingdom of the Deep).")),
+                new Change("5.7.24", "CustomLevels", null, Lang.T(
+                    "More mixers: in all our own levels, each area now has as many mixers as ovens, pans, fryers and steamers that wait for mixed food. Some ingredient crates and stations moved to make room.",
+                    "Thêm máy trộn: trong tất cả các màn của chúng tôi, mỗi khu giờ có số máy trộn bằng số lò nướng, chảo, nồi chiên và nồi hấp cần nguyên liệu đã trộn. Một số thùng nguyên liệu và dụng cụ được dời chỗ để có đủ chỗ.")),
+                new Change("5.7.24", "CustomLevels", null, Lang.T(
+                    "In the Markets of Vietnam and Turtleback Reef, cookers of the same kind now all take the same food. Each dish still has its crates and cookers close together, but you can also cook it with ingredients and cookers from other parts of the kitchen.",
+                    "Ở bộ Chợ Việt Nam (Markets of Vietnam) và Rạn san hô Lưng Rùa (Turtleback Reef), các dụng cụ nấu cùng loại giờ đều nhận nguyên liệu như nhau. Mỗi món vẫn có thùng nguyên liệu và bếp ở gần nhau, nhưng bạn cũng có thể nấu bằng nguyên liệu và bếp ở khu khác.")),
                 new Change("5.7.23", "CustomLevels", "turtleback-reef", Lang.T(
                     "New level set: Kingdom of the Deep. Its first kitchen, Turtleback Reef, stands on the shell of a giant sea turtle over a coral reef, with a whale shark passing below. All 100 dishes look like something from the sea, from octopus sausages to a whale cake. It's in More Levels.",
                     "Bộ màn mới: Vương quốc biển sâu (Kingdom of the Deep). Bếp đầu tiên, Rạn san hô Lưng Rùa (Turtleback Reef), nằm trên mai một con rùa biển khổng lồ giữa rạn san hô, có cá nhám voi bơi ngang bên dưới. Cả 100 món đều được tạo hình theo chủ đề biển, từ xúc xích bạch tuộc đến bánh cá voi. Có trong Thêm màn chơi (More Levels).")),

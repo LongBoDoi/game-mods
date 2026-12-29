@@ -73,7 +73,7 @@ OURS = dict(  # the names are functions in lvgen/looks_turtleback.py
 )
 READY = {}  # none of the game's own dishes
 FOODS = dict(OURS)
-BOTS = {1: 4161, 2: 8736, 3: 13217, 4: 16275}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=turtleback RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
+BOTS = {1: 4161, 2: 8767, 3: 13142, 4: 16476}  # what 1 to 4 bots score offline, the mean of 24 rounds: LEVEL=turtleback RUNS=24 ChefBots/probe/sim/run.sh. Again after a change of layout or menu
 ZONES = (  # where each dish is cooked: the zones of levels/turtleback/layout.txt, 1 to 8. Each has cookers that no other zone has, only pots and mixers stand in two
     # 1 oven, mixer: cakes and breads
     ("starfish_biscuits clam_brownie whale_cake coral_cake urchin_buns seahorse_bread crab_scones manta_tart jellyfish_flan pearl_macarons nautilus_roll clownfish_cheesecake treasure_pie").split(),

@@ -39,7 +39,7 @@ namespace ChefBots
             SceneManager.activeSceneChanged += (from, to) =>
             {
                 Team.Clear();
-                Takeover.SceneChanged();
+                Takeover.SceneChanged(to.name);
                 try { Team.SceneChanged(to.name); }
                 catch (Exception error) { Fail("SceneChanged", error); }
             };

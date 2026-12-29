@@ -17,9 +17,9 @@ grid, crates = bl.load_layout(layout)
 zones = [line.split()[1] for line in open(layout, encoding="utf-8") if line.startswith("#!zones")]
 assert list(map(len, zones)) == list(map(len, grid)), "the zones' map must be as large as the kitchen's"
 lines = ["row " + row for row in grid] + ["zone " + row for row in zones] + [f"crate {letter} {food}" for letter, food in crates.items()]
-for zone, dishes in enumerate(lv.ZONES, 1):
+for zone in range(1, len(lv.ZONES) + 1):
     for step in menu.COOKING:
-        foods, most = menu.takes(lv, step, dishes)
+        foods, most = menu.takes(lv, step)
         if foods and step != "bake":  # an oven takes any bowl
             lines.append(f"takes {zone} {step} {most} " + " ; ".join(map(text, foods.values())))
 zone_of = {dish: zone for zone, dishes in enumerate(lv.ZONES, 1) for dish in dishes}

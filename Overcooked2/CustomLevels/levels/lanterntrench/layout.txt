@@ -1,0 +1,45 @@
+# Lantern Trench, 27 x 15 tiles (1.2 m each): one room on the deck of a deep-sea station, its wall a rectangle of stations. North is up.
+# . floor  1-4 chefs  C counter  B board  H pot  P frying pan  G steamer  F fryer  M mixer  O oven  L blender
+# Xx pass  R plates come back  r glasses come back  Q clean plates  q clean glasses  T bin  E extinguisher  K corner  the rest: crates
+# What stands free are two large crosses. Their arms reach towards the four corners and the middle, so that an open diamond is left between
+# them, where the chefs start, and an open field on every side of each cross. The outer arms are two stations thick, crates to both sides.
+# The west half mirrors the east half: boards, bins, plates, extinguishers, passes and rows of cookers stand on the same tiles
+# (build_market.py checks it), and each half cooks 48 dishes. All cookers stand in the wall, all passes at the ends of its long sides.
+# Every dish has one zone with all its crates and cookers, at most 6 steps apart. The other zones' cookers take its
+# food too (ZONES in lvgen/levels/lanterntrench.py; build_market.py checks it). A search placed the crates for the shortest
+# way between the things a dish needs.
+#!crates a=Apple b=Beans c=Blackberry d=Blueberry e=BokChoy f=Broccoli g=Carrot h=Cheese i=Cherry j=Chicken k=Chocolate l=Corn m=Cucumber
+#!crates o=Egg p=Fish t=Flour u=Grapes w=Honey y=Ice z=Leek A=Lettuce I=Meat U=Melon V=Milk W=Mushroom 5=Noodles
+#!crates 6=Onion 7=Orange 8=Peach 9=Pepperoni 0=Pineapple *=Potato +=Prawn !=Rice ?=Sausage ~=Seaweed /=Tomato
+# The zone of each tile, as in the map below: 1 cakes and breads from the oven  2 noodle soups and hotpots  3 fried plates  4 pancakes and omelettes
+# 5 drinks  6 steamed dishes  . everybody's
+#!zones .....11111111444444444.....
+#!zones ...........................
+#!zones ...........................
+#!zones ...21......1...4......45...
+#!zones 2...21....1.....4....45...5
+#!zones 2....21..1.......4..45....5
+#!zones 2.....211.........445.....5
+#!zones 2.........................5
+#!zones 2.....233.........66......5
+#!zones 2....23..3.......6..65....5
+#!zones 2...23....3..........65...5
+#!zones ...23......3...6.......5...
+#!zones ...........................
+#!zones ...........................
+#!zones .....33333333..6666666.....
+KTXxROOOMMMB/dwBMMMPPPRXxTK
+Q.........................Q
+E.........................E
+C..ji......t...o......~c..q
+B...ek....h.....t....+y...B
+H....WV..9....4..l..zU....L
+H.....bBa.........*B7.....L
+H......C..1.....2..C......L
+H.....pB+.........jBC.....L
+H....IA..0..3....o..gV....L
+B...5p....6.....C....f8...B
+C..om....../...?......Cu..r
+E.........................E
+Q.........................Q
+KTXxRFFFFj*BhCCBb!GGGGRXxTK

@@ -694,7 +694,7 @@ public class LevelProbe : BaseUnityPlugin
     }
 
     // PLACES:<layout file>: in how many areas (its "#!zones" map) could each dish be made, by what the game's utensils take, wherever the
-    // food comes from? A dish is fine if at least one of its cooked parts can only be made in one area.
+    // food comes from? A dish is fine if one area can make all its cooked parts.
     private void Places(string layout)
     {
         string[] map = File.ReadAllLines(layout).Where(l => l.StartsWith("#!zones")).Select(l => l.Split(' ')[1]).ToArray();
@@ -704,7 +704,7 @@ public class LevelProbe : BaseUnityPlugin
             rows.Add(new System.Collections.Generic.HashSet<string>(area.SelectMany(b => Jobs(b)).Select(j => j.name)));
             Logger.LogInfo("PLACES area " + area.Key + ": " + string.Join(", ", area.Select(b => b.name + " " + b.transform.position).ToArray()));
         }
-        int cooked = 0, bad = 0;
+        int cooked = 0, bad = 0, several = 0;
         foreach (OrderDefinitionNode dish in Dishes())
         {
             var parts = new System.Collections.Generic.List<string>();
@@ -713,12 +713,13 @@ public class LevelProbe : BaseUnityPlugin
             walk(dish);
             if (parts.Count == 0) continue;
             cooked++;
-            var at = parts.Select(n => rows.Count(row => row.Contains(n))).ToArray();
-            if (at.Contains(1) && !at.Contains(0)) { if (at.Any(n => n > 1)) Logger.LogInfo("PLACES part " + dish.name + ": " + string.Join(", ", parts.Where((n, i) => at[i] > 1).ToArray())); continue; }
+            int areas = rows.Count(row => parts.All(row.Contains));
+            if (areas > 1) several++;
+            if (areas > 0) continue;
             bad++;
-            Logger.LogInfo("PLACES bad " + dish.name + ": " + string.Join(", ", parts.Select((n, i) => n + " x" + at[i]).ToArray()));
+            Logger.LogInfo("PLACES bad " + dish.name + ": " + string.Join(", ", parts.Select(n => n + " x" + rows.Count(row => row.Contains(n))).ToArray()));
         }
-        Logger.LogInfo("PLACES areas=" + rows.Count + " cooked dishes=" + cooked + " bad=" + bad);
+        Logger.LogInfo("PLACES areas=" + rows.Count + " cooked dishes=" + cooked + " in several areas=" + several + " bad=" + bad);
     }
 
     // RENDER: how long the level's camera takes for a 1080p frame. A photo in the same step comes out without the HUD.

@@ -60,7 +60,7 @@ One line each: `seconds to wait|action;action|photo name`. A run for a new level
 | POUR | for each finished pot, pan, blender... whether the game lets it be emptied onto a clean plate or glass: every one `True` |
 | RECIPES | what each dish is made of, and what each bun takes and how much of it |
 | PICK, PICK:1/3 (a share for each of three copies at once; several levels in one run: repeat LOAD and PICK) | a chef with a plate, tray or glass in hand picks up every dish's parts in every order (dishes of more than 8 parts: 25 orders by chance), with each bun that counts as its bun: `bad=0`. Meal deals refused on a plain plate count as `on a tray only`, which is fine. `not tested` names dishes without a plate in the level or out of time |
-| PLACES:<layout file> | in how many areas each dish could be made, by what the utensils in the game take: `bad=0`. The areas are those of the file's `#!zones` map; give its whole path |
+| PLACES:<layout file> | whether one area can make all cooked parts of each dish, by what the utensils in the game take: `bad=0`; `in several areas` counts the dishes that more than one area can make. The areas are those of the file's `#!zones` map; give its whole path |
 | HAND, then STACKS some seconds later | a plate and a glass through every pass, and where they came back |
 | POS:name | where objects are; twice, to see that they move |
 | FALL:x,z, then CHEFS | a chef dropped there comes back on the floor |

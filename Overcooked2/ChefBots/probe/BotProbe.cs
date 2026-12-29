@@ -20,6 +20,9 @@ using UnityEngine.SceneManagement;
 // taken out (removed.png), added again, then confirmed. LOBBYUI=2: a lobby bot added and removed with its slot's
 // Remove button (lobby-bot.png, lobby-removed.png). LOBBYUI=1:
 // the lobby chalkboard's empty-slot menu, a layout dump and a screenshot, then quits.
+// LOCALS=split: a second player on this machine, on half the keyboard; LOCALS=pads: on a pretend gamepad. Both play SlotPicker's real
+// screen and then hand their chefs to bots, by pretend presses read by the game's own input code; each check is logged as "PROBE ok" or
+// "PROBE WRONG" (locals-*.png with SHOTS=1). Use a kitchen for up to four with BOTS=0; the run ends after the checks.
 // To measure the bots: HUMAN=bot hands the probe's own chef to a bot too; ORDERS=<number> deals the same orders in every run
 // with that number; ONLY=<dish,dish> deals just those; ROUND=<seconds> sets the round's length. Every run writes trace.tsv.
 [BepInPlugin("zz.probe.chefbots", "BotProbe", "0.1.0")]
@@ -296,6 +299,7 @@ public class BotProbe : BaseUnityPlugin
         if (Env("CHEFBOTS_PROBE", "") != "1") return;   // only run.sh and run.ps1 set it: a probe a killed run left installed never takes over another launch
         System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;   // report.py reads the numbers
         s_log = Logger;
+        s_me = this;
         dir = Path.Combine(Paths.BepInExRootPath, "probe");
         Directory.CreateDirectory(dir);
         SceneManager.sceneLoaded += (s, m) => Logger.LogInfo("SCENE " + s.name);
@@ -319,6 +323,11 @@ public class BotProbe : BaseUnityPlugin
             Type t = AccessTools.TypeByName(screen);
             MethodInfo wrap = t != null ? AccessTools.Method(t, "Wrap") : null;
             if (wrap == null) continue;
+            if (screen == "SlotPicker.SlotScreen" && s_locals != "")
+            {
+                h.Patch(AccessTools.Method(t, "HandleInput"), prefix: new HarmonyMethod(typeof(BotProbe), "LocalsScreen"));
+                continue;
+            }
             if (screen == "SlotPicker.SlotScreen" && Env("LEVELBOTS", "0") == "3")   // the real screen, driven: place a bot, screenshots, confirm
             {
                 h.Patch(AccessTools.Method(t, "HandleInput"), prefix: new HarmonyMethod(typeof(BotProbe), "DriveScreen"));
@@ -326,6 +335,12 @@ public class BotProbe : BaseUnityPlugin
             }
             if (screen == "SlotPicker.SlotScreen" && Env("LEVELBOTS", "0") == "2") h.Patch(wrap, prefix: new HarmonyMethod(typeof(BotProbe), "ScreenBot"));
             else h.Patch(wrap, prefix: new HarmonyMethod(typeof(BotProbe), "Skip"));
+        }
+        if (s_locals != "")
+        {
+            h.Patch(AccessTools.Method(typeof(Input), "GetKey", new[] { typeof(KeyCode) }), prefix: new HarmonyMethod(typeof(BotProbe), "HeldKey"));
+            h.Patch(AccessTools.Property(typeof(Input), "anyKey").GetGetMethod(), prefix: new HarmonyMethod(typeof(BotProbe), "HeldAny"));
+            h.Patch(AccessTools.Property(typeof(Application), "isFocused").GetGetMethod(), prefix: new HarmonyMethod(typeof(BotProbe), "Focused"));
         }
         h.Patch(AccessTools.Method(typeof(T17InGameFlow), "OpenPauseMenu"), prefix: new HarmonyMethod(typeof(BotProbe), "NoPause"));
         h.Patch(AccessTools.Method(typeof(ServerKitchenFlowControllerBase), "OnFailedDelivery"), postfix: new HarmonyMethod(typeof(BotProbe), "Failed"));
@@ -479,9 +494,8 @@ public class BotProbe : BaseUnityPlugin
     private static bool s_pause;
     private static bool NoPause() { return s_pause; }
 
-    // AWAY=1: a bot plays for the probe's player. Chosen on the real spot screen with pretend presses, it must last into
-    // the second load (whose spot and skill screens then pass on their own); 30 s into the round a pretend key takes the
-    // chef back, and the pause menu's own button hands it over again.
+    // AWAY=1: a bot plays for the probe's player, chosen on the real spot screen of each load with pretend presses (the
+    // skill screen then passes on its own); 30 s into the round a pretend key takes the chef back.
     private static readonly bool Away = Env("AWAY", "0") == "1";
     private static bool s_key;
     private static bool FakeKey(ref bool __result, ref bool down) { down = s_key; __result = true; return false; }
@@ -527,21 +541,215 @@ public class BotProbe : BaseUnityPlugin
         }
     }
 
+    // --- LOCALS: two players on this machine ---
+
+    private static readonly string s_locals = Env("LOCALS", "");
+    private static readonly HashSet<KeyCode> s_keys = new HashSet<KeyCode>();
+    private static readonly HashSet<InControl.InputControlType> s_pad = new HashSet<InControl.InputControlType>();
+    private static bool HeldKey(KeyCode __0, ref bool __result) { __result = s_keys.Contains(__0); return false; }
+    private static bool HeldAny(ref bool __result) { __result = s_keys.Count > 0; return false; }
+    private static bool Focused(ref bool __result) { __result = true; return false; }
+
+    private sealed class FakePad : InControl.InputDevice
+    {
+        private static readonly InControl.InputControlType[] Has = { InControl.InputControlType.Action1, InControl.InputControlType.Action2, InControl.InputControlType.Action4, InControl.InputControlType.Start,
+            InControl.InputControlType.LeftStickLeft, InControl.InputControlType.LeftStickRight, InControl.InputControlType.LeftStickUp, InControl.InputControlType.LeftStickDown };
+        internal FakePad() : base("Probe pad") { foreach (InControl.InputControlType c in Has) AddControl(c, c.ToString()); }
+        public override void Update(ulong tick, float dt) { foreach (InControl.InputControlType c in Has) GetControl(c).UpdateWithState(s_pad.Contains(c), tick, dt); }
+    }
+
+    // each player's own controls: right, up, the bot button, confirm, back, pause (Esc for both halves)
+    private const int Right = 0, Up = 1, BotKey = 2, Ok = 3, Back = 4, Pause = 5;
+    private static readonly object[][] s_controls =
+    {
+        s_locals == "split" ? new object[] { KeyCode.D, KeyCode.W, KeyCode.E, KeyCode.LeftShift, KeyCode.LeftControl, KeyCode.Escape }
+            : new object[] { KeyCode.D, KeyCode.W, KeyCode.E, KeyCode.Space, KeyCode.Escape, KeyCode.Escape },
+        s_locals == "split" ? new object[] { KeyCode.RightArrow, KeyCode.UpArrow, KeyCode.I, KeyCode.RightShift, KeyCode.Slash, KeyCode.Escape }
+            : new object[] { InControl.InputControlType.LeftStickRight, InControl.InputControlType.LeftStickUp, InControl.InputControlType.Action4,
+                InControl.InputControlType.Action1, InControl.InputControlType.Action2, InControl.InputControlType.Start }
+    };
+
+    private static IEnumerator Press(int player, int control)
+    {
+        object c = s_controls[player][control];
+        if (c is KeyCode) s_keys.Add((KeyCode)c); else s_pad.Add((InControl.InputControlType)c);
+        for (int i = 0; i < 4; i++) yield return null;
+        s_keys.Clear();
+        s_pad.Clear();
+        for (int i = 0; i < 4; i++) yield return null;
+    }
+
+    private static void Check(bool right, string what) { s_log.LogInfo((right ? "PROBE ok: " : "PROBE WRONG: ") + what); }
+
+    private IEnumerator Locals()
+    {
+        FastList<Team17.Online.User> users = Team17.Online.ServerUserSystem.m_Users;
+        if (s_locals == "split") Team17.Online.ServerUserSystem.SplitUser(EngagementSlot.One);
+        else
+        {
+            InControl.InputManager.AttachDevice(new FakePad());
+            yield return new WaitForSecondsRealtime(1f);
+            GameUtils.RequireManager<PlayerManager>().StartPadEngagement(ControlPadInput.PadNum.Two, new EngagmentCircumstances(), null);
+        }
+        yield return new WaitForSecondsRealtime(8f);
+        Type team = AccessTools.TypeByName("ChefBots.Team");
+        if (s_locals == "split")
+        {
+            AccessTools.Method(team, "Add").Invoke(null, new object[] { 0u });
+            FrontendPlayerLobby lobby = Resources.FindObjectsOfTypeAll<FrontendPlayerLobby>().FirstOrDefault();
+            if (lobby == null) Logger.LogWarning("PROBE no lobby: Split Pad not checked");
+            else Check(AccessTools.Method(typeof(FrontendPlayerLobby), "GetFirstUnsplitUser").Invoke(lobby, null) == null, "Split Pad leaves the bot alone");
+            AccessTools.Method(team, "RemoveAll").Invoke(null, null);
+            yield return new WaitForSecondsRealtime(2f);
+        }
+        for (int i = 0; i < users.Count; i++)
+            Logger.LogInfo("PROBE user " + i + ": slot=" + users._items[i].Engagement + " split=" + users._items[i].Split + " local=" + users._items[i].IsLocal);
+        for (int i = 0; i < 2; i++)
+        {
+            PlayerGameInput input = PlayerInputLookup.GetInputConfig().GetInputData((PlayerInputLookup.Player)i);
+            Logger.LogInfo("PROBE input " + i + ": " + (input == null ? "none" : input.Pad + " " + input.Side + " keyboard=" + KeyboardUtils.IsKeyboard(input)));
+        }
+        Check(users.Count == 2, "two players here");
+    }
+
+    private static object s_cards;
+    private static bool s_firstLoad = true, s_restarted, s_again;
+    private static BotProbe s_me;
+    private static bool LocalsScreen(object[] __args)
+    {
+        if (s_cards != __args[1])
+        {
+            if (s_cards != null || s_diy) s_firstLoad = false;
+            s_cards = __args[1];
+            if (s_restarted) s_again = true;
+            else if (!s_firstLoad) s_me.StartCoroutine(s_me.LocalsPick());
+        }
+        if (s_firstLoad) Traverse.Create(__args[0]).Field("Ready").SetValue(true);
+        return !s_firstLoad;
+    }
+
+    private static T Of<T>(int player, string field)   // of this player's card
+    {
+        foreach (object card in (IList)s_cards)
+        {
+            Traverse c = Traverse.Create(card);
+            if (c.Field("Local").GetValue<bool>() && (int)c.Field("Player").GetValue() == player) return c.Field(field).GetValue<T>();
+        }
+        return default(T);
+    }
+    private static float Moved(int player) { return Math.Max(Of<float>(player, "PunchAt"), Of<float>(player, "DeniedAt")); }
+    private static int Bots() { return ((IList)s_cards).Cast<object>().Count(c => Traverse.Create(c).Field("Bot").GetValue<bool>()); }
+
+    private IEnumerator LocalsPick()
+    {
+        yield return new WaitForSecondsRealtime(2f);
+        Shot(Path.Combine(dir, "locals-start.png"));
+        for (int p = 0; p < 2; p++)
+        {
+            float mine = Moved(p), other = Moved(1 - p);
+            yield return Press(p, Right);
+            Check(Moved(p) != mine, "player " + (p + 1) + " moves with their own key");
+            Check(Moved(1 - p) == other, "player " + (p + 1) + " moves only their own chef");
+        }
+        for (int p = 1; p >= 0; p--)   // a bot plays for each player, chosen on their own spot, until their own key
+        {
+            yield return Press(p, BotKey);
+            int own = Traverse.Create(Of<IList>(p, "Seats")[0]).Field("Spot").GetValue<int>();
+            for (int i = 0; i < 12 && Of<int>(p, "Placing") != own; i++) yield return Press(p, i % 3 == 2 ? Up : Right);
+            Check(Of<int>(p, "Placing") == own, "player " + (p + 1) + " gets to their own spot: " + Of<int>(p, "Placing") + " of " + own);
+            yield return Press(p, Ok);
+            Check(Of<bool>(p, "Away") && !Of<bool>(1 - p, "Away"), "a bot plays for player " + (p + 1) + ", chosen on the spot screen");
+            yield return Press(p, Up);
+            Check(!Of<bool>(p, "Away"), "player " + (p + 1) + " is back with their own key");
+        }
+        yield return Press(0, BotKey);
+        yield return Press(1, BotKey);
+        int a = Of<int>(0, "Placing"), b = Of<int>(1, "Placing");
+        Check(a != 0 && b != 0 && a != b, "both pick a spot for a bot, not the same one: " + a + " and " + b);
+        yield return new WaitForSecondsRealtime(1f);
+        Shot(Path.Combine(dir, "locals-placing.png"));
+        yield return Press(0, Ok);
+        Check(Bots() == 1, "player 1 adds a bot: " + Bots());
+        yield return Press(1, Ok);
+        Check(Bots() == 2, "player 2 adds another: " + Bots());
+        yield return new WaitForSecondsRealtime(1f);
+        for (int p = 0; p < 2; p++)
+        {
+            yield return Press(p, Ok);
+            Check(Of<bool>(p, "Ready") && !Of<bool>(1 - p, "Ready"), "player " + (p + 1) + " confirms only for themselves");
+            yield return Press(p, Back);
+            Check(!Of<bool>(p, "Ready"), "player " + (p + 1) + " takes it back");
+        }
+        yield return Press(0, Ok);
+        Shot(Path.Combine(dir, "locals-ready.png"));
+        yield return Press(1, Ok);
+        Check(Of<bool>(0, "Ready") && Of<bool>(1, "Ready"), "both are ready");
+    }
+
+    private IEnumerator LocalsRound()
+    {
+        Type takeover = AccessTools.TypeByName("ChefBots.Takeover");
+        Func<int, string, object> ask = (p, what) => AccessTools.Method(takeover, what).Invoke(null, new object[] { (PlayerInputLookup.Player)p });
+        yield return new WaitForSecondsRealtime(3f);
+        Check(Team17.Online.ServerUserSystem.m_Users.Count == 4, "two players and two bots play: " + Team17.Online.ServerUserSystem.m_Users.Count);
+        for (int p = 0; p < 2; p++)
+        {
+            ask(p, "Leave");
+            for (int i = 0; i < 10; i++) yield return null;
+            Check((bool)ask(p, "IsAway") && !(bool)ask(1 - p, "IsAway"), "a bot plays for player " + (p + 1) + " alone");
+            foreach (int control in new[] { Right, Up, Ok }) yield return Press(1 - p, control);
+            Check((bool)ask(p, "IsAway"), "player " + (2 - p) + "'s keys leave that bot playing");
+            yield return Press(p, Up);
+            Check(!(bool)ask(p, "IsAway"), "player " + (p + 1) + "'s own key takes the chef back");
+        }
+        // the emote button in the pause menu: each player's own, whoever opened it
+        s_pause = true;
+        for (int opener = 0; opener < 2; opener++) for (int p = 0; p < 2; p++)
+        {
+            string who = "player " + (p + 1) + ", player " + (opener + 1) + " paused: ";
+            yield return Press(opener, Pause);
+            yield return new WaitForSecondsRealtime(1f);
+            Check(T17InGameFlow.Instance.IsPauseMenuOpen(), who + "the pause menu is open");
+            GameObject hint = GameObject.Find("ChefBots_Hint");
+            Check(hint != null, who + "the line shows " + (hint == null ? "nothing" : string.Join(" ", hint.transform.Cast<Transform>().Select(
+                g => g.GetComponent<UnityEngine.UI.Text>() != null ? g.GetComponent<UnityEngine.UI.Text>().text : "(" + g.GetComponent<UnityEngine.UI.Image>().sprite.name + ")").ToArray())));
+            if (p == 0 && opener == 0) Shot(Path.Combine(dir, "locals-pause1.png"));   // a second picture of this menu crashes the game (BufferGLES::EndWrite)
+            yield return Press(p, BotKey);
+            for (int i = 0; i < 20; i++) yield return null;
+            Check(!T17InGameFlow.Instance.IsPauseMenuOpen(), who + "the menu closes");
+            Check((bool)ask(p, "IsAway") && !(bool)ask(1 - p, "IsAway"), who + "a bot plays for them alone");
+            PlayerControls chef = FindObjectsOfType<PlayerControls>().First(c => c.PlayerIDProvider.GetID() == (PlayerInputLookup.Player)p);
+            Check(chef.ControlScheme.m_pickupButton.GetType().Name == "VButton", who + "their chef has the bot's pad");
+            if (p == 0 && opener == 0) Shot(Path.Combine(dir, "locals-away1.png"));
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Press(p, Up);
+            for (int i = 0; i < 10; i++) yield return null;
+            Check(!(bool)ask(p, "IsAway") && chef.ControlScheme.m_pickupButton.GetType().Name != "VButton" && chef.GetDirectlyUnderPlayerControl(), who + "they have the chef back");
+        }
+        s_pause = false;
+        Shot(Path.Combine(dir, "locals-round.png"));
+
+        // both away, and the level restarts: everyone is asked again
+        ask(0, "Leave");
+        ask(1, "Leave");
+        for (int i = 0; i < 20; i++) yield return null;
+        s_restarted = true;
+        GameUtils.RequireManager<MultiplayerController>().StopSynchronisation();
+        AccessTools.Method(AccessTools.TypeByName("ServerMessenger"), "LoadLevel", new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) })
+            .Invoke(null, new object[] { SceneManager.GetActiveScene().name, GameState.LoadKitchen, true, GameState.RunKitchen });
+        for (float w = 0f; w < 300f && !s_again; w += 1f) yield return new WaitForSecondsRealtime(1f);
+        Check(s_again, "the spot screen opens after the restart");
+        yield return new WaitForSecondsRealtime(3f);
+        Check(!(bool)ask(0, "IsAway") && !(bool)ask(1, "IsAway"), "no bot plays for anyone after the restart");
+        Check(!Of<bool>(0, "Ready") && !Of<bool>(1, "Ready"), "the spot screen waits for both players");
+        Shot(Path.Combine(dir, "locals-restart.png"));
+    }
+
     private int awayStep;
     private void AwayStep(float t)
     {
         if (awayStep == 0 && t > 30f) { Whose("before the key"); s_key = true; awayStep = 1; }
         else if (awayStep == 1 && t > 31f) { s_key = false; Whose("after the key"); Shot(Path.Combine(dir, "away-back.png")); awayStep = 2; }
-        else if (awayStep == 2 && t > 33f) { s_pause = true; T17InGameFlow.Instance.OpenPauseMenu(false, PlayerInputLookup.Player.One); s_pause = false; awayStep = 3; }
-        else if (awayStep == 3 && t > 35f)
-        {
-            Shot(Path.Combine(dir, "away-pause.png"));
-            GameObject row = GameObject.Find("ChefBots_Leave0");
-            Logger.LogInfo("PROBE pause row=" + (row != null));
-            if (row != null) row.GetComponent<T17Button>().onClick.Invoke();
-            awayStep = 4;
-        }
-        else if (awayStep == 4 && t > 37f) { Whose("after the pause menu"); Shot(Path.Combine(dir, "away-tag.png")); awayStep = 5; }
     }
 
     private void Whose(string when)
@@ -562,6 +770,9 @@ public class BotProbe : BaseUnityPlugin
         var ui = new GameObject("probe ui").AddComponent<Camera>();
         ui.enabled = false; ui.clearFlags = CameraClearFlags.Depth; ui.farClipPlane = 50f;
         ui.transform.position = new Vector3(0f, 5000f, 0f);
+        // the picture is 16:9, the unseen screen 4:3: no black bars, and the HUD over all of it
+        foreach (FixedAspectRatioLetterbox bars in FindObjectsOfType<FixedAspectRatioLetterbox>()) bars.gameObject.SetActive(false);
+        foreach (FixedAspectRatioCanvas c in FindObjectsOfType<FixedAspectRatioCanvas>()) { ((RectTransform)c.transform).anchorMin = Vector2.zero; ((RectTransform)c.transform).anchorMax = Vector2.one; }
         Canvas[] hud = FindObjectsOfType<Canvas>().Where(c => c.isRootCanvas && c.enabled && c.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
         ui.targetTexture = rt;
         float[] scales = hud.Select(c => c.scaleFactor).ToArray();
@@ -684,6 +895,7 @@ public class BotProbe : BaseUnityPlugin
             Done();
             yield break;
         }
+        if (s_locals != "") yield return Locals();
         Quiet();   // again: the game applies its own options at boot
         SetBots(bots);
         ServerGameSetup.Mode = GameMode.Party;
@@ -737,6 +949,7 @@ public class BotProbe : BaseUnityPlugin
             if (results != null) Logger.LogInfo("PROBE stars with the bot: " + string.Join(" ", new[] { 1000, 3000, 7000, 9000, 12000 }.Select(
                 p => p + "=" + typeof(ClientCampaignFlowController).GetMethod("GetStarRating", All).Invoke(results, new object[] { p })).ToArray()));
         }
+        if (s_locals != "") { yield return LocalsRound(); Done(); yield break; }
         GameSession session = GameUtils.GetGameSession();
         var variant = session != null ? session.LevelSettings.SceneDirectoryVarientEntry : null;
         if (variant == null || (variant.PlayerCount != 1 + bots && variant.PlayerCount != Team17.Online.ServerUserSystem.m_Users.Count)) Logger.LogError("PROBE wrong variant: " + (variant != null ? variant.PlayerCount : -1) + " players for 1 + " + bots + " bots");
