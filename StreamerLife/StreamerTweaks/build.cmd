@@ -36,7 +36,7 @@ echo Building StreamerTweaks.dll...
   /r:"%MANAGED%\UnityEngine.TextRenderingModule.dll" ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\0Harmony.dll" ^
-  "%~dp0*.cs"
+  "%~dp0src\*.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.
