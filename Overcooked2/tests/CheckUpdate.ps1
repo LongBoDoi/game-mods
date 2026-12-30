@@ -13,12 +13,20 @@
     downloads the release instead), and a real BepInEx.dll to copy in so the installer sees a loader.
 
         powershell -NoProfile -File tests\CheckUpdate.ps1
+
+    On a Mac: sh ModUpdater/pwsh.sh tests/CheckUpdate.ps1. It checks the Mac game's layout there; -Windows checks
+    the Windows one instead, on a copy of the installer told that it isn't on a Mac.
 #>
 param(
-    [string]$GameDir = 'E:\Steam\steamapps\common\Overcooked! 2',
-    [string]$Installer = (Join-Path $PSScriptRoot '..\installer\Install.ps1')
+    [string]$GameDir = $(if ($IsMacOS) { "$HOME/Library/Application Support/Steam/steamapps/common/Overcooked! 2" } else { 'E:\Steam\steamapps\common\Overcooked! 2' }),
+    [string]$Installer = (Join-Path $PSScriptRoot '..\installer\Install.ps1'),
+    [switch]$Windows
 )
 $ErrorActionPreference = 'Stop'
+$mac = $IsMacOS -and -not $Windows
+$powershell = if ($IsMacOS) { Join-Path $PSHOME 'pwsh' } else { 'powershell' }
+$game = if ($mac) { 'Overcooked2.app/Contents/MacOS/Overcooked2', 'libdoorstop.dylib', 'Overcooked2.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll' }
+        else { 'Overcooked2.exe', 'winhttp.dll', 'Overcooked2_Data\Managed\Assembly-CSharp.dll' }
 
 $bepInEx = Join-Path $GameDir 'BepInEx\core\BepInEx.dll'
 if (-not (Test-Path -LiteralPath $bepInEx)) {
@@ -29,6 +37,14 @@ $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $root = Join-Path ([IO.Path]::GetTempPath()) ('oc2update-' + [Guid]::NewGuid().ToString('N'))
 $failed = @()
 $checked = 0
+if ($IsMacOS -and $Windows) {
+    # Next to the real one, so it finds ..\dist too.
+    $text = [IO.File]::ReadAllText($Installer)
+    $Installer = Join-Path (Split-Path -Parent $Installer) "Install-as-windows-$PID.ps1"
+    $asWindows = $text.Replace('$mac = [bool]$IsMacOS', '$mac = $false')
+    if ($asWindows -eq $text) { throw 'Install.ps1 no longer sets $mac the way this test replaces it.' }
+    [IO.File]::WriteAllText($Installer, $asWindows)
+}
 function Check($ok, $what) {
     if ($ok) { $script:checked++ } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:failed += $what }
 }
@@ -37,16 +53,16 @@ $plugins = Join-Path $root 'BepInEx\plugins'
 $config  = Join-Path $root 'BepInEx\config'
 function Installed($mod) { Test-Path -LiteralPath (Join-Path $plugins "$mod\$mod.dll") }
 function Invoke-Installer([string[]]$arguments) {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $Installer -GameDir $root @arguments | Out-Null
+    & $powershell -NoProfile -ExecutionPolicy Bypass -File $Installer -GameDir $root @arguments | Out-Null
     return $LASTEXITCODE
 }
 
 try {
     # --- a player on an older release: ChefSkills and Mod Updater, plus the retired mods -------
-    New-Item -ItemType Directory -Force -Path (Join-Path $root 'Overcooked2_Data\Managed') | Out-Null
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'BepInEx\core') | Out-Null
     New-Item -ItemType Directory -Force -Path $config | Out-Null
-    foreach ($stub in 'Overcooked2.exe', 'winhttp.dll', 'Overcooked2_Data\Managed\Assembly-CSharp.dll') {
+    foreach ($stub in $game) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $root $stub)) | Out-Null
         Set-Content -LiteralPath (Join-Path $root $stub) -Value 'stub' -Encoding Ascii
     }
     Copy-Item -LiteralPath $bepInEx -Destination (Join-Path $root 'BepInEx\core\BepInEx.dll')
@@ -61,8 +77,10 @@ try {
     Set-Content -LiteralPath (Join-Path $config 'com.manhl.overcooked2.uninstalled.txt') -Value 'SlotPicker' -Encoding Ascii
 
     Check ((Invoke-Installer '-Update') -eq 0) 'update exited 0'
-    Check ((Get-Content -LiteralPath (Join-Path $plugins 'ChefSkills\ChefSkills.dll') -Raw) -ne "old`r`n") 'installed mod upgraded'
+    Check ((Get-Content -LiteralPath (Join-Path $plugins 'ChefSkills\ChefSkills.dll') -Raw) -ne "old$([Environment]::NewLine)") 'installed mod upgraded'
     Check (Test-Path -LiteralPath (Join-Path $plugins 'ModUpdater\ModUpdater.ps1')) 'Mod Updater upgraded with its script'
+    Check (Test-Path -LiteralPath (Join-Path $plugins 'ModUpdater\pwsh.sh')) 'Mod Updater upgraded with its Mac starter'
+    Check (Test-Path -LiteralPath (Join-Path $root 'BepInEx\patchers\ModUpdater.Preloader.dll')) 'its launch step is in patchers'
     Check (Installed 'TiengViet') 'update installed TiengViet'
     Check (-not (Installed 'SlotPicker')) 'update left out SlotPicker, which is in the uninstalled list'
     Check (-not (Test-Path -LiteralPath (Join-Path $plugins 'OC2Tweaks'))) 'retired OC2Tweaks removed with its folder'
@@ -91,7 +109,7 @@ try {
     Check (Installed 'GraphicsPlus') 'GraphicsPlus installed when picked'
     Set-Content -LiteralPath (Join-Path $plugins 'GraphicsPlus\GraphicsPlus.dll') -Value 'old' -Encoding Ascii
     Check ((Invoke-Installer '-Update') -eq 0) 'update with GraphicsPlus exited 0'
-    Check ((Get-Content -LiteralPath (Join-Path $plugins 'GraphicsPlus\GraphicsPlus.dll') -Raw) -ne "old`r`n") 'update upgraded GraphicsPlus'
+    Check ((Get-Content -LiteralPath (Join-Path $plugins 'GraphicsPlus\GraphicsPlus.dll') -Raw) -ne "old$([Environment]::NewLine)") 'update upgraded GraphicsPlus'
 
     # --- a companion chosen by hand without its third-party plugin is skipped -----------------
     Remove-Item -LiteralPath (Join-Path $plugins 'OC2DIYLevel') -Recurse -Force
@@ -114,9 +132,23 @@ try {
         Set-Content -LiteralPath (Join-Path $packSrc $stub) -Value 'pack' -Encoding Ascii
     }
     $packZip = Join-Path $root 'pack.zip'
-    Compress-Archive -Path (Join-Path $packSrc 'plugins') -DestinationPath $packZip
+    if ($mac) {
+        # As Windows makes them: \ between folders, and "made on Windows" (0) in each central directory entry.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::Open($packZip, 'Create')
+        foreach ($name in 'plugins\OC2DIYLevel\OC2DIYLevel.dll', 'plugins\PackExtra.dll', "plugins\OC2DIYLevel\levels\$([char]0x5929)\info_x") {
+            $out = $zip.CreateEntry($name).Open(); $out.WriteByte(65); $out.Dispose()
+        }
+        $zip.Dispose()
+        $bytes = [IO.File]::ReadAllBytes($packZip)
+        for ($i = 0; $i -lt $bytes.Length - 5; $i++) {
+            if ($bytes[$i] -eq 0x50 -and $bytes[$i + 1] -eq 0x4B -and $bytes[$i + 2] -eq 1 -and $bytes[$i + 3] -eq 2) { $bytes[$i + 5] = 0 }
+        }
+        [IO.File]::WriteAllBytes($packZip, $bytes)
+    } else { Compress-Archive -Path (Join-Path $packSrc 'plugins') -DestinationPath $packZip }
     Check ((Invoke-Installer '-Only', 'ThirdParty', '-ThirdPartyZip', $packZip, '-Yes') -eq 0) 'pack install exited 0'
     Check (Test-Path -LiteralPath (Join-Path $plugins 'PackExtra.dll')) 'pack installed'
+    if ($mac) { Check (Test-Path -LiteralPath (Join-Path $plugins "OC2DIYLevel/levels/$([char]0x5929)/info_x")) 'folders and Chinese names of a Windows zip kept' }
     Check (Test-Path -LiteralPath $other) 'pack install kept a hand-installed plugin'
     Check (Test-Path -LiteralPath $save) 'pack install kept the pack save files'
     Check ((Invoke-Installer '-Uninstall', '-Only', 'ThirdParty', '-Yes') -eq 0) 'pack removal exited 0'
@@ -129,4 +161,5 @@ try {
     Write-Host "PASS: $checked checks (-Update installs all but uninstalled mods, -Add installs, requirements respected, retired mods dropped, pack keeps other plugins and saves)."
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($IsMacOS -and $Windows) { Remove-Item -LiteralPath $Installer -Force -ErrorAction SilentlyContinue }
 }

@@ -8,7 +8,7 @@ namespace ModUpdater
 {
     /// <summary>
     /// Starts ModUpdater.ps1 and reads back what it reports. All network and file work happens in
-    /// that helper: Windows PowerShell speaks the TLS GitHub requires (this game's old Mono does
+    /// that helper (see <see cref="HelperProcess"/>): PowerShell speaks the TLS GitHub requires (this game's old Mono does
     /// not). It installs at the next launch, before any mod loads (ModUpdater.Preloader.dll starts it
     /// then); from the running game it is only started to check GitHub, or to start the game again
     /// after a restart. The mods to install or remove wait in changes.txt (see <see cref="ModQueue"/>).
@@ -67,7 +67,7 @@ namespace ModUpdater
             helper = Start("-CheckOnly");
         }
 
-        /// <summary>Restart: a helper waits for the game to close and starts it again through Steam;
+        /// <summary>Restart: a helper waits for the game to close and starts it again;
         /// the launch step then installs what is pending. The caller quits the game right after.</summary>
         internal bool Restart()
         {
@@ -76,16 +76,7 @@ namespace ModUpdater
 
         private Process Start(string mode)
         {
-            string windows = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
-            string powershell = Path.Combine(windows, @"System32\WindowsPowerShell\v1.0\powershell.exe");
-            if (!File.Exists(powershell)) powershell = "powershell.exe";
-            var info = new ProcessStartInfo(powershell,
-                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script) +
-                " -GameDir " + Quote(gameDir) + " " + mode);
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            info.WorkingDirectory = gameDir;
-            try { return Process.Start(info); }
+            try { return HelperProcess.Start(gameDir, script, mode); }
             catch (Exception error)
             {
                 Plugin.Log.LogError("Không chạy được trình cập nhật (PowerShell): " + error.Message);
@@ -146,12 +137,6 @@ namespace ModUpdater
         {
             string value;
             return values.TryGetValue(key, out value) ? value : "";
-        }
-
-        private static string Quote(string value)
-        {
-            // A trailing backslash would escape the closing quote.
-            return "\"" + value.TrimEnd('\\') + "\"";
         }
     }
 }

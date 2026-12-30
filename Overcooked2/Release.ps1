@@ -12,7 +12,7 @@
     2. Builds every <Mod>\build.cmd into a temporary folder (OC2_BUILD_OUT).
     3. Downloads the newest release and compares each DLL with it (ignoring compile timestamps and
        GUIDs). All the same = nothing is released.
-    4. Otherwise: asks to confirm, zips Install.cmd + files\ (DLLs, installer, READMEs), creates the tag
+    4. Otherwise: asks to confirm, zips Install.cmd, Install.sh + files\ (DLLs, installer, READMEs), creates the tag
        Overcooked2-v<Version> and a GitHub release (notes = README.md) and uploads the zip, plus
        Overcooked2-Installer-v<Version>.zip (just the installer, which downloads the first zip).
     5. Deletes the temporary DLLs.
@@ -432,7 +432,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         }
         # The installer and the updater script ship as files, not DLLs: a fix to them alone is a release too.
         if ($newest) {
-            $rows += @(Invoke-Git diff --name-only $newest HEAD -- "$Game/installer" "$Game/ModUpdater/ModUpdater.ps1" |
+            $rows += @(Invoke-Git diff --name-only $newest HEAD -- "$Game/installer" "$Game/ModUpdater/ModUpdater.ps1" "$Game/ModUpdater/pwsh.sh" |
                 ForEach-Object { [pscustomobject]@{ Name = $_; Result = 'CHANGED' } })
         }
         foreach ($r in $rows) {
@@ -503,7 +503,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         $zip    = Join-Path $outDir "$tag.zip"
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
         if (Test-Path -LiteralPath $zip)   { Remove-Item -LiteralPath $zip -Force }
-        # The zip holds Install.cmd and a files\ folder with everything else, so Install.cmd is easy to
+        # The zip holds Install.cmd, Install.sh (Mac) and a files\ folder with everything else, so they are easy to
         # find. Mod Updater (every version) looks for Install.ps1 at the top or one folder down.
         $files  = Join-Path $stage 'files'
         New-Item -ItemType Directory -Force -Path $files | Out-Null
@@ -514,7 +514,7 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         # It is not our payload and must never be included in the release archive.
         Get-ChildItem -LiteralPath (Join-Path $gameDir 'installer') |
             Where-Object { $_.Name -ne 'plugins' } |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $(if ($_.Name -eq 'Install.cmd') { $stage } else { $files }) -Recurse }
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $(if ($_.Name -in 'Install.cmd', 'Install.sh') { $stage } else { $files }) -Recurse }
         Copy-Item -LiteralPath (Join-Path $gameDir 'README.md') -Destination $files
         # Lets an installer record which release it installed (Mod Updater compares it with the
         # newest release on GitHub).
@@ -538,8 +538,8 @@ function Invoke-Release([string] $Ver, [bool] $Dry, [bool] $NoAsk) {
         if (Test-Path -LiteralPath $setupStage) { Remove-Item -LiteralPath $setupStage -Recurse -Force }
         if (Test-Path -LiteralPath $setupZip)   { Remove-Item -LiteralPath $setupZip -Force }
         New-Item -ItemType Directory -Force -Path (Join-Path $setupStage 'files') | Out-Null
-        Copy-Item -LiteralPath (Join-Path $stage 'Install.cmd') -Destination $setupStage
-        foreach ($name in 'Install.ps1', 'version.txt', 'README.md') {
+        Copy-Item -LiteralPath (Join-Path $stage 'Install.cmd'), (Join-Path $stage 'Install.sh') -Destination $setupStage
+        foreach ($name in 'Install.ps1', 'pwsh.sh', 'version.txt', 'README.md') {
             Copy-Item -LiteralPath (Join-Path $files $name) -Destination (Join-Path $setupStage 'files')
         }
         [IO.Compression.ZipFile]::CreateFromDirectory($setupStage, $setupZip, [IO.Compression.CompressionLevel]::Optimal, $false)

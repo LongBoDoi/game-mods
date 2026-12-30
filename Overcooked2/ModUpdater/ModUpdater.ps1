@@ -17,8 +17,10 @@
                 already installed.
     -CheckOnly  By the Check button in MOD Settings. Asks GitHub only and reports whether a newer
                 release is out. That release installs at the next launch.
-    -Restart    By Restart now. Waits for the game (-WaitPid) to close, then starts it again through
-                Steam, so the launch step installs what is pending.
+    -Restart    By Restart now. Waits for the game (-WaitPid) to close, then starts it again (through
+                Steam; on a Mac with run_bepinex.sh), so the launch step installs what is pending.
+
+    Runs in Windows PowerShell 5.1, and on a Mac in PowerShell 7, which pwsh.sh next to it starts.
 
     Progress goes to BepInEx\cache\ModUpdater\state.txt as key=value lines, which the plugin
     shows in MOD Settings and in its dialogs. Everything else goes to update.log next to it.
@@ -39,7 +41,8 @@ $ProgressPreference    = 'SilentlyContinue'
 $Repo        = 'LongBoDoi/game-mods'
 $Game        = 'Overcooked2'
 $SteamAppId  = '728880'
-$GameDir     = $GameDir.TrimEnd('\')
+$GameDir     = $GameDir.TrimEnd('\', '/')
+$mac         = [bool]$IsMacOS   # Windows PowerShell has no $IsMacOS
 $work        = Join-Path $GameDir 'BepInEx\cache\ModUpdater'
 $download    = Join-Path $work 'download'
 $stateFile   = Join-Path $work 'state.txt'
@@ -126,7 +129,12 @@ function Save-Release([string]$version, [string]$url) {
         $zip = Join-Path $download 'release.zip'
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 120 -Headers @{ 'User-Agent' = 'OC2-ModUpdater' }
         $unpack = Join-Path $download 'x'
-        Expand-Archive -LiteralPath $zip -DestinationPath $unpack -Force
+        if ($mac) {
+            # Expand-Archive makes files named "files\x" of a zip made on Windows; macOS's tar makes the folders (Install.ps1's Expand-Zip).
+            New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+            $output = & /usr/bin/env LC_ALL=en_US.UTF-8 /usr/bin/tar -xf $zip -C $unpack 2>&1
+            if ($LASTEXITCODE) { throw "tar: $output" }
+        } else { Expand-Archive -LiteralPath $zip -DestinationPath $unpack -Force }
         # Install.cmd plus files\ in the zip; older packages had other layouts. Take the folder with Install.ps1.
         $installer = Get-ChildItem -LiteralPath $unpack -Recurse -File -Filter 'Install.ps1' | Select-Object -First 1
         if (-not $installer) { throw 'The release zip has no Install.ps1.' }
@@ -147,6 +155,15 @@ function Remove-Download {
 # of them. So the new start is made outside the game's process tree (through WMI) and a few
 # seconds later, once this helper has exited; plain Start-Process is only the fallback.
 function Start-GameLater {
+    if ($mac) {
+        # Not through Steam: without a launch option its Play button starts the game without the mods.
+        # The loader's variables, inherited from the game that closed, would keep it from loading again.
+        Get-ChildItem Env: | Where-Object { $_.Name -match '^(DOORSTOP|DYLD|LD)_' } | ForEach-Object { Remove-Item "Env:$($_.Name)" }
+        Write-Log 'Starting the game again.'
+        try { Start-Process -FilePath '/bin/sh' -ArgumentList '-c', '"sleep 2; exec /bin/sh ./run_bepinex.sh"' -WorkingDirectory $GameDir }
+        catch { Write-Log "Could not start the game: $($_.Exception.Message)" }
+        return
+    }
     $url = "steam://rungameid/$SteamAppId"
     $command = "`"$PSHOME\powershell.exe`" -NoProfile -NonInteractive -WindowStyle Hidden " +
         "-Command `"Start-Sleep -Seconds 5; Start-Process '$url'`""
@@ -318,9 +335,12 @@ try {
             foreach ($key in $installs) { $remaining += [pscustomobject]@{ Op = 'install'; Key = $key } }
         } else {
             Set-State 'applying' @{ latest = $version }
-            $powershell = Join-Path $PSHOME 'powershell.exe'
-            $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $dir 'Install.ps1'),
-                '-GameDir', $GameDir, '-Update', '-GameStarting')
+            if ($mac) { $powershell = '/bin/sh'; $arguments = @((Join-Path $PSScriptRoot 'pwsh.sh')) }
+            else {
+                $powershell = Join-Path $PSHOME 'powershell.exe'
+                $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File')
+            }
+            $arguments += @((Join-Path $dir 'Install.ps1'), '-GameDir', $GameDir, '-Update', '-GameStarting')
             if ($installs.Count) { $arguments += @('-Add', ($installs -join ',')) }
             $before = @(Get-InstalledMods)
             # Windows PowerShell turns a child's stderr lines into errors, which 'Stop' would make

@@ -13,7 +13,7 @@ Keeps this repo's Overcooked! 2 mods on the newest GitHub release, and lets play
 
 Checking takes a second or two. A download adds the time a 15 MB zip takes. Offline, the check gives up after 15 seconds and the game starts with what you have.
 
-All network and file work happens in Windows PowerShell. GitHub requires TLS 1.2, which this game's old Mono can't do. The mods are replaced before they load, because Windows won't let anything replace a DLL the game has loaded.
+All network and file work happens in PowerShell: Windows PowerShell on Windows, PowerShell 7 on a Mac. GitHub requires TLS 1.2, which this game's old Mono can't do. The mods are replaced before they load, because Windows won't let anything replace a DLL the game has loaded.
 
 ## In MOD Settings
 
@@ -45,10 +45,11 @@ Without MOD Settings, the switch is `CheckOnStart` in `BepInEx\config\com.manhl.
 
 ## Notes
 
-- **A restart goes through Steam.** Restart starts the script, which waits for the game to close and then opens `steam://rungameid/728880` from a process outside the game's (Steam counts the game as running while anything it started is still alive). So the game starts the way it always does, BepInEx and the launch step included.
+- **On a Mac** everything works the same way, as long as the game is started with `run_bepinex.sh` (see the [collection's README](../README.md)); started any other way, no mod loads, Mod Updater included. `pwsh.sh` next to `ModUpdater.ps1` runs it: with the PowerShell 7 that `Install.sh` downloaded to `~/Library/Application Support/OC2Mods`, or one you installed yourself. If neither is there it downloads it, which makes that one start slower.
+- **A restart goes through Steam** (on a Mac: through `run_bepinex.sh`). Restart starts the script, which waits for the game to close and then opens `steam://rungameid/728880` from a process outside the game's (Steam counts the game as running while anything it started is still alive). So the game starts the way it always does, BepInEx and the launch step included.
 - **A choice survives a crash.** Pending installs and removals are kept in `BepInEx\cache\ModUpdater\changes.txt` and applied at the next launch. A mod that couldn't be installed (offline, for one) stays queued and is tried again. A mod whose requirement is missing is reported and dropped.
 - **Hand-made and developer installs** (from a repo checkout, which has no `version.txt`, or copied in by hand) record no release version, so every release counts as new and is installed at the next launch.
-- **Players need one manual install to get ModUpdater.** Releases from before ModUpdater don't include it.
+- **Players need one manual install to get ModUpdater.** Releases from before ModUpdater don't include it. On a Mac that install has to be release 5.7.25 or newer: older ones only update on Windows.
 - **Moving from ModUpdater 3.0:** 3.0 asked before updating and installed after the game closed. The update that brings 3.1 is still offered and installed by 3.0 that way. From then on, updates install at launch.
 - If the game is in a protected folder (such as `C:\Program Files (x86)`), the install fails. The dialog says so. Run `Install.cmd` as administrator once, or move the Steam library.
 - **Files** in `BepInEx\cache\ModUpdater\`:

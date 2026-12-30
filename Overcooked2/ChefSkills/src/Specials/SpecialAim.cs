@@ -24,6 +24,13 @@ namespace ChefSkills
         public float Radius = 0.5f;
         /// <summary>Height of the ring over the object's position (its top).</summary>
         public float Lift;
+        /// <summary>
+        /// What it stands for, for a choice between kinds of things rather than places: when every
+        /// target has one, the choice is a row of pictures over the chef instead of rings in the kitchen.
+        /// </summary>
+        public Sprite Picture;
+        /// <summary>The one a quick tap uses, when it isn't the first.</summary>
+        public bool Preselected;
 
         internal bool Gone
         {
@@ -131,6 +138,8 @@ namespace ChefSkills
             public Vector3 StickDirection;
             public float RepeatAt;
             public float MovedAt = -10f;
+            /// <summary>Chosen from a row of pictures over the chef (see <see cref="AimTarget.Picture"/>).</summary>
+            public bool Pictures;
 
             public AimTarget Chosen
             {
@@ -182,7 +191,12 @@ namespace ChefSkills
             float now = Time.unscaledTime;
             // The session keeps the special it was opened for: letting go fires that one even if
             // the slots changed meanwhile (switching cancels the aim anyway).
-            state.Aim = new Session { Special = active, Targets = targets, Selected = 0, Started = now };
+            state.Aim = new Session
+            {
+                Special = active, Targets = targets, Started = now,
+                Selected = Mathf.Max(0, targets.FindIndex(delegate(AimTarget target) { return target.Preselected; })),
+                Pictures = targets.TrueForAll(delegate(AimTarget target) { return target.Picture != null; })
+            };
             Send(state);
             return true;
         }
@@ -268,7 +282,7 @@ namespace ChefSkills
             session.StickHeld = true;
             session.StickDirection = direction;
             session.RepeatAt = now + (fresh ? FirstRepeat : Repeat);
-            int next = Next(state, session, direction);
+            int next = session.Pictures ? Beside(session, direction) : Next(state, session, direction);
             if (next < 0 || next == session.Selected) return;
             session.Selected = next;
             session.MovedAt = now;
@@ -289,6 +303,15 @@ namespace ChefSkills
             // The way the game itself turns the input into a direction in the kitchen.
             direction = PlayerControlsHelper.GetControlAxis(x, y, controls.Movement.XAxisAllignment, controls.Movement.YAxisAllignment);
             return direction.sqrMagnitude > 0.01f ? amount : 0f;
+        }
+
+        /// <summary>The picture left or right of the chosen one, stopping at the ends (held, the stick would flip between two); -1 for a push up or down.</summary>
+        private static int Beside(Session session, Vector3 direction)
+        {
+            Camera camera = SpecialFx.GameCamera();
+            float right = Vector3.Dot(direction.normalized, camera != null ? camera.transform.right : Vector3.right);
+            if (Mathf.Abs(right) < 0.5f) return -1;
+            return Mathf.Clamp(session.Selected + (right > 0f ? 1 : -1), 0, session.Targets.Count - 1);
         }
 
         /// <summary>
@@ -342,7 +365,8 @@ namespace ChefSkills
             SpecialNet.SendToAll(new SpecialMessage
             {
                 Topic = Topic, Chef = state.Id, I = (int)session.Special,
-                Vector1 = chosen != null ? chosen.Current : state.Position,
+                // Choosing a picture points at nothing in the kitchen: the others see a ring round the chef.
+                Vector1 = chosen != null && !session.Pictures ? chosen.Current : state.Position,
                 Text = chosen != null && chosen.Chef != null && chosen.Chef.Id != 0 ? chosen.Chef.Id.ToString() : null
             });
         }
@@ -368,6 +392,7 @@ namespace ChefSkills
         {
             s_pool.Clear();
             s_beams.Clear();
+            s_pictures.Clear();
         }
 
         internal static void Sound(GameOneShotAudioTag tag)
@@ -472,12 +497,13 @@ namespace ChefSkills
         private const float HintSize = 0.18f;
         private static readonly List<Ring> s_pool = new List<Ring>();
         private static readonly List<Ring> s_beams = new List<Ring>();
-        private static int s_rings, s_beamCount;
+        private static readonly List<Ring> s_pictures = new List<Ring>();
+        private static int s_rings, s_beamCount, s_pictureCount;
 
         /// <summary>Draws every chef's aim on this machine (from SpecialRuntime.Update).</summary>
         internal static void Draw(IList<ChefState> chefs)
         {
-            s_rings = s_beamCount = 0;
+            s_rings = s_beamCount = s_pictureCount = 0;
             if (!SpecialHud.GameMenuOpen())
             {
                 Camera camera = SpecialFx.GameCamera();
@@ -492,6 +518,7 @@ namespace ChefSkills
             }
             Hide(s_pool, s_rings);
             Hide(s_beams, s_beamCount);
+            Hide(s_pictures, s_pictureCount);
         }
 
         private static void DrawSession(ChefState chef, Session session, float now, Camera camera)
@@ -500,7 +527,8 @@ namespace ChefSkills
             float age = now - session.Started;
             float appear = Mathf.Clamp01(age / 0.15f);
             AimTarget chosen = session.Chosen;
-            for (int i = 0; i < session.Targets.Count; i++)
+            if (session.Pictures) DrawPictures(chef, session, now, appear, colour, camera);
+            for (int i = 0; i < session.Targets.Count && !session.Pictures; i++)
             {
                 AimTarget target = session.Targets[i];
                 if (target == chosen) continue;
@@ -511,8 +539,11 @@ namespace ChefSkills
             // The chosen one: bigger, bright, breathing, and a pop when the choice moves to it.
             float moved = now - session.MovedAt;
             float pop = moved < 0.18f ? Mathf.Lerp(1.35f, 1f, moved / 0.18f) : 1f + 0.08f * Mathf.Sin(age * 7f);
-            DrawRing(at, chosen.Radius * 1.2f * pop, colour, appear, true, now);
-            DrawBeam(chef.Position, chosen.Current, colour, 0.55f * appear);
+            if (!session.Pictures)
+            {
+                DrawRing(at, chosen.Radius * 1.2f * pop, colour, appear, true, now);
+                DrawBeam(chef.Position, chosen.Current, colour, 0.55f * appear);
+            }
             if (chosen.Chef != null)
                 FxLabels.Hold(chosen.Chef.Chef, Vector3.zero, "aim/" + chef.Chef.GetInstanceID(), SpecialCatalog.NameOf(session.Special) + "?", colour, LabelHold, NameSize);
             // How to use it, over the chef.
@@ -520,6 +551,40 @@ namespace ChefSkills
                 ? Lang.T("MOVE: CHOOSE  -  LET GO: USE", "DI CHUYỂN: CHỌN  -  THẢ NÚT: DÙNG")
                 : Lang.T("LET GO: USE", "THẢ NÚT: DÙNG");
             FxLabels.Hold(chef.Chef, Vector3.zero, "aim/hint", hint, new Color(1f, 1f, 1f, appear), LabelHold, HintSize);
+        }
+
+        /// <summary>The row of pictures over the chef, above the hint: the chosen one bigger, on the special's colour.</summary>
+        private static void DrawPictures(ChefState chef, Session session, float now, float appear, Color colour, Camera camera)
+        {
+            if (camera == null) return;
+            Transform view = camera.transform;
+            Vector3 middle = chef.Position + Vector3.up * 2.1f;
+            // Over a skill bar shown above the chef's head too.
+            float bar, lift = 0f;
+            if (SpecialHud.OverheadTop(chef.Chef, out bar))
+            {
+                float foot = camera.WorldToScreenPoint(middle).y;
+                lift = Mathf.Max(0f, (bar - foot) / Mathf.Max(1f, camera.WorldToScreenPoint(middle + view.up).y - foot));
+            }
+            middle += view.up * (lift + 1.4f);
+            float moved = now - session.MovedAt;
+            for (int i = 0; i < session.Targets.Count; i++)
+            {
+                bool chosen = i == session.Selected;
+                float size = !chosen ? 1.5f : moved < 0.18f ? Mathf.Lerp(2.3f, 2f, moved / 0.18f) : 2f;
+                Ring picture = Take(s_pictures, s_pictureCount++, false);
+                picture.Root.transform.position = middle + view.right * ((i - (session.Targets.Count - 1) * 0.5f) * 2f);
+                picture.Root.transform.rotation = view.rotation;
+                picture.Inner.sprite = SpecialFx.Disc;
+                picture.Inner.rectTransform.sizeDelta = new Vector2(size, size) * UnitsPerMetre;
+                Color back = chosen ? colour : new Color(0.3f, 0.44f, 0.6f);
+                back.a = (chosen ? 1f : 0.85f) * appear;
+                picture.Inner.color = back;
+                picture.Outer.sprite = session.Targets[i].Picture;
+                picture.Outer.preserveAspect = true;
+                picture.Outer.rectTransform.sizeDelta = new Vector2(size, size) * (0.72f * UnitsPerMetre);
+                picture.Outer.color = new Color(1f, 1f, 1f, appear);
+            }
         }
 
         private static void DrawRemote(ChefState chef, Remote aim, float now, Camera camera)
@@ -634,6 +699,8 @@ namespace ChefSkills
             foreach (Ring ring in s_pool)
                 if (ring != null && ring.Root != null) Object.Destroy(ring.Root);
             foreach (Ring ring in s_beams)
+                if (ring != null && ring.Root != null) Object.Destroy(ring.Root);
+            foreach (Ring ring in s_pictures)
                 if (ring != null && ring.Root != null) Object.Destroy(ring.Root);
             Clear();
         }

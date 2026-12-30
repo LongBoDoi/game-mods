@@ -268,7 +268,7 @@ namespace ChefSkills
             A(Special.WashBurst, "WASH BURST", "Wash every plate, glass or cup in the sink (or dirty stack) you face at once (not when its rack is full)", 40f);
             P(Special.Dishwasher, "DISHWASHER", "Every second dish you hand in comes back clean, on a sink's drying rack (no sink: washed as it lands)", level: 3);
             P(Special.Butler, "BUTLER", "Your dirty plates, glasses and cups come back twice as fast, straight into a sink if there is one", level: 1);
-            A(Special.PlateConjurer, "PLATE CONJURER", "Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in", 30f);
+            A(Special.PlateConjurer, "PLATE CONJURER", "Conjure a clean plate, glass or cup in your empty hands (what the oldest order needs; hold the key to choose); it's gone once its dish is handed in", 15f);
             A(Special.SparePan, "SPARE PAN", "Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied", 25f);
 
             // 4. Cooking and fire
@@ -413,7 +413,7 @@ namespace ChefSkills
             Vi(Special.WashBurst, "RỬA CẤP TỐC", "Rửa sạch ngay mọi đĩa, ly, cốc trong bồn (hay chồng đĩa bẩn) trước mặt (trừ khi giá phơi đã đầy)");
             Vi(Special.Dishwasher, "MÁY RỬA BÁT", "Cứ hai món bạn giao thì một đĩa (ly, cốc) về sạch sẵn trên giá phơi (không có bồn rửa: sạch ngay khi về)");
             Vi(Special.Butler, "QUẢN GIA", "Đĩa, ly, cốc bẩn của bạn quay về nhanh gấp đôi, thẳng vào bồn rửa nếu có");
-            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Biến ra một đĩa, ly hay cốc sạch (loại đơn cũ nhất cần) trên tay không; giao món xong thì nó biến mất");
+            Vi(Special.PlateConjurer, "HÓA PHÉP ĐĨA", "Biến ra một đĩa, ly hay cốc sạch trên tay không (loại đơn cũ nhất cần; giữ phím để tự chọn); giao món xong thì nó biến mất");
             Vi(Special.SparePan, "CHẢO DỰ PHÒNG", "Biến ra bản sao của nồi, chảo hay bát rỗng trước mặt (mỗi lúc một cái); đổ hết ra thì nó biến mất");
 
             // 4. Cooking and fire

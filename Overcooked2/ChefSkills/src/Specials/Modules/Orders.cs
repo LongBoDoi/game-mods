@@ -106,6 +106,7 @@ namespace ChefSkills.Specials
         private static readonly Type ActiveOrderType = AccessTools.Inner(typeof(ClientOrderControllerBase), "ActiveOrder");
         private static readonly FieldInfo ActiveOrderId = ActiveOrderType != null ? AccessTools.Field(ActiveOrderType, "ID") : null;
         private static readonly FieldInfo ActiveOrderToken = ActiveOrderType != null ? AccessTools.Field(ActiveOrderType, "UIToken") : null;
+        private static readonly FieldInfo ActiveOrderEntry = ActiveOrderType != null ? AccessTools.Field(ActiveOrderType, "RecipeListEntry") : null;
 
         // --- level state (cleared with the level) -----------------------------------------------
         private static ServerKitchenFlowControllerBase s_serverFlow;
@@ -2102,6 +2103,24 @@ namespace ChefSkills.Specials
             float left = FreshSeconds - (SpecialRuntime.Now - cookedAt);
             if (plate == null || left <= 0.5f) return;
             SpecialFx.MarkAll(plate, Special.FreshDelivery, left, Lang.Both("FRESH", "NÓNG HỔI"));
+        }
+
+        /// <summary>
+        /// Every machine: what the orders on the team's order bar are served on, oldest order first
+        /// (as this machine sees them: a decoy looks like any other order).
+        /// </summary>
+        internal static List<PlatingStepData> ShownServingware(TeamID team)
+        {
+            var shown = new List<PlatingStepData>();
+            if (s_clientFlow == null) FindFlowsSoon();
+            IList orders = ClientOrders(team);
+            if (orders == null || ActiveOrderEntry == null) return shown;
+            foreach (object order in orders)
+            {
+                RecipeList.Entry entry = ActiveOrderEntry.GetValue(order) as RecipeList.Entry;
+                if (entry != null && entry.m_order != null && entry.m_order.m_platingStep != null) shown.Add(entry.m_order.m_platingStep);
+            }
+            return shown;
         }
 
         /// <summary>Is this a dish of the level's (correct plate and contents), whatever was ordered?</summary>

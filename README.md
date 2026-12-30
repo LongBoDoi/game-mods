@@ -23,7 +23,7 @@ The Project Zomboid installer only copies its mod into the game folder and leave
 alone; that game is then started through `<game>\MonitorCoop\Play.cmd` (or Steam's launch options
 pointed at it), which is what loads the mod.
 
-The Overcooked! 2 installer instead stays open on a menu: it asks which mods you want, does it, then asks again until you quit. It can also install, upgrade or remove BepInEx on its own, and put the third-party OC2DIYLevel level pack in place (that pack is not included here — you supply the folder) — see [Overcooked2/README.md](Overcooked2/README.md).
+The Overcooked! 2 installer instead stays open on a menu: it asks which mods you want, does it, then asks again until you quit. It can also install, upgrade or remove BepInEx on its own, and put the third-party OC2DIYLevel level pack in place (that pack is not included here — you supply the folder) — see [Overcooked2/README.md](Overcooked2/README.md). It also runs on a Mac, with `Install.sh`.
 
 ## Layout
 

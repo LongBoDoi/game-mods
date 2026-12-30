@@ -31,6 +31,10 @@ Which would you like to install?
 Choose, e.g. 1,3 [A]:
 ```
 
+**On a Mac:** the same zip and the same menu. Double-clicking doesn't work there: open **Terminal**, type `sh ` (with the space), drag `Install.sh` from the extracted folder into the window and press Return. The commands below work too, with `sh Install.sh` in place of `Install.cmd`, and `sh Install.sh -Uninstall` in place of `Uninstall.cmd`. The installer runs on PowerShell 7: if the Mac doesn't have it, the first run downloads Microsoft's (about 65 MB) into `~/Library/Application Support/OC2Mods`. It installs the Mac build of BepInEx.
+
+Steam's **Play** button on a Mac starts the game **without** the mods. To play with them, open Steam and run `run_bepinex.sh` from the game folder in Terminal, or put `"<game folder>/run_bepinex.sh" %command%` in the game's **Launch Options** in Steam. The installer prints both lines with your folder filled in.
+
 Press Enter for everything, or pick items by number or name; the `[installed]` markers update after each round. `Uninstall.cmd` works the same way but only lists what's actually installed, and closes itself once there's nothing left. Mods go in `BepInEx\plugins\<Mod>\`; removing one leaves its settings alone.
 
 Because the menu keeps running, the game doesn't have to be closed when you start it: if the game is open when you pick something, it says so, changes nothing, and returns to the menu — close the game and choose again.
@@ -56,7 +60,7 @@ To do one thing and exit instead (these never loop, so they're safe in scripts):
 
 Every install also removes OC2Tweaks and the Relay Kitchen level, which are no longer part of this collection (release 4.3.0 installed OC2Tweaks by mistake). Their settings files are left alone.
 
-**BepInEx** defaults to the newest stable **5.x** release for `win_x86`, not simply the newest release on GitHub: this game is a 32-bit Unity 2017 Mono build, so the x64 loader and the BepInEx 6 prereleases (which currently top that list) don't work on it. A `BepInEx_win_x86_*.zip` placed next to the installer is used instead of downloading. Upgrading only replaces the loader and `BepInEx\core`, so plugins and settings are untouched.
+**BepInEx** defaults to the newest stable **5.x** release for `win_x86`, not simply the newest release on GitHub: this game is a 32-bit Unity 2017 Mono build, so the x64 loader and the BepInEx 6 prereleases (which currently top that list) don't work on it. On a Mac it is the `macos` build. A `BepInEx_win_x86_*.zip` (Mac: `BepInEx_macos_*.zip`) placed next to the installer is used instead of downloading. Upgrading only replaces the loader and `BepInEx\core`, so plugins and settings are untouched.
 
 **Removing BepInEx** disables every BepInEx mod in the game, so it asks first and names the other plugins that would stop loading. Their files and all saved settings are kept — reinstalling BepInEx brings them back. Add `-PurgeBepInEx` to delete those as well.
 

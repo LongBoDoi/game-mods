@@ -29,12 +29,12 @@ for m in mods:
         assert not changed, f"{dll} has changed since {before} and was not built: {changed.decode()}"
         open(f"{files}/{dll}.dll", "wb").write(was[f"files/{dll}.dll"])
     if os.path.exists(f"{src}/{m}/README.md"): shutil.copyfile(f"{src}/{m}/README.md", f"{files}/README-{m}.md")
-shutil.copyfile(src + "/ModUpdater/ModUpdater.ps1", files + "/ModUpdater.ps1")
+for f in ("ModUpdater.ps1", "pwsh.sh"): shutil.copyfile(f"{src}/ModUpdater/{f}", f"{files}/{f}")
 for s in sorted(os.listdir(src + "/CustomLevels/sets")):
     d = f"{src}/CustomLevels/sets/{s}"
     if os.path.isdir(d) and any(f.startswith("info_") for f in os.listdir(d)): shutil.copytree(d, f"{files}/levels/{s}")
 for f in os.listdir(src + "/installer"):
-    if f != "plugins": shutil.copyfile(f"{src}/installer/{f}", (stage if f == "Install.cmd" else files) + "/" + f)
+    if f != "plugins": shutil.copyfile(f"{src}/installer/{f}", (stage if f in ("Install.cmd", "Install.sh") else files) + "/" + f)
 shutil.copyfile(src + "/README.md", files + "/README.md")
 open(files + "/version.txt", "wb").write(ver.encode() + b"\r\n")
 
@@ -47,7 +47,7 @@ def pack(name, pick=None):
                 if pick is None or rel in pick: z.write(os.path.join(folder, n), rel)
     print(path, os.path.getsize(path) // 1024, "KB"); return zipfile.ZipFile(path)
 new = pack(tag + ".zip")
-pack(f"Overcooked2-Installer-v{ver}.zip", ("Install.cmd", "files/Install.ps1", "files/version.txt", "files/README.md"))
+pack(f"Overcooked2-Installer-v{ver}.zip", ("Install.cmd", "Install.sh", "files/Install.ps1", "files/pwsh.sh", "files/version.txt", "files/README.md"))
 
 now = {n: new.read(n) for n in new.namelist()}
 flat = lambda b: b.replace(b"\r\n", b"\n")

@@ -245,11 +245,12 @@ namespace ChefSkills.Specials
             SpecialRuntime.LevelStarted += Reset;
             SpecialRuntime.LevelEnded += Reset;
             SpecialRuntime.LevelEnded += ForgetTemplates;
+            SpecialRuntime.LevelEnded += ForgetPictures;
             SpecialRuntime.LevelBonusProviders.Add(InspiringBonus);
 
             SpecialRuntime.RegisterActive(Special.PowerChop, new ActiveHandler { Execute = PowerChop, Targets = BoardTargets });
             SpecialRuntime.RegisterActive(Special.WashBurst, new ActiveHandler { Execute = WashBurst, Targets = SinkTargets });
-            SpecialRuntime.RegisterActive(Special.PlateConjurer, new ActiveHandler { Execute = PlateConjurer });
+            SpecialRuntime.RegisterActive(Special.PlateConjurer, new ActiveHandler { Execute = PlateConjurer, Targets = ServingwareTargets });
             SpecialRuntime.RegisterActive(Special.SparePan, new ActiveHandler { Execute = SparePan, Targets = PanTargets });
             SpecialRuntime.RegisterActive(Special.Hex, new ActiveHandler { Execute = Hex, Targets = HexTargets });
             SpecialRuntime.RegisterActive(Special.HelpingHand, new ActiveHandler { Execute = HelpingHand, Targets = TeleportSpecials.MateTargets });
@@ -515,6 +516,94 @@ namespace ChefSkills.Specials
             if (bowls.Count == 0) return targets;
             targets.AddRange(bowls);
             return SpecialAim.FacedFirst(targets, state.Position, state.Forward, FaceArc);
+        }
+
+        /// <summary>What a clean rack hands out (a plate, tray, glass...); null for any other return.</summary>
+        private static Plate ServingwareOf(PlateReturnStation rack)
+        {
+            CleanPlateStack stack = rack != null && rack.m_stackPrefab != null ? rack.m_stackPrefab.GetComponent<CleanPlateStack>() : null;
+            return stack != null && stack.m_platePrefab != null ? stack.m_platePrefab.GetComponent<Plate>() : null;
+        }
+
+        /// <summary>Trays have the plates' plating step: only their component tells them apart.</summary>
+        private static bool SameKind(Plate a, Plate b)
+        {
+            return a.m_platingStep == b.m_platingStep && a is Tray == b is Tray;
+        }
+
+        /// <summary>
+        /// PLATE CONJURER: the kinds of servingware on this level, chosen by their pictures, always in
+        /// the same order, the one the oldest order needs preselected. The host is told a kind by its
+        /// nearest clean rack. Empty with a single kind (nothing to choose: used at once) or with
+        /// something in hand (the host says so).
+        /// </summary>
+        private static List<AimTarget> ServingwareTargets(ChefState state)
+        {
+            var targets = new List<AimTarget>();
+            ClientPlayerAttachmentCarrier carrier = state.Chef != null ? state.Chef.GetComponent<ClientPlayerAttachmentCarrier>() : null;
+            if (carrier == null || carrier.InspectCarriedItem() != null) return targets;
+            var kinds = new List<Plate>();
+            foreach (PlateReturnStation rack in Object.FindObjectsOfType<PlateReturnStation>())
+            {
+                Plate ware = ServingwareOf(rack);
+                if (ware == null) continue;
+                int known = kinds.FindIndex(delegate(Plate kind) { return SameKind(kind, ware); });
+                if (known >= 0 && FlatDistance(state.Position, targets[known].Current) <= FlatDistance(state.Position, rack.transform.position)) continue;
+                AimTarget target = AimTarget.ForObject(rack.gameObject);
+                target.Picture = PictureOf(ware);
+                if (known >= 0) targets[known] = target;
+                else
+                {
+                    kinds.Add(ware);
+                    targets.Add(target);
+                }
+            }
+            if (targets.Count < 2) return new List<AimTarget>();
+            // The same pick as the host's: the oldest order's kind, then the nearest rack.
+            List<PlatingStepData> wanted = OrdersModule.ShownServingware(OrdersModule.TeamOf(state));
+            int best = 0, bestRank = int.MaxValue;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                int rank = wanted.IndexOf(kinds[i].m_platingStep);
+                if (rank < 0) rank = wanted.Count;
+                float distance = FlatDistance(state.Position, targets[i].Current);
+                if (rank > bestRank || (rank == bestRank && distance >= bestDistance)) continue;
+                best = i;
+                bestRank = rank;
+                bestDistance = distance;
+            }
+            targets[best].Preselected = true;
+            AimTarget[] row = targets.ToArray();
+            Array.Sort(kinds.ConvertAll<int>(RowOrder).ToArray(), row);
+            return new List<AimTarget>(row);
+        }
+
+        // Plates, trays, mugs, glasses (the game's own IDs of the plating steps are in that order).
+        private static int RowOrder(Plate ware)
+        {
+            return (ware.m_platingStep != null ? ware.m_platingStep.m_uID : 0) + (ware is Tray ? 1 : 0);
+        }
+
+        private static readonly Dictionary<Plate, Sprite> s_pictures = new Dictionary<Plate, Sprite>();
+
+        /// <summary>The picture of a kind of servingware, made once per level.</summary>
+        private static Sprite PictureOf(Plate ware)
+        {
+            Sprite picture;
+            if (!s_pictures.TryGetValue(ware, out picture)) s_pictures[ware] = picture = ChefPortrait.Still(ware.gameObject);
+            return picture;
+        }
+
+        private static void ForgetPictures()
+        {
+            foreach (Sprite picture in s_pictures.Values)
+            {
+                if (picture == null) continue;
+                Object.Destroy(picture.texture);
+                Object.Destroy(picture);
+            }
+            s_pictures.Clear();
         }
 
         /// <summary>A pan, pot or bowl nobody carries, with nothing in it (this machine's view).</summary>
@@ -2140,7 +2229,8 @@ namespace ChefSkills.Specials
             // Every kind of servingware (plate, glass, cup, mug, tray) is a Plate with its own
             // plating step and its own racks: take the kind the team's oldest orders are served
             // on first, so a kitchen with plates and glasses conjures what is needed, then the
-            // nearest rack.
+            // nearest rack. A kind the player chose (the rack aimed at) is the only one that will do.
+            Plate chosen = state.HasAimPoint ? ServingwareAimedAt(state) : null;
             List<PlatingStepData> wanted = WantedServingware(state);
             ServerPlateReturnStation best = null;
             int bestRank = int.MaxValue;
@@ -2151,6 +2241,7 @@ namespace ChefSkills.Specials
                 PlateReturnStation config = RackConfig.GetValue(rack) as PlateReturnStation;
                 if (config == null || config.m_stackPrefab == null || config.m_stackPrefab.GetComponent<CleanPlateStack>() == null) continue;
                 ServerPlateStackBase existing = RackStack.GetValue(rack) as ServerPlateStackBase;
+                if (chosen != null && !SameKind(ServingwareOf(config), chosen)) continue;
                 // A plate with food on top would be lifted instead of the new one.
                 if (existing != null && TopHasContents(existing)) continue;
                 int rank = wanted.IndexOf(rack.GetPlatingStep());
@@ -2181,6 +2272,22 @@ namespace ChefSkills.Specials
             MarkConjured(held != null && held.GetComponent<ServerPlate>() != null ? held : top);
             SpecialFx.BeamAll(best.transform.position, state.Position, Special.PlateConjurer, 0.5f);
             return true;
+        }
+
+        /// <summary>Host: what the clean rack nearest the chosen spot hands out.</summary>
+        private static Plate ServingwareAimedAt(ChefState state)
+        {
+            Plate chosen = null;
+            float nearest = float.MaxValue;
+            foreach (PlateReturnStation rack in Object.FindObjectsOfType<PlateReturnStation>())
+            {
+                Plate ware = ServingwareOf(rack);
+                float distance = state.AimDistance(rack.transform.position);
+                if (ware == null || distance >= nearest) continue;
+                nearest = distance;
+                chosen = ware;
+            }
+            return chosen;
         }
 
         /// <summary>

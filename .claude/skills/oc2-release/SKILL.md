@@ -63,7 +63,7 @@ export DOTNET_ROOT="$PWD/.tools/dotnet" PATH="$PWD/.tools/dotnet:$PATH" TEMP=<te
 .tools/pwsh/pwsh -NoProfile -File Overcooked2/tests/CheckNews.ps1 -GameDir "$PWD/.tools/lang-work/wingame" -PluginPath <out>/dll/ModUpdater.dll
 ```
 
-The same way: CheckChefSkills, CheckSlotPicker, CheckTiengViet, CheckShownTexts (TiengViet.dll). Without a DLL: CheckEmoteSync, `UIFixes/probe/check.sh`, `ChefBots/probe/sync.sh`. CheckUpdate (the installer) needs Windows. A failed check stops the release.
+The same way: CheckChefSkills, CheckSlotPicker, CheckTiengViet, CheckShownTexts (TiengViet.dll). Without a DLL: CheckEmoteSync, `UIFixes/probe/check.sh`, `ChefBots/probe/sync.sh`. CheckUpdate (the installer) runs with `sh Overcooked2/ModUpdater/pwsh.sh Overcooked2/tests/CheckUpdate.ps1 -Installer <stage>/files/Install.ps1` after packing, once as it is (Mac) and once with `-Windows`. A failed check stops the release.
 
 ## 4. Commit, push, pack
 

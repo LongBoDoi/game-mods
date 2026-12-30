@@ -35,8 +35,6 @@ namespace ModUpdater.Preloader
 
         private static void Run(ManualLogSource log)
         {
-            // The helper is Windows PowerShell.
-            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
             string script = Path.Combine(Path.Combine(Paths.PluginPath, "ModUpdater"), "ModUpdater.ps1");
             if (!File.Exists(script)) return;   // Mod Updater was removed by hand
             bool check = CheckOnStart(Path.Combine(Paths.ConfigPath, "com.manhl.overcooked2.modupdater.cfg"));
@@ -44,19 +42,9 @@ namespace ModUpdater.Preloader
             // Switched off, it only runs for queued installs, or a version the Check button found.
             if (!check && !File.Exists(Path.Combine(work, "changes.txt")) && !CheckFound(Path.Combine(work, "state.txt"))) return;
 
-            string windows = Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows";
-            string powershell = Path.Combine(windows, @"System32\WindowsPowerShell\v1.0\powershell.exe");
-            if (!File.Exists(powershell)) powershell = "powershell.exe";
-            var info = new ProcessStartInfo(powershell,
-                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File " + Quote(script) +
-                " -GameDir " + Quote(Paths.GameRootPath) + " -AtLaunch" + (check ? "" : " -NoCheck"));
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            info.WorkingDirectory = Paths.GameRootPath;
-
             log.LogInfo(check ? "Kiểm tra và cài bản mới trước khi nạp mod..." : "Cài các mod đã chọn trước khi nạp mod...");
             var watch = Stopwatch.StartNew();
-            using (Process helper = Process.Start(info))
+            using (Process helper = HelperProcess.Start(Paths.GameRootPath, script, "-AtLaunch" + (check ? "" : " -NoCheck")))
             {
                 if (!helper.WaitForExit(Limit))
                 {
@@ -64,6 +52,7 @@ namespace ModUpdater.Preloader
                     try { helper.Kill(); } catch (Exception) { }
                     return;
                 }
+                if (helper.ExitCode != 0) log.LogWarning("Trình cập nhật báo lỗi (mã " + helper.ExitCode + "); xem BepInEx/cache/ModUpdater/update.log.");
             }
             log.LogInfo("Xong sau " + watch.Elapsed.TotalSeconds.ToString("0.0") + " giây.");
         }
@@ -89,12 +78,6 @@ namespace ModUpdater.Preloader
         {
             try { return File.Exists(state) && File.ReadAllText(state).StartsWith("state=available"); }
             catch (Exception) { return false; }
-        }
-
-        private static string Quote(string value)
-        {
-            // A trailing backslash would escape the closing quote.
-            return "\"" + value.TrimEnd('\\') + "\"";
         }
     }
 }

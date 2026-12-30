@@ -79,6 +79,8 @@ namespace ChefSkills
         private const string RoundKey = "chefskills.round";
         // "round|table": the points each quirk frees on that round's level (LevelQuirks.Format).
         private const string QuirksKey = "chefskills.quirks";
+        // The host's [General] TwoActivesPenalty: "1" or "0".
+        private const string PenaltyKey = "chefskills.twoactives";
         // 4: dashes are reported by the player's machine and followed by the host (DashSync),
         // which only works when both sides do it. 5: special skills (a loadout per player, and
         // the SpecialNet channel every machine has to read). 6: SpecialNet protocol 2 (refusal
@@ -565,7 +567,33 @@ namespace ChefSkills
         {
             string text = round.ToString(CultureInfo.InvariantCulture);
             SteamMatchmaking.SetLobbyData(lobby, QuirksKey, text + "|" + LevelQuirks.Format());
+            SteamMatchmaking.SetLobbyData(lobby, PenaltyKey, Plugin.TwoActivesPenalty.Value ? "1" : "0");
             SteamMatchmaking.SetLobbyData(lobby, RoundKey, text);
+        }
+
+        /// <summary>
+        /// Do two actives make each other's cooldowns longer? The host's setting: on a client, what the
+        /// host wrote in the lobby (yes when it wrote nothing: an older version always does it). The
+        /// cooldown itself comes from the host with each use; clients need this for what they show.
+        /// </summary>
+        internal static bool TwoActivesPenalty
+        {
+            get
+            {
+                CSteamID lobby;
+                bool host;
+                if (!TryGetLobby(out lobby, out host) || host) return Plugin.TwoActivesPenalty.Value;
+                return SteamMatchmaking.GetLobbyData(lobby, PenaltyKey) != "0";
+            }
+        }
+
+        /// <summary>The host changed the setting: tells the other machines.</summary>
+        internal static void ShareTwoActivesPenalty()
+        {
+            CSteamID lobby;
+            bool host;
+            if (TryGetLobby(out lobby, out host) && host)
+                SteamMatchmaking.SetLobbyData(lobby, PenaltyKey, Plugin.TwoActivesPenalty.Value ? "1" : "0");
         }
 
         /// <summary>

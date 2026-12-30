@@ -1,9 +1,10 @@
 <#
     Installs or removes the Overcooked! 2 mods, and the BepInEx loader they run on.
 
+    - Works on Windows (Install.cmd, Windows PowerShell 5.1) and on a Mac (Install.sh, PowerShell 7).
     - Finds the game through Steam (or use -GameDir "D:\path\to\Overcooked! 2").
-    - BepInEx defaults to the newest stable 5.x release for win_x86. This game is a 32-bit Unity
-      2017 Mono build: the x64 loader and the BepInEx 6 prereleases do not work on it, so "latest"
+    - BepInEx defaults to the newest stable 5.x release for win_x86 (on a Mac, macos). On Windows this game is
+      a 32-bit Unity 2017 Mono build: the x64 loader and the BepInEx 6 prereleases do not work on it, so "latest"
       deliberately means latest 5.x and never simply the newest release on GitHub.
     - Mods are copied into BepInEx\plugins\<Mod>\, leaving other plugins alone.
 
@@ -62,6 +63,21 @@ if ($PSVersionTable.PSVersion.Major -lt 5) {
 $AppId          = '728880'
 $GameFolderName = 'Overcooked! 2'
 
+# What differs between the Windows and the Mac game. Windows PowerShell has no $IsMacOS, so there this is $false.
+# LoaderFiles: what BepInEx puts in the game folder besides BepInEx\; the first one is what makes the game load it.
+$mac = [bool]$IsMacOS
+if ($mac) {
+    $GameExeName = 'Overcooked2.app/Contents/MacOS/Overcooked2'
+    $GameCode    = 'Overcooked2.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll'
+    $BepInExZips = '^BepInEx_macos_(x64|universal)_.*\.zip$'
+    $LoaderFiles = 'libdoorstop.dylib', 'run_bepinex.sh', '.doorstop_version', 'steam_appid.txt'
+} else {
+    $GameExeName = 'Overcooked2.exe'
+    $GameCode    = 'Overcooked2_Data\Managed\Assembly-CSharp.dll'
+    $BepInExZips = '^BepInEx_win_x86_.*\.zip$'
+    $LoaderFiles = 'winhttp.dll', 'doorstop_config.ini', '.doorstop_version'
+}
+
 # Used when GitHub cannot be reached and no zip was bundled.
 $BepInExFallback = '5.4.23.2'
 
@@ -78,7 +94,7 @@ $Targets = @(
         Blurb = 'a zip with a plugins folder (e.g. the OC2DIYLevel pack), from a link or this PC'
         Id = $null; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'BepInEx'; Kind = 'Loader'
-        Blurb = 'the mod loader itself (BepInEx 5 x86)'
+        Blurb = 'the mod loader itself (BepInEx 5)'
         Id = $null; LegacyId = $null; Files = @(); Requires = $null }
     [pscustomobject]@{ Key = 'ChefSkills'; Kind = 'Mod'
         Blurb = 'trade skill levels each level: 9 skills, raise some by lowering others'
@@ -112,7 +128,7 @@ $Targets = @(
         Id = $null; LegacyId = $null; Files = @(); Requires = 'OC2DIYLevel.dll' }
     [pscustomobject]@{ Key = 'ModUpdater'; Kind = 'Mod'
         Blurb = 'installs new releases while the game starts; add or remove mods in MOD Settings'
-        Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1'); Requires = $null
+        Id = 'com.manhl.overcooked2.modupdater'; LegacyId = $null; Files = @('ModUpdater.ps1', 'pwsh.sh'); Requires = $null
         Patcher = 'ModUpdater.Preloader.dll' }
     [pscustomobject]@{ Key = 'TiengViet'; Kind = 'Mod'
         Blurb = 'Vietnamese for the game and these mods: Settings > Game Settings > LANGUAGE'
@@ -238,13 +254,13 @@ function Fail($msg)       { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 
 function Test-GameDir($dir) {
     if (-not $dir) { return $false }
     try {
-        return (Test-Path -LiteralPath (Join-Path $dir 'Overcooked2.exe')) -and
-            (Test-Path -LiteralPath (Join-Path $dir 'Overcooked2_Data\Managed\Assembly-CSharp.dll'))
+        return (Test-Path -LiteralPath (Join-Path $dir $GameExeName)) -and
+            (Test-Path -LiteralPath (Join-Path $dir $GameCode))
     } catch { return $false }
 }
 
 function Find-GameDir {
-    $steamRoots = @()
+    $steamRoots = @(if ($mac) { Join-Path $HOME 'Library/Application Support/Steam' })
     foreach ($key in 'HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam') {
         try {
             $item = Get-ItemProperty -Path $key -ErrorAction Stop
@@ -255,7 +271,7 @@ function Find-GameDir {
 
     $libraries = @()
     foreach ($root in ($steamRoots | Select-Object -Unique)) {
-        $root = $root -replace '/', '\'
+        if (-not $mac) { $root = $root -replace '/', '\' }
         $libraries += $root
         $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
         if (Test-Path -LiteralPath $vdf) {
@@ -286,6 +302,20 @@ function Find-GameDir {
     return $null
 }
 
+# Unpacks a zip that may have been made on Windows, where names in it can have \ between folders. On a Mac
+# Expand-Archive makes one file named "a\b" of that; macOS's tar makes the folders. It needs a UTF-8 locale for
+# names such as Chinese ones, and the game starts this without one.
+function Expand-Zip($zip, $to) {
+    if (-not $mac) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $to)
+        return
+    }
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    $output = & /usr/bin/env LC_ALL=en_US.UTF-8 /usr/bin/tar -xf $zip -C $to 2>&1
+    if ($LASTEXITCODE) { throw "tar: $output" }
+}
+
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Where Release.ps1 publishes (Mod Updater downloads from the same place).
 $Repo = 'LongBoDoi/game-mods'
@@ -305,7 +335,7 @@ function Get-ReleaseDir {
     $headers = @{ 'User-Agent' = 'OC2-installer' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1's download crawl
-    $script:releaseWork = Join-Path $env:TEMP "oc2-mods-$PID"
+    $script:releaseWork = Join-Path ([IO.Path]::GetTempPath()) "oc2-mods-$PID"
     try {
         $tagFile = Join-Path $here 'version.txt'
         if (Test-Path -LiteralPath $tagFile) {
@@ -322,7 +352,7 @@ function Get-ReleaseDir {
         $zip = Join-Path $script:releaseWork 'release.zip'
         Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -Headers $headers
         $unpacked = Join-Path $script:releaseWork 'x'
-        Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
+        Expand-Zip $zip $unpacked
         # Packages keep everything in files\ next to Install.cmd (older ones elsewhere): take the folder with Install.ps1.
         $installer = Get-ChildItem -LiteralPath $unpacked -Recurse -File -Filter 'Install.ps1' | Select-Object -First 1
         if (-not $installer) { throw "$tag.zip has no Install.ps1" }
@@ -357,16 +387,23 @@ function Find-Payload($name) {
 function Find-BepInExZip {
     foreach ($dir in $here, (Join-Path $here '..\dist')) {
         if (-not (Test-Path -LiteralPath $dir)) { continue }
-        $found = Get-ChildItem -LiteralPath $dir -Filter 'BepInEx_win_x86_*.zip' -ErrorAction SilentlyContinue |
-            Sort-Object Name -Descending | Select-Object -First 1
+        $found = Get-ChildItem -LiteralPath $dir -Filter 'BepInEx_*.zip' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match $BepInExZips } | Sort-Object Name -Descending | Select-Object -First 1
         if ($found) { return $found.FullName }
     }
     return $null
 }
 
+# The name of the zip of one BepInEx version. The Mac one was called macos_x64 up to 5.4.23.4.
+function Get-BepInExZipName($version) {
+    if (-not $mac) { return "BepInEx_win_x86_$version.zip" }
+    $build = 'universal'
+    try { if ([version]$version -lt [version]'5.4.23.5') { $build = 'x64' } } catch {}
+    return "BepInEx_macos_${build}_$version.zip"
+}
 
 <#
-    The newest stable 5.x win_x86 release. BepInEx 6 is a different loader for IL2CPP and .NET
+    The newest stable 5.x release for this system. BepInEx 6 is a different loader for IL2CPP and .NET
     Core builds and its prereleases top the release list, so filtering to non-prerelease v5.* is
     what keeps "latest" meaning "latest thing that runs this game".
 #>
@@ -377,7 +414,7 @@ function Get-LatestBepInEx {
             -UseBasicParsing -Headers @{ 'User-Agent' = 'GameMods-installer' }
         foreach ($release in $releases) {
             if ($release.prerelease -or $release.tag_name -notmatch '^v5\.') { continue }
-            $asset = $release.assets | Where-Object { $_.name -match '^BepInEx_win_x86_.*\.zip$' } | Select-Object -First 1
+            $asset = $release.assets | Where-Object { $_.name -match $BepInExZips } | Select-Object -First 1
             if ($asset) {
                 return [pscustomobject]@{ Version = $release.tag_name.TrimStart('v'); Url = $asset.browser_download_url }
             }
@@ -421,16 +458,16 @@ if (-not (Test-GameDir $GameDir)) {
     # Read-Host returns $null when there is no console to read from (a scheduler, piped input, CI):
     # fall back to an empty string so this fails with the message below instead of
     # "You cannot call a method on a null-valued expression".
-    $typed = Read-Host 'Paste the game folder (the one containing Overcooked2.exe)'
+    $typed = Read-Host "Paste the game folder (the one containing $(($GameExeName -split '/')[0]))"
     $GameDir = "$typed".Trim().Trim('"', ' ')
-    if (-not (Test-GameDir $GameDir)) { Fail "Overcooked2.exe not found in '$GameDir'." }
+    if (-not (Test-GameDir $GameDir)) { Fail "$GameExeName not found in '$GameDir'." }
 }
 $GameDir = (Resolve-Path -LiteralPath $GameDir).Path
 Write-Note "Game folder: $GameDir"
 
 $pluginRoot = [IO.Path]::GetFullPath((Join-Path $GameDir 'BepInEx\plugins'))
 $configDir  = Join-Path $GameDir 'BepInEx\config'
-$gameExe    = (Resolve-Path -LiteralPath (Join-Path $GameDir 'Overcooked2.exe')).Path
+$gameExe    = (Resolve-Path -LiteralPath (Join-Path $GameDir $GameExeName)).Path
 
 <#
     A loaded DLL cannot be replaced, so every round re-checks this rather than only once at
@@ -476,6 +513,7 @@ function Test-CanModifyGame {
 
     Write-Host ''
     Write-Warn "Cannot write to $probeDir - nothing was changed."
+    if ($mac) { Write-Note 'Check that the folder is yours and not read-only.'; return $false }
     if ($elevated) {
         Write-Note 'This is already running as administrator, so something else is in the way: check the'
         Write-Note 'folder is not read-only, and that antivirus is not locking it.'
@@ -489,7 +527,7 @@ function Test-CanModifyGame {
 # Keep each mod inside plugins\ even if a plugin name ever gains a path separator.
 function Get-PluginDir($name) {
     $dir = [IO.Path]::GetFullPath((Join-Path $pluginRoot $name))
-    if (-not $dir.StartsWith($pluginRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not $dir.StartsWith($pluginRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
         Fail "The mod path for '$name' would land outside BepInEx\plugins."
     }
     return $dir
@@ -513,7 +551,7 @@ function Test-Requirement($target) {
 # Re-read at the top of every round so the menu reflects what just happened.
 function Update-LoaderState {
     $script:loaderInstalled = (Test-Path -LiteralPath (Join-Path $GameDir 'BepInEx\core\BepInEx.dll')) -and
-                              (Test-Path -LiteralPath (Join-Path $GameDir 'winhttp.dll'))
+                              (Test-Path -LiteralPath (Join-Path $GameDir $LoaderFiles[0]))
     $script:loaderVersion   = Get-BepInExVersionAt $GameDir
 }
 
@@ -563,6 +601,7 @@ function Read-ThirdPartySource {
         return "$(Read-Host 'Paste the download link (it must download the zip itself)')".Trim().Trim('"')
     }
     if ($answer -ne '2') { return $null }
+    if ($mac) { return "$(& osascript -e 'POSIX path of (choose file with prompt "Choose the zip with the plugins folder")' 2>$null)".Trim() }
     try {
         Add-Type -AssemblyName System.Windows.Forms
         $dialog = New-Object Windows.Forms.OpenFileDialog -Property @{
@@ -608,9 +647,8 @@ function Install-ThirdParty {
 
         Write-Note 'Unpacking it. This takes a while.'
         $unpacked = Join-Path $work 'x'
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
         try {
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+            Expand-Zip $zip $unpacked
         } catch {
             Write-Warn "Could not open it as a zip ($($_.Exception.Message))."
             Write-Note 'A link must download the zip itself, not a web page about it. Nothing was changed.'
@@ -937,7 +975,7 @@ function Invoke-Remove($selected) {
     }
     if (-not $go) { Write-Note 'Left BepInEx in place.'; return }
 
-    foreach ($relative in 'winhttp.dll', 'doorstop_config.ini', '.doorstop_version') {
+    foreach ($relative in $LoaderFiles) {
         $path = Join-Path $GameDir $relative
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
@@ -976,7 +1014,7 @@ function Install-BepInEx {
 
     if ($BepInExVersion) {
         # An explicit version wins over a bundled zip of a different one.
-        $expected = "BepInEx_win_x86_$BepInExVersion.zip"
+        $expected = Get-BepInExZipName $BepInExVersion
         if (-not $zip -or (Split-Path -Leaf $zip) -ne $expected) {
             $zip = $null
             $wanted = [pscustomobject]@{ Version = $BepInExVersion
@@ -988,7 +1026,7 @@ function Install-BepInEx {
         $wanted = Get-LatestOnce
         if (-not $wanted) {
             $wanted = [pscustomobject]@{ Version = $BepInExFallback
-                Url = "https://github.com/BepInEx/BepInEx/releases/download/v$BepInExFallback/BepInEx_win_x86_$BepInExFallback.zip" }
+                Url = "https://github.com/BepInEx/BepInEx/releases/download/v$BepInExFallback/$(Get-BepInExZipName $BepInExFallback)" }
             Write-Warn "Falling back to the pinned BepInEx $BepInExFallback."
         }
     }
@@ -1004,13 +1042,13 @@ function Install-BepInEx {
     }
 
     if ($script:loaderInstalled) {
-        Write-Step "Updating BepInEx $script:loaderVersion -> $(if ($wanted) { $wanted.Version } else { 'bundled zip' }) (x86)..."
+        Write-Step "Updating BepInEx $script:loaderVersion -> $(if ($wanted) { $wanted.Version } else { 'bundled zip' })..."
     } else {
-        Write-Step "Installing BepInEx $(if ($wanted) { $wanted.Version } else { 'from the bundled zip' }) (x86)..."
+        Write-Step "Installing BepInEx $(if ($wanted) { $wanted.Version } else { 'from the bundled zip' })..."
     }
 
     if (-not $zip) {
-        $zip = Join-Path $env:TEMP (Split-Path -Leaf ([Uri]$wanted.Url).AbsolutePath)
+        $zip = Join-Path ([IO.Path]::GetTempPath()) (Split-Path -Leaf ([Uri]$wanted.Url).AbsolutePath)
         Write-Note "Downloading $($wanted.Url)"
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $ProgressPreference = 'SilentlyContinue'   # the progress bar makes 5.1's download crawl
@@ -1026,9 +1064,16 @@ function Install-BepInEx {
     Expand-Archive -LiteralPath $zip -DestinationPath $GameDir -Force
     if ($downloaded) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
     Unblock-Copied (Join-Path $GameDir 'BepInEx\core')
-    foreach ($loaderFile in 'winhttp.dll', 'doorstop_config.ini', '.doorstop_version') {
+    foreach ($loaderFile in $LoaderFiles) {
         $path = Join-Path $GameDir $loaderFile
         if (Test-Path -LiteralPath $path) { Unblock-Copied $path }
+    }
+    if ($mac) {
+        # BepInEx's start script has to be told the game, and without steam_appid.txt Steam would start the game over, without the mods.
+        $start = Join-Path $GameDir 'run_bepinex.sh'
+        [IO.File]::WriteAllText($start, ([IO.File]::ReadAllText($start) -replace '(?m)^executable_name=.*$', 'executable_name="Overcooked2.app"'))
+        & chmod +x $start
+        [IO.File]::WriteAllText((Join-Path $GameDir 'steam_appid.txt'), $AppId)
     }
 
     Update-LoaderState
@@ -1052,6 +1097,8 @@ function Install-Patcher($name) {
     if ((Test-Path -LiteralPath $dest) -and
         (Get-FileHash -LiteralPath $dest).Hash -eq (Get-FileHash -LiteralPath $source).Hash) { return }
     try {
+        # A Mac lets a loaded file be overwritten, which can crash the game reading it; deleted first, the game keeps the old one.
+        if ($mac -and (Test-Path -LiteralPath $dest)) { Remove-Item -LiteralPath $dest -Force }
         Copy-Item -LiteralPath $source -Destination $dest -Force
     } catch {
         try {
@@ -1189,6 +1236,13 @@ function Invoke-Install($selected) {
     if ($installedNames -contains 'ModUpdater' -and -not $Update) {
         Write-Note 'ModUpdater : new releases install by themselves while the game starts.'
         Write-Note '             Install or remove mods from its page in MOD Settings.'
+    }
+    if ($mac -and -not $Update) {
+        Write-Host ''
+        Write-Warn "On a Mac, Steam's Play button starts the game without the mods. To play with them, open Steam and run in Terminal:"
+        Write-Note "`"$GameDir/run_bepinex.sh`""
+        Write-Note "or put this in Steam > Overcooked! 2 > Properties > Launch Options, and Play has them too:"
+        Write-Note "`"$GameDir/run_bepinex.sh`" %command%"
     }
     return $true
 }

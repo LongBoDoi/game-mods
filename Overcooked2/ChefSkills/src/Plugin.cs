@@ -28,6 +28,7 @@ namespace ChefSkills
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<bool> TwoActivesPenalty;
         internal static readonly SkillManager Skills = new SkillManager();
 
         private Harmony _harmony;
@@ -39,6 +40,11 @@ namespace ChefSkills
                 new ConfigDescription(Lang.T("Turns on the skill screen before each level and the skills' effects.",
                     "Hiện bảng chọn kỹ năng trước mỗi màn và cho các kỹ năng có tác dụng."), null,
                     new ConfigurationManagerAttributes { DispName = Lang.T("Chef Skills on", "Bật Chef Skills"), Order = 0, CategoryOrder = 40 }));
+            TwoActivesPenalty = Config.Bind(Lang.Key("General", "Chung"), "TwoActivesPenalty", true,
+                new ConfigDescription(Lang.T("A chef with two active skills waits 25% longer for both. Off: the normal cooldowns. Online, the host's setting counts for everyone.",
+                    "Đầu bếp chọn hai kỹ năng chủ động thì cả hai hồi chiêu lâu hơn 25%. Tắt: hồi chiêu như bình thường. Chơi mạng thì theo cài đặt của chủ phòng."), null,
+                    new ConfigurationManagerAttributes { DispName = Lang.T("Longer cooldowns with two actives", "Hai chủ động thì hồi chiêu lâu hơn"), Order = -1, CategoryOrder = 40 }));
+            TwoActivesPenalty.SettingChanged += delegate { SkillSync.ShareTwoActivesPenalty(); };
             SkillStats.Bind(Config);
             SpecialInput.Bind(Config);
             SkillBarSettings.Bind(Config);

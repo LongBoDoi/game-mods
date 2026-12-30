@@ -1,5 +1,5 @@
 @echo off
-rem Builds ModUpdater.dll (with its helper ModUpdater.ps1 and its launch step ModUpdater.Preloader.dll) with the C# compiler that ships with Windows (no .NET SDK needed),
+rem Builds ModUpdater.dll (with its helper ModUpdater.ps1, pwsh.sh for the Mac and its launch step ModUpdater.Preloader.dll) with the C# compiler that ships with Windows (no .NET SDK needed),
 rem against the game's own mscorlib/System (the .NET 3.5 profile Overcooked! 2 runs on), and copies it
 rem straight into the installed game: <game>\BepInEx\plugins\ModUpdater, and the preloader into BepInEx\patchers. Close the game first.
 rem The game is found through Steam; set GAME_DIR before running to point at another copy.
@@ -42,7 +42,7 @@ for %%F in ("%~dp0News\*.jpg") do echo /resource:"%%~fF",ModUpdater.news.%%~nxF>
   /resource:"%~dp0lang.tsv",ModUpdater.lang.tsv ^
   /r:"%CORE%\BepInEx.dll" ^
   /r:"%CORE%\Mono.Cecil.dll" ^
-  "%~dp0src\*.cs"
+  "%~dp0src\*.cs" "%~dp0Preloader\HelperProcess.cs"
 if errorlevel 1 (
     echo.
     echo Build FAILED.
@@ -71,6 +71,7 @@ if errorlevel 1 (
     exit /b 1
 )
 copy /y "%~dp0ModUpdater.ps1" "%DEST%\ModUpdater.ps1" >nul
+copy /y "%~dp0pwsh.sh" "%DEST%\pwsh.sh" >nul
 rem Release.ps1 packs it beside the DLLs; the installer puts it in BepInEx\patchers.
 if defined OC2_BUILD_OUT (set "PATCHERS=%DEST%") else set "PATCHERS=%GAME_DIR%\BepInEx\patchers"
 if not exist "%PATCHERS%" mkdir "%PATCHERS%"

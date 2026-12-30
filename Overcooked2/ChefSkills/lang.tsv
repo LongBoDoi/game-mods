@@ -7,6 +7,8 @@ PLAYER {0}	玩家 {0}	玩家 {0}
 General	常规	一般
 Turns on the skill screen before each level and the skills' effects.	开启每关开始前的技能界面及技能效果。	開啟每關開始前的技能畫面與技能效果。
 Chef Skills on	启用 Chef Skills	啟用 Chef Skills
+A chef with two active skills waits 25% longer for both. Off: the normal cooldowns. Online, the host's setting counts for everyone.	选择两个主动技能的厨师，两个技能的冷却时间都延长 25%。关闭：正常冷却时间。联机时以房主的设置为准。	選擇兩個主動技能的廚師，兩個技能的冷卻時間都延長 25%。關閉：正常冷卻時間。連線時以房主的設定為準。
+Longer cooldowns with two actives	两个主动技能时冷却更久	兩個主動技能時冷卻更久
 CHOOSE YOUR ACTIVES	选择主动技能	選擇主動技能
 CHOOSE A QUIRK	选择怪癖	選擇怪癖
 CHOOSE YOUR PASSIVES	选择被动技能	選擇被動技能
@@ -259,7 +261,7 @@ Every second dish you hand in comes back clean, on a sink's drying rack (no sink
 BUTLER	管家	管家
 Your dirty plates, glasses and cups come back twice as fast, straight into a sink if there is one	你的脏盘子和杯子回来快一倍，有水槽时直接进入水槽	你的髒盤子和杯子以兩倍速度回來，有水槽時直接送進水槽
 PLATE CONJURER	盘子魔术师	盤子魔術師
-Conjure a clean plate, glass or cup (what the oldest order needs) in your empty hands; it's gone once its dish is handed in	空手变出一个干净的盘子或杯子（最早的订单需要的那种）；菜上完后它就消失	空手時變出一個乾淨的盤子或杯子（最早的訂單需要的那種）；菜交出後它就會消失
+Conjure a clean plate, glass or cup in your empty hands (what the oldest order needs; hold the key to choose); it's gone once its dish is handed in	空手变出一个干净的盘子或杯子（最早的订单需要的那种；按住按键可自选）；菜上完后它就消失	空手時變出一個乾淨的盤子或杯子（最早的訂單需要的那種；按住按鍵可自選）；菜交出後它就會消失
 SPARE PAN	备用锅	備用鍋
 Conjure a copy of the empty pan, pot or bowl you face (one out at a time); it's gone once emptied	复制面前的空平底锅、汤锅或碗（同时只能有一个）；清空后消失	複製面前的空平底鍋、鍋子或攪拌盆（一次一個）；倒空後就會消失
 HOT HANDS	热手	火熱雙手

@@ -1,5 +1,7 @@
 * text=auto
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# Run on a Mac, and packed into releases on Windows too
+*.sh text eol=lf
 # Packed byte-for-byte into the Lemon Cake patch pak - keep exactly as extracted.
 LemonCake/LemonCoop/pak/** -text

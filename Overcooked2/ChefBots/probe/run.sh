@@ -28,7 +28,7 @@ build ChefSkills "-resource:$S/ChefSkills/lang.tsv,ChefSkills.lang.tsv" "-resour
   "$S"/ChefSkills/src/*.cs "$S"/ChefSkills/src/Specials/*.cs "$S"/ChefSkills/src/Specials/Modules/*.cs
 rm -rf "$G"; cp -cRp "$MAIN" "$G" || exit 1   # an APFS clone: takes no space
 cd "$G" || exit 1
-rm -rf BepInEx/cache BepInEx/probe
+rm -rf BepInEx/cache BepInEx/probe BepInEx/patchers   # patchers: no Mod Updater in the copy
 # only the mods that change how a kitchen plays: the others take more time per frame than the game itself
 mv BepInEx/plugins BepInEx/all; mkdir BepInEx/plugins
 for m in OC2DIYLevel DIYLevelFastInit.dll OC2ThrowAny.dll PlatePartialPlating.dll CleanPlates.dll 最大订单数修复-星空.dll; do mv "BepInEx/all/$m" BepInEx/plugins/; done

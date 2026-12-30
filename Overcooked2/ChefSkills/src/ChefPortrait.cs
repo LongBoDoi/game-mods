@@ -98,6 +98,100 @@ namespace ChefSkills
             }
         }
 
+        /// <summary>
+        /// A still picture of a thing of the kitchen (its prefab's meshes only, seen a little from
+        /// above) on a clear background; null when there is nothing to draw. The caller frees it.
+        /// </summary>
+        internal static Sprite Still(GameObject prefab)
+        {
+            if (prefab == null || !Ready()) return null;
+            var root = new GameObject("ChefSkills Still");
+            RenderTexture target = RenderTexture.GetTemporary(Size, Size, 16, RenderTextureFormat.ARGB32);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                root.transform.position = new Vector3(5000f, -5200f, 0f);
+                Bounds bounds = new Bounds();
+                bool any = false;
+                foreach (MeshRenderer part in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    MeshFilter filter = part.GetComponent<MeshFilter>();
+                    if (!part.enabled || filter == null || filter.sharedMesh == null || !Shown(part.transform, prefab.transform)) continue;
+                    var copy = new GameObject("Part") { layer = s_layer };
+                    copy.transform.SetParent(root.transform, false);
+                    copy.transform.position = root.transform.position + part.transform.position - prefab.transform.position;
+                    copy.transform.rotation = part.transform.rotation;
+                    copy.transform.localScale = part.transform.lossyScale;
+                    copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                    MeshRenderer renderer = copy.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials = part.sharedMaterials;
+                    if (any) bounds.Encapsulate(renderer.bounds);
+                    else bounds = renderer.bounds;
+                    any = true;
+                }
+                if (!any) return null;
+                s_camera.transform.rotation = Quaternion.Euler(40f, 0f, 0f);
+                s_camera.transform.position = bounds.center - s_camera.transform.forward * 10f;
+                s_camera.orthographicSize = Mathf.Max(0.05f, bounds.extents.magnitude);
+                s_camera.targetTexture = target;
+                // The kitchen's shaders don't write a usable alpha: what differs between a black and a
+                // white background is see-through.
+                Color32[] onBlack = Pixels(target, Color.black), onWhite = Pixels(target, Color.white);
+                int left = Size, right = -1, bottom = Size, top = -1;
+                for (int i = 0; i < onBlack.Length; i++)
+                {
+                    Color32 dark = onBlack[i];
+                    int alpha = Mathf.Clamp(255 - (onWhite[i].g - dark.g), 0, 255);
+                    if (alpha > 8)
+                    {
+                        left = Mathf.Min(left, i % Size);
+                        right = Mathf.Max(right, i % Size);
+                        bottom = Mathf.Min(bottom, i / Size);
+                        top = Mathf.Max(top, i / Size);
+                    }
+                    float solid = Mathf.Max(1, alpha) / 255f;
+                    onBlack[i] = new Color32((byte)Mathf.Min(255f, dark.r / solid), (byte)Mathf.Min(255f, dark.g / solid), (byte)Mathf.Min(255f, dark.b / solid), (byte)alpha);
+                }
+                if (right < 0) return null;
+                var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+                texture.SetPixels32(onBlack);
+                texture.Apply(true);
+                return Sprite.Create(texture, new Rect(left, bottom, right + 1 - left, top + 1 - bottom), new Vector2(0.5f, 0.5f));
+            }
+            catch (Exception error)
+            {
+                Plugin.Log.LogWarning("Không vẽ được hình " + prefab.name + ": " + error.Message);
+                return null;
+            }
+            finally
+            {
+                s_camera.targetTexture = null;
+                s_camera.transform.rotation = Quaternion.identity;
+                s_camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>Is this part of a prefab switched on, up to the prefab itself?</summary>
+        private static bool Shown(Transform part, Transform prefab)
+        {
+            for (Transform t = part; t != null && t != prefab; t = t.parent)
+                if (!t.gameObject.activeSelf) return false;
+            return true;
+        }
+
+        private static Color32[] Pixels(RenderTexture target, Color background)
+        {
+            s_camera.backgroundColor = background;
+            s_camera.Render();
+            if (s_readback == null) s_readback = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            RenderTexture.active = target;
+            s_readback.ReadPixels(new Rect(0, 0, Size, Size), 0, 0, false);
+            return s_readback.GetPixels32();
+        }
+
         private static void Shoot(Owner owner)
         {
             s_camera.transform.position = owner.Centre - new Vector3(0f, 0f, 10f);
